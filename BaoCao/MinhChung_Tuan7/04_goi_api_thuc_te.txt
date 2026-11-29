@@ -1,0 +1,419 @@
+Gọi API thật trên máy phát triển, 29/11/2026 21:47, commit 3edfd33, máy chủ http://localhost:5202
+Tài khoản: hoivien_demo_t7 (hội viên demo, dữ liệu mẫu). Mật khẩu và token được che trong file này.
+
+### GET /api/member/me
+Header Authorization: (không gửi)
+HTTP 401
+(không có nội dung)
+
+### POST /api/auth/login
+Header Authorization: (không gửi)
+Body: {"userNameOrEmail": "hoivien_demo_t7", "password": "***"}
+HTTP 200
+{
+  "tokenType": "Bearer",
+  "accessToken": "CfDJ8Hy8aJT6...(đã che)",
+  "expiresIn": 3600,
+  "refreshToken": "CfDJ8Hy8aJT6TPFGjvthOHTB9WnPmgg5vRlbmFAVuo3yjUOd--i8tX0AQJAWo41n1ToKoV97NbQBNEvCezWzcGB1twljKzc4i9cnDB4OxrTZ_ZElqikoHs3pW8lfvzWaTQ1B3TFoD9oPfRhwEYNipwHZymeeuM2WCVF8tHSsL3Oz4jBSaMbRl6cnMzxFj49slxN9ICE538vC_Pcs4NAs9FmxypNTNegwH5q_YQD94qlX6tiabRowmDCXIMbGNsgjQpiZtSeV8IvN9HGKTJgwAxQzl2XjP-H7dP-SO_OtZRD527HD0-X0nntxY_74u1nifDLGH1nxILEj4C8vDGN--bA_GKNQbdUZ_pj2Lj_uj9zgiwq8-0ocGntPgf_zBrOOMBgv4rLiYr9tNf0xZJzAvzAbl0hAr1aVQNzbWt87lEPB0qllMAvv8xsI-5kuvFLkeW8JU0KXwHXk7NDczrDCFYampMscC-Lny-wLvW3Vz6IcNfw9bJKURm1XcU6IG8uFMw9zz7GIRWJCTWtBhf42xtowIy8hhc6GHj5EMxOSU16xAakPtMa2fIBSyPLAtTFuh2FaE2SNWR-boBzUL6BHdexI_tvHlvcIiTqI80Oi8sV0wkm6-GEJonBTZm51-tvSLVQeAOccYNw06qBhvWcbuhuC1NE"
+}
+
+### GET /api/member/subscriptions/current
+Header Authorization: Bearer <token>
+HTTP 200
+{
+  "registrationId": 1246,
+  "packageName": "Gói 3 tháng",
+  "startDate": "2026-11-19T00:00:00",
+  "endDate": "2027-02-18T00:00:00",
+  "totalAmount": 850000.0,
+  "registrationStatus": "HieuLuc",
+  "paymentMethod": "TienMat",
+  "paymentStatus": "ThanhCong",
+  "paymentRequestCode": "DEMO-T7-3bb884928b59483e806d0a9cde283950"
+}
+
+### PUT /api/member/training-profile
+Header Authorization: Bearer <token>
+Body: {"mucTieu": "Tăng cơ", "trinhDo": "Mới bắt đầu", "soNgayTuan": 8, "soPhutBuoi": 60}
+HTTP 400
+{
+  "message": "Số ngày tập mỗi tuần phải từ 1 đến 7."
+}
+
+### PUT /api/member/training-profile
+Header Authorization: Bearer <token>
+Body: {"mucTieu": "Tăng cơ", "trinhDo": "Mới bắt đầu", "soNgayTuan": 3, "soPhutBuoi": 60, "dieuKienTap": "Đau gối nhẹ"}
+HTTP 200
+{
+  "maHoSo": 225,
+  "mucTieu": "Tăng cơ",
+  "trinhDo": "Mới bắt đầu",
+  "soNgayTuan": 3,
+  "soPhutBuoi": 60,
+  "dieuKienTap": "Đau gối nhẹ"
+}
+
+### POST /api/member/training-plans/suggest
+Header Authorization: Bearer <token>
+HTTP 200
+{
+  "maKeHoach": 143,
+  "tenKeHoach": "Kế hoạch Tăng cơ",
+  "ngayBatDau": "2026-11-29T00:00:00",
+  "ngayKetThuc": "2026-12-26T00:00:00",
+  "baiTap": [
+    {
+      "maBaiTap": 152,
+      "tenBaiTap": "Plank",
+      "nhomCoChinh": "Bụng",
+      "thuTrongTuan": 1,
+      "thuTu": 1,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 145,
+      "tenBaiTap": "Lunge",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 1,
+      "thuTu": 2,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 144,
+      "tenBaiTap": "Squat",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 1,
+      "thuTu": 3,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 148,
+      "tenBaiTap": "Chèo tạ đơn",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 1,
+      "thuTu": 4,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 149,
+      "tenBaiTap": "Kéo xà",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 1,
+      "thuTu": 5,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 144,
+      "tenBaiTap": "Squat",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 3,
+      "thuTu": 1,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 152,
+      "tenBaiTap": "Plank",
+      "nhomCoChinh": "Bụng",
+      "thuTrongTuan": 3,
+      "thuTu": 2,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 148,
+      "tenBaiTap": "Chèo tạ đơn",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 3,
+      "thuTu": 3,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 149,
+      "tenBaiTap": "Kéo xà",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 3,
+      "thuTu": 4,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 146,
+      "tenBaiTap": "Hít đất",
+      "nhomCoChinh": "Ngực",
+      "thuTrongTuan": 3,
+      "thuTu": 5,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 152,
+      "tenBaiTap": "Plank",
+      "nhomCoChinh": "Bụng",
+      "thuTrongTuan": 5,
+      "thuTu": 1,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 145,
+      "tenBaiTap": "Lunge",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 5,
+      "thuTu": 2,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 144,
+      "tenBaiTap": "Squat",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 5,
+      "thuTu": 3,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 146,
+      "tenBaiTap": "Hít đất",
+      "nhomCoChinh": "Ngực",
+      "thuTrongTuan": 5,
+      "thuTu": 4,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 147,
+      "tenBaiTap": "Đẩy ngực với tạ đơn",
+      "nhomCoChinh": "Ngực",
+      "thuTrongTuan": 5,
+      "thuTu": 5,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    }
+  ],
+  "trangThai": "DeXuat",
+  "dieuKienTap": "Đau gối nhẹ"
+}
+
+### POST /api/member/training-plans/143/apply
+Header Authorization: Bearer <token>
+HTTP 200
+{
+  "maKeHoach": 143,
+  "tenKeHoach": "Kế hoạch Tăng cơ",
+  "ngayBatDau": "2026-11-29T00:00:00",
+  "ngayKetThuc": "2026-12-26T00:00:00",
+  "baiTap": [
+    {
+      "maBaiTap": 152,
+      "tenBaiTap": "Plank",
+      "nhomCoChinh": "Bụng",
+      "thuTrongTuan": 1,
+      "thuTu": 1,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 145,
+      "tenBaiTap": "Lunge",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 1,
+      "thuTu": 2,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 144,
+      "tenBaiTap": "Squat",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 1,
+      "thuTu": 3,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 148,
+      "tenBaiTap": "Chèo tạ đơn",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 1,
+      "thuTu": 4,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 149,
+      "tenBaiTap": "Kéo xà",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 1,
+      "thuTu": 5,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 144,
+      "tenBaiTap": "Squat",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 3,
+      "thuTu": 1,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 152,
+      "tenBaiTap": "Plank",
+      "nhomCoChinh": "Bụng",
+      "thuTrongTuan": 3,
+      "thuTu": 2,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 148,
+      "tenBaiTap": "Chèo tạ đơn",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 3,
+      "thuTu": 3,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 149,
+      "tenBaiTap": "Kéo xà",
+      "nhomCoChinh": "Lưng",
+      "thuTrongTuan": 3,
+      "thuTu": 4,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 146,
+      "tenBaiTap": "Hít đất",
+      "nhomCoChinh": "Ngực",
+      "thuTrongTuan": 3,
+      "thuTu": 5,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 152,
+      "tenBaiTap": "Plank",
+      "nhomCoChinh": "Bụng",
+      "thuTrongTuan": 5,
+      "thuTu": 1,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 145,
+      "tenBaiTap": "Lunge",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 5,
+      "thuTu": 2,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 144,
+      "tenBaiTap": "Squat",
+      "nhomCoChinh": "Chân",
+      "thuTrongTuan": 5,
+      "thuTu": 3,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 146,
+      "tenBaiTap": "Hít đất",
+      "nhomCoChinh": "Ngực",
+      "thuTrongTuan": 5,
+      "thuTu": 4,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    },
+    {
+      "maBaiTap": 147,
+      "tenBaiTap": "Đẩy ngực với tạ đơn",
+      "nhomCoChinh": "Ngực",
+      "thuTrongTuan": 5,
+      "thuTu": 5,
+      "soHiep": 2,
+      "soLan": 12,
+      "nghiGiay": 60
+    }
+  ],
+  "trangThai": "DangApDung",
+  "dieuKienTap": "Đau gối nhẹ"
+}
+
+### POST /api/member/training-plans/143/apply
+Header Authorization: Bearer <token>
+HTTP 400
+{
+  "message": "Kế hoạch đã được áp dụng."
+}
+
+### GET /api/member/training-sessions?from=2026-11-29&to=2026-12-05
+Header Authorization: Bearer <token>
+HTTP 200
+[
+  {
+    "maBuoiTap": 1657,
+    "maKeHoach": 143,
+    "ngayTap": "2026-11-30T00:00:00",
+    "thoiLuongPhut": 60,
+    "trangThai": "DaLenLich",
+    "ghiChu": null
+  },
+  {
+    "maBuoiTap": 1658,
+    "maKeHoach": 143,
+    "ngayTap": "2026-12-02T00:00:00",
+    "thoiLuongPhut": 60,
+    "trangThai": "DaLenLich",
+    "ghiChu": null
+  },
+  {
+    "maBuoiTap": 1659,
+    "maKeHoach": 143,
+    "ngayTap": "2026-12-04T00:00:00",
+    "thoiLuongPhut": 60,
+    "trangThai": "DaLenLich",
+    "ghiChu": null
+  }
+]

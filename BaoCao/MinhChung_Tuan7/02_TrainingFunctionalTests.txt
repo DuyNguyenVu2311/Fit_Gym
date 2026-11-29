@@ -1,0 +1,4 @@
+commit 3edfd33 | 29/11/2026 21:31
+$ dotnet run --project tests/FitGym.TrainingFunctionalTests
+training foundation functional scenarios: PASS
+exit code: 0
