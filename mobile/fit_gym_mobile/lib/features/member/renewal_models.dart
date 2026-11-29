@@ -9,7 +9,8 @@ class MemberRegistration {
     required this.validity,
   });
 
-  factory MemberRegistration.fromJson(Map<String, dynamic> json) => MemberRegistration(
+  factory MemberRegistration.fromJson(Map<String, dynamic> json) =>
+      MemberRegistration(
         registrationId: json['registrationId'] as int,
         packageName: json['packageName'] as String,
         startDate: DateTime.parse(json['startDate'] as String),
@@ -28,19 +29,24 @@ class MemberRegistration {
   final String validity;
 
   bool get isUsable => validity == 'Usable';
-  bool get canRenew => registrationStatus == 'HieuLuc' && paymentStatus == 'ThanhCong';
+  bool get canRenew =>
+      registrationStatus == 'HieuLuc' && paymentStatus == 'ThanhCong';
 }
 
 class MemberPackage {
-  const MemberPackage({required this.packageId, required this.name,
-    required this.durationMonths, required this.price});
+  const MemberPackage({
+    required this.packageId,
+    required this.name,
+    required this.durationMonths,
+    required this.price,
+  });
 
   factory MemberPackage.fromJson(Map<String, dynamic> json) => MemberPackage(
-        packageId: json['packageId'] as int,
-        name: json['name'] as String,
-        durationMonths: json['durationMonths'] as int,
-        price: (json['price'] as num).toDouble(),
-      );
+    packageId: json['packageId'] as int,
+    name: json['name'] as String,
+    durationMonths: json['durationMonths'] as int,
+    price: (json['price'] as num).toDouble(),
+  );
 
   final int packageId;
   final String name;
@@ -49,14 +55,17 @@ class MemberPackage {
 }
 
 class RenewalQuote {
-  const RenewalQuote({required this.startDate, required this.endDate,
-    required this.totalAmount});
+  const RenewalQuote({
+    required this.startDate,
+    required this.endDate,
+    required this.totalAmount,
+  });
 
   factory RenewalQuote.fromJson(Map<String, dynamic> json) => RenewalQuote(
-        startDate: DateTime.parse(json['startDate'] as String),
-        endDate: DateTime.parse(json['endDate'] as String),
-        totalAmount: (json['totalAmount'] as num).toDouble(),
-      );
+    startDate: DateTime.parse(json['startDate'] as String),
+    endDate: DateTime.parse(json['endDate'] as String),
+    totalAmount: (json['totalAmount'] as num).toDouble(),
+  );
 
   final DateTime startDate;
   final DateTime endDate;
@@ -64,14 +73,17 @@ class RenewalQuote {
 }
 
 class RenewalResult {
-  const RenewalResult({required this.registrationId, required this.paymentId,
-    required this.paymentRequestCode});
+  const RenewalResult({
+    required this.registrationId,
+    required this.paymentId,
+    required this.paymentRequestCode,
+  });
 
   factory RenewalResult.fromJson(Map<String, dynamic> json) => RenewalResult(
-        registrationId: json['registrationId'] as int,
-        paymentId: json['paymentId'] as int,
-        paymentRequestCode: json['paymentRequestCode'] as String,
-      );
+    registrationId: json['registrationId'] as int,
+    paymentId: json['paymentId'] as int,
+    paymentRequestCode: json['paymentRequestCode'] as String,
+  );
 
   final int registrationId;
   final int paymentId;

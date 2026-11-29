@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'core/network/api_client.dart';
+import 'core/network/token_store.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/login_page.dart';
 import 'features/home/member_home_page.dart';
@@ -16,14 +18,36 @@ class FitGymApp extends StatefulWidget {
 }
 
 class _FitGymAppState extends State<FitGymApp> {
-  late final ApiClient _apiClient = widget.apiClient ?? ApiClient();
+  late final ApiClient _apiClient =
+      widget.apiClient ??
+      ApiClient(tokenStore: kIsWeb ? null : const SecureTokenStore());
+  final _navigatorKey = GlobalKey<NavigatorState>();
   bool _authenticated = false;
+  bool _checkingSession = true;
   OrganizationBrand _brand = OrganizationBrand.fallback;
 
   @override
   void initState() {
     super.initState();
+    _apiClient.onSessionExpired = _signOut;
+    _restoreSession();
     _loadBrand();
+  }
+
+  Future<void> _restoreSession() async {
+    final restored = await _apiClient.restoreSession();
+    if (mounted) {
+      setState(() {
+        _authenticated = restored;
+        _checkingSession = false;
+      });
+    }
+  }
+
+  void _signOut() {
+    _apiClient.logout();
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    if (mounted) setState(() => _authenticated = false);
   }
 
   Future<void> _loadBrand() async {
@@ -38,17 +62,17 @@ class _FitGymAppState extends State<FitGymApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: _brand.displayName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: _authenticated
+      theme: AppTheme.dark,
+      home: _checkingSession
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _authenticated
           ? MemberHomePage(
               organizationName: _brand.displayName,
               apiClient: _apiClient,
-              onLogout: () {
-                _apiClient.logout();
-                setState(() => _authenticated = false);
-              },
+              onLogout: _signOut,
             )
           : LoginPage(
               organizationName: _brand.displayName,

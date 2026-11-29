@@ -151,6 +151,17 @@ public sealed class RegistrationsController(
         return RedirectToAction(nameof(Details), new { id = result.Value });
     }
 
+    // Frees a member stuck on an unpaid QR request; paid registrations can never be cancelled here.
+    [HttpPost]
+    [Authorize(Roles = FitGymRoles.QuanLy)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
+    {
+        var result = await registrationService.CancelPendingAsync(id, cancellationToken);
+        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "Đã hủy yêu cầu đăng ký chưa thanh toán." : result.Error;
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     [HttpGet]
     public async Task<IActionResult> Renew(int id, CancellationToken cancellationToken)
     {

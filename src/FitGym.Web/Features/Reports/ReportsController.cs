@@ -1,61 +1,55 @@
-using FitGym.Application.Features.CheckIns;
-using FitGym.Application.Features.Registrations;
+using System.Text;
+using System.Globalization;
+using FitGym.Application.Features.Reports;
 using FitGym.Application.Security;
-using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Web.Features.Reports;
 
-public sealed record PackageRevenue(string PackageName, int PaymentCount, decimal Amount);
-
-public sealed record OperationsReport(
-    DateTime From,
-    DateTime To,
-    int PaidTransactions,
-    decimal Revenue,
-    int PendingQrRequests,
-    int SuccessfulCheckIns,
-    IReadOnlyList<PackageRevenue> Packages);
-
 [Authorize(Roles = FitGymRoles.QuanLy)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ReportsController(FitGymDbContext db) : Controller
+public sealed class ReportsController(IReportService reports, IConfiguration configuration) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(DateTime? from, DateTime? to, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(DateTime? from, DateTime? to, string? groupBy, CancellationToken cancellationToken)
     {
-        var today = DateTime.Today;
-        var fromDate = from?.Date ?? new DateTime(today.Year, today.Month, 1);
-        var toDate = to?.Date ?? today;
-        if (!ModelState.IsValid || fromDate > toDate || fromDate < DateTime.MinValue.AddDays(1) || toDate >= DateTime.MaxValue.Date)
-            return BadRequest("Khoảng ngày báo cáo không hợp lệ.");
-
-        // Payments are stored in UTC; the report uses Vietnam civil days.
-        var startUtc = fromDate.AddHours(-7);
-        var endUtc = toDate.AddDays(1).AddHours(-7);
-        var payments =
-            from payment in db.ThanhToan.AsNoTracking()
-            join registration in db.DangKyGoiTap.AsNoTracking() on payment.MaDangKy equals registration.MaDangKy
-            where payment.NgayThanhToan >= startUtc && payment.NgayThanhToan < endUtc
-            select new { Payment = payment, Registration = registration };
-
-        var paid = payments.Where(x => x.Payment.TrangThai == PaymentStatuses.Succeeded);
-        var paidCount = await paid.CountAsync(cancellationToken);
-        var revenue = await paid.SumAsync(x => (decimal?)x.Payment.SoTien, cancellationToken) ?? 0m;
-        var pendingQr = await payments.CountAsync(x => x.Payment.PhuongThuc == PaymentMethods.Qr && x.Payment.TrangThai == PaymentStatuses.Pending, cancellationToken);
-        var packages = await (
-                from row in paid
-                join package in db.GoiTap.AsNoTracking() on row.Registration.MaGoiTap equals package.MaGoiTap
-                group row by new { package.MaGoiTap, package.TenGoi } into grouped
-                orderby grouped.Key.TenGoi
-                select new PackageRevenue(grouped.Key.TenGoi, grouped.Count(), grouped.Sum(x => x.Payment.SoTien)))
-            .ToListAsync(cancellationToken);
-        var checkIns = await db.LichSuCheckIn.AsNoTracking().CountAsync(
-            x => x.TrangThai == CheckInStatuses.Succeeded && x.ThoiGianVao >= fromDate && x.ThoiGianVao < toDate.AddDays(1),
-            cancellationToken);
-
-        return View(new OperationsReport(fromDate, toDate, paidCount, revenue, pendingQr, checkIns, packages));
+        var result = await LoadAsync(from, to, groupBy, cancellationToken);
+        return result is null ? BadRequest("Khoảng ngày báo cáo không hợp lệ (tối đa 366 ngày).") : View(result);
     }
+
+    [HttpGet]
+    public async Task<IActionResult> Export(DateTime? from, DateTime? to, string? groupBy, string? table, CancellationToken cancellationToken)
+    {
+        var result = await LoadAsync(from, to, groupBy, cancellationToken);
+        if (result is null || table is not ("revenue" or "transactions"))
+            return BadRequest("Yêu cầu xuất báo cáo không hợp lệ.");
+        var csv = new StringBuilder();
+        if (table == "revenue")
+        {
+            csv.AppendLine("Kỳ,Số giao dịch,Doanh thu");
+            foreach (var row in result.RevenueBuckets)
+                csv.AppendLine($"{Quote(row.Label)},{row.Count},{row.Amount.ToString(CultureInfo.InvariantCulture)}");
+        }
+        else
+        {
+            csv.AppendLine("Mã giao dịch,Ngày giờ Việt Nam,Phương thức,Gói tập,Số tiền");
+            foreach (var row in result.Transactions)
+                csv.AppendLine($"{row.Id},{row.LocalDate:yyyy-MM-dd HH:mm:ss},{Quote(row.Method)},{Quote(row.Package)},{row.Amount.ToString(CultureInfo.InvariantCulture)}");
+        }
+        return File(new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(), "text/csv; charset=utf-8", table + ".csv");
+    }
+
+    private async Task<OperationsReport?> LoadAsync(DateTime? from, DateTime? to, string? groupBy, CancellationToken cancellationToken)
+    {
+        var today = DateTime.UtcNow.AddHours(7).Date;
+        var start = from?.Date ?? new DateTime(today.Year, today.Month, 1);
+        var end = to?.Date ?? today;
+        if (!ModelState.IsValid || start > end || start < DateTime.MinValue.AddDays(1) || end >= DateTime.MaxValue.Date || (end - start).TotalDays > 365 || groupBy is not (null or "day" or "month"))
+            return null;
+        var threshold = Math.Max(0, configuration.GetValue("Reports:LowStockThreshold", 5));
+        return await reports.GetAsync(start, end, groupBy ?? "day", threshold, cancellationToken);
+    }
+
+    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
 }

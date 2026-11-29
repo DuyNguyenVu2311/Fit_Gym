@@ -1,17 +1,103 @@
 @model FitGym.Web.Features.CheckIns.CheckInIndexViewModel
 @using FitGym.Application.Features.CheckIns
+@using FitGym.Web.Features.CheckIns
+@using FitGym.Web.Models
 @{
-    ViewData["Title"] = "Lượt vào phòng";
+    ViewData["Title"] = "Check-in";
     var entries = Model.History.Where(x => x.TrangThai == CheckInStatuses.Succeeded).ToList();
+    var isToday = Model.Date.Date == DateTime.Today;
+    var searching = !string.IsNullOrWhiteSpace(Model.Query);
+    string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(x => char.ToUpperInvariant(x[0])));
+    string MethodLabel(string method) => method == CheckInMethods.Face ? "Khuôn mặt" : method == CheckInMethods.QrCode ? "Mã QR" : "Tại quầy";
+    string MethodTone(string method) => method == CheckInMethods.Face ? "active" : method == CheckInMethods.QrCode ? "info" : "neutral";
 }
 <div class="work-page">
     <div class="page-heading work-heading">
         <div>
-            <h1>Lượt vào phòng</h1>
-            <p>@Model.Date.ToString("dd/MM/yyyy")</p>
+            <h1>Check-in</h1>
+            <p>Một ô cho cả mã ứng dụng lẫn tên, số điện thoại</p>
         </div>
-        <div class="work-count"><strong>@entries.Count</strong><span>lượt vào</span></div>
+        <div class="work-count"><strong>@entries.Count</strong><span>lượt vào @(isToday ? "hôm nay" : Model.Date.ToString("dd/MM/yyyy"))</span></div>
     </div>
+
+    @if (Model.EmployeeProfileMissing) { <div class="alert alert-warning" role="status" data-profile-missing><svg class="icon"><use href="#i-alert" /></svg><span>Tài khoản chưa có hồ sơ nhân viên nên chưa lập được đăng ký hay thu tiền tại quầy. Báo quản lý hoàn thiện hồ sơ.</span></div> }
+    @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
+    @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }
+
+    <section class="fit-card desk-box">
+        <form asp-action="Lookup" method="post" class="desk-form" autocomplete="off" data-submit-once>
+            <label class="desk-label" for="desk-q">Quét mã trên ứng dụng hoặc gõ tên, số điện thoại</label>
+            <div class="desk-field">
+                <svg class="icon"><use href="#i-qr" /></svg>
+                <input id="desk-q" name="q" class="form-control" placeholder="FG1.… hoặc Nguyễn Văn A, 0901…" autofocus data-desk-input data-scan-input />
+                <span class="kbd" aria-hidden="true">Enter</span>
+            </div>
+            <button class="btn btn-fitgym" type="submit">Check-in / Tìm</button>
+        </form>
+        <p class="desk-hint">Mã trong ứng dụng đổi mỗi phút và chỉ dùng được một lần. Máy quét USB tự gõ mã và nhấn Enter.</p>
+
+        <div class="desk-results">
+            @* The box stays empty after every search or check-in so the next scanned code is not appended to old text. *@
+            @if (searching) { <div class="collection-header work-list-header"><strong>Kết quả cho “@Model.Query”</strong><span>@Model.Candidates.Count người</span></div> }
+            @if (!searching)
+            {
+                <div class="queue-empty"><svg class="icon"><use href="#i-info" /></svg>Hội viên quên điện thoại: gõ vài chữ của tên hoặc số điện thoại</div>
+            }
+            else if (Model.Candidates.Count == 0)
+            {
+                <div class="empty-state"><h2>Không tìm thấy hội viên</h2><p>Kiểm tra lại số điện thoại hoặc tạo hồ sơ mới</p><a class="btn btn-outline-dark" asp-controller="Members" asp-action="Create">Thêm hội viên</a></div>
+            }
+            else
+            {
+                <ul class="candidate-list">
+                @foreach (var c in Model.Candidates)
+                {
+                    <li class="candidate @(c.Eligible ? "" : "is-blocked")" data-candidate="@c.MemberId">
+                        <span class="avatar">@Initials(c.Name)</span>
+                        <div class="who">
+                            <strong><a asp-controller="Members" asp-action="Details" asp-route-id="@c.MemberId" style="color:var(--text)">@c.Name</a></strong>
+                            <span class="num">@c.Phone@(c.PackageName is null ? "" : " · " + c.PackageName)</span>
+                            @if (c.Start.HasValue && c.End.HasValue) { <div class="mt-2" style="max-width:280px"><partial name="_PlanBar" model="new PlanBarModel(c.Start.Value, c.End.Value, c.Paid)" /></div> }
+                            @if (c.Eligible && c.End.HasValue)
+                            {
+                                var left = CheckInsController.DaysLeft(c.End.Value);
+                                <span class="status-pill @(left <= 7 && !c.Renewed ? "warning" : "active") mt-2" data-days-left="@left">Còn @left ngày@(c.Renewed ? " · đã gia hạn" : "")</span>
+                            }
+                            @if (c.CheckedInToday.HasValue) { <span class="status-pill info mt-2">Đã vào lúc @c.CheckedInToday.Value.ToString("HH:mm")</span> }
+                            @if (!c.Eligible) { <span class="status-pill inactive mt-2" data-block-reason>@c.BlockReason</span> }
+                        </div>
+                        @if (c.Eligible)
+                        {
+                            <form asp-action="Counter" method="post" data-submit-once>
+                                <input type="hidden" name="registrationId" value="@c.RegistrationId" />
+                                <input type="hidden" name="q" value="@Model.Query" />
+                                <button class="btn btn-fitgym" type="submit">Check-in</button>
+                            </form>
+                        }
+                        else if (c.BlockReason == CounterReasons.InactiveProfile)
+                        {
+                            <a class="btn btn-outline-dark" asp-controller="Members" asp-action="Details" asp-route-id="@c.MemberId">Mở hồ sơ</a>
+                        }
+                        else if (c.RegistrationId.HasValue && c.Paid)
+                        {
+                            <a class="btn btn-outline-dark" asp-controller="Registrations" asp-action="Renew" asp-route-id="@c.RegistrationId">Gia hạn</a>
+                        }
+                        else if (c.RegistrationId.HasValue)
+                        {
+                            <a class="btn btn-outline-dark" asp-controller="Registrations" asp-action="Details" asp-route-id="@c.RegistrationId">Xem đăng ký</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-outline-dark" asp-controller="Registrations" asp-action="Create" asp-route-memberId="@c.MemberId">Đăng ký gói</a>
+                        }
+                    </li>
+                }
+                </ul>
+                @if (Model.MoreCandidates) { <p class="list-more text-secondary mb-0">Chỉ hiện @Model.Candidates.Count người đầu tiên. Nhập thêm chữ hoặc số điện thoại để thu hẹp.</p> }
+            }
+        </div>
+    </section>
+
     <section class="fit-card work-panel">
         <form method="get" class="account-toolbar work-toolbar">
             <div class="work-field work-date-field">
@@ -22,12 +108,12 @@
                 <label class="form-label" for="entry-search">Hội viên</label>
                 <input id="entry-search" name="search" value="@Model.Search" class="form-control" placeholder="Tên hoặc số điện thoại" />
             </div>
-            <button class="btn btn-outline-dark work-filter-button" type="submit">Xem lượt vào</button>
+            <button class="btn btn-outline-dark work-filter-button" type="submit">Xem nhật ký</button>
         </form>
-        <div class="collection-header work-list-header"><strong>Nhật ký vào phòng</strong><span>@entries.Count kết quả</span></div>
+        <div class="collection-header work-list-header"><strong>Nhật ký vào phòng</strong><span>@entries.Count lượt</span></div>
         <div class="table-responsive">
             <table class="table work-table align-middle mb-0">
-                <thead><tr><th>Giờ vào</th><th>Hội viên</th><th>Đăng ký</th><th>Gói tập</th><th>Ghi nhận</th></tr></thead>
+                <thead><tr><th>Giờ vào</th><th>Hội viên</th><th>Đăng ký</th><th>Gói tập</th><th>Cách vào</th></tr></thead>
                 <tbody>
                 @if (entries.Count == 0)
                 {
@@ -40,7 +126,7 @@
                         <td><strong>@item.HoTen</strong></td>
                         <td><a class="work-code" asp-controller="Registrations" asp-action="Details" asp-route-id="@item.MaDangKy">DK-@item.MaDangKy.ToString("D6")</a></td>
                         <td>@item.TenGoi</td>
-                        <td>@(item.PhuongThuc == CheckInMethods.Face ? "Khuôn mặt" : "Nhân viên hỗ trợ")</td>
+                        <td><span class="status-pill @MethodTone(item.PhuongThuc)">@MethodLabel(item.PhuongThuc)</span></td>
                     </tr>
                 }
                 </tbody>

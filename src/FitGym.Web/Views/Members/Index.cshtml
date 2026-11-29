@@ -1,57 +1,88 @@
 @model FitGym.Web.Features.Members.MemberIndexViewModel
 @using FitGym.Application.Features.Members
+@using FitGym.Web.Features.Members
+@using FitGym.Web.Models
 @{
     ViewData["Title"] = "Hội viên";
+    var today = PlanBarModel.VietnamToday;
+    var withPlan = Model.Members.Count(x => Model.Current.TryGetValue(x.MaHoiVien, out var c) && c.Paid && c.End.Date >= today);
+    var joinedThisMonth = Model.Members.Count(x => x.NgayThamGia.Year == today.Year && x.NgayThamGia.Month == today.Month);
+    string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(x => char.ToUpperInvariant(x[0])));
 }
 
 <div class="page-heading">
     <div>
-        <h1>Quản lý hội viên</h1>
+        <h1>Hội viên</h1>
+        <p>@Model.Members.Count hồ sơ · @withPlan đang có gói còn hạn · @joinedThisMonth tham gia tháng này</p>
     </div>
-    <a class="btn btn-fitgym" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký hội viên</a>
+    <a class="btn btn-fitgym" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Thêm hội viên</a>
 </div>
 
 @if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
-<div class="metrics-grid">
-    <div class="metric-card"><div class="metric-label">Hồ sơ trong kết quả</div><div class="metric-main"><strong class="metric-value">@Model.Members.Count</strong></div></div>
-    <div class="metric-card"><div class="metric-label">Đang hoạt động</div><div class="metric-main"><strong class="metric-value">@Model.Members.Count(x => x.TrangThai == MemberStatuses.Active)</strong></div></div>
-    <div class="metric-card"><div class="metric-label">Ngừng hoạt động</div><div class="metric-main"><strong class="metric-value">@Model.Members.Count(x => x.TrangThai == MemberStatuses.Inactive)</strong></div></div>
-    <div class="metric-card"><div class="metric-label">Tham gia tháng này</div><div class="metric-main"><strong class="metric-value">@Model.Members.Count(x => x.NgayThamGia.Year == DateTime.Today.Year && x.NgayThamGia.Month == DateTime.Today.Month)</strong></div></div>
-</div>
-<section class="collection-toolbar">
-    <form method="get" class="account-toolbar">
-        <input name="search" value="@Model.Search" class="form-control" placeholder="Tìm theo họ tên hoặc số điện thoại" aria-label="Tìm hội viên" />
-        <select name="status" class="form-select filter-select" aria-label="Trạng thái">
-            <option value="">Tất cả trạng thái</option>
-            <option value="@MemberStatuses.Active" selected="@(Model.Status == MemberStatuses.Active)">Đang hoạt động</option>
-            <option value="@MemberStatuses.Inactive" selected="@(Model.Status == MemberStatuses.Inactive)">Ngừng hoạt động</option>
-        </select>
-        <button class="btn btn-outline-dark" type="submit">Lọc</button>
-    </form>
-</section>
-<section class="fit-card">
-    <div class="collection-header"><strong>Danh sách hội viên</strong><span class="text-secondary">Hiển thị @Model.Members.Count kết quả</span></div>
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead><tr><th>Mã</th><th>Họ tên</th><th>Số điện thoại</th><th>Ngày tham gia</th><th>Trạng thái</th><th></th></tr></thead>
-                <tbody>
-                @if (Model.Members.Count == 0)
-                {
-                    <tr><td colspan="6"><div class="empty-state"><svg class="icon"><use href="#i-users" /></svg><h2>Chưa có hội viên phù hợp</h2><a class="btn btn-fitgym" asp-action="Create">Thêm hội viên</a></div></td></tr>
-                }
-                @foreach (var member in Model.Members)
-                {
-                    <tr>
-                        <td>HV-@member.MaHoiVien.ToString("D5")</td>
-                        <td><div class="record-name"><span class="avatar">@string.Concat(member.HoTen.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(x => x[0]))</span><div><strong>@member.HoTen</strong></div></div></td>
-                        <td>@member.SoDienThoai</td>
-                        <td>@member.NgayThamGia.ToString("dd/MM/yyyy")</td>
-                        <td><span class="status-pill @(member.TrangThai == MemberStatuses.Active ? "active" : "inactive")">@(member.TrangThai == MemberStatuses.Active ? "Đang hoạt động" : "Ngừng hoạt động")</span></td>
-                        <td class="text-end"><a class="btn btn-sm btn-outline-dark" asp-action="Details" asp-route-id="@member.MaHoiVien">Xem hồ sơ</a></td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        </div>
-</section>
 
+<section class="fit-card">
+    <form method="get" class="account-toolbar">
+        <div class="work-field" style="flex:1 1 320px">
+            <label class="form-label" for="member-search">Tìm hội viên</label>
+            <input id="member-search" name="search" value="@Model.Search" class="form-control" placeholder="Họ tên hoặc số điện thoại" />
+        </div>
+        <div class="work-field" style="flex:0 1 220px">
+            <label class="form-label" for="member-status">Hồ sơ</label>
+            <select id="member-status" name="status" class="form-select">
+                <option value="">Tất cả</option>
+                <option value="@MemberStatuses.Active" selected="@(Model.Status == MemberStatuses.Active)">Đang hoạt động</option>
+                <option value="@MemberStatuses.Inactive" selected="@(Model.Status == MemberStatuses.Inactive)">Ngừng hoạt động</option>
+            </select>
+        </div>
+        <div class="work-field" style="flex:0 1 200px">
+            <label class="form-label" for="member-plan">Tình trạng gói</label>
+            <select id="member-plan" name="plan" class="form-select">
+                <option value="">Tất cả</option>
+                <option value="@MemberPlanStates.Training" selected="@(Model.Plan == MemberPlanStates.Training)">Đang tập</option>
+                <option value="@MemberPlanStates.Expiring" selected="@(Model.Plan == MemberPlanStates.Expiring)">Sắp hết hạn (≤ 7 ngày)</option>
+                <option value="@MemberPlanStates.Expired" selected="@(Model.Plan == MemberPlanStates.Expired)">Đã hết hạn</option>
+                <option value="@MemberPlanStates.None" selected="@(Model.Plan == MemberPlanStates.None)">Chưa đăng ký</option>
+            </select>
+        </div>
+        <div class="work-field" style="flex:0 1 200px">
+            <label class="form-label" for="member-package">Gói hiện tại</label>
+            <select id="member-package" name="packageId" class="form-select">
+                <option value="">Tất cả gói</option>
+                @foreach (var p in Model.Packages) { <option value="@p.Id" selected="@(Model.PackageId == p.Id)">@p.Name</option> }
+            </select>
+        </div>
+        <button class="btn btn-outline-dark" type="submit"><svg class="icon"><use href="#i-search" /></svg>Lọc</button>
+        @if (!string.IsNullOrEmpty(Model.Search) || !string.IsNullOrEmpty(Model.Status) || !string.IsNullOrEmpty(Model.Plan) || Model.PackageId.HasValue) { <a class="btn btn-ghost" asp-action="Index">Xóa bộ lọc</a> }
+    </form>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Hội viên</th><th>Điện thoại</th><th>Gói hiện tại</th><th style="width:240px">Thời hạn</th><th>Lần đến gần nhất</th><th>Hồ sơ</th><th></th></tr></thead>
+            <tbody>
+            @if (Model.Members.Count == 0)
+            {
+                <tr><td colspan="7"><div class="empty-state"><svg class="icon"><use href="#i-users" /></svg><h2>Không có hội viên phù hợp</h2><p>Thử tìm bằng số điện thoại hoặc bỏ bộ lọc trạng thái</p><a class="btn btn-fitgym" asp-action="Create">Thêm hội viên</a></div></td></tr>
+            }
+            @foreach (var member in Model.Members)
+            {
+                Model.Current.TryGetValue(member.MaHoiVien, out var plan);
+                var hasVisit = Model.LastVisits.TryGetValue(member.MaHoiVien, out var last);
+                <tr>
+                    <td>
+                        <div class="record-name">
+                            <span class="avatar">@Initials(member.HoTen)</span>
+                            <div><a asp-action="Details" asp-route-id="@member.MaHoiVien"><strong>@member.HoTen</strong></a><span class="row-sub mono">HV-@member.MaHoiVien.ToString("D5")</span></div>
+                        </div>
+                    </td>
+                    <td class="num">@member.SoDienThoai</td>
+                    <td>@(plan?.PackageName ?? "—")</td>
+                    <td>@if (plan is not null) { <partial name="_PlanBar" model="new PlanBarModel(plan.Start, plan.End, plan.Paid)" /> } else { <span class="text-muted">Chưa đăng ký gói</span> }</td>
+                    <td class="num">@(hasVisit ? $"{last:dd/MM/yyyy}" : "—")@if (hasVisit) { <span class="row-sub">@((today - last.Date).Days == 0 ? "Hôm nay" : $"{(today - last.Date).Days} ngày trước")</span> }</td>
+                    <td><span class="status-pill @(member.TrangThai == MemberStatuses.Active ? "active" : "inactive")">@(member.TrangThai == MemberStatuses.Active ? "Hoạt động" : "Ngừng")</span></td>
+                    <td class="actions"><a class="btn btn-sm btn-outline-dark" asp-action="Details" asp-route-id="@member.MaHoiVien">Hồ sơ</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="panel-footer"><span>@Model.Members.Count kết quả</span></div>
+</section>

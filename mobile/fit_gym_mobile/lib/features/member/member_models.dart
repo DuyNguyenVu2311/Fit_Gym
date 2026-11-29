@@ -2,6 +2,7 @@ import 'renewal_models.dart';
 
 class MemberProfile {
   const MemberProfile({
+    required this.memberId,
     required this.fullName,
     required this.phoneNumber,
     required this.joinedDate,
@@ -11,6 +12,7 @@ class MemberProfile {
   });
 
   factory MemberProfile.fromJson(Map<String, dynamic> json) => MemberProfile(
+    memberId: json['memberId'] as int,
     fullName: json['fullName'] as String,
     phoneNumber: json['phoneNumber'] as String,
     joinedDate: DateTime.parse(json['joinedDate'] as String),
@@ -19,6 +21,7 @@ class MemberProfile {
     hasActiveFaceData: json['hasActiveFaceData'] as bool,
   );
 
+  final int memberId;
   final String fullName;
   final String phoneNumber;
   final DateTime joinedDate;
@@ -94,15 +97,18 @@ class MemberPayment {
 
 class MemberCheckIn {
   const MemberCheckIn({
+    required this.registrationId,
     required this.checkedInAt,
     required this.method,
     required this.status,
   });
   factory MemberCheckIn.fromJson(Map<String, dynamic> json) => MemberCheckIn(
+    registrationId: json['registrationId'] as int,
     checkedInAt: DateTime.parse(json['checkedInAt'] as String),
     method: json['method'] as String,
     status: json['status'] as String,
   );
+  final int registrationId;
   final DateTime checkedInAt;
   final String method;
   final String status;
@@ -122,6 +128,7 @@ class MemberDashboardData {
   final List<MemberPayment> payments;
   final List<MemberCheckIn> checkIns;
 
-  bool get canRenew => subscriptions.any((item) => item.canRenew) &&
+  bool get canRenew =>
+      subscriptions.any((item) => item.canRenew) &&
       !subscriptions.any((item) => item.paymentStatus == 'ChoThanhToan');
 }

@@ -251,6 +251,38 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
         return OperationResult<int>.Success(entry.MaCheckIn);
     }
 
+    // A code shown by the member app and read at the desk (USB scanner) or a future gate.
+    // codeId is the one-time id inside the signed code; the unique MaSuKien index blocks reuse.
+    public async Task<OperationResult<int>> RecordQrAsync(
+        int registrationId,
+        string codeId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(codeId) || codeId.Length != 32 || !codeId.All(Uri.IsHexDigit))
+            return OperationResult<int>.Failure("Mã check-in không hợp lệ.");
+        var key = codeId.ToUpperInvariant();
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var existing = await dbContext.LichSuCheckIn.FromSqlInterpolated($"SELECT * FROM LICH_SU_CHECKIN WITH (UPDLOCK, HOLDLOCK) WHERE MaSuKien = {key}")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (existing is not null)
+            return OperationResult<int>.Failure($"Mã này đã được dùng lúc {existing.ThoiGianVao:HH:mm}. Hội viên cần mở mã mới trong ứng dụng.");
+
+        var eligibility = await ValidateEligibilityAsync(registrationId, cancellationToken);
+        if (!eligibility.Succeeded) return OperationResult<int>.Failure(eligibility.Error!);
+        var entry = new LichSuCheckIn
+        {
+            MaSuKien = key,
+            MaDangKy = registrationId,
+            ThoiGianVao = DateTime.Now,
+            PhuongThuc = CheckInMethods.QrCode,
+            TrangThai = CheckInStatuses.Succeeded
+        };
+        dbContext.LichSuCheckIn.Add(entry);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return OperationResult<int>.Success(entry.MaCheckIn);
+    }
+
     private async Task<EligibilityResult> ValidateEligibilityAsync(
         int registrationId,
         CancellationToken cancellationToken)

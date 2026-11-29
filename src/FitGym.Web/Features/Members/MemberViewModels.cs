@@ -7,7 +7,39 @@ public sealed class MemberIndexViewModel
 {
     public string? Search { get; init; }
     public string? Status { get; init; }
+    public string? Plan { get; init; }
+    public int? PackageId { get; init; }
+    public IReadOnlyList<MemberPackageOption> Packages { get; init; } = [];
     public IReadOnlyList<MemberSummary> Members { get; init; } = [];
+    public IReadOnlyDictionary<int, MemberMembershipRow> Current { get; init; } = new Dictionary<int, MemberMembershipRow>();
+    public IReadOnlyDictionary<int, DateTime> LastVisits { get; init; } = new Dictionary<int, DateTime>();
+}
+
+/// <summary>One registration period of a member, with its payment outcome.</summary>
+public sealed record MemberMembershipRow(int RegistrationId, string PackageName, DateTime Start, DateTime End, decimal Total, string Status, bool Paid, string? PaymentStatus, int PackageId);
+
+public sealed record MemberPackageOption(int Id, string Name);
+
+/// <summary>Package state of a member's current period, as shown by the member list filter.</summary>
+public static class MemberPlanStates
+{
+    public const string Training = "DangTap";
+    public const string Expiring = "SapHetHan";
+    public const string Expired = "HetHan";
+    public const string None = "ChuaDangKy";
+    public const string Upcoming = "SapBatDau";
+    public const string Pending = "ChoThanhToan";
+}
+
+public sealed record MemberVisitRow(DateTime Time, string Method, string Status, string PackageName, int RegistrationId);
+
+public sealed class MemberProfileExtras
+{
+    public MemberMembershipRow? Current { get; init; }
+    public IReadOnlyList<MemberMembershipRow> History { get; init; } = [];
+    public IReadOnlyList<MemberVisitRow> Visits { get; init; } = [];
+    public int VisitsLast30Days { get; init; }
+    public decimal TotalPaid { get; init; }
 }
 
 public sealed class MemberFormViewModel

@@ -1,0 +1,551 @@
+# TÀI LIỆU DỰ ÁN TOÀN DIỆN FIT_GYM (DÀNH CHO AI & NHÀ PHÁT TRIỂN)
+> **Phiên bản tài liệu:** 1.0.0  
+> **Ngày cập nhật:** 23/11/2026  
+> **Mục đích:** Cung cấp toàn bộ bức tranh kiến trúc, cấu trúc source code, lược đồ cơ sở dữ liệu (schema & data), quy tắc nghiệp vụ cốt lõi (business rules), tiến độ thực tế (đã làm tới đâu, còn thiếu gì) để AI hoặc lập trình viên mới có thể đọc hiểu và tiếp tục phát triển dự án ngay lập tức mà không cần hỏi lại.
+
+---
+
+## MỤC LỤC
+1. [Tổng quan dự án & Định vị sản phẩm](#1-tổng-quan-dự-án--định-vị-sản-phẩm)
+2. [Ngăn xếp công nghệ & Môi trường triển khai](#2-ngăn-xếp-công-nghệ--môi-trường-triển-khai)
+3. [Cấu trúc thư mục & Giải pháp (Solution Architecture)](#3-cấu-trúc-thư-mục--giải-pháp-solution-architecture)
+4. [Lược đồ Cơ sở Dữ liệu Toàn diện (Database Schema & Real Data)](#4-lược-đồ-cơ-sở-dữ-liệu-toàn-diện-database-schema--real-data)
+5. [Toàn bộ Quy tắc Nghiệp vụ & Ràng buộc Cốt lõi (Business Rules)](#5-toàn-bộ-quy-tắc-nghiệp-vụ--ràng-buộc-cốt-lõi-business-rules)
+6. [Chi tiết từng Phân hệ Nghiệp vụ (Module Details)](#6-chi-tiết-từng-phân-hệ-nghiệp-vụ-module-details)
+7. [Tiến độ Dự án: Đã làm gì, Đang ở đâu, Còn thiếu gì](#7-tiến-độ-dự-án-đã-làm-gì-đang-ở-đâu-còn-thiếu-gì)
+8. [Hướng dẫn Khởi chạy & Kiểm thử (Run & Verification)](#8-hướng-dẫn-khởi-chạy--kiểm-thử-run--verification)
+
+---
+
+## 1. TỔNG QUAN DỰ ÁN & ĐỊNH VỊ SẢN PHẨM
+
+### 1.1. Mục tiêu & Định vị
+* **Tên sản phẩm:** `Fit_Gym` (hoặc tên đơn vị gym cụ thể khi được cấu hình, ví dụ: `Fit_Gym Q9`).
+* **Đối tượng phục vụ:** Đơn vị phòng tập gym quy mô vừa và nhỏ tại Việt Nam.
+* **Mô hình triển khai:** **Single-tenant / Isolated Installation**. Mỗi phòng gym khách hàng được cài đặt một phiên bản ứng dụng và một cơ sở dữ liệu SQL Server riêng biệt (không dùng chung cơ sở dữ liệu đa khách hàng SaaS).
+* **Mô hình cơ sở:** Bắt đầu với **chính xác 1 cơ sở đầu tiên** cho mỗi đơn vị. Hệ thống hiện tại có cấu trúc bảng sẵn sàng nhưng **chưa hỗ trợ vận hành đa cơ sở** (chưa có phân quyền cơ sở 2, các bảng vận hành chưa gắn khóa ngoại đa cơ sở).
+
+### 1.2. Hai kênh tương tác chính
+1. **Kênh Quản trị & Vận hành (FitGym.Web):** Web app ASP.NET Core MVC dành cho Chủ phòng tập / Quản lý (`QuanLy`) và Nhân viên quầy lễ tân / kỹ thuật (`NhanVien`).
+2. **Kênh Hội viên (fit_gym_mobile & FitGym.Api):** Ứng dụng di động Flutter dành riêng cho hội viên (`HoiVien`) kết nối qua RESTful Web API (ASP.NET Core Minimal API) để xem hồ sơ, gói tập, lịch sử check-in, gia hạn gói trực tuyến và lấy mã QR thanh toán.
+
+---
+
+## 2. NGĂN XẾP CÔNG NGHỆ & MÔI TRƯỜNG TRIỂN KHAI
+
+* **Nền tảng Backend:** .NET 9.0 (C# 13).
+  * Web MVC: ASP.NET Core 9 MVC, Razor Views, Bootstrap 5, Custom CSS/JS.
+  * Web API: ASP.NET Core 9 Minimal API, Bearer Token Authentication (IdentityConstants.BearerScheme), CORS middleware.
+  * ORM: Entity Framework Core 9.0 (`Microsoft.EntityFrameworkCore.SqlServer`).
+  * Authentication & Authorization: ASP.NET Core Identity với Primary Key kiểu `int` (`IdentityUser<int>`, `IdentityRole<int>`).
+  * Mã hóa QR: Thư viện `QRCoder` sinh ảnh QR PNG trực tiếp từ memory stream.
+* **Cơ sở dữ liệu:** Microsoft SQL Server Express (`localhost\SQLEXPRESS`), tên database: `FitGymDev`. Chuỗi kết nối Windows Authentication (`Trusted_Connection=True;TrustServerCertificate=True`).
+* **Nền tảng Mobile:** Flutter SDK 3.x (Dart 3.x).
+  * Hỗ trợ nền tảng: Android, Web (Chrome), Windows Desktop.
+  * State & Network: StatefulWidgets, `http` client, JSON serialization thuần không phụ thuộc bloc/provider phức tạp.
+* **Hệ thống Test:** 
+  * C# Functional/Rule Tests: `xUnit` / `NUnit` / Console Functional test suites (`FitGym.FunctionalTests`, `FitGym.ApiFunctionalTests`, `FitGym.EquipmentFunctionalTests`, `FitGym.OrganizationTests`, `FitGym.RegistrationRulesTests`, `FitGym.TrainingFunctionalTests`, `FitGym.WarehouseFunctionalTests`, `FitGym.WebWorkflowTests`).
+  * PowerShell Integration/Contract Scripts: Bộ 15 script kiểm thử hợp đồng và smoke test không dùng giao diện (`tests/*.ps1`).
+  * Node.js / Playwright / CJS Scripts: Browser automation / event smoke tests (`tests/*.cjs`, `tests/prototype/*.mjs`).
+
+---
+
+## 3. CẤU TRÚC THƯ MỤC & GIẢI PHÁP (SOLUTION ARCHITECTURE)
+
+```
+Fit_Gym/
+├── FitGym.sln                          # Solution chính chứa 4 dự án backend + test projects
+├── README.md                           # Tài liệu hướng dẫn chuẩn dự án
+├── FitGym_Tuan6_30_du_lieu_mau.xlsx    # File dữ liệu mẫu tuần 6
+├── .config/
+│   └── dotnet-tools.json               # Cấu hình dotnet-ef tool (v9.0.0)
+│
+├── src/                                # Mã nguồn Backend
+│   ├── FitGym.Application/             # Lớp Ứng dụng & Nghiệp vụ thuần túy (Domain Entities & Interfaces)
+│   │   ├── Common/                     # OperationResult<T> chuẩn hóa kết quả xử lý
+│   │   ├── Features/                   # Hợp đồng nghiệp vụ (Interfaces & Records)
+│   │   │   ├── CheckIns/               # ICheckInService, CheckInCandidate, CheckInResult
+│   │   │   ├── Equipment/              # IEquipmentService, EquipmentSummary
+│   │   │   ├── Members/                # IMemberService, MemberDetail
+│   │   │   ├── Organization/           # IOrganizationService, OrganizationProfile
+│   │   │   ├── Packages/               # IPackageService, PackageDetail
+│   │   │   ├── Payments/               # IMembershipPaymentConfirmation, PaymentQrPayload
+│   │   │   ├── Registrations/          # IRegistrationService, RegistrationTerms, RegistrationValidity
+│   │   │   ├── Training/               # ITrainingFoundationService, MemberTrainingProfile
+│   │   │   └── Warehouse/              # IWarehouseService, GoodsSummary, WarehouseStockItem
+│   │   ├── Models/                     # 19 Entity POCO (GymEntities.cs) + 2 Entity Tổ chức (OrganizationEntities.cs)
+│   │   └── Security/                   # FitGymRoles (QuanLy, NhanVien)
+│   │
+│   ├── FitGym.Infrastructure/          # Triển khai truy xuất dữ liệu & dịch vụ hạ tầng
+│   │   ├── CustomerInstallation.cs     # Xác định Installation ID & Data Protection
+│   │   ├── DependencyInjection.cs      # Đăng ký IoC Container cho DbContext & Services
+│   │   ├── Features/                   # Triển khai cụ thể các Service truy vấn SQL Server
+│   │   ├── Identity/                   # FitGymIdentityInitializer (tạo role & admin bootstrapper), AccountSession
+│   │   └── Persistence/                # FitGymDbContext, Factory, Migrations
+│   │
+│   ├── FitGym.Api/                     # Web API cho Mobile và Cổng Check-in tự động (Port: 5202)
+│   │   ├── Features/
+│   │   │   ├── Gate/                   # Endpoint nhận diện khuôn mặt / mở cửa (/api/gate)
+│   │   │   ├── Member/                 # Endpoint hội viên di động (/api/member, /api/auth)
+│   │   │   └── Organization/           # Endpoint thông tin thương hiệu (/api/organization)
+│   │   ├── appsettings.json
+│   │   └── Program.cs                  # Cấu hình DI, Bearer Token, CORS, Route mapping
+│   │
+│   └── FitGym.Web/                     # Giao diện Web MVC cho Vận hành & Quản lý (Port: 5057 / 7295)
+│       ├── Controllers/                # HomeController, AccountController
+│       ├── Features/                   # Controller theo từng tính năng (Feature Folder)
+│       │   ├── Accounts/               # Quản lý tài khoản nội bộ (Chỉ Quản lý)
+│       │   ├── CheckIns/               # Check-in tại quầy, quét mã QR từ app, nhật ký lượt vào
+│       │   ├── Equipment/              # Quản lý thiết bị & ghi nhận bảo trì
+│       │   ├── Members/                # Hồ sơ hội viên & cấp tài khoản app
+│       │   ├── Organization/           # Thiết lập đơn vị & cơ sở, tải Logo
+│       │   ├── Packages/               # Danh mục gói tập
+│       │   ├── Payments/               # Tra cứu & xác nhận thanh toán gói tập
+│       │   ├── Registrations/          # Đăng ký gói mới & Gia hạn gói
+│       │   ├── Reports/                # Báo cáo doanh thu & vận hành (Chỉ Quản lý)
+│       │   ├── Shared/                 # CurrentEmployeeService, VndMoney format
+│       │   ├── Training/               # Hồ sơ thể lực & danh mục bài tập
+│       │   └── Warehouse/              # Danh mục hàng hóa & Phiếu nhập/xuất kho
+│       ├── Views/                      # Razor Views tương ứng với từng Feature
+│       ├── wwwroot/                    # File tĩnh CSS, JavaScript, Vendor libraries
+│       └── Program.cs                  # Cookie Auth, SecurityStamp Validator, Routing
+│
+├── mobile/fit_gym_mobile/              # Ứng dụng di động Flutter cho Hội viên
+│   ├── lib/
+│   │   ├── main.dart                   # Điểm khởi chạy Flutter
+│   │   ├── app.dart                    # Cấu hình MaterialApp, Theme & Router
+│   │   ├── core/
+│   │   │   ├── network/api_client.dart # HTTP Client gọi FitGym.Api, xử lý Bearer Token
+│   │   │   └── theme/app_theme.dart    # Màu sắc, Typography, Shape chuẩn FitGym
+│   │   └── features/
+│   │       ├── auth/                   # Màn hình đăng nhập hội viên
+│   │       ├── home/                   # Dashboard: Gói tập hiện tại, Thanh toán, Lượt vào, Hồ sơ
+│   │       ├── member/                 # Models, Màn hình gia hạn gói (RenewalPage)
+│   │       └── organization/           # Thương hiệu phòng tập (OrganizationBrand)
+│   └── pubspec.yaml
+│
+└── tests/                              # Bộ kiểm thử hợp đồng và kiểm thử chức năng
+    ├── *.ps1                           # 15 Script PowerShell kiểm tra mọi khía cạnh hệ thống
+    ├── FitGym.*FunctionalTests/        # Các dự án kiểm thử .NET C#
+    └── prototype/                      # Các kịch bản kiểm thử giao diện bằng Node.js / Puppeteer
+```
+
+---
+
+## 4. LƯỢC ĐỒ CƠ SỞ DỮ LIỆU TOÀN DIỆN (DATABASE SCHEMA & REAL DATA)
+
+Database gồm **21 bảng dữ liệu nghiệp vụ** và **các bảng chuẩn của ASP.NET Core Identity**.
+
+### 4.1. Lược đồ các Bảng (Table Schema & Constraints)
+
+```mermaid
+erDiagram
+    DON_VI_SU_DUNG ||--o{ CO_SO : "thuoc"
+    AspNetUsers ||--o| NHAN_VIEN : "la"
+    AspNetUsers ||--o| HOI_VIEN : "la"
+    HOI_VIEN ||--o{ DANG_KY_GOI_TAP : "dang ky"
+    GOI_TAP ||--o{ DANG_KY_GOI_TAP : "ap dung"
+    NHAN_VIEN ||--o{ DANG_KY_GOI_TAP : "lap boi"
+    DANG_KY_GOI_TAP ||--o{ DANG_KY_GOI_TAP : "gia han tu (MaDangKyGoc)"
+    DANG_KY_GOI_TAP ||--o{ THANH_TOAN : "thu tien"
+    DANG_KY_GOI_TAP ||--o{ LICH_SU_CHECKIN : "check-in"
+    HOI_VIEN ||--o| DU_LIEU_KHUON_MAT : "co"
+    HOI_VIEN ||--o{ DONG_Y_SINH_TRAC_HOC : "ky dong y"
+    HOI_VIEN ||--o| HO_SO_TAP_LUYEN : "lap ho so"
+    HOI_VIEN ||--o{ KE_HOACH_TAP_LUYEN : "theo ke hoach"
+    KE_HOACH_TAP_LUYEN ||--o{ CHI_TIET_KE_HOACH : "gom"
+    BAI_TAP ||--o{ CHI_TIET_KE_HOACH : "tap bai"
+    KE_HOACH_TAP_LUYEN ||--o{ BUOI_TAP : "dien ra"
+    BUOI_TAP ||--o{ KET_QUA_PHAN_TICH_AI : "danh gia"
+    BAI_TAP ||--o{ KET_QUA_PHAN_TICH_AI : "cua bai"
+    THIET_BI ||--o{ LICH_SU_BAO_TRI : "bao tri"
+    NHAN_VIEN ||--o{ LICH_SU_BAO_TRI : "thuc hien"
+    NHAN_VIEN ||--o{ PHIEU_NHAP_XUAT_KHO : "lap phieu"
+    NHAN_VIEN ||--o{ PHIEU_NHAP_XUAT_KHO : "xac nhan"
+    PHIEU_NHAP_XUAT_KHO ||--o{ CHI_TIET_PHIEU_KHO : "gom"
+    HANG_HOA ||--o{ CHI_TIET_PHIEU_KHO : "xuat nhap"
+    PHIEU_NHAP_XUAT_KHO ||--o{ THANH_TOAN : "thanh toan hang"
+```
+
+#### Chi tiết từng Bảng:
+1. **`DON_VI_SU_DUNG`**: Thông tin đơn vị gym cài đặt hệ thống.
+   * Cột: `MaDonVi` (PK, int, value=1), `TenDonVi` (nvarchar 200), `SoDienThoai` (nvarchar 30), `Email` (nvarchar 256), `Logo` (varbinary(max)), `LogoContentType` (nvarchar 32).
+   * Ràng buộc: `CK_DON_VI_SINGLE_INSTALL`: `[MaDonVi] = 1` (Bảo đảm chỉ 1 bản ghi duy nhất cho mỗi instance).
+2. **`CO_SO`**: Cơ sở vật chất đầu tiên của phòng gym.
+   * Cột: `MaCoSo` (PK, Identity int), `MaDonVi` (FK -> `DON_VI_SU_DUNG`, int=1), `TenCoSo` (nvarchar 200), `DiaChi` (nvarchar 500).
+   * Unique Index: `(MaDonVi, TenCoSo)`.
+3. **`AspNetUsers` / `AspNetRoles` / `AspNetUserRoles`**: Bảng chuẩn ASP.NET Core Identity.
+   * Bổ sung cột: `TrangThai` (nvarchar 256, giá trị: `HoatDong`, `Khoa`).
+4. **`NHAN_VIEN`**: Hồ sơ nhân viên vận hành.
+   * Cột: `MaNhanVien` (PK, int), `MaTaiKhoan` (FK -> `AspNetUsers.Id`, Unique 1-1), `HoTen`, `ChucVu`, `NgayVaoLam` (datetime2), `TrangThai` (`HoatDong`, `Khoa`).
+5. **`HOI_VIEN`**: Hồ sơ khách hàng / hội viên gym.
+   * Cột: `MaHoiVien` (PK, int), `MaTaiKhoan` (FK -> `AspNetUsers.Id`, Nullable 1-1), `HoTen`, `NgaySinh`, `GioiTinh`, `DiaChi`, `SoDienThoai` (bắt buộc), `NgayThamGia`, `TrangThai` (`HoatDong`, `Khoa`).
+6. **`GOI_TAP`**: Danh mục các gói tập luyện.
+   * Cột: `MaGoiTap` (PK, int), `TenGoi`, `ThoiHanThang` (int), `GiaTien` (decimal 18,2), `MoTa` (nvarchar 2000), `TrangThai` (`HoatDong`, `NgungHoatDong`).
+   * Ràng buộc: `CK_GOI_TAP_ThoiHan`: `[ThoiHanThang] > 0`, `CK_GOI_TAP_Gia`: `[GiaTien] >= 0`.
+7. **`DANG_KY_GOI_TAP`**: Đăng ký gói tập hoặc gia hạn.
+   * Cột: `MaDangKy` (PK, int), `MaDangKyGoc` (FK tự tham chiếu -> `DANG_KY_GOI_TAP`, lưu gói trước khi gia hạn), `MaHoiVien` (FK), `MaGoiTap` (FK), `MaNhanVien` (FK, null nếu gia hạn online), `NgayBatDau`, `NgayKetThuc`, `TongTien`, `TrangThai` (`HieuLuc`, `ChoThanhToan`, `DaHuy`).
+   * Ràng buộc: `CK_DANG_KY_ThoiHan`: `[NgayKetThuc] > [NgayBatDau]`, `CK_DANG_KY_TongTien`: `[TongTien] >= 0`.
+8. **`THANH_TOAN`**: Hóa đơn giao dịch thanh toán.
+   * Cột: `MaThanhToan` (PK, int), `MaDangKy` (FK, Nullable), `MaPhieuKho` (FK, Nullable), `MaNhanVien` (FK, Nullable), `SoTien`, `NgayThanhToan` (UTC), `PhuongThuc` (`TienMat`, `QR`), `TrangThai` (`ThanhCong`, `ChoThanhToan`, `ThatBai`), `MaYeuCau` (nvarchar 64, Unique Index chống submit trùng).
+   * Ràng buộc: `CK_THANH_TOAN_Nguon`: Chỉ được gắn với `MaDangKy` HOẶC `MaPhieuKho`, không đồng thời cả hai hoặc trống cả hai.
+9. **`LICH_SU_CHECKIN`**: Lịch sử ra vào phòng gym.
+   * Cột: `MaCheckIn` (PK, int), `MaSuKien` (nvarchar 64, Unique Filtered Index chống replay), `MaDangKy` (FK), `ThoiGianVao` (datetime2), `PhuongThuc` (`ThuCong`, `KhuonMat`), `TrangThai` (`ThanhCong`, `NhanDienThatBai`).
+10. **`DONG_Y_SINH_TRAC_HOC`**: Bản ghi đồng thuận thu thập dữ liệu sinh trắc học.
+    * Cột: `MaDongY` (PK, int), `MaHoiVien` (FK), `NgayDongY` (UTC), `NgayRutLai` (UTC, null nếu đang có hiệu lực), `PhienBanNoiDung`.
+    * Unique Index: `MaHoiVien` với điều kiện `[NgayRutLai] IS NULL`.
+11. **`DU_LIEU_KHUON_MAT`**: Vector đặc trưng khuôn mặt (1-1 với Hội viên).
+    * Cột: `MaDuLieuMat` (PK, int), `MaHoiVien` (FK, Unique), `VectorKhuonMat` (varbinary(max)), `PhienBanMoHinh`, `NgayTao`, `DangHoatDong` (bit). *Quy định bảo mật: DTO của API không bao giờ được trả về vector này*.
+12. **`HANG_HOA`**: Sản phẩm bán kèm tại quầy (nước uống, thực phẩm chức năng).
+    * Cột: `MaHangHoa` (PK, int), `TenHang`, `DonViTinh`, `GiaBan`, `TrangThai` (`HoatDong`, `NgungHoatDong`).
+13. **`PHIEU_NHAP_XUAT_KHO`**: Quản lý xuất nhập vật tư/hàng hóa.
+    * Cột: `MaPhieu` (PK, int), `MaNhanVien` (FK), `LoaiPhieu` (`Nhap`, `Xuat`), `NgayLap`, `TrangThai` (`Nhap`, `DangXacNhan`, `DaXacNhan`), `NgayXacNhan`, `MaNguoiXacNhan` (FK), `GhiChu`.
+14. **`CHI_TIET_PHIEU_KHO`**: Dòng hàng trong phiếu kho.
+    * Cột: `MaChiTiet` (PK, int), `MaPhieu` (FK), `MaHangHoa` (FK), `SoLuong` (> 0), `DonGia` (>= 0).
+15. **`THIET_BI`**: Máy móc, dụng cụ tập luyện.
+    * Cột: `MaThietBi` (PK, int), `TenThietBi`, `PhanLoai`, `NgayMua`, `TrangThai` (`HoatDong`, `BaoTri`, `Hong`).
+16. **`LICH_SU_BAO_TRI`**: Lịch sử sửa chữa, bảo dưỡng thiết bị.
+    * Cột: `MaBaoTri` (PK, int), `MaThietBi` (FK), `MaNhanVien` (FK), `NgayBaoTri`, `MoTa`, `ChiPhi` (>= 0).
+17. **`HO_SO_TAP_LUYEN`**: Hồ sơ thể trạng, mục tiêu của hội viên.
+    * Cột: `MaHoSo` (PK, int), `MaHoiVien` (FK, Unique 1-1), `MucTieu`, `TrinhDo`, `SoNgayTuan` (1-7), `SoPhutBuoi` (> 0), `DieuKienTap`.
+18. **`BAI_TAP`**: Thư viện bài tập gym.
+    * Cột: `MaBaiTap` (PK, int), `TenBaiTap`, `NhomCoChinh`, `MoTa`, `LinkVideo`, `HoTroAI` (bit).
+19. **`KE_HOACH_TAP_LUYEN`**: Giáo án tập luyện theo giai đoạn.
+    * Cột: `MaKeHoach` (PK, int), `MaHoiVien` (FK), `TenKeHoach`, `NgayBatDau`, `NgayKetThuc`, `TrangThai`.
+20. **`CHI_TIET_KE_HOACH`**: Lịch tập từng ngày trong tuần.
+    * Cột: `MaChiTietKeHoach` (PK, int), `MaKeHoach` (FK), `MaBaiTap` (FK), `ThuTrongTuan` (1-7), `ThuTu`, `SoHiep`, `SoLan`, `NghiGiay`.
+21. **`BUOI_TAP`**: Lịch sử thực hiện buổi tập.
+    * Cột: `MaBuoiTap` (PK, int), `MaKeHoach` (FK), `NgayTap`, `ThoiLuongPhut`, `TrangThai`, `GhiChu`.
+22. **`KET_QUA_PHAN_TICH_AI`**: Dữ liệu chấm điểm động tác tập bằng AI.
+    * Cột: `MaPhanTich` (PK, int), `MaBuoiTap` (FK), `MaBaiTap` (FK), `SoLanDemDuoc` (>= 0), `NhanXet`, `DoTinCay` (decimal 5,4 từ 0 đến 1), `NgayPhanTich`, `PhienBanMoHinh`.
+
+---
+
+### 4.2. Dữ liệu Thực tế Hiện có trong Database (`FitGymDev`)
+
+| Bảng | Số bản ghi | Nội dung mẫu tiêu biểu |
+| :--- | :--- | :--- |
+| `DON_VI_SU_DUNG` | 1 | `MaDonVi: 1`, `TenDonVi: Fit_Gym Q9`, `SDT` và `Email` liên hệ của đơn vị (không ghi vào tài liệu) |
+| `CO_SO` | 1 | `MaCoSo: 5`, `TenCoSo: Fit_Gym Q9`, `DiaChi: 129 Tây Hòa` |
+| `AspNetUsers` | 4 | `admin` (Id 26, QuanLy), `Fit_Gym1` (Id 195, NhanVien), `Fit_Gym2` (Id 196, NhanVien), `Duy` (Id 262, HoiVien) |
+| `NHAN_VIEN` | 3 | `MaNV 80`: Nguyễn Vũ Duy (Quản lý), `MaNV 120`: Nguyen Van A, `MaNV 121`: Nguyễn Văn B |
+| `HOI_VIEN` | 21 | `MaHV 93`: Nguyễn Vũ Duy (Đã có tài khoản app `Duy`), `MaHV 161`, `162`, `207`... (nhập từ mẫu tuần 6) |
+| `GOI_TAP` | 2 | `Gói 1 tháng` (300.000 VNĐ, 1 tháng), `Gói 3 tháng` (850.000 VNĐ, 3 tháng) |
+| `DANG_KY_GOI_TAP`| 22 | 21 gói trạng thái `HieuLuc` (đã thanh toán), 1 gói trạng thái `ChoThanhToan` (MaDangKy 106) |
+| `THANH_TOAN` | 22 | 21 giao dịch `TienMat`/`ThanhCong`, 1 giao dịch `QR`/`ChoThanhToan` (MaTT 106, 300.000 VNĐ) |
+| `THIET_BI` | 2 | `Chest Press Machine` (Ngực & vai), `Shoulder Press Machine` (Ngực & vai) |
+| `LICH_SU_BAO_TRI`| 3 | Sửa ghế ngồi (10.000đ), Sửa tạ (5.000đ), Sửa dây cáp (5.000.000đ) |
+| `HANG_HOA` | 10 | Trứng luộc (5.000đ), Nước suối 500ml (10.000đ), Sữa protein (28.000đ), Chuối chín, Yến mạch... |
+| `PHIEU_NHAP_XUAT_KHO` | 1 | Phiếu Nhập kho số 4 (`LoaiPhieu: Nhap`, `TrangThai: DaXacNhan`, nội dung: "Nhập 10 vỉ trứng gà") |
+| `CHI_TIET_PHIEU_KHO` | 1 | Mã hàng 2 (Trứng luộc), Số lượng: 100 quả, Đơn giá: 5.000đ |
+| `DONG_Y_SINH_TRAC_HOC` | 19 | 19 bản ghi đồng ý thu thập dữ liệu khuôn mặt |
+| `DU_LIEU_KHUON_MAT` | 17 | 17 bản ghi vector khuôn mặt giả lập (chưa kết nối camera thật) |
+| `LICH_SU_CHECKIN`| 0 | Đã có sẵn cấu trúc, chờ thao tác check-in thực tế |
+| `HO_SO_TAP_LUYEN` ... | 0 | Đã hoàn thành bảng & code logic cơ bản (Foundation), chưa nhập dữ liệu bài tập / kế hoạch |
+
+---
+
+## 5. TOÀN BỘ QUY TẮC NGHIỆP VỤ & RÀNG BUỘC CỐT LÕI (BUSINESS RULES)
+
+### 5.1. Phân quyền & Quản lý Tài khoản (Security & Role Rules)
+1. **Phân định rõ ranh giới Web và Mobile:**
+   * Cổng Web (`/Account/Login`): Chỉ chấp nhận tài khoản có vai trò `QuanLy` hoặc `NhanVien`. Tài khoản `HoiVien` cố tình đăng nhập Web sẽ bị từ chối với thông báo: *"Cổng Web chỉ dành cho nhân viên và quản lý. Hội viên vui lòng sử dụng ứng dụng"*.
+   * Cổng Mobile (`/api/auth/login`): Dành cho `HoiVien`. User phải liên kết với một bản ghi `HOI_VIEN` trong DB (`MaTaiKhoan` khớp `AspNetUsers.Id`).
+2. **Khớp vai trò tại trang Đăng nhập Web:**
+   * Giao diện đăng nhập bắt buộc người dùng chọn Tab vai trò (**Nhân viên** hoặc **Quản lý**). Backend đối chiếu vai trò thật trong DB với tab được chọn. Nếu sai vai trò, đăng nhập bị từ chối.
+3. **Hiệu lực phiên làm việc & SecurityStamp:**
+   * Cả Web Cookie và Bearer Token API đều kiểm tra `SecurityStampValidator` và trạng thái `TrangThai == "HoatDong"`. Nếu tài khoản bị Khóa, hoặc bị Quản lý đổi quyền / đổi mật khẩu, phiên đăng nhập hiện tại lập tức bị hủy bỏ (Unauthorized).
+4. **Cấp tài khoản App cho Hội viên:**
+   * Chỉ được cấp tài khoản cho hội viên đang hoạt động (`TrangThai == "HoatDong"`).
+   * Mỗi hội viên chỉ có tối đa 1 tài khoản app (`MaTaiKhoan` duy nhất).
+   * Tên đăng nhập từ 3 đến 100 ký tự, chỉ gồm chữ cái không dấu, chữ số, dấu chấm `.`, gạch dưới `_`, gạch ngang `-`.
+   * Tài khoản hội viên **tuyệt đối không được gán bất kỳ vai trò nội bộ nào** (`Roles` rỗng). Chỉ Quản lý mới có quyền đặt lại mật khẩu cho tài khoản hội viên.
+
+### 5.2. Đơn vị & Cơ sở (Organization Rules)
+1. **Mỗi instance chỉ có 1 Đơn vị duy nhất:** Ràng buộc DB khóa chặt `MaDonVi = 1`.
+2. **Cơ sở đầu tiên:** Phải được Quản lý thiết lập tại màn hình `/Organization`. Không tự động tạo cơ sở giả, không cho phép mở cơ sở thứ 2 khi chưa có bản nâng cấp tính năng đa chi nhánh.
+3. **Logo đơn vị:** File ảnh định dạng JPEG/PNG, dung lượng tối đa **512 KiB**. Logo được lưu dạng `varbinary` trong DB để đảm bảo tính độc lập khi triển khai instance. Cả Web và Mobile cùng tải Logo từ endpoint chung.
+
+### 5.3. Gói tập, Đăng ký & Gia hạn (Package & Registration Rules)
+1. **Tính ngày kết thúc (`RegistrationTerms`):**
+   * Ngày kết thúc = `Ngày bắt đầu + Thời hạn gói (tháng)`.
+   * Ví dụ: Bắt đầu `20/11/2026`, gói 1 tháng -> Kết thúc `20/12/2026`.
+   * Thời hạn gói phải từ 1 đến 120 tháng. Giá không được âm.
+2. **Quy tắc ngày bắt đầu khi Đăng ký mới:** Ngày bắt đầu không thể ở quá khứ (`>= Today`).
+3. **Quy tắc Gia hạn gói (`Renewal`):**
+   * Chỉ được gia hạn từ gói tập đã thanh toán thành công (`PaymentStatuses.Succeeded`) và đang có hiệu lực.
+   * **Nối tiếp thời hạn:** Nếu gói cũ còn hạn (ngày kết thúc `>= Today`), ngày bắt đầu của gói gia hạn sẽ là **`Ngày kết thúc của gói cũ + 1 ngày`**. Nếu gói cũ đã hết hạn, ngày bắt đầu tính từ hôm nay (`Today`).
+   * Không cho phép gia hạn nếu hội viên đang có một giao dịch khác ở trạng thái `ChoThanhToan` (tránh chồng chéo đơn hàng).
+4. **Chống trùng lặp giao dịch (Idempotency Key):**
+   * Khi gửi yêu cầu đăng ký/gia hạn, client gửi kèm một mã `SubmissionKey` (Web: 64 hex characters) hoặc `RequestKey` (Mobile: 32 hex characters).
+   * Backend dùng transaction cô lập mức `Serializable` và lock dòng `WITH (UPDLOCK, HOLDLOCK)` trên cột `MaYeuCau` của bảng `THANH_TOAN`. Nếu bấm đúp hoặc gửi đồng thời, hệ thống trả về kết quả của giao dịch đã ghi nhận mà không tạo thêm dòng mới.
+
+### 5.4. Thanh toán (Payment Rules)
+1. **Phương thức Tiền mặt (`TienMat`):**
+   * Được lập tại quầy bởi Nhân viên.
+   * Khi lập xong, giao dịch chuyển ngay sang `ThanhCong` (`Succeeded`), và đăng ký gói lập tức chuyển sang `HieuLuc` (`Active`).
+2. **Phương thức QR Code (`QR`):**
+   * Khi lập tại quầy hoặc tạo gia hạn từ app Mobile, giao dịch có trạng thái ban đầu là `ChoThanhToan` (`Pending`). Gói tập ở trạng thái `ChoThanhToan` (`PendingPayment`).
+   * Nội dung chuỗi payload QR: `PaymentQrPayload.Format(paymentId, amount, requestCode)` sinh ra chuỗi định dạng:  
+     `FIT_GYM|TT-{paymentId:D6}|{amount:F2}|{requestCode}`
+   * **Xác nhận thanh toán QR:** Hiện tại hệ thống **chưa tích hợp webhook tự động thu tiền của ngân hàng**. Nhân viên/Quản lý tra cứu tại `/Payments` và bấm nút **"Xác nhận đã thanh toán"** để hoàn tất giao dịch. Khi đó trạng thái mới chuyển sang `ThanhCong`, gói tập mới kích hoạt thành `HieuLuc`.
+3. **Báo cáo Doanh thu (`/Reports`):**
+   * Chỉ tính các giao dịch có trạng thái `ThanhCong` (`Succeeded`). Các yêu cầu QR đang chờ (`ChoThanhToan`) được đếm riêng, không cộng vào tổng doanh thu.
+   * Chuyển đổi múi giờ: Báo cáo hiển thị theo ngày dân dụng Việt Nam (UTC+7), trong khi DB lưu chuẩn UTC.
+
+### 5.5. Check-in & Kiểm soát Lượt vào (Check-in Rules)
+1. **Điều kiện Check-in thành công:**
+   * Hội viên phải đang hoạt động (`HOI_VIEN.TrangThai == "HoatDong"`).
+   * Gói tập phải đang có hiệu lực (`DANG_KY_GOI_TAP.TrangThai == "HieuLuc"`).
+   * Gói tập đã được thanh toán thành công.
+   * Ngày check-in phải nằm trong khoảng: `NgayBatDau <= Today <= NgayKetThuc`.
+2. **Check-in Thủ công tại Quầy (`ThuCong`):** Nhân viên chọn hội viên đủ điều kiện và bắt buộc phải chọn lý do hỗ trợ (ví dụ: quên thẻ, nhận diện khuôn mặt lỗi...).
+3. **Quy tắc Nhận diện Khuôn mặt & Khóa 3 lần (`KhuonMat`):**
+   * Yêu cầu bắt buộc: Hội viên phải có bản ghi đồng ý sinh trắc học còn hiệu lực (`DONG_Y_SINH_TRAC_HOC.NgayRutLai IS NULL`) và có dữ liệu khuôn mặt đang hoạt động (`DU_LIEU_KHUON_MAT.DangHoatDong == 1`).
+   * **Quy tắc 3 lần thất bại trong 5 phút:** Nếu nhận diện thất bại 3 lần liên tiếp trong cửa sổ 5 phút, hệ thống sẽ chặn nhận diện tiếp và yêu cầu: *"Đã thử nhận diện 3 lần. Vui lòng liên hệ nhân viên để được hỗ trợ; người tiếp theo có thể sử dụng máy check-in"*.
+4. **Cổng kiểm soát mở cửa (Gate API):**
+   * Endpoint `/api/gate/access` và `/api/gate/entry` yêu cầu Header bí mật `X-FitGym-Gate-Key` dài tối thiểu 32 ký tự.
+   * Quy trình 2 bước an toàn:
+     * Bước 1 (`/access`): Đánh giá điều kiện, nếu hợp lệ cấp một vé điện tử mã hóa `EntryPermit` có thời hạn 2 phút (bằng `IDataProtectionProvider`).
+     * Bước 2 (`/entry`): Thiết bị mở cửa giải mã `EntryPermit`, đối chiếu `RegistrationId` và ghi nhận lịch sử vào phòng kèm mã `EventId` duy nhất (chống mở cửa lặp lại).
+
+### 5.6. Quản lý Kho & Vật tư (Warehouse Rules)
+1. **Tính tồn kho động:** Không lưu cột tồn kho cứng trên bảng `HANG_HOA`. Tồn kho được tính toán thời gian thực theo công thức:  
+   $$\text{Tồn kho} = \sum(\text{Số lượng Phiếu Nhập Đã xác nhận}) - \sum(\text{Số lượng Phiếu Xuất Đã xác nhận})$$
+2. **Quy trình Phiếu kho 3 trạng thái:**
+   * `Nhap` (Nháp): Nhân viên tạo phiếu, thêm/sửa/xóa dòng hàng thoải mái.
+   * `DangXacNhan` (Đang xử lý khóa tránh tranh chấp).
+   * `DaXacNhan` (Đã duyệt): Khi Quản lý hoặc Nhân viên có thẩm quyền bấm Xác nhận.
+3. **Chặn Xuất âm:** Khi xác nhận phiếu `Xuat`, hệ thống kiểm tra tồn kho từng mặt hàng trong giao dịch Serializable. Nếu tồn kho không đủ, phiếu lập tức bị hủy bỏ với thông báo lỗi rõ ràng.
+
+### 5.7. Thiết bị & Bảo trì (Equipment Rules)
+* Thiết bị có 3 trạng thái: `HoatDong` (Đang dùng), `BaoTri` (Bảo trì), `Hong` (Hỏng).
+* Ghi nhận lịch sử bảo trì yêu cầu: Ngày bảo trì không được ở tương lai (`<= Today`), chi phí `>= 0`, bắt buộc có mô tả lỗi/sửa chữa và nhân viên thực hiện.
+
+### 5.8. Nền tảng Tập luyện & AI (Training & AI Rules)
+* **Hồ sơ thể lực:** Mỗi hội viên có tối đa 1 hồ sơ thể lực (`HO_SO_TAP_LUYEN`). Số ngày tập mỗi tuần từ 1 đến 7 ngày, thời lượng mỗi buổi `> 0` phút.
+* **Thư viện bài tập:** Tên bài tập duy nhất, nhóm cơ chính, cờ đánh dấu `HoTroAI` (bài tập có thể chấm điểm tư thế qua camera), link video chuẩn định dạng HTTP/HTTPS.
+* **Giáo án, Buổi tập & AI:** Đã định nghĩa đầy đủ Entity và bảng DB cho kế hoạch tuần (`CHI_TIET_KE_HOACH`), buổi tập thực tế (`BUOI_TAP`) và bảng điểm chấm động tác AI (`KET_QUA_PHAN_TICH_AI` với độ tin cậy từ 0.0000 đến 1.0000).
+
+---
+
+## 6. CHI TIẾT TỪNG PHÂN HỆ NGHIỆP VỤ (MODULE DETAILS)
+
+### 6.1. Phân hệ Web Quản trị (FitGym.Web)
+* **`HomeController`:**
+  * Route: `/` hoặc `/Home/Index`
+  * Chức năng: Dashboard trực quan thời gian thực. Thống kê số lượt check-in hôm nay (thành công vs thất bại), biểu đồ 24 giờ, số gói tập sắp hết hạn trong 3 ngày tới, danh sách lượt check-in gần nhất.
+  * Tự động làm mới: JavaScript gọi API lấy PartialView `_OperationsSnapshot` mỗi 60 giây mà không cần reload trang.
+* **`AccountController`:**
+  * Route: `/Account/Login`, `/Account/Logout`, `/Account/AccessDenied`
+  * Giao diện đăng nhập hiện đại với 2 tab tách biệt: Nhân viên / Quản lý.
+* **`AccountsController` (Chỉ Quản lý):**
+  * Route: `/Accounts`, `/Accounts/Create`, `/Accounts/Edit/{id}`, `/Accounts/ResetPassword/{id}`
+  * Quản lý tài khoản nội bộ: Tạo nhân viên mới, phân vai trò, khóa tài khoản, đổi mật khẩu.
+* **`OrganizationController` (Chỉ Quản lý):**
+  * Route: `/Organization`
+  * Thiết lập tên phòng gym, tên cơ sở, địa chỉ, số điện thoại, email liên hệ, tải lên/xóa logo thương hiệu.
+* **`MembersController` & `MemberAccountsController`:**
+  * Route: `/Members`, `/Members/Create`, `/Members/Details/{id}`, `/Members/Edit/{id}`
+  * Xem danh sách hội viên, tìm kiếm theo tên/SĐT, xem lịch sử gói tập và lượt vào.
+  * Cấp tài khoản app di động trực tiếp từ trang chi tiết hội viên; Quản lý có thể đặt lại mật khẩu app tại đây.
+* **`PackagesController`:**
+  * Route: `/Packages`, `/Packages/Create`, `/Packages/Edit/{id}`
+  * Quản lý danh mục gói: Tên gói, số tháng hiệu lực, giá tiền VND, mô tả.
+* **`RegistrationsController`:**
+  * Route: `/Registrations`, `/Registrations/Create`, `/Registrations/Details/{id}`, `/Registrations/Renew`
+  * Wizard đăng ký gói gồm các bước: Chọn hội viên -> Chọn gói tập -> Xác nhận điều khoản sinh trắc học -> Chọn hình thức thanh toán (Tiền mặt / QR).
+  * Gia hạn gói nối tiếp thời hạn.
+* **`PaymentsController`:**
+  * Route: `/Payments`, `/Payments/Details/{id}`
+  * Tra cứu toàn bộ giao dịch thanh toán trong hệ thống. Bộ lọc theo ngày, trạng thái, phương thức.
+  * Nút "Xác nhận đã thanh toán" cho các giao dịch QR.
+* **`CheckInsController`:**
+  * Route: `/CheckIns`
+  * Chưa có cổng tự động nên đây là nơi lễ tân cho hội viên vào. Ba cách check-in:
+    * **Quét mã QR** (`POST /CheckIns/Scan`): app hội viên hiện mã `FG1.…` ký số, hạn 60 giây, dùng một lần (lưu nonce vào `MaSuKien`). Máy quét mã vạch USB gõ mã vào ô quét. Phương thức `MaQR`.
+    * **Tại quầy** (`POST /CheckIns/Counter`): tìm theo tên/SĐT, hội viên không đủ điều kiện hiện kèm lý do (hết hạn, chờ thanh toán, hồ sơ ngừng) và nút Gia hạn. Lý do mặc định "Check-in tại quầy". Phương thức `ThuCong`.
+    * **Khuôn mặt** qua Gate API: giữ nguyên, chưa có máy quét. Trạng thái thiết bị hiển thị ở `/Organization`.
+* **`RegistrationsController` — Hủy yêu cầu chưa thanh toán** (`POST /Registrations/Cancel/{id}`, chỉ Quản lý): đăng ký `ChoThanhToan` → `DaHuy`, thanh toán QR chờ → `ThatBai`. Không hủy được đăng ký đã thu tiền. Gỡ kẹt cho hội viên có QR treo để gia hạn lại.
+* **`WarehouseController` & `GoodsController`:**
+  * Route: `/Goods`, `/WarehouseDocuments`
+  * Quản lý hàng hóa, lập phiếu nhập xuất kho, xác nhận trừ kho.
+* **`EquipmentController`:**
+  * Route: `/Equipment`, `/Equipment/Details/{id}`, `/Equipment/AddMaintenance`
+  * Quản lý máy móc, lịch sử bảo trì và chi phí sửa chữa.
+* **`TrainingController`:**
+  * Route: `/Training/Exercises` — chỉ còn Danh mục bài tập (nội dung cho app). Hồ sơ mục tiêu, đề xuất/duyệt giáo án và AI phân tích động tác **đã gỡ khỏi web**, sẽ làm trong app hội viên; service `IPlanSuggestionService` và các API `/api/member/training-*` vẫn giữ. Hiện chưa có nơi tạo giáo án mới cho tới khi app làm phần này.
+  * Cập nhật hồ sơ thể lực hội viên và danh mục bài tập.
+* **`ReportsController` (Chỉ Quản lý):**
+  * Route: `/Reports`
+  * Báo cáo doanh thu tài chính theo khoảng thời gian tùy chọn. Doanh thu theo từng gói, số lượng giao dịch thành công, lượt check-in.
+
+---
+
+### 6.2. Phân hệ Web API (FitGym.Api)
+* **Auth Endpoint:**
+  * `POST /api/auth/login`: Nhận `{ userNameOrEmail, password }`. Trả về `accessToken` dạng Bearer Token cho ứng dụng mobile.
+* **Member Endpoints:**
+  * `GET /api/member/me`: Lấy thông tin cá nhân của hội viên đang đăng nhập.
+  * `GET /api/member/subscriptions/current`: Lấy thông tin gói tập đang có hiệu lực sử dụng hôm nay.
+  * `GET /api/member/subscriptions`: Lấy toàn bộ lịch sử các gói đã và đang đăng ký.
+  * `GET /api/member/packages`: Danh sách gói tập đang mở bán để gia hạn.
+  * `GET /api/member/renewals/quote`: Tính toán trước ngày bắt đầu, ngày kết thúc và số tiền khi gia hạn.
+  * `POST /api/member/renewals`: Tạo yêu cầu gia hạn trực tuyến kèm `requestKey` chống trùng.
+  * `GET /api/member/payments`: Lịch sử các khoản thanh toán của hội viên.
+  * `GET /api/member/payments/{paymentId}/qr`: Trả về ảnh PNG mã QR thanh toán của giao dịch.
+  * `GET /api/member/check-ins`: Lịch sử các lần check-in vào phòng tập.
+  * `GET /api/member/check-in-code`: Cấp mã check-in `{ code, expiresAtUtc, registrationId }` cho gói dùng được hôm nay (hạn 60 giây, dùng một lần). App tự vẽ QR từ `code`. Web và API phải dùng chung key ring Data Protection (cùng máy và `ApplicationName` khi dev; `PersistKeysToFileSystem` chung thư mục khi triển khai tách máy).
+* **Gate Endpoints (Kiểm soát mở cửa & nhận diện):**
+  * `POST /api/gate/access`: Kiểm tra điều kiện vào phòng và sinh vé mở cửa `entryPermit`.
+  * `POST /api/gate/entry`: Ghi nhận hoàn tất mở cửa và lưu lượt check-in.
+* **Organization Endpoint:**
+  * `GET /api/organization`: Cung cấp thông tin tên phòng gym, tên cơ sở, logo cho app di động.
+* **Health Check:**
+  * `GET /api/health`: Trả về trạng thái kết nối SQL Server `{ service: "FitGym.Api", database: "connected" }`.
+
+---
+
+### 6.3. Phân hệ Ứng dụng Di động Hội viên (fit_gym_mobile)
+* **Màn hình Đăng nhập (`LoginPage`):** Nhập tài khoản/mật khẩu được nhân viên cấp.
+* **Màn hình Trang chủ (`MemberHomePage`):**
+  * **Tab Tổng quan:** Hiển thị thẻ gói tập hiện tại (Tên gói, thời hạn từ ngày - đến ngày, số ngày còn lại, trạng thái). Nút bấm **"Gia hạn gói"** dẫn sang màn hình gia hạn.
+  * **Tab Thanh toán:** Danh sách các hóa đơn tiền mặt / QR. Bấm vào giao dịch QR để xem và quét mã thanh toán.
+  * **Tab Lượt vào:** Lịch sử chi tiết ngày giờ các lần vào phòng tập.
+  * **Tab Cá nhân:** Thông tin hội viên (Họ tên, ngày sinh, giới tính, số điện thoại, ngày tham gia, tình trạng đồng ý sinh trắc học).
+* **Màn hình Gia hạn Gói (`RenewalPage`):**
+  * Tự động nhận diện gói tập hợp lệ cần gia hạn.
+  * Cho phép chọn gói muốn gia hạn, hiển thị bảng tính ngày bắt đầu nối tiếp và số tiền chính xác.
+  * Gửi yêu cầu gia hạn và lập tức hiển thị mã QR thanh toán trên app.
+
+---
+
+## 7. TIẾN ĐỘ DỰ ÁN: ĐÃ LÀM GÌ, ĐANG Ở ĐÂU, CÒN THIẾU GÌ
+
+### 7.1. Các Phân hệ ĐÃ HOÀN THÀNH 100% (Production Ready)
+1. **Kiến trúc & Cơ sở dữ liệu:**
+   - Hoàn thành toàn bộ Migration EF Core trên SQL Server với 21 bảng nghiệp vụ và các ràng buộc toàn vẹn dữ liệu chặt chẽ.
+   - Cơ chế Multi-instance độc lập (Single-tenant).
+2. **Xác thực, Phân quyền & Quản lý Tài khoản:**
+   - Phân quyền nghiêm ngặt 2 vai trò `QuanLy` và `NhanVien` trên Web, `HoiVien` trên Mobile.
+   - Quản lý tài khoản nội bộ (tạo mới, đổi quyền, khóa tài khoản, reset password).
+   - Quy trình cấp tài khoản ứng dụng di động cho hội viên tại quầy.
+   - Cơ chế thu hồi phiên tức thì qua SecurityStamp.
+3. **Quản lý Thông tin Đơn vị & Cơ sở (Organization):**
+   - Thiết lập đơn vị, 1 cơ sở đầu tiên, tải Logo chuẩn 512KB, đồng bộ nhận diện thương hiệu giữa Web và Mobile.
+4. **Hồ sơ Hội viên & Danh mục Gói tập:**
+   - Quản lý thông tin hội viên, gói tập đầy đủ CRUD.
+5. **Đăng ký & Gia hạn Gói tập (Registrations & Renewals):**
+   - Quy trình đăng ký gói tại quầy (Wizard các bước, tính ngày, tiền mặt/QR, chống submit lặp).
+   - Quy trình gia hạn gói nối tiếp thời hạn chuẩn xác cả trên Web và qua App Mobile.
+6. **Thanh toán & Báo cáo Doanh thu (Payments & Reports):**
+   - Tra cứu giao dịch, sinh payload QR, xác nhận thanh toán QR thủ công.
+   - Báo cáo doanh thu, số giao dịch, check-in theo khoảng thời gian thực tế từ DB.
+7. **Check-in (chưa có cổng tự động):**
+   - Tại quầy: tìm theo tên/SĐT, kiểm tra điều kiện gói, ghi lượt vào kèm lý do (mặc định "Check-in tại quầy").
+   - Quét mã QR trong app bằng máy quét USB: mã ký số 60 giây, dùng một lần, phương thức `MaQR`.
+   - Quy tắc chặn sau 3 lần nhận diện thất bại trong 5 phút.
+8. **Quản lý Kho & Hàng hóa (Warehouse):**
+   - Hàng hóa, đơn vị tính, giá bán.
+   - Phiếu nhập kho, xuất kho với tính toán tồn kho động và chặn xuất âm.
+9. **Quản lý Thiết bị & Bảo trì (Equipment):**
+   - Danh mục máy móc, phân loại, ghi nhận lịch sử bảo trì và chi phí.
+10. **Ứng dụng Hội viên Mobile (Flutter):**
+    - Đăng nhập, xem gói tập đang dùng, xem lịch sử thanh toán, xem mã QR thanh toán, xem lịch sử vào phòng, giao diện gia hạn gói trực tuyến.
+11. **Hệ thống Kiểm thử:**
+    - 15 script PowerShell kiểm thử hợp đồng tự động và các suite xUnit/Functional test hoàn chỉnh.
+
+---
+
+### 7.2. Các Phân hệ ĐANG Ở MỨC NỀN TẢNG (Foundation / Mock / Scaffolded)
+1. **Dữ liệu Sinh trắc học & Khuôn mặt:**
+   - Đã có bảng `DONG_Y_SINH_TRAC_HOC` và `DU_LIEU_KHUON_MAT`.
+   - Đã có logic quy tắc kiểm tra đồng thuận trước khi nhận diện.
+   - *Hiện trạng:* Dữ liệu vector khuôn mặt hiện là dữ liệu mẫu mô phỏng (byte array), chưa có module trích xuất đặc trưng AI từ webcam/camera thực tế.
+2. **Cổng kiểm soát mở cửa (Gate API):**
+   - Đã có trọn vẹn API endpoint `/api/gate/access` và `/api/gate/entry`, xác thực API key và vé mở cửa điện tử 2 phút `EntryPermit`.
+   - *Hiện trạng:* Chưa kết nối với bộ điều khiển relay phần cứng cửa từ (chưa có driver đóng mở cửa relay qua TCP/IP hoặc COM port).
+3. **Nền tảng Tập luyện (Training Foundation):**
+   - Đã hoàn thành bảng DB và màn hình Web quản lý: Hồ sơ thể lực (`HO_SO_TAP_LUYEN`) và Danh mục bài tập (`BAI_TAP`).
+   - *Hiện trạng:* Các bảng Kế hoạch tuần (`KE_HOACH_TAP_LUYEN`), Lịch chi tiết (`CHI_TIET_KE_HOACH`), Buổi tập (`BUOI_TAP`) đã có schema trong DB nhưng chưa dựng giao diện xếp lịch tập trên Web và chưa đưa lên màn hình Flutter cho hội viên.
+
+---
+
+### 7.3. Các Tính năng CHƯA TRIỂN KHAI (Future Backlog / Chưa làm)
+1. **Tự động gạch nợ thanh toán QR (Payment Gateway Webhook):**
+   - Chưa tích hợp webhook tự động từ ngân hàng / trung gian thanh toán (như VietQR, PayOS, MoMo, VNPay). Hiện tại nhân viên phải đối chiếu biến động số dư và bấm nút xác nhận bằng tay tại `/Payments`.
+2. **Phần cứng Cửa từ & Camera AI nhận diện:**
+   - Chưa viết service giao tiếp socket/MQTT với đầu đọc nhận diện khuôn mặt (ví dụ: Hikvision, ZKTeco).
+   - Hệ thống chưa có quyền điều khiển khóa chốt điện tử.
+3. **AI Phân tích Động tác Tập luyện:**
+   - Bảng `KET_QUA_PHAN_TICH_AI` đã sẵn sàng, nhưng mô hình AI (như MediaPipe Pose / YOLO-Pose) để đếm số lần squat/push-up qua camera điện thoại chưa được tích hợp vào app Flutter.
+4. **Mở rộng Đa Cơ sở (Multi-branch / Multi-site):**
+   - Chưa hỗ trợ đơn vị có từ 2 cơ sở trở lên. Cần bổ sung phân quyền theo chi nhánh và gán khóa ngoại `MaCoSo` vào các bảng `DANG_KY_GOI_TAP`, `LICH_SU_CHECKIN`, `PHIEU_NHAP_XUAT_KHO`... khi nâng cấp.
+5. **Cơ chế Refresh Token trên Mobile:**
+   - Mobile hiện tại dùng Access Token có thời hạn; chưa triển khai cơ chế cấp phát Refresh Token lâu dài.
+
+---
+
+## 8. HƯỚNG DẪN KHỞI CHẠY & KIỂM THỬ (RUN & VERIFICATION)
+
+### 8.1. Cấu hình Môi trường Phát triển
+* SQL Server Express: `localhost\SQLEXPRESS`
+* Tên database: `FitGymDev`
+* Chuỗi kết nối nằm trong: `src/FitGym.Api/appsettings.Development.json` và `src/FitGym.Web/appsettings.Development.json`.
+
+Cập nhật database bằng lệnh EF Core:
+```powershell
+dotnet tool restore
+dotnet tool run dotnet-ef database update --project src/FitGym.Infrastructure/FitGym.Infrastructure.csproj --startup-project src/FitGym.Api/FitGym.Api.csproj --context FitGymDbContext
+```
+
+### 8.2. Khởi chạy Ứng dụng Web MVC (Vận hành)
+```powershell
+dotnet run --project src/FitGym.Web --launch-profile http
+```
+* **URL:** `http://localhost:5057/Account/Login`
+* Tài khoản Quản lý: `admin` / (Mật khẩu theo môi trường thiết lập ban đầu)
+* Tài khoản Nhân viên: `Fit_Gym1` hoặc `Fit_Gym2`
+
+### 8.3. Khởi chạy Web API (Cổng vào & Mobile)
+```powershell
+dotnet run --project src/FitGym.Api --launch-profile http
+```
+* **URL API Health:** `http://localhost:5202/api/health`
+* Kết quả chuẩn: `{"service":"FitGym.Api","database":"connected"}`
+
+### 8.4. Khởi chạy Ứng dụng Mobile Flutter
+Di chuyển vào thư mục `mobile/fit_gym_mobile`:
+```powershell
+cd mobile/fit_gym_mobile
+flutter pub get
+```
+
+* **Chạy trên trình duyệt Chrome:**
+  ```powershell
+  flutter run -d chrome --dart-define=FITGYM_API_URL=http://localhost:5202
+  ```
+* **Chạy trên Windows Desktop:**
+  *(Yêu cầu máy có cài đặt Visual Studio C++ build tools)*
+  ```powershell
+  flutter run -d windows --dart-define=FITGYM_API_URL=http://localhost:5202
+  ```
+* Tài khoản đăng nhập mobile mẫu: `Duy` (Hội viên Nguyễn Vũ Duy).
+
+### 8.5. Chạy Kiểm thử Toàn bộ Hệ thống (Automated Verification)
+Chạy bộ kiểm tra hợp đồng từ thư mục gốc dự án:
+```powershell
+powershell -ExecutionPolicy Bypass -File tests/account-administration-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/authentication-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/checkin-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/equipment-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/member-package-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/mobile-api-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/registration-payment-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/warehouse-contract.ps1
+powershell -ExecutionPolicy Bypass -File tests/training-foundation-contract.ps1
+```
+Tất cả các bài test trên đều trả về kết quả `PASS` nếu hệ thống đạt chuẩn.
+
+---
+*Tài liệu được trích xuất và đồng bộ tự động từ toàn bộ mã nguồn, cấu hình và cơ sở dữ liệu thực tế của giải pháp Fit_Gym.*

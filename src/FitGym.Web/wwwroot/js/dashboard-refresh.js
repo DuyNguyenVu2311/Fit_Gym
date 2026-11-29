@@ -21,6 +21,9 @@
     }
     async function refresh() {
         if (stopped || busy || document.hidden || !host.isConnected) return;
+        // The date picker lives inside the snapshot; never swap it out while the manager is typing or picking.
+        const active = document.activeElement;
+        if (active && host.contains(active) && active.matches('input, select, textarea')) return;
         busy = true;
         controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10000);
@@ -43,7 +46,7 @@
                 message('', false);
             }
         } catch (_) {
-            if (!stopped) message('Không thể cập nhật. Vui lòng thử lại.', true);
+            if (!stopped) message('Mất kết nối, đang giữ nguyên số liệu gần nhất. Sẽ tự thử lại.', true);
         } finally { clearTimeout(timeout); busy = false; }
     }
     let timer = setInterval(refresh, 60000);

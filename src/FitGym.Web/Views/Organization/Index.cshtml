@@ -25,4 +25,13 @@
     }
     <div class="form-actions"><a class="btn btn-outline-dark" asp-controller="Home" asp-action="Index">Về tổng quan</a><button class="btn btn-fitgym" type="submit">@(Model.IsConfigured ? "Lưu thông tin" : "Thiết lập đơn vị & cơ sở")</button></div>
 </form>
+<section class="fit-card form-card mt-3" aria-labelledby="devices-title">
+    <h2 class="section-title" id="devices-title">Thiết bị check-in</h2>
+    <dl class="kv-list" style="padding:0">
+        <div><dt>Máy quét khuôn mặt ở cổng</dt><dd><span class="status-pill neutral">Chưa kết nối</span></dd></div>
+        <div><dt>Mã QR trong ứng dụng hội viên</dt><dd><span class="status-pill active">Sẵn sàng</span></dd></div>
+        <div><dt>Check-in tại quầy</dt><dd><span class="status-pill active">Sẵn sàng</span></dd></div>
+    </dl>
+    <p class="form-hint mb-0">Chưa có cổng tự động: lễ tân quét mã trong ứng dụng bằng máy quét mã vạch USB hoặc tìm hội viên tại trang <a asp-controller="CheckIns" asp-action="Index">Check-in</a>. Khi lắp máy quét khuôn mặt, thiết bị kết nối qua API cổng có sẵn.</p>
+</section>
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

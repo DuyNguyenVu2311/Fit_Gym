@@ -71,6 +71,12 @@ try
     Ensure(wrongRole.StatusCode == HttpStatusCode.OK && (await http.GetAsync("/Accounts")).StatusCode == HttpStatusCode.Redirect, "Manager credentials must not sign in through the staff selection.");
     var auth = await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "QuanLy" });
     Ensure(auth.StatusCode == HttpStatusCode.Redirect, "Test employee must log in.");
+    var reportPage = await http.GetAsync("/Reports");
+    Ensure(reportPage.IsSuccessStatusCode && (await reportPage.Content.ReadAsStringAsync()).Contains("Báo cáo quản lý"), "Manager must see expanded report.");
+    Ensure((await http.GetAsync("/Reports?from=2025-01-01&to=2026-11-27")).StatusCode == HttpStatusCode.BadRequest, "Report period longer than 366 days must be rejected.");
+    var csv = await http.GetAsync("/Reports/Export?table=revenue");
+    var csvBytes = await csv.Content.ReadAsByteArrayAsync();
+    Ensure(csv.IsSuccessStatusCode && csvBytes.Length >= 3 && csvBytes[0] == 0xEF && csvBytes[1] == 0xBB && csvBytes[2] == 0xBF, "Revenue CSV must include UTF-8 BOM.");
     var accountPage = await http.GetStringAsync("/Accounts");
     Ensure(WebUtility.HtmlDecode(accountPage).Contains("Tài khoản & nhân viên") && accountPage.Contains("Đặt lại mật khẩu"), "Manager account page must expose staff account administration.");
     var createAccountForm = await http.GetStringAsync("/Accounts/Create");
@@ -84,11 +90,30 @@ try
     Ensure(createdStaff.StatusCode == HttpStatusCode.Redirect
         && await db.Users.AsNoTracking().AnyAsync(x => x.UserName == staffNoEmailName && x.Email == null),
         "Manager must be able to create a staff login without an email address.");
+    using (var staffHandler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
+    using (var staffHttp = new HttpClient(staffHandler) { BaseAddress = http.BaseAddress })
+    {
+        var staffLogin = await staffHttp.GetStringAsync("/Account/Login");
+        var token = WebUtility.HtmlDecode(Regex.Match(Regex.Match(staffLogin, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
+        var staffAuth = await staffHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["UserNameOrEmail"] = staffNoEmailName, ["Password"] = password, ["Role"] = "NhanVien" }));
+        Ensure(staffAuth.StatusCode == HttpStatusCode.Redirect, "Staff test account must log in.");
+        var staffReportResponse = await staffHttp.GetAsync("/Reports");
+        Ensure(staffReportResponse.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Redirect, "Staff must not access manager reports.");
+    }
     var snapshot = await http.GetAsync("/Home/Snapshot?date=2026-11-18");
     var snapshotHtml = await snapshot.Content.ReadAsStringAsync();
     Ensure(snapshot.IsSuccessStatusCode && snapshotHtml.Contains("data-date=\"2026-11-18\"") && !snapshotHtml.Contains("<html"), "Snapshot must render filtered Razor content without duplicating the document layout.");
     Ensure(!snapshotHtml.Contains("Điều khiển cửa") && !snapshotHtml.Contains("Thiết bị nhận diện: Chưa kết nối"), "Operations dashboard must not advertise unused door control or device placeholder panels.");
     Ensure(snapshot.Headers.CacheControl?.NoStore == true, "Authenticated snapshots must not be cached.");
+    var decodedSnapshot = WebUtility.HtmlDecode(snapshotHtml);
+    Ensure(Regex.Matches(snapshotHtml, "data-trend-day=").Count == 30 && snapshotHtml.Contains("data-trend-range=\"7\"") && snapshotHtml.Contains("data-trend-range=\"30\""),
+        "Dashboard must chart the last 30 days with a 7/30-day switch.");
+    Ensure(Regex.IsMatch(snapshotHtml, "data-trend-range=\"7\"[^>]*aria-pressed=\"true\"") && Regex.IsMatch(snapshotHtml, "data-trend-range=\"30\"[^>]*aria-pressed=\"false\"")
+        && Regex.Matches(snapshotHtml, "--h7:").Count == 7, "7/30 buttons must announce their state and the 7-day view must scale to its own maximum.");
+    var managerShell = WebUtility.HtmlDecode(await http.GetStringAsync("/"));
+    Ensure(Regex.IsMatch(managerShell, "data-theme-toggle[^>]*aria-label=\"Chế độ tối\""), "The theme toggle keeps one label; aria-pressed carries the state.");
+    Ensure(decodedSnapshot.Contains("Đăng ký mới") && !decodedSnapshot.Contains("Vắng lâu") && !decodedSnapshot.Contains("Sắp hết hạn"),
+        "Dashboard keeps today's figures and the trend; follow-up lists moved to the member filters.");
     Ensure((await http.GetAsync("/Home/Snapshot?date=9999-12-31")).StatusCode == HttpStatusCode.BadRequest, "Out-of-range dashboard date cannot crash aggregation.");
     var resetForm = await http.GetStringAsync($"/Accounts/ResetPassword/{user.Id}");
     var resetResult = await PostAsync("/Accounts/ResetPassword", resetForm, new() { ["UserId"] = user.Id.ToString(), ["UserName"] = username, ["NewPassword"] = password, ["ConfirmPassword"] = password });
@@ -297,10 +322,85 @@ try
     Ensure(!(await checkIns.RecordManualAsync(saved.MaDangKy, "Test")).Succeeded, "Inactive member cannot pass manual check-in even with paid membership.");
     await db.HoiVien.Where(x => x.MaHoiVien == member.MaHoiVien).ExecuteUpdateAsync(set => set.SetProperty(x => x.TrangThai, "HoatDong"));
 
+    // Desk check-in (no gate device yet): search, then record through the shared eligibility rules.
+    var deskPage = await http.GetStringAsync("/CheckIns?q=" + Uri.EscapeDataString(member.SoDienThoai));
+    Ensure(deskPage.Contains($"data-candidate=\"{member.MaHoiVien}\"") && deskPage.Contains("name=\"registrationId\""), "Desk search must list the member with a check-in action.");
+    var deskEntriesBefore = await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == saved.MaDangKy && x.PhuongThuc == CheckInMethods.Manual);
+    var deskCheckIn = await PostAsync("/CheckIns/Counter", deskPage, new() { ["registrationId"] = saved.MaDangKy.ToString(), ["reason"] = "Check-in tại quầy", ["q"] = member.SoDienThoai });
+    Ensure(deskCheckIn.StatusCode == HttpStatusCode.Redirect && await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == saved.MaDangKy && x.PhuongThuc == CheckInMethods.Manual) == deskEntriesBefore + 1, "Desk check-in must record one manual entry.");
+    var entriesBeforeScan = await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == saved.MaDangKy);
+    var badScan = await PostAsync("/CheckIns/Scan", deskPage, new() { ["code"] = "not-a-code" });
+    var forgedScan = await PostAsync("/CheckIns/Scan", deskPage, new() { ["code"] = "FG1.forged" + saved.MaDangKy });
+    Ensure(badScan.StatusCode == HttpStatusCode.Redirect && forgedScan.StatusCode == HttpStatusCode.Redirect
+        && await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == saved.MaDangKy) == entriesBeforeScan, "Malformed or forged app codes must never record an entry.");
+    // One desk box: an FG1. code goes to the scanner path, anything else is a name/phone search.
+    var savedEnd = await db.DangKyGoiTap.Where(x => x.MaDangKy == saved.MaDangKy).Select(x => x.NgayKetThuc).SingleAsync();
+    var daysLeft = (savedEnd.Date - DateTime.Today).Days + 1;
+    Ensure(Regex.Matches(deskPage, "data-desk-input").Count == 1 && !deskPage.Contains("id=\"scan-code\""), "Check-in must offer a single desk box for codes and searches.");
+    Ensure(WebUtility.HtmlDecode(deskPage).Contains($"Còn {daysLeft} ngày"), "Desk candidates must show how many days the member has left.");
+    var lookupSearch = await PostAsync("/CheckIns/Lookup", deskPage, new() { ["q"] = member.SoDienThoai });
+    Ensure(lookupSearch.StatusCode == HttpStatusCode.Redirect && lookupSearch.Headers.Location!.ToString().Contains("q="), "A name or phone in the desk box must open the search results.");
+    var lookupForged = await PostAsync("/CheckIns/Lookup", deskPage, new() { ["q"] = "FG1.forged" + saved.MaDangKy });
+    Ensure(lookupForged.StatusCode == HttpStatusCode.Redirect && !lookupForged.Headers.Location!.ToString().Contains("q=")
+        && await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == saved.MaDangKy) == entriesBeforeScan, "A forged code in the desk box must be rejected as a scan, not searched or recorded.");
+    var afterDesk = WebUtility.HtmlDecode(await http.GetStringAsync(deskCheckIn.Headers.Location!.ToString()));
+    Ensure(afterDesk.Contains($"Còn {daysLeft} ngày"), "A recorded entry must confirm the days left on the package.");
+    // After a search or a desk check-in the box must be empty: a USB scanner types straight into it.
+    var deskInput = Regex.Match(deskPage, "<input[^>]*data-desk-input[^>]*>").Value;
+    Ensure(!deskInput.Contains(member.SoDienThoai), "The desk box must not keep the last search term, or the next scanned code is appended to it.");
+    // "Đăng ký mới" counts only new registrations paid that day, so the figure does not move when a QR is confirmed later.
+    var vnToday = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date;
+    var paidNewToday = await db.ThanhToan.Where(p => p.MaDangKy != null && p.TrangThai == PaymentStatuses.Succeeded
+            && p.NgayThanhToan >= vnToday.AddHours(-7) && p.NgayThanhToan < vnToday.AddHours(17))
+        .Join(db.DangKyGoiTap.Where(r => r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled), p => p.MaDangKy, r => (int?)r.MaDangKy, (p, r) => r.MaDangKy)
+        .Distinct().CountAsync();
+    var todaySnapshot = WebUtility.HtmlDecode(await http.GetStringAsync("/Home/Snapshot"));
+    var shownNew = Regex.Match(todaySnapshot, "Đăng ký mới[^<]*</div>\\s*<div class=\"metric-main\"><strong class=\"metric-value\">(\\d+)").Groups[1].Value;
+    Ensure(shownNew == paidNewToday.ToString(), $"New registrations must count paid new registrations of the day (shown {shownNew}, expected {paidNewToday}).");
+    // Member list filters by package state and package, using the same validity rule as check-in.
+    var memberLink = $"/Members/Details/{member.MaHoiVien}\"";
+    var savedPackage = await db.DangKyGoiTap.Where(x => x.MaDangKy == saved.MaDangKy).Select(x => x.MaGoiTap).SingleAsync();
+    var training = await http.GetStringAsync("/Members?plan=DangTap&search=" + Uri.EscapeDataString(member.SoDienThoai));
+    var notRegistered = await http.GetStringAsync("/Members?plan=ChuaDangKy&search=" + Uri.EscapeDataString(member.SoDienThoai));
+    var byPackage = await http.GetStringAsync($"/Members?packageId={savedPackage}&search=" + Uri.EscapeDataString(member.SoDienThoai));
+    var otherPackage = await http.GetStringAsync($"/Members?packageId={savedPackage + 100000}&search=" + Uri.EscapeDataString(member.SoDienThoai));
+    Ensure(training.Contains(memberLink) && !notRegistered.Contains(memberLink), "A member with a usable package must be listed as training, not as unregistered.");
+    Ensure(byPackage.Contains(memberLink) && !otherPackage.Contains(memberLink) && training.Contains("name=\"plan\"") && training.Contains("name=\"packageId\""), "Members must filter by current package.");
+
+    // App code rules, exercised in-process with a throwaway key ring.
+    var keys = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+    var codeService = new CheckInCodeService(keys, TimeProvider.System);
+    var ticket = codeService.Issue(saved.MaDangKy);
+    var claim = codeService.Read(ticket.Code);
+    Ensure(ticket.Code.StartsWith(CheckInCodes.Prefix) && claim.Succeeded && claim.Value!.RegistrationId == saved.MaDangKy, "A fresh app code must read back to its registration.");
+    var qrEntry = await checkIns.RecordQrAsync(claim.Value.RegistrationId, claim.Value.CodeId);
+    var qrReplay = await checkIns.RecordQrAsync(claim.Value.RegistrationId, claim.Value.CodeId);
+    Ensure(qrEntry.Succeeded && !qrReplay.Succeeded && await db.LichSuCheckIn.CountAsync(x => x.MaSuKien == claim.Value.CodeId.ToUpperInvariant() && x.PhuongThuc == CheckInMethods.QrCode) == 1, "An app code records one QR entry and cannot be reused.");
+    var tampered = ticket.Code[..^2] + (ticket.Code[^2] == 'A' ? "B" : "A") + ticket.Code[^1];
+    Ensure(!codeService.Read(tampered).Succeeded, "A tampered app code must be rejected.");
+    var expiredCode = new CheckInCodeService(keys, new ShiftedTime(TimeSpan.FromMinutes(-5))).Issue(saved.MaDangKy).Code;
+    Ensure(!codeService.Read(expiredCode).Succeeded, "An expired app code must be rejected.");
+
+    // Cancelling an unpaid request frees the member; a paid registration can never be cancelled.
+    var abandoned = new DangKyGoiTap { MaHoiVien = member.MaHoiVien, MaGoiTap = package.MaGoiTap, NgayBatDau = saved.NgayKetThuc.AddDays(40), NgayKetThuc = saved.NgayKetThuc.AddDays(70), TongTien = package.GiaTien, TrangThai = RegistrationStatuses.PendingPayment };
+    db.DangKyGoiTap.Add(abandoned); await db.SaveChangesAsync();
+    var abandonedPayment = new ThanhToan { MaDangKy = abandoned.MaDangKy, SoTien = package.GiaTien, NgayThanhToan = DateTime.UtcNow, PhuongThuc = PaymentMethods.Qr, TrangThai = PaymentStatuses.Pending, MaYeuCau = "CANCEL" + runId };
+    db.ThanhToan.Add(abandonedPayment); await db.SaveChangesAsync();
+    var abandonedPage = await http.GetStringAsync($"/Registrations/Details/{abandoned.MaDangKy}");
+    Ensure(abandonedPage.Contains("Hủy yêu cầu chưa thanh toán"), "Manager must see the cancel action on an unpaid request.");
+    var cancelled = await PostAsync($"/Registrations/Cancel/{abandoned.MaDangKy}", abandonedPage, new());
+    db.ChangeTracker.Clear();
+    Ensure(cancelled.StatusCode == HttpStatusCode.Redirect
+        && (await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaDangKy == abandoned.MaDangKy)).TrangThai == RegistrationStatuses.Cancelled
+        && (await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaThanhToan == abandonedPayment.MaThanhToan)).TrangThai == PaymentStatuses.Failed,
+        "Cancelling an unpaid request must cancel the registration and fail its pending payment together.");
+    var paidCancel = await PostAsync($"/Registrations/Cancel/{saved.MaDangKy}", abandonedPage, new());
+    Ensure(paidCancel.StatusCode == HttpStatusCode.Redirect && (await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaDangKy == saved.MaDangKy)).TrangThai == RegistrationStatuses.Active, "A paid registration must never be cancelled.");
+
     var memberForm = await http.GetStringAsync("/Members/Create?returnToRegistration=true");
     var newMember = await PostAsync("/Members/Create", memberForm, new() { ["HoTen"] = marker + "NEW", ["SoDienThoai"] = "0900000097", ["NgayThamGia"] = DateTime.Today.ToString("yyyy-MM-dd"), ["ReturnToRegistration"] = "true" });
     Ensure(newMember.StatusCode == HttpStatusCode.Redirect && newMember.Headers.Location?.ToString().StartsWith("/Registrations/Create?memberId=") == true, "Creating member from wizard must return to registration with saved member ID.");
-    foreach (var route in new[] { "/", "/Members", "/Packages", "/CheckIns", "/Goods", "/Equipment", "/Training/Profiles", "/Training/Exercises", "/Accounts" })
+    foreach (var route in new[] { "/", "/Members", "/Packages", "/CheckIns", "/Goods", "/Equipment", "/Training/Exercises", "/Accounts" })
         Ensure((await http.GetAsync(route)).IsSuccessStatusCode, route + " must render after workflow changes.");
 
     var accountForm = await http.GetStringAsync($"/MemberAccounts/Create?memberId={member.MaHoiVien}");
@@ -338,6 +438,14 @@ try
         Ensure((await memberHttp.GetAsync("/")).StatusCode == HttpStatusCode.Redirect, "A valid member password must never grant access to the staff dashboard.");
     }
 
+    // Training profiles, plan suggestion and approval belong to the member app, not the staff web.
+    foreach (var route in new[] { "/Training/Profiles", $"/Training/EditProfile?memberId={member.MaHoiVien}", $"/Training/Plans?memberId={member.MaHoiVien}", "/Training/Plan/1" })
+        Ensure((await http.GetAsync(route)).StatusCode == HttpStatusCode.NotFound, route + " must not be served by the staff web.");
+    var exercisesPage = await http.GetStringAsync("/Training/Exercises");
+    var suggestFromWeb = await PostAsync("/Training/SuggestPlan", exercisesPage, new() { ["memberId"] = member.MaHoiVien.ToString() });
+    // The removed action may answer 400 (antiforgery) or 404 depending on the filter order; either way nothing is created.
+    Ensure((int)suggestFromWeb.StatusCode is >= 400 and < 500 && !await db.KeHoachTapLuyen.AnyAsync(x => x.MaHoiVien == member.MaHoiVien), $"Staff web must not create training plans (got {(int)suggestFromWeb.StatusCode}).");
+
     // Re-authenticate the fixture as ordinary staff; never change a real account.
     db.UserRoles.RemoveRange(db.UserRoles.Where(x => x.UserId == user.Id));
     await db.SaveChangesAsync();
@@ -349,8 +457,19 @@ try
     var staffWrongRole = await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "QuanLy" });
     Ensure(staffWrongRole.StatusCode == HttpStatusCode.OK, "Employee credentials must not sign in through the manager selection.");
     await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "NhanVien" });
-    var staffHome = WebUtility.HtmlDecode(await http.GetStringAsync("/"));
-    Ensure(!staffHome.Contains("Tài khoản & nhân viên") && !staffHome.Contains("Báo cáo vận hành"), "Staff navigation must not display manager-only destinations.");
+    var staffLanding = await http.GetAsync("/");
+    Ensure(staffLanding.StatusCode == HttpStatusCode.Redirect && staffLanding.Headers.Location!.ToString().Contains("/CheckIns"), "Desk staff must land on Check-in, not the manager dashboard.");
+    var staffHome = WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns"));
+    var staffNav = Regex.Match(staffHome, "<nav[^>]*class=\"ops-nav\"[^>]*>(.*?)</nav>", RegexOptions.Singleline).Groups[1].Value;
+    Ensure(staffNav.Contains("Check-in") && staffNav.Contains("Hội viên") && staffNav.Contains("Thanh toán"), "Staff navigation must keep desk work.");
+    Ensure(!staffHome.Contains("data-profile-missing"), "Staff with an employee profile must not see the missing-profile warning.");
+    foreach (var hidden in new[] { "Tổng quan", "Tài khoản & nhân viên", "Báo cáo", "Gói tập", "Hàng hóa", "Danh mục bài tập", "Thông tin đơn vị" })
+        Ensure(!staffNav.Contains(hidden), $"Staff navigation must not show manager destination '{hidden}'.");
+    foreach (var route in new[] { "/Home/Snapshot", "/Packages", "/Goods", "/WarehouseDocuments", "/Training/Exercises" })
+    {
+        var denied = await http.GetAsync(route);
+        Ensure(denied.StatusCode == HttpStatusCode.Redirect && denied.Headers.Location!.ToString().Contains("AccessDenied"), route + " must be manager-only.");
+    }
     var staffSettings = await http.GetAsync("/Organization");
     Ensure(staffSettings.StatusCode == HttpStatusCode.Redirect && staffSettings.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot access operator settings.");
     var staffAccounts = await http.GetAsync("/Accounts");
@@ -361,6 +480,9 @@ try
     Ensure(staffWrite.StatusCode == HttpStatusCode.Redirect && staffWrite.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot configure operator data.");
     var staffReset = await http.GetAsync($"/MemberAccounts/ResetPassword?memberId={member.MaHoiVien}");
     Ensure(staffReset.StatusCode == HttpStatusCode.Redirect && staffReset.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot reset member credentials.");
+    var staffCancel = await PostAsync($"/Registrations/Cancel/{saved.MaDangKy}", await http.GetStringAsync("/Registrations/Create"), new());
+    Ensure(staffCancel.StatusCode == HttpStatusCode.Redirect && staffCancel.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot cancel registrations.");
+    Ensure((await http.GetAsync("/CheckIns?q=" + Uri.EscapeDataString(member.SoDienThoai))).IsSuccessStatusCode, "Desk staff can use counter check-in.");
     Ensure((await http.GetAsync("/Payments")).IsSuccessStatusCode && (await http.GetAsync($"/Payments/Details/{cashPaymentId}")).IsSuccessStatusCode, "Desk staff can read actual membership payments.");
     var staffPackageCreate = await http.GetAsync("/Packages/Create");
     Ensure(staffPackageCreate.StatusCode == HttpStatusCode.Redirect && staffPackageCreate.Headers.Location!.ToString().Contains("AccessDenied"), "Desk staff cannot create package catalog entries.");
@@ -384,6 +506,12 @@ async Task CleanupAsync()
     db.ChangeTracker.Clear();
     var ids = await db.HoiVien.Where(x => x.HoTen.StartsWith(marker)).Select(x => x.MaHoiVien).ToListAsync();
     var registrations = await db.DangKyGoiTap.Where(x => ids.Contains(x.MaHoiVien)).Select(x => x.MaDangKy).ToListAsync();
+    var plans = await db.KeHoachTapLuyen.Where(x => ids.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
+    db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => plans.Contains(x.MaKeHoach)));
+    db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => plans.Contains(x.MaKeHoach)));
+    db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => plans.Contains(x.MaKeHoach)));
+    db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => ids.Contains(x.MaHoiVien)));
+    db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(marker)));
     db.LichSuCheckIn.RemoveRange(db.LichSuCheckIn.Where(x => registrations.Contains(x.MaDangKy)));
     db.ThanhToan.RemoveRange(db.ThanhToan.Where(x => x.MaDangKy.HasValue && registrations.Contains(x.MaDangKy.Value)));
     db.DangKyGoiTap.RemoveRange(db.DangKyGoiTap.Where(x => registrations.Contains(x.MaDangKy)));
@@ -398,3 +526,8 @@ async Task CleanupAsync()
     db.Users.RemoveRange(users); await db.SaveChangesAsync();
 }
 static void Ensure(bool condition, string message) { if (!condition) throw new Exception(message); }
+
+sealed class ShiftedTime(TimeSpan shift) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + shift;
+}

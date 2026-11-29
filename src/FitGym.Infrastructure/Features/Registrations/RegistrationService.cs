@@ -307,6 +307,25 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         return OperationResult<OnlineRenewalResult>.Success(new(renewal.MaDangKy, payment.MaThanhToan, key));
     }
 
+    public async Task<OperationResult> CancelPendingAsync(int registrationId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var registration = await dbContext.DangKyGoiTap.SingleOrDefaultAsync(x => x.MaDangKy == registrationId, cancellationToken);
+        if (registration is null) return OperationResult.Failure("Không tìm thấy đăng ký gói tập.");
+        if (registration.TrangThai != RegistrationStatuses.PendingPayment)
+            return OperationResult.Failure("Chỉ hủy được đăng ký đang chờ thanh toán.");
+        var payments = await dbContext.ThanhToan.Where(x => x.MaDangKy == registrationId).ToListAsync(cancellationToken);
+        if (payments.Any(x => x.TrangThai == PaymentStatuses.Succeeded))
+            return OperationResult.Failure("Đăng ký đã thu tiền nên không thể hủy.");
+
+        registration.TrangThai = RegistrationStatuses.Cancelled;
+        foreach (var payment in payments.Where(x => x.TrangThai == PaymentStatuses.Pending))
+            payment.TrangThai = PaymentStatuses.Failed;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return OperationResult.Success();
+    }
+
     public async Task<OperationResult<RegistrationTerms>> QuoteRenewalAsync(int registrationId, int packageId, CancellationToken cancellationToken = default)
     {
         var source = await dbContext.DangKyGoiTap.AsNoTracking().SingleOrDefaultAsync(x => x.MaDangKy == registrationId, cancellationToken);

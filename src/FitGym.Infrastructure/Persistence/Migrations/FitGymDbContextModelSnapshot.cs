@@ -532,6 +532,9 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("NgayBatDau")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("NgayDuyet")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("NgayKetThuc")
                         .HasColumnType("datetime2");
 

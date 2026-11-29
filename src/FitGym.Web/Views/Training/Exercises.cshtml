@@ -2,17 +2,18 @@
 @using FitGym.Application.Security
 @{
     ViewData["Title"] = "Danh mục bài tập";
+    var groups = Model.Exercises.Select(x => x.NhomCoChinh).Distinct().Count();
 }
 
-<div class="d-flex justify-content-between align-items-start mb-4">
+<div class="page-heading">
     <div>
-        <h1 class="h3">Danh mục bài tập</h1>
+        <h1>Danh mục bài tập</h1>
+        <p>@Model.Exercises.Count bài tập · @groups nhóm cơ · nội dung hiển thị trong ứng dụng hội viên</p>
     </div>
-    <div class="d-flex gap-2">
-        <a class="btn btn-outline-dark" asp-action="Profiles">Hồ sơ tập luyện</a>
+    <div class="d-flex">
         @if (User.IsInRole(FitGymRoles.QuanLy))
         {
-            <a class="btn btn-fitgym" asp-action="CreateExercise">Thêm bài tập</a>
+            <a class="btn btn-fitgym" asp-action="CreateExercise"><svg class="icon"><use href="#i-plus" /></svg>Thêm bài tập</a>
         }
     </div>
 </div>
@@ -22,34 +23,36 @@
     <div class="alert alert-success">@success</div>
 }
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-6"><input class="form-control" name="search" value="@Model.Search" placeholder="Tìm tên bài tập hoặc nhóm cơ" /></div>
-    <div class="col-auto"><button class="btn btn-dark" type="submit">Tìm kiếm</button></div>
-</form>
-
-<div class="card shadow-sm">
+<section class="fit-card">
+    <form method="get" class="account-toolbar">
+        <div class="work-field" style="flex:1 1 320px">
+            <label class="form-label" for="exercise-search">Tìm bài tập</label>
+            <input id="exercise-search" class="form-control" name="search" value="@Model.Search" placeholder="Tên bài tập hoặc nhóm cơ" />
+        </div>
+        <button class="btn btn-outline-dark" type="submit"><svg class="icon"><use href="#i-search" /></svg>Tìm</button>
+    </form>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
-            <thead><tr><th>Bài tập</th><th>Nhóm cơ chính</th><th>Video</th><th>AI</th><th></th></tr></thead>
+            <thead><tr><th>Bài tập</th><th>Nhóm cơ chính</th><th>Video hướng dẫn</th><th>Đếm lần bằng AI</th><th></th></tr></thead>
             <tbody>
             @if (Model.Exercises.Count == 0)
             {
-                <tr><td colspan="5" class="text-center text-secondary py-5">Chưa có bài tập nào.</td></tr>
+                <tr><td colspan="5"><div class="empty-state"><svg class="icon"><use href="#i-list" /></svg><h2>Chưa có bài tập phù hợp</h2></div></td></tr>
             }
             else
             {
                 @foreach (var item in Model.Exercises)
                 {
                     <tr>
-                        <td><strong>@item.TenBaiTap</strong><br /><span class="small text-secondary">@item.MoTa</span></td>
+                        <td><strong>@item.TenBaiTap</strong>@if (!string.IsNullOrWhiteSpace(item.MoTa)) { <span class="row-sub">@item.MoTa</span> }</td>
                         <td>@item.NhomCoChinh</td>
-                        <td>@if (item.LinkVideo is not null) { <a href="@item.LinkVideo" target="_blank" rel="noopener noreferrer">Mở hướng dẫn</a> } else { <span>—</span> }</td>
-                        <td>@(item.HoTroAI ? "Có" : "Không")</td>
-                        <td class="text-end">@if (User.IsInRole(FitGymRoles.QuanLy)) { <a class="btn btn-sm btn-outline-dark" asp-action="EditExercise" asp-route-id="@item.MaBaiTap">Sửa</a> }</td>
+                        <td>@if (item.LinkVideo is not null) { <a href="@item.LinkVideo" target="_blank" rel="noopener noreferrer">Mở video</a> } else { <span class="text-muted">—</span> }</td>
+                        <td><span class="status-pill @(item.HoTroAI ? "active" : "neutral")">@(item.HoTroAI ? "Có" : "Không")</span></td>
+                        <td class="actions">@if (User.IsInRole(FitGymRoles.QuanLy)) { <a class="btn btn-sm btn-outline-dark" asp-action="EditExercise" asp-route-id="@item.MaBaiTap">Sửa</a> }</td>
                     </tr>
                 }
             }
             </tbody>
         </table>
     </div>
-</div>
+</section>

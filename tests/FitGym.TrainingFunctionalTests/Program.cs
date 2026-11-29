@@ -45,6 +45,35 @@ try
         0, marker + " SQUAT", "Chân", null, null, false));
     Ensure(!duplicate.Succeeded, "Duplicate exercise names must be rejected.");
 
+    var profileEntity = await db.HoSoTapLuyen.SingleAsync(x => x.MaHoiVien == member.MaHoiVien);
+    var library = new[]
+    {
+        new BaiTap { MaBaiTap = 101, TenBaiTap = "Squat", NhomCoChinh = "Chân" },
+        new BaiTap { MaBaiTap = 102, TenBaiTap = "Push-up", NhomCoChinh = "Ngực" },
+        new BaiTap { MaBaiTap = 103, TenBaiTap = "Row", NhomCoChinh = "Lưng" }
+    };
+    var suggestion = PlanSuggestionRules.Build(profileEntity, library);
+    Ensure(suggestion.Select(x => x.Weekday).Distinct().Count() == 3, "Three-day profile must create exactly three weekdays.");
+    Ensure(suggestion.GroupBy(x => x.Weekday).All(x => x.Count() * 12 <= 60), "Suggested session must fit 60 minutes.");
+    Ensure(suggestion.SequenceEqual(PlanSuggestionRules.Build(profileEntity, library)), "Rules must be deterministic.");
+
+    var plans = new PlanSuggestionService(db);
+    var monday = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
+    var proposed = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));
+    Ensure(proposed.Succeeded, "Plan must be saved as a suggestion.");
+    Ensure(await plans.GetCurrentAsync(member.MaHoiVien, monday) is null, "Member must not see unapproved plan.");
+    Ensure((await plans.SessionsAsync(member.MaHoiVien, monday, monday.AddDays(27))).Count == 0, "Unapproved plan must have no sessions.");
+    Ensure((await plans.ApproveAsync(proposed.Value!)).Succeeded, "Staff must be able to approve plan.");
+    Ensure(await db.KeHoachTapLuyen.AsNoTracking().AnyAsync(x => x.MaKeHoach == proposed.Value && x.NgayDuyet != null), "Approval time must be persisted for member notifications.");
+    var approved = await plans.GetCurrentAsync(member.MaHoiVien, monday);
+    Ensure(approved?.Status == PlanStatuses.Active, "Member must see approved plan.");
+    var sessions = await plans.SessionsAsync(member.MaHoiVien, monday, monday.AddDays(27));
+    Ensure(sessions.Count == 12, "Four weeks with three days must have twelve sessions.");
+    Ensure(sessions.All(x => x.DurationMinutes <= 60), "Sessions must not exceed the requested duration.");
+    Ensure((await plans.CompleteAsync(member.MaHoiVien, sessions[0].Id)).Succeeded, "First completion must succeed.");
+    Ensure((await plans.CompleteAsync(member.MaHoiVien, sessions[0].Id)).Succeeded, "Second completion must be idempotent.");
+    Ensure(!(await plans.CompleteAsync(member.MaHoiVien + 999999, sessions[0].Id)).Succeeded, "Other member must not complete this session.");
+
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally
@@ -55,6 +84,11 @@ finally
 async Task CleanupAsync()
 {
     var memberIds = await db.HoiVien.Where(x => x.HoTen.StartsWith(marker)).Select(x => x.MaHoiVien).ToListAsync();
+    var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
+    db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
+    db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));
+    db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));
+    await db.SaveChangesAsync();
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoiVien.RemoveRange(db.HoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(marker)));

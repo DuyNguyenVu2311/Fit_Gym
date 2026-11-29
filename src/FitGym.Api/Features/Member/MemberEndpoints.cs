@@ -32,6 +32,9 @@ public static class MemberEndpoints
         memberApi.MapGet("/api/member/payments", GetPaymentsAsync);
         memberApi.MapGet("/api/member/payments/{paymentId:int}/qr", GetPaymentQrAsync);
         memberApi.MapGet("/api/member/check-ins", GetCheckInsAsync);
+        memberApi.MapGet("/api/member/check-in-code", GetCheckInCodeAsync);
+        memberApi.MapMemberTrainingEndpoints();
+        memberApi.MapMemberPlanEndpoints();
         return endpoints;
     }
 
@@ -232,6 +235,32 @@ public static class MemberEndpoints
         return Results.File(png.GetGraphic(8), "image/png");
     }
 
+    // One-minute signed code the app shows as a QR; the desk scanner (or a future gate) redeems it once.
+    private static async Task<IResult> GetCheckInCodeAsync(
+        ClaimsPrincipal principal,
+        FitGymDbContext db,
+        FitGym.Application.Features.CheckIns.ICheckInCodeService codes,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var member = await ResolveMemberAsync(principal, db, cancellationToken);
+        if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
+        if (member.TrangThai != FitGym.Application.Features.Members.MemberStatuses.Active)
+            return Results.NotFound(new { message = "Hồ sơ hội viên đang ngừng hoạt động. Vui lòng liên hệ quầy lễ tân." });
+        var today = DateTime.Today;
+        var candidates = await db.DangKyGoiTap.AsNoTracking()
+            .Where(x => x.MaHoiVien == member.MaHoiVien && x.TrangThai == RegistrationStatuses.Active && x.NgayBatDau <= today && x.NgayKetThuc >= today)
+            .Select(x => new { x.MaDangKy, x.TrangThai, x.NgayBatDau, x.NgayKetThuc, Paid = db.ThanhToan.Any(p => p.MaDangKy == x.MaDangKy && p.TrangThai == PaymentStatuses.Succeeded) })
+            .ToListAsync(cancellationToken);
+        var usable = candidates
+            .Where(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, x.Paid, today) == RegistrationValidity.Usable)
+            .OrderByDescending(x => x.NgayKetThuc).FirstOrDefault();
+        if (usable is null) return Results.NotFound(new { message = "Bạn chưa có gói tập dùng được hôm nay." });
+        var ticket = codes.Issue(usable.MaDangKy);
+        httpContext.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new { code = ticket.Code, expiresAtUtc = ticket.ExpiresUtc, registrationId = usable.MaDangKy });
+    }
+
     private static async Task<IResult> GetCheckInsAsync(
         ClaimsPrincipal principal,
         FitGymDbContext db,
@@ -262,7 +291,7 @@ public static class MemberEndpoints
         return Results.Ok(history);
     }
 
-    private static async Task<FitGym.Application.Models.HoiVien?> ResolveMemberAsync(
+    internal static async Task<FitGym.Application.Models.HoiVien?> ResolveMemberAsync(
         ClaimsPrincipal principal,
         FitGymDbContext db,
         CancellationToken cancellationToken)

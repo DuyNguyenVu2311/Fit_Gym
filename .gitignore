@@ -490,3 +490,7 @@ $RECYCLE.BIN/
 **/.flutter-plugins-dependencies
 **/.pub/
 **/.pub-cache/
+
+# Local dev test account
+.claude/test-admin.local.json
+.superpowers/

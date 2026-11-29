@@ -1,0 +1,57 @@
+using FitGym.Application.Features.Registrations;
+using FitGym.Application.Models;
+using FitGym.Infrastructure.Features.Reports;
+using FitGym.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+const string marker = "__FITGYM_REPORT_TEST__";
+var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
+    ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+var options = new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connectionString).Options;
+await using var db = new FitGymDbContext(options);
+await CleanupAsync();
+try
+{
+    var day = DateTime.UtcNow.AddHours(7).Date;
+    var member = new HoiVien { HoTen = marker, SoDienThoai = "0900000022", NgayThamGia = day, TrangThai = "HoatDong" };
+    var package = new GoiTap { TenGoi = marker, ThoiHanThang = 1, GiaTien = 100m, TrangThai = "HoatDong" };
+    db.AddRange(member, package);
+    await db.SaveChangesAsync();
+    var registration = new DangKyGoiTap { MaHoiVien = member.MaHoiVien, MaGoiTap = package.MaGoiTap, NgayBatDau = day, NgayKetThuc = day.AddDays(30), TongTien = 100m, TrangThai = RegistrationStatuses.Active };
+    db.DangKyGoiTap.Add(registration);
+    await db.SaveChangesAsync();
+    db.ThanhToan.AddRange(
+        new ThanhToan { MaDangKy = registration.MaDangKy, MaYeuCau = marker + "1", SoTien = 100m, NgayThanhToan = day.AddMinutes(1).AddHours(-7), PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded },
+        new ThanhToan { MaDangKy = registration.MaDangKy, MaYeuCau = marker + "2", SoTien = 200m, NgayThanhToan = day.AddHours(-7), PhuongThuc = PaymentMethods.Qr, TrangThai = PaymentStatuses.Pending },
+        new ThanhToan { MaDangKy = registration.MaDangKy, MaYeuCau = marker + "3", SoTien = 300m, NgayThanhToan = day.AddMinutes(-1).AddHours(-7), PhuongThuc = PaymentMethods.Qr, TrangThai = PaymentStatuses.Succeeded });
+    await db.SaveChangesAsync();
+    var service = new ReportService(db);
+    var daily = await service.GetAsync(day, day, "day", 5);
+    Ensure(daily.Transactions.Any(x => x.Amount == 100m), "VN midnight +1 minute must be included.");
+    Ensure(daily.Transactions.All(x => x.Amount != 300m), "VN midnight -1 minute must be excluded.");
+    Ensure(daily.PendingQrRequests >= 1, "Pending QR must be counted separately.");
+    Ensure(daily.RevenueBuckets.Sum(x => x.Amount) == daily.Revenue, "Revenue buckets must sum to total.");
+    Ensure(daily.Methods.Sum(x => x.Amount) == daily.Revenue, "Payment method totals must match revenue.");
+    Ensure(daily.Packages.Single(x => x.Label == marker).Amount == 100m, "Pending QR must not enter package revenue.");
+    var monthly = await service.GetAsync(day.AddDays(-1), day, "month", 5);
+    Ensure(monthly.RevenueBuckets.Sum(x => x.Amount) == monthly.Revenue, "Monthly buckets must sum to total.");
+    Console.WriteLine("reports functional scenarios: PASS");
+}
+finally { await CleanupAsync(); }
+
+async Task CleanupAsync()
+{
+    db.ThanhToan.RemoveRange(db.ThanhToan.Where(x => x.MaYeuCau.StartsWith(marker)));
+    await db.SaveChangesAsync();
+    var packageIds = await db.GoiTap.Where(x => x.TenGoi == marker).Select(x => x.MaGoiTap).ToListAsync();
+    db.DangKyGoiTap.RemoveRange(db.DangKyGoiTap.Where(x => packageIds.Contains(x.MaGoiTap)));
+    await db.SaveChangesAsync();
+    db.GoiTap.RemoveRange(db.GoiTap.Where(x => x.TenGoi == marker));
+    db.HoiVien.RemoveRange(db.HoiVien.Where(x => x.HoTen == marker));
+    await db.SaveChangesAsync();
+}
+
+static void Ensure(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+}

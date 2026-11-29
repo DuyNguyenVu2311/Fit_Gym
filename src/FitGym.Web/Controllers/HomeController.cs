@@ -25,11 +25,14 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index(DateTime? date, CancellationToken cancellationToken)
     {
+        // Desk staff start their shift at the check-in desk; the dashboard is a manager view.
+        if (!User.IsInRole(FitGym.Application.Security.FitGymRoles.QuanLy)) return RedirectToAction("Index", "CheckIns");
         if (!ValidDate(date)) return BadRequest("Ngày thống kê không hợp lệ.");
         return View(await LoadAsync(date, cancellationToken));
     }
 
     [HttpGet]
+    [Authorize(Roles = FitGym.Application.Security.FitGymRoles.QuanLy)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Snapshot(DateTime? date, CancellationToken cancellationToken)
     {
@@ -37,8 +40,10 @@ public class HomeController : Controller
         return PartialView("_OperationsSnapshot", await LoadAsync(date, cancellationToken));
     }
 
-    private bool ValidDate(DateTime? date) => ModelState.IsValid && (!date.HasValue || date.Value.Date <= DateTime.MaxValue.Date.AddDays(-4));
+    private bool ValidDate(DateTime? date) => ModelState.IsValid && (!date.HasValue || (date.Value.Date <= DateTime.MaxValue.Date.AddDays(-4) && date.Value.Date >= DateTime.MinValue.AddDays(TrendDays)));
     private static DateTime VietnamToday => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date;
+
+    private const int TrendDays = 30;
 
     private async Task<OperationsDashboardViewModel> LoadAsync(DateTime? date, CancellationToken cancellationToken)
     {
@@ -46,27 +51,68 @@ public class HomeController : Controller
         var selected = (date ?? today).Date;
         var history = await _checkIns.GetHistoryAsync(selected, null, cancellationToken);
         var entries = history.Where(x => x.TrangThai == CheckInStatuses.Succeeded).ToList();
-        var failures = history.Where(x => x.TrangThai == CheckInStatuses.FaceFailed).ToList();
-        var hourly = new int[24];
-        foreach (var item in entries) hourly[item.ThoiGianVao.Hour]++;
-        var expiring = await _db.DangKyGoiTap.AsNoTracking().CountAsync(x =>
-            x.TrangThai == RegistrationStatuses.Active && x.NgayKetThuc >= selected &&
-            x.NgayKetThuc < selected.AddDays(4) &&
-            _db.ThanhToan.Any(p => p.MaDangKy == x.MaDangKy && p.TrangThai == PaymentStatuses.Succeeded), cancellationToken);
         int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var accountId);
+
+        // Payments are stored in UTC; the dashboard day is a Vietnam calendar day.
+        var trendStart = selected.AddDays(1 - TrendDays);
+        var dayStartUtc = selected.AddHours(-7);
+        var payments = await _db.ThanhToan.AsNoTracking()
+            .Where(p => p.MaDangKy != null && p.NgayThanhToan >= trendStart.AddHours(-7) && p.NgayThanhToan < dayStartUtc.AddDays(1))
+            .Select(p => new { p.MaDangKy, p.SoTien, p.TrangThai, Day = p.NgayThanhToan.AddHours(7).Date })
+            .ToListAsync(cancellationToken);
+        var paidOnDate = payments.Where(p => p.Day == selected && p.TrangThai == PaymentStatuses.Succeeded).ToList();
+
+        // New = not a renewal (no MaDangKyGoc) and paid on this day. Confirming a QR stamps NgayThanhToan with the
+        // confirmation time, so counting pending charges would move the figure to another day after the fact.
+        var chargedToday = paidOnDate.Select(p => p.MaDangKy!.Value).Distinct().ToList();
+        var newRegistrations = await _db.DangKyGoiTap.AsNoTracking()
+            .CountAsync(r => chargedToday.Contains(r.MaDangKy) && r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled, cancellationToken);
+
+        var visitsByDay = await _db.LichSuCheckIn.AsNoTracking()
+            .Where(c => c.TrangThai == CheckInStatuses.Succeeded && c.ThoiGianVao >= trendStart && c.ThoiGianVao < selected.AddDays(1))
+            .GroupBy(c => c.ThoiGianVao.Date).Select(g => new { Day = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Day, x => x.Count, cancellationToken);
+        var revenueByDay = payments.Where(p => p.TrangThai == PaymentStatuses.Succeeded)
+            .GroupBy(p => p.Day).ToDictionary(g => g.Key, g => g.Sum(x => x.SoTien));
+        var trend = Enumerable.Range(0, TrendDays).Select(i => trendStart.AddDays(i))
+            .Select(d => new TrendDay(d, visitsByDay.GetValueOrDefault(d), revenueByDay.GetValueOrDefault(d)))
+            .ToList();
+
+        var pendingQuery =
+            from p in _db.ThanhToan.AsNoTracking()
+            join r in _db.DangKyGoiTap.AsNoTracking() on p.MaDangKy equals r.MaDangKy
+            join m in _db.HoiVien.AsNoTracking() on r.MaHoiVien equals m.MaHoiVien
+            join g in _db.GoiTap.AsNoTracking() on r.MaGoiTap equals g.MaGoiTap
+            where p.TrangThai == PaymentStatuses.Pending && p.PhuongThuc == PaymentMethods.Qr
+            select new { p.MaThanhToan, m.HoTen, g.TenGoi, p.SoTien, p.NgayThanhToan };
+        var pendingCount = await pendingQuery.CountAsync(cancellationToken);
+        var pending = (await pendingQuery.OrderByDescending(x => x.NgayThanhToan).Take(5).ToListAsync(cancellationToken))
+            .Select(x => new PendingQrPayment(x.MaThanhToan, x.HoTen, x.TenGoi, x.SoTien, x.NgayThanhToan.AddHours(7))).ToList();
+
+        // Usable memberships: active, paid, and covering the selected day.
+        var activeMembers = await (
+            from r in _db.DangKyGoiTap.AsNoTracking()
+            join m in _db.HoiVien.AsNoTracking() on r.MaHoiVien equals m.MaHoiVien
+            where r.TrangThai == RegistrationStatuses.Active && r.NgayBatDau <= selected && r.NgayKetThuc >= selected
+                  && m.TrangThai == FitGym.Application.Features.Members.MemberStatuses.Active
+                  && _db.ThanhToan.Any(p => p.MaDangKy == r.MaDangKy && p.TrangThai == PaymentStatuses.Succeeded)
+            select r.MaHoiVien).Distinct().CountAsync(cancellationToken);
+
         return new OperationsDashboardViewModel
         {
+            RevenueOnDate = paidOnDate.Sum(x => x.SoTien),
+            PaidOnDate = paidOnDate.Count,
+            NewRegistrations = newRegistrations,
+            PendingQrCount = pendingCount,
+            PendingQr = pending,
+            ActiveMemberships = activeMembers,
+            Trend = trend,
             Date = selected,
             TrackToday = selected == today,
             CurrentAccountId = accountId,
             EmployeeProfileMissing = !await _db.NhanVien.AsNoTracking().AnyAsync(x => x.MaTaiKhoan == accountId, cancellationToken),
             Total = entries.Count,
-            Successful = entries.Count,
-            FaceFailures = failures.Count,
-            Expiring = expiring,
-            Hourly = hourly,
-            Recent = entries.OrderByDescending(x => x.ThoiGianVao).Take(8).ToList(),
-            Failed = failures.OrderByDescending(x => x.ThoiGianVao).Take(3).ToList()
+            Recent = entries.OrderByDescending(x => x.ThoiGianVao).Take(8).ToList()
         };
     }
 

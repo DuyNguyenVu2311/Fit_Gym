@@ -1,19 +1,20 @@
 @model FitGym.Application.Features.Registrations.RegistrationDetail
 @using FitGym.Application.Features.Registrations
+@using FitGym.Web.Models
 @inject FitGym.Application.Features.Organization.IOrganizationService OrganizationService
 @{
     var organization = await OrganizationService.GetAsync();
-    ViewData["Title"] = "Chi tiết đăng ký";
+    ViewData["Title"] = "Đăng ký DK-" + Model.MaDangKy.ToString("D6");
     var paid = Model.TrangThaiThanhToan == PaymentStatuses.Succeeded;
-    var validity = RegistrationValidity.Evaluate(Model.TrangThai, Model.NgayBatDau, Model.NgayKetThuc, paid, DateTime.Today);
-    var registrationLabel = validity switch
+    var validity = RegistrationValidity.Evaluate(Model.TrangThai, Model.NgayBatDau, Model.NgayKetThuc, paid, PlanBarModel.VietnamToday);
+    var (registrationLabel, tone) = validity switch
     {
-        RegistrationValidity.Usable => "Còn hiệu lực",
-        RegistrationValidity.NotStarted => "Chưa bắt đầu",
-        RegistrationValidity.Expired => "Hết hạn",
-        RegistrationValidity.PaymentUnconfirmed => "Chưa có hiệu lực",
-        RegistrationValidity.Cancelled => "Đã hủy",
-        _ => "Chưa xác định"
+        RegistrationValidity.Usable => ("Còn hiệu lực", "active"),
+        RegistrationValidity.NotStarted => ("Chưa bắt đầu", "info"),
+        RegistrationValidity.Expired => ("Hết hạn", "neutral"),
+        RegistrationValidity.PaymentUnconfirmed => ("Chưa có hiệu lực", "info"),
+        RegistrationValidity.Cancelled => ("Đã hủy", "neutral"),
+        _ => ("Chưa xác định", "neutral")
     };
     var paymentLabel = Model.TrangThaiThanhToan switch
     {
@@ -22,39 +23,85 @@
         PaymentStatuses.Failed => "Thanh toán thất bại",
         _ => "Chưa có kết quả thanh toán"
     };
+    var method = Model.PhuongThucThanhToan == PaymentMethods.Cash ? "Tiền mặt tại quầy" : Model.PhuongThucThanhToan == PaymentMethods.Qr ? "QR" : "Chưa ghi nhận";
 }
-<link rel="stylesheet" href="~/css/registration.css" asp-append-version="true" />
 <div class="work-page">
 <div class="page-heading work-heading">
-    <div><p class="eyebrow work-code">DK-@Model.MaDangKy.ToString("D6")</p><h1>@Model.HoTenHoiVien</h1><p class="text-secondary mb-0">@Model.SoDienThoai · @Model.TenGoi</p></div>
-    <div class="d-flex gap-2"><a class="btn btn-outline-secondary" asp-action="Index">Danh sách</a>@if (Model.TrangThai == RegistrationStatuses.Active && paid) { <a class="btn btn-fitgym" asp-action="Renew" asp-route-id="@Model.MaDangKy">Gia hạn</a> }</div>
+    <div>
+        <p class="eyebrow mono">DK-@Model.MaDangKy.ToString("D6")@if (Model.MaDangKyGoc.HasValue) { <span> · gia hạn từ <a class="work-code" asp-action="Details" asp-route-id="@Model.MaDangKyGoc.Value">DK-@Model.MaDangKyGoc.Value.ToString("D6")</a></span> }</p>
+        <h1>@Model.HoTenHoiVien</h1>
+        <p>@Model.SoDienThoai · @Model.TenGoi</p>
+    </div>
+    <div class="d-flex">
+        <a class="btn btn-outline-dark" asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien"><svg class="icon"><use href="#i-user" /></svg>Hồ sơ hội viên</a>
+        @if (Model.TrangThai == RegistrationStatuses.Active && paid) { <a class="btn btn-fitgym" asp-action="Renew" asp-route-id="@Model.MaDangKy">Gia hạn</a> }
+    </div>
 </div>
 @if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
-<div class="fit-card result-heading work-result-heading"><svg class="icon"><use href="@(paid ? "#i-success" : "#i-clock")" /></svg><div><h2>@paymentLabel</h2></div><span class="status-pill @(validity == RegistrationValidity.Usable ? "active" : "neutral")">@registrationLabel</span></div>
-<section class="fit-card detail-card work-detail-card">
-    @if (organization is not null) { <div class="mb-4"><h2 class="section-title">@organization.OrganizationName</h2><p class="text-secondary mb-1">@organization.SiteName · @organization.SiteAddress</p>@if (!string.IsNullOrEmpty(organization.Phone)) { <p class="text-secondary mb-0">Liên hệ: @organization.Phone</p> }</div> }
-    <div class="detail-grid">
-        <div><span>Ngày bắt đầu</span><strong>@Model.NgayBatDau.ToString("dd/MM/yyyy")</strong></div>
-        <div><span>Ngày kết thúc</span><strong>@Model.NgayKetThuc.ToString("dd/MM/yyyy")</strong></div>
-        <div><span>Tổng tiền</span><strong class="work-money">@VndMoney.Format(Model.TongTien)</strong></div>
-        <div><span>Trạng thái đăng ký</span><strong>@registrationLabel</strong></div>
-        <div><span>Phương thức</span><strong>@(Model.PhuongThucThanhToan == PaymentMethods.Cash ? "Tiền mặt tại quầy" : Model.PhuongThucThanhToan == PaymentMethods.Qr ? "QR" : "Chưa ghi nhận")</strong></div>
-        <div><span>Thanh toán</span><strong>@paymentLabel</strong></div>
-        @if (Model.MaDangKyGoc.HasValue) { <div><span>Gia hạn từ</span><strong><a asp-action="Details" asp-route-id="@Model.MaDangKyGoc.Value">DK-@Model.MaDangKyGoc.Value.ToString("D6")</a></strong></div> }
-        <div><span>Đồng ý sinh trắc học</span><strong>@(Model.DaDongYSinhTracHoc ? "Đã ghi nhận" : "Chưa có")</strong></div>
-        <div><span>Dữ liệu khuôn mặt</span><strong>@(Model.CoDuLieuKhuonMat ? "Đã thu nhận" : "Chưa thu nhận")</strong></div>
-        @if (!string.IsNullOrWhiteSpace(Model.MaYeuCauThanhToan)) { <div class="full-width"><span>Mã yêu cầu thanh toán</span><strong class="font-monospace">@Model.MaYeuCauThanhToan</strong></div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<div class="split">
+    <div class="stack">
+        <section class="fit-card">
+            <div class="result-heading" style="margin:0;border-bottom:1px solid var(--line)">
+                <svg class="icon" style="color:@(paid ? "var(--ok)" : "var(--text-3)")"><use href="@(paid ? "#i-success" : "#i-clock")" /></svg>
+                <div><h2>@paymentLabel</h2><p>@method · @VndMoney.Format(Model.TongTien)</p></div>
+                <span class="status-pill @tone">@registrationLabel</span>
+            </div>
+            <div class="detail-card">
+                @if (Model.TrangThai != RegistrationStatuses.Cancelled) { <div class="mb-4"><partial name="_PlanBar" model="new PlanBarModel(Model.NgayBatDau, Model.NgayKetThuc, paid, true)" /></div> }
+                <div class="detail-grid cols-3">
+                    <div><span>Ngày bắt đầu</span><strong class="num">@Model.NgayBatDau.ToString("dd/MM/yyyy")</strong></div>
+                    <div><span>Ngày kết thúc</span><strong class="num">@Model.NgayKetThuc.ToString("dd/MM/yyyy")</strong></div>
+                    <div><span>Tổng tiền</span><strong class="work-money">@VndMoney.Format(Model.TongTien)</strong></div>
+                    <div><span>Phương thức</span><strong>@method</strong></div>
+                    <div><span>Đồng ý sinh trắc học</span><strong>@(Model.DaDongYSinhTracHoc ? "Đã ghi nhận" : "Chưa có")</strong></div>
+                    <div><span>Dữ liệu khuôn mặt</span><strong>@(Model.CoDuLieuKhuonMat ? "Đã thu nhận" : "Chưa thu nhận")</strong></div>
+                    @if (!string.IsNullOrWhiteSpace(Model.MaYeuCauThanhToan)) { <div class="full-width"><span>Mã yêu cầu thanh toán</span><strong class="font-monospace">@Model.MaYeuCauThanhToan</strong></div> }
+                </div>
+                @if (Model.PhuongThucThanhToan == PaymentMethods.Qr && Model.TrangThaiThanhToan == PaymentStatuses.Pending)
+                {
+                    <div class="alert alert-info mt-4 mb-0"><span>Yêu cầu đang chờ thanh toán, gói tập chưa có hiệu lực.</span>@if (Model.MaThanhToan.HasValue) { <a class="btn btn-sm btn-outline-dark" asp-controller="Payments" asp-action="Details" asp-route-id="@Model.MaThanhToan.Value">Xem và xác nhận</a> }</div>
+                }
+                @if (Model.DaDongYSinhTracHoc && !Model.CoDuLieuKhuonMat)
+                {
+                    <div class="alert alert-warning mt-3 mb-0">Chưa có dữ liệu khuôn mặt. Cần bổ sung trước khi hội viên dùng cổng nhận diện.</div>
+                }
+                <div class="receipt-actions">
+                    <button type="button" class="btn btn-outline-dark" data-print-registration><svg class="icon"><use href="#i-printer" /></svg>@(paid ? "In xác nhận thanh toán" : "In thông tin yêu cầu")</button>
+                    <a class="btn btn-ghost" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký tiếp theo</a>
+                    @if (Model.TrangThai == RegistrationStatuses.PendingPayment && !paid && User.IsInRole("QuanLy"))
+                    {
+                        <form asp-action="Cancel" asp-route-id="@Model.MaDangKy" method="post" class="ms-auto" onsubmit="return confirm('Hủy yêu cầu DK-@Model.MaDangKy.ToString("D6")? Mã QR sẽ hết hiệu lực và hội viên có thể đăng ký lại.');">
+                            <button class="btn btn-outline-danger" type="submit">Hủy yêu cầu chưa thanh toán</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </section>
     </div>
-    @if (Model.PhuongThucThanhToan == PaymentMethods.Qr && Model.TrangThaiThanhToan == PaymentStatuses.Pending)
-    {
-        <div class="alert alert-info mt-4 mb-0">Yêu cầu đang chờ thanh toán; gói tập chưa có hiệu lực. @if (Model.MaThanhToan.HasValue) { <a asp-controller="Payments" asp-action="Details" asp-route-id="@Model.MaThanhToan.Value">Xem và xác nhận thanh toán</a> }</div>
-    }
-    @if (Model.DaDongYSinhTracHoc && !Model.CoDuLieuKhuonMat)
-    {
-        <div class="alert alert-warning mt-3 mb-0">Chưa có dữ liệu khuôn mặt. Cần bổ sung trước khi hội viên sử dụng máy vào cửa.</div>
-    }
-    <div class="receipt-actions"><button type="button" class="btn btn-outline-dark" data-print-registration><svg class="icon"><use href="#i-receipt" /></svg>@(paid ? "In thông tin & xác nhận thanh toán" : "In thông tin yêu cầu")</button><a class="btn btn-outline-dark" asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien">Hồ sơ hội viên</a><a class="btn btn-fitgym" asp-action="Create">Đăng ký tiếp theo</a></div>
-</section>
+    <div class="stack">
+        @if (organization is not null)
+        {
+            <section class="fit-card">
+                <div class="panel-heading"><h2>Đơn vị cung cấp</h2></div>
+                <dl class="kv-list">
+                    <div><dt>Đơn vị</dt><dd>@organization.OrganizationName</dd></div>
+                    <div><dt>Cơ sở</dt><dd>@organization.SiteName</dd></div>
+                    <div><dt>Địa chỉ</dt><dd>@organization.SiteAddress</dd></div>
+                    @if (!string.IsNullOrEmpty(organization.Phone)) { <div><dt>Liên hệ</dt><dd>@organization.Phone</dd></div> }
+                </dl>
+            </section>
+        }
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Hội viên</h2></div>
+            <dl class="kv-list">
+                <div><dt>Họ tên</dt><dd><a asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien">@Model.HoTenHoiVien</a></dd></div>
+                <div><dt>Điện thoại</dt><dd class="num">@Model.SoDienThoai</dd></div>
+                <div><dt>Gói tập</dt><dd>@Model.TenGoi</dd></div>
+            </dl>
+        </section>
+    </div>
+</div>
 </div>
 @section Scripts { <script src="~/js/registration-result.js" asp-append-version="true"></script> }
-

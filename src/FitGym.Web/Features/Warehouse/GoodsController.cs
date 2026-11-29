@@ -5,7 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FitGym.Web.Features.Warehouse;
 
-[Authorize(Roles = FitGymRoles.AllCsv)]
+// Catalog, stock and exercise library are manager work; desk staff only sell and check members in.
+[Authorize(Roles = FitGymRoles.QuanLy)]
 public sealed class GoodsController(IWarehouseService warehouseService) : Controller
 {
     [HttpGet]

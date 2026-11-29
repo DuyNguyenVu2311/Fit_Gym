@@ -1,8 +1,7 @@
 @model FitGym.Web.Features.Registrations.RegistrationCreateViewModel
 @using FitGym.Application.Features.Registrations
 @{ ViewData["Title"] = "Đăng ký hội viên tại quầy"; }
-<link rel="stylesheet" href="~/css/registration.css" asp-append-version="true" />
-<div class="page-heading"><div><h1>Đăng ký hội viên & gói tập</h1></div><a class="btn btn-outline-dark" asp-action="Index">Danh sách đăng ký</a></div>
+<div class="page-heading"><div><h1>Đăng ký tại quầy</h1><p>Chọn hội viên, gói tập, xác nhận khuôn mặt và thu tiền</p></div><a class="btn btn-outline-dark" asp-action="Index">Danh sách đăng ký</a></div>
 <partial name="_Steps" model="1" />
 <form asp-action="Create" method="post" class="fit-card registration-wizard" data-registration-wizard data-quote-url="@Url.Action("Quote")" novalidate>
     <input asp-for="QuoteToken" type="hidden" />

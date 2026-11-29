@@ -88,4 +88,6 @@ public interface IRegistrationService
     Task<OperationResult<int>> CreateAsync(RegistrationCreateRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult<int>> RenewAsync(RenewalCreateRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult<OnlineRenewalResult>> RenewOnlineAsync(OnlineRenewalCreateRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Cancels a registration that was never paid (e.g. an abandoned QR request) so the member can renew again.</summary>
+    Task<OperationResult> CancelPendingAsync(int registrationId, CancellationToken cancellationToken = default);
 }

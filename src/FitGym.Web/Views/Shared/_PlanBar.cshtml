@@ -1,0 +1,15 @@
+@model FitGym.Web.Models.PlanBarModel
+@{
+    var state = !Model.Paid ? "is-pending" : Model.Over ? "is-over" : Model.Ending ? "is-ending" : "";
+    var label = !Model.Paid ? "Chờ thanh toán"
+        : Model.Over ? "Đã hết hạn"
+        : Model.NotStarted ? $"Bắt đầu {Model.Start:dd/MM}"
+        : Model.DaysLeft == 1 ? "Hết hạn hôm nay"
+        : $"Còn {Model.DaysLeft} ngày";
+}
+<div class="plan-bar @state @(Model.Large ? "lg" : "")">
+    <div class="plan-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Math.Round(Model.UsedPercent)" aria-label="Đã dùng @Math.Round(Model.UsedPercent)% thời hạn gói">
+        <div class="plan-bar-fill" style="width:@((Model.Paid ? Model.UsedPercent : 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+    </div>
+    <div class="plan-bar-meta"><strong>@label</strong><span>@Model.Start.ToString("dd/MM/yy") – @Model.End.ToString("dd/MM/yy")</span></div>
+</div>

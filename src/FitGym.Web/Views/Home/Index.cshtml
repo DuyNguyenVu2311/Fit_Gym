@@ -1,8 +1,18 @@
 @model FitGym.Web.Models.OperationsDashboardViewModel
-@{ ViewData["Title"] = "Tổng quan vận hành"; }
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <span class="small text-danger d-none" data-dashboard-status role="status"></span>
-    <button class="btn btn-sm btn-outline-dark" type="button" data-dashboard-refresh>Làm mới dữ liệu</button>
+@{
+    ViewData["Title"] = "Tổng quan";
+    string[] weekdays = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+}
+<div class="dashboard-heading">
+    <div>
+        <h1>Tổng quan</h1>
+        <p class="mb-0 mt-1 text-secondary">@weekdays[(int)Model.Date.DayOfWeek], @Model.Date.ToString("dd/MM/yyyy") · tự cập nhật mỗi phút <span class="small text-danger d-none" data-dashboard-status role="status"></span></p>
+    </div>
+    <div class="dashboard-actions">
+        <button class="btn btn-ghost" type="button" data-dashboard-refresh><svg class="icon"><use href="#i-refresh" /></svg>Làm mới</button>
+        <a class="btn btn-outline-dark" asp-controller="CheckIns" asp-action="Index"><svg class="icon"><use href="#i-check" /></svg>Check-in tại quầy</a>
+        <a class="btn btn-fitgym" asp-controller="Registrations" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký hội viên</a>
+    </div>
 </div>
-<div data-dashboard-host data-url="@Url.Action("Snapshot")"><partial name="_OperationsSnapshot" model="Model" /></div>
+<div data-dashboard-host data-range="7" data-url="@Url.Action("Snapshot")"><partial name="_OperationsSnapshot" model="Model" /></div>
 @section Scripts { <script src="~/js/dashboard-refresh.js" asp-append-version="true"></script> }

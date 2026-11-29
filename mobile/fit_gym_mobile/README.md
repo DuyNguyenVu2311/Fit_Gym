@@ -1,17 +1,26 @@
-# fit_gym_mobile
+# FitGym hội viên
 
-A new Flutter project.
+Ứng dụng Flutter cho hội viên. Màn hình và màu sắc theo `docs/IOS_DESIGN_3.md` ở thư mục gốc dự án.
 
-## Getting Started
+## Kết nối API
 
-This project is a starting point for a Flutter application.
+Chạy `FitGym.Api` tại `http://localhost:5202`. Trên iOS Simulator và Flutter Web, ứng dụng mặc định dùng địa chỉ này. Android emulator mặc định dùng `http://10.0.2.2:5202`. Với điện thoại thật hoặc API ở máy khác, truyền địa chỉ có thể truy cập từ thiết bị:
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter run --dart-define=FITGYM_API_URL=https://api.example.com
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Đăng nhập trả bearer token. Trên iOS, Android và desktop, token được lưu bằng `flutter_secure_storage` và được xóa khi đăng xuất hoặc đổi mật khẩu. Bản Web giữ token trong bộ nhớ của tab. Mật khẩu không được lưu.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Chạy và kiểm tra
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run -d chrome
+```
+
+Thư mục `ios/` đã có trong dự án. Cần Mac và Xcode để chạy trên iOS Simulator hoặc tạo bản iOS. `flutter build web` dùng được trên Windows.
+
+API kế hoạch và buổi tập thuộc bước 4 của `WEEK7_SPEC_3.md`. Hai tab Lịch tập và Tiến độ sẽ hiển thị trạng thái chưa có kế hoạch cho đến khi các API đó được triển khai.
