@@ -88,7 +88,8 @@ public class HomeController : Controller
             join g in _db.GoiTap.AsNoTracking() on r.MaGoiTap equals g.MaGoiTap
             where p.TrangThai == PaymentStatuses.Pending && p.PhuongThuc == PaymentMethods.Qr
             select new { p.MaThanhToan, m.HoTen, g.TenGoi, p.SoTien, p.NgayThanhToan };
-        var pendingCount = await pendingQuery.CountAsync(cancellationToken);
+        // Count every QR charge waiting for money (packages, day passes and counter sales) — the ledger pins all of them.
+        var pendingCount = await _db.ThanhToan.AsNoTracking().CountAsync(p => p.TrangThai == PaymentStatuses.Pending && p.PhuongThuc == PaymentMethods.Qr, cancellationToken);
         var pending = (await pendingQuery.OrderByDescending(x => x.NgayThanhToan).Take(5).ToListAsync(cancellationToken))
             .Select(x => new PendingQrPayment(x.MaThanhToan, x.HoTen, x.TenGoi, x.SoTien, x.NgayThanhToan.AddHours(7))).ToList();
 

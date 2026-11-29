@@ -11,7 +11,7 @@ namespace FitGym.Web.Features.Sales;
 
 // Counter sales of water, towels and snacks. Desk staff and managers both sell and confirm QR money.
 [Authorize(Roles = FitGymRoles.AllCsv)]
-public sealed class SalesController(IWarehouseService warehouse, CurrentEmployeeService currentEmployee,
+public sealed class SalesController(IWarehouseService warehouse, CurrentEmployeeService currentEmployee, FitGym.Infrastructure.Persistence.FitGymDbContext auditDb,
     IRegistrationService registrations, FitGym.Application.Features.Packages.IPackageService packages) : Controller
 {
     // no-store: Back must reload the page with a fresh request key instead of restoring an old cart.
@@ -54,6 +54,7 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
             TempData["Error"] = result.Error;
             return RedirectToAction("Index", back);
         }
+        await AuditTrail.WriteAsync(auditDb, User, "Bán vé ngày", "Đăng ký", result.Value, phuongThuc, cancellationToken);
         var sold = await registrations.GetAsync(result.Value, cancellationToken);
         if (sold?.TrangThaiThanhToan == PaymentStatuses.Pending && sold.MaThanhToan.HasValue)
         {
@@ -80,6 +81,7 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
             TempData["Error"] = result.Error;
             return RedirectToAction(nameof(Index));
         }
+        await AuditTrail.WriteAsync(auditDb, User, "Bán hàng", "Đơn bán", result.Value, form.PhuongThuc, cancellationToken);
         // Message and next page follow the sale actually recorded, not what the form claims.
         var sale = await warehouse.GetSaleAsync(result.Value, cancellationToken);
         if (sale is null || sale.TrangThai != DocumentStatuses.Confirmed) return RedirectToAction(nameof(Details), new { id = result.Value });
@@ -118,6 +120,7 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
         var result = employeeId.HasValue
             ? await warehouse.ConfirmSalePaymentAsync(id, employeeId.Value, cancellationToken)
             : FitGym.Application.Common.OperationResult.Failure("Tài khoản chưa liên kết hồ sơ nhân viên đang hoạt động.");
+        if (result.Succeeded) await AuditTrail.WriteAsync(auditDb, User, "Xác nhận tiền đơn bán", "Đơn bán", id, null, cancellationToken);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? $"Đã nhận tiền đơn BH-{id:D6}." : result.Error;
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -126,6 +129,7 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
     public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
     {
         var result = await warehouse.CancelSaleAsync(id, cancellationToken);
+        if (result.Succeeded) await AuditTrail.WriteAsync(auditDb, User, "Hủy đơn bán", "Đơn bán", id, null, cancellationToken);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? $"Đã hủy đơn BH-{id:D6}." : result.Error;
         return RedirectToAction(nameof(Details), new { id });
     }

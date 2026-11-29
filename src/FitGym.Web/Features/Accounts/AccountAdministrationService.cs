@@ -170,7 +170,8 @@ public sealed class AccountAdministrationService(
         return AccountOperationResult.Success();
     }
 
-    public async Task<AccountOperationResult> ResetPasswordAsync(int userId, string newPassword)
+    /// <param name="forceChange">True when a manager resets someone else's password: that person must pick a new one at next sign-in.</param>
+    public async Task<AccountOperationResult> ResetPasswordAsync(int userId, string newPassword, bool forceChange = false)
     {
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return AccountOperationResult.Failure("Không tìm thấy tài khoản.");
@@ -179,6 +180,11 @@ public sealed class AccountAdministrationService(
 
         var token = await userManager.GeneratePasswordResetTokenAsync(user);
         var result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (result.Succeeded && forceChange)
+        {
+            user.PhaiDoiMatKhau = true;
+            result = await userManager.UpdateAsync(user);
+        }
         return result.Succeeded
             ? AccountOperationResult.Success()
             : AccountOperationResult.Failure(JoinErrors(result));

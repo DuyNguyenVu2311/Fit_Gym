@@ -100,6 +100,30 @@ try
         var staffReportResponse = await staffHttp.GetAsync("/Reports");
         Ensure(staffReportResponse.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Redirect, "Staff must not access manager reports.");
     }
+    // A manager reset forces the employee to choose a new password at the next sign-in.
+    var staffNoEmailId = await db.Users.AsNoTracking().Where(x => x.UserName == staffNoEmailName).Select(x => x.Id).SingleAsync();
+    var tempPassword = password + "T1";
+    var staffResetForm = await http.GetStringAsync($"/Accounts/ResetPassword/{staffNoEmailId}");
+    Ensure((await PostAsync("/Accounts/ResetPassword", staffResetForm, new() { ["UserId"] = staffNoEmailId.ToString(), ["UserName"] = staffNoEmailName, ["NewPassword"] = tempPassword, ["ConfirmPassword"] = tempPassword })).StatusCode == HttpStatusCode.Redirect, "Manager resets a staff password.");
+    using (var forcedHandler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
+    using (var forcedHttp = new HttpClient(forcedHandler) { BaseAddress = http.BaseAddress })
+    {
+        var forcedLogin = await forcedHttp.GetStringAsync("/Account/Login");
+        string Token(string html) => WebUtility.HtmlDecode(Regex.Match(Regex.Match(html, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
+        await forcedHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(forcedLogin), ["UserNameOrEmail"] = staffNoEmailName, ["Password"] = tempPassword, ["Role"] = "NhanVien" }));
+        var forcedDesk = await forcedHttp.GetAsync("/CheckIns");
+        Ensure(forcedDesk.StatusCode == HttpStatusCode.Redirect && forcedDesk.Headers.Location!.ToString().Contains("/Account/ChangePassword"), "After a manager reset the employee must change the password before working.");
+        var changeForm = await forcedHttp.GetStringAsync("/Account/ChangePassword");
+        var sameAsTemp = await forcedHttp.PostAsync("/Account/ChangePassword", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(changeForm), ["CurrentPassword"] = tempPassword, ["NewPassword"] = tempPassword, ["ConfirmPassword"] = tempPassword }));
+        Ensure(sameAsTemp.StatusCode == HttpStatusCode.OK && await db.Users.AsNoTracking().AnyAsync(x => x.Id == staffNoEmailId && x.PhaiDoiMatKhau), "The new password must differ from the temporary one the manager knows.");
+        changeForm = await forcedHttp.GetStringAsync("/Account/ChangePassword");
+        var newOwn = password + "N2";
+        var changed = await forcedHttp.PostAsync("/Account/ChangePassword", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(changeForm), ["CurrentPassword"] = tempPassword, ["NewPassword"] = newOwn, ["ConfirmPassword"] = newOwn }));
+        Ensure(changed.StatusCode == HttpStatusCode.Redirect && (await forcedHttp.GetAsync("/CheckIns")).StatusCode == HttpStatusCode.OK, "Once changed, the employee works normally.");
+    }
+    // The manager's audit page lists that reset (regression: an "action" query parameter bound to MVC's route value and hid every row).
+    var auditPage = WebUtility.HtmlDecode(await http.GetStringAsync("/AuditLog"));
+    Ensure(auditPage.Contains("Đặt lại mật khẩu") && auditPage.Contains(staffNoEmailName), "The audit log page shows today's password reset.");
     var snapshot = await http.GetAsync("/Home/Snapshot?date=2026-11-18");
     var snapshotHtml = await snapshot.Content.ReadAsStringAsync();
     Ensure(snapshot.IsSuccessStatusCode && snapshotHtml.Contains("data-date=\"2026-11-18\"") && !snapshotHtml.Contains("<html"), "Snapshot must render filtered Razor content without duplicating the document layout.");
@@ -493,7 +517,7 @@ try
     Ensure(staffLanding.StatusCode == HttpStatusCode.Redirect && staffLanding.Headers.Location!.ToString().Contains("/CheckIns"), "Desk staff must land on Check-in, not the manager dashboard.");
     var staffHome = WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns"));
     var staffNav = Regex.Match(staffHome, "<nav[^>]*class=\"ops-nav\"[^>]*>(.*?)</nav>", RegexOptions.Singleline).Groups[1].Value;
-    Ensure(staffNav.Contains("Check-in") && staffNav.Contains("Hội viên") && staffNav.Contains("Thanh toán"), "Staff navigation must keep desk work.");
+    Ensure(staffNav.Contains("Check-in") && staffNav.Contains("Hội viên") && staffNav.Contains("Sổ thu"), "Staff navigation must keep desk work.");
     Ensure(!staffHome.Contains("data-profile-missing"), "Staff with an employee profile must not see the missing-profile warning.");
     foreach (var hidden in new[] { "Tổng quan", "Tài khoản & nhân viên", "Báo cáo", "Gói tập", "Hàng hóa", "Danh mục bài tập", "Thông tin đơn vị" })
         Ensure(!staffNav.Contains(hidden), $"Staff navigation must not show manager destination '{hidden}'.");
@@ -536,6 +560,33 @@ try
     Ensure(sold.StatusCode == HttpStatusCode.Redirect && resent.StatusCode == HttpStatusCode.Redirect && salePayments.Count == 1
         && salePayments[0].SoTien == 24000 && salePayments[0].TrangThai == PaymentStatuses.Succeeded, "Desk staff can sell for cash exactly once per form.");
     Ensure(WebUtility.HtmlDecode(await http.GetStringAsync("/Sales")).Contains("data-stock=\"3\""), "A cash sale deducts stock at once.");
+    // One ledger for every charge: membership, day pass and counter sales, filterable by source.
+    var salePaymentId = salePayments[0].MaThanhToan;
+    var ledgerSales = await http.GetStringAsync("/Payments?source=BanHang");
+    var ledgerPackages = await http.GetStringAsync("/Payments?source=Goi");
+    Ensure(ledgerSales.Contains($"data-payment-id=\"{salePaymentId}\"") && !ledgerPackages.Contains($"data-payment-id=\"{salePaymentId}\""), "The payments ledger lists counter sales under their own source.");
+    var saleLedgerConfirm = await PostAsync($"/Payments/Confirm/{salePaymentId}", ledgerSales, new() { ["receiptVerified"] = "true" });
+    Ensure(saleLedgerConfirm.StatusCode == HttpStatusCode.Redirect && saleLedgerConfirm.Headers.Location!.ToString().Contains("/Sales/Details/"), "Confirming a sale charge from the ledger goes to its sale page, never the membership view.");
+    var saleLedgerDetail = await http.GetAsync($"/Payments/Details/{salePaymentId}");
+    Ensure(saleLedgerDetail.StatusCode == HttpStatusCode.Redirect && saleLedgerDetail.Headers.Location!.ToString().Contains("/Sales/Details/"), "A sale charge opens its sale page from the ledger.");
+    // Shift close: the desk sees the cash it took since its last close, counts the drawer, the difference is kept.
+    var shiftStartUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date.AddHours(-7);
+    var myCash = await db.ThanhToan.AsNoTracking().Where(x => x.MaNhanVien == employee.MaNhanVien && x.TrangThai == PaymentStatuses.Succeeded && x.PhuongThuc == PaymentMethods.Cash && x.NgayThanhToan >= shiftStartUtc).SumAsync(x => (decimal?)x.SoTien) ?? 0m;
+    var shiftPage = await http.GetStringAsync("/Shifts");
+    Ensure(shiftPage.Contains($"data-cash-total=\"{myCash.ToString("F2", CultureInfo.InvariantCulture)}\""), $"Shift close shows the cash this employee took ({myCash}).");
+    var periodStart = Regex.Match(shiftPage, "name=\"PeriodStart\" value=\"([^\"]+)\"").Groups[1].Value;
+    var closed = await PostAsync("/Shifts/Close", shiftPage, new() { ["TienMatThucDem"] = (myCash - 1000m).ToString(CultureInfo.InvariantCulture), ["GhiChu"] = marker, ["PeriodStart"] = periodStart });
+    var shiftRow = await db.CaLam.AsNoTracking().Where(x => x.MaNhanVien == employee.MaNhanVien).OrderByDescending(x => x.MaCa).FirstOrDefaultAsync();
+    Ensure(closed.StatusCode == HttpStatusCode.Redirect && shiftRow is not null && shiftRow.TienMatHeThong == myCash && shiftRow.ChenhLech == -1000m, "Closing a shift stores system cash, counted cash and the difference.");
+    Ensure((await http.GetStringAsync("/Shifts")).Contains("data-cash-total=\"0.00\""), "A new shift starts at zero after closing.");
+    var shiftsBefore = await db.CaLam.CountAsync(x => x.MaNhanVien == employee.MaNhanVien);
+    var staleClose = await PostAsync("/Shifts/Close", shiftPage, new() { ["TienMatThucDem"] = myCash.ToString(CultureInfo.InvariantCulture), ["PeriodStart"] = periodStart });
+    Ensure(staleClose.StatusCode == HttpStatusCode.Redirect && await db.CaLam.CountAsync(x => x.MaNhanVien == employee.MaNhanVien) == shiftsBefore, "Resubmitting an already closed shift (Back, second tab) must not record a second shift.");
+    // Audit log: money actions are recorded with who did them; only managers read it.
+    var myActions = await db.NhatKyThaoTac.AsNoTracking().Where(x => x.MaTaiKhoan == user.Id).Select(x => x.HanhDong).ToListAsync();
+    Ensure(myActions.Contains("Bán hàng") && myActions.Contains("Chốt ca") && myActions.Contains("Đăng ký gói") && myActions.Contains("Gia hạn gói"), "Sales and shift closes are written to the audit log: " + string.Join(", ", myActions));
+    var staffAudit = await http.GetAsync("/AuditLog");
+    Ensure(staffAudit.StatusCode == HttpStatusCode.Redirect && staffAudit.Headers.Location!.ToString().Contains("AccessDenied"), "Only managers read the audit log.");
     Ensure(WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns")).Contains("Bán hàng"), "Desk navigation must include counter sales.");
     // Walk-in day pass: no profile, attaches to the system member, cash records the entry at once, one per form.
     var walkIn = await db.HoiVien.AsNoTracking().SingleAsync(x => x.LaHeThong);
@@ -623,6 +674,8 @@ async Task CleanupAsync()
     await db.HangHoa.Where(x => testGoods.Contains(x.MaHangHoa)).ExecuteDeleteAsync();
     await db.KhuyenMai.Where(x => x.TenKhuyenMai.StartsWith(marker)).ExecuteDeleteAsync();
     db.GoiTap.RemoveRange(db.GoiTap.Where(x => x.TenGoi.StartsWith(marker)));
+    await db.CaLam.Where(x => db.NhanVien.Any(n => n.MaNhanVien == x.MaNhanVien && n.HoTen == marker)).ExecuteDeleteAsync();
+    await db.NhatKyThaoTac.Where(x => x.TenDangNhap.StartsWith("fitgym_workflow_")).ExecuteDeleteAsync();
     db.NhanVien.RemoveRange(db.NhanVien.Where(x => x.HoTen == marker));
     await db.SaveChangesAsync();
     var users = db.Users.Where(x => x.UserName == username || x.UserName == username + "_member" || x.UserName == username + "_unlinked" || x.UserName == username + "_race_a" || x.UserName == username + "_race_b" || x.UserName == username + "_staff_no_email");

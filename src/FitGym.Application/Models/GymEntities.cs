@@ -223,3 +223,31 @@ public sealed class KetQuaPhanTichAI
     public DateTime NgayPhanTich { get; set; }
     public string PhienBanMoHinh { get; set; } = string.Empty;
 }
+
+
+/// <summary>A closed desk shift: cash and QR the employee took between TuLuc and DenLuc (UTC), and the counted drawer.</summary>
+public sealed class CaLam
+{
+    public int MaCa { get; set; }
+    public int MaNhanVien { get; set; }
+    public DateTime TuLuc { get; set; }
+    public DateTime DenLuc { get; set; }
+    public decimal TienMatHeThong { get; set; }
+    public decimal TienMatThucDem { get; set; }
+    public decimal ChenhLech { get; set; }
+    public decimal QrHeThong { get; set; }
+    public string? GhiChu { get; set; }
+}
+
+/// <summary>Audit trail of money and account actions (who, when, what).</summary>
+public sealed class NhatKyThaoTac
+{
+    public int MaNhatKy { get; set; }
+    public int? MaTaiKhoan { get; set; }
+    public string TenDangNhap { get; set; } = string.Empty;
+    public DateTime ThoiGian { get; set; }
+    public string HanhDong { get; set; } = string.Empty;
+    public string DoiTuong { get; set; } = string.Empty;
+    public int? MaDoiTuong { get; set; }
+    public string? ChiTiet { get; set; }
+}

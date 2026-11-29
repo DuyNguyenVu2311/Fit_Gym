@@ -3,11 +3,13 @@ using FitGym.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using FitGym.Web.Features.Shared;
+
 namespace FitGym.Web.Features.Packages;
 
 // Catalog, stock and exercise library are manager work; desk staff only sell and check members in.
 [Authorize(Roles = FitGymRoles.QuanLy)]
-public sealed class PackagesController(IPackageService packageService) : Controller
+public sealed class PackagesController(IPackageService packageService, FitGym.Infrastructure.Persistence.FitGymDbContext auditDb) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string? search, string? status, CancellationToken cancellationToken)
@@ -42,6 +44,7 @@ public sealed class PackagesController(IPackageService packageService) : Control
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Tạo gói tập", "Gói tập", null, $"{model.TenGoi}, {model.ThoiHanThang} tháng, {VndMoney.Format(model.GiaTien)}", cancellationToken);
         TempData["Success"] = "Đã tạo gói tập.";
         return RedirectToAction(nameof(Details), new { id = result.Value });
     }
@@ -82,6 +85,7 @@ public sealed class PackagesController(IPackageService packageService) : Control
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Sửa gói tập", "Gói tập", model.MaGoiTap, $"Giá {VndMoney.Format(model.GiaTien)}, trạng thái {model.TrangThai}", cancellationToken);
         TempData["Success"] = "Đã cập nhật gói tập.";
         return RedirectToAction(nameof(Details), new { id = model.MaGoiTap });
     }
@@ -92,6 +96,7 @@ public sealed class PackagesController(IPackageService packageService) : Control
     public async Task<IActionResult> SetStatus(int id, string status, CancellationToken cancellationToken)
     {
         var result = await packageService.SetStatusAsync(id, status, cancellationToken);
+        if (result.Succeeded) await AuditTrail.WriteAsync(auditDb, User, "Đổi trạng thái gói tập", "Gói tập", id, status, cancellationToken);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
             ? "Đã cập nhật trạng thái gói tập."
             : result.Error;

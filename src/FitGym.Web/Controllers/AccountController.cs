@@ -93,6 +93,41 @@ public sealed class AccountController(
     [HttpGet]
     public IActionResult AccessDenied() => View();
 
+    [Authorize]
+    [HttpGet]
+    public IActionResult ChangePassword() => View();
+
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(string? currentPassword, string? newPassword, string? confirmPassword)
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null) return RedirectToAction(nameof(Login));
+        if (string.IsNullOrEmpty(newPassword) || newPassword != confirmPassword)
+        {
+            ViewData["Error"] = "Mật khẩu mới và mật khẩu nhập lại không khớp.";
+            return View();
+        }
+        // The point of the forced change: the manager knows the temporary password, so it cannot be kept.
+        if (newPassword == currentPassword)
+        {
+            ViewData["Error"] = "Mật khẩu mới phải khác mật khẩu tạm.";
+            return View();
+        }
+        var result = await userManager.ChangePasswordAsync(user, currentPassword ?? "", newPassword);
+        if (!result.Succeeded)
+        {
+            ViewData["Error"] = string.Join(" ", result.Errors.Select(x => x.Description));
+            return View();
+        }
+        user.PhaiDoiMatKhau = false;
+        await userManager.UpdateAsync(user);
+        // The password change rotated the security stamp; re-issue this browser's cookie so the employee stays signed in.
+        await signInManager.RefreshSignInAsync(user);
+        return RedirectToAction("Index", "Home");
+    }
+
     [AllowAnonymous]
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]

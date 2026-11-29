@@ -15,13 +15,14 @@
     desk.Add(("CheckIns", "Index", "check", "Check-in", current == "CheckIns"));
     desk.Add(("Registrations", "Create", "plus", "Đăng ký tại quầy", current == "Registrations" && action == "Create"));
     desk.Add(("Sales", "Index", "cash", "Bán hàng", current == "Sales"));
+    desk.Add(("Shifts", "Index", "wallet", "Chốt ca", current == "Shifts"));
     var groups = new List<(string Caption, (string Controller, string Action, string Icon, string Label, bool Active)[] Links)>
     {
         ("Quầy lễ tân", desk.ToArray()),
         ("Hội viên & doanh thu", new[] {
             ("Members", "Index", "users", "Hội viên", current is "Members" or "MemberAccounts"),
             ("Registrations", "Index", "receipt", "Đăng ký & gia hạn", current == "Registrations" && action != "Create"),
-            ("Payments", "Index", "wallet", "Thanh toán", current == "Payments")
+            ("Payments", "Index", "wallet", "Sổ thu", current == "Payments")
         })
     };
     if (manager)
@@ -78,6 +79,7 @@
                 <div class="ops-nav-caption">Quản trị</div>
                 <a class="ops-nav-link @(current == "Reports" ? "active" : "")" aria-current="@(current == "Reports" ? "page" : null)" asp-controller="Reports" asp-action="Index"><svg class="icon"><use href="#i-chart" /></svg><span>Báo cáo</span></a>
                 <a class="ops-nav-link @(current == "Accounts" ? "active" : "")" aria-current="@(current == "Accounts" ? "page" : null)" asp-controller="Accounts" asp-action="Index"><svg class="icon"><use href="#i-settings" /></svg><span>Tài khoản & nhân viên</span></a>
+                <a class="ops-nav-link @(current == "AuditLog" ? "active" : "")" aria-current="@(current == "AuditLog" ? "page" : null)" asp-controller="AuditLog" asp-action="Index"><svg class="icon"><use href="#i-history" /></svg><span>Nhật ký thao tác</span></a>
                 <a class="ops-nav-link @(current == "Organization" ? "active" : "")" aria-current="@(current == "Organization" ? "page" : null)" asp-controller="Organization" asp-action="Index"><svg class="icon"><use href="#i-building" /></svg><span>Thông tin đơn vị</span></a>
             }
         </nav>

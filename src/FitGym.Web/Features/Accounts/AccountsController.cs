@@ -2,10 +2,12 @@ using FitGym.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using FitGym.Web.Features.Shared;
+
 namespace FitGym.Web.Features.Accounts;
 
 [Authorize(Roles = FitGymRoles.QuanLy)]
-public sealed class AccountsController(AccountAdministrationService service) : Controller
+public sealed class AccountsController(AccountAdministrationService service, FitGym.Infrastructure.Persistence.FitGymDbContext auditDb) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string? search)
@@ -34,6 +36,7 @@ public sealed class AccountsController(AccountAdministrationService service) : C
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Tạo tài khoản", "Tài khoản", null, $"{model.UserName}, vai trò {model.Role}");
         TempData["Success"] = "Đã tạo tài khoản nhân viên.";
         return RedirectToAction(nameof(Index));
     }
@@ -59,6 +62,7 @@ public sealed class AccountsController(AccountAdministrationService service) : C
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Sửa tài khoản", "Tài khoản", model.UserId, $"Vai trò {model.Role}, trạng thái {model.TrangThai}");
         TempData["Success"] = "Đã cập nhật tài khoản.";
         return RedirectToAction(nameof(Index));
     }
@@ -77,13 +81,15 @@ public sealed class AccountsController(AccountAdministrationService service) : C
     {
         if (!ModelState.IsValid) return View(model);
 
-        var result = await service.ResetPasswordAsync(model.UserId, model.NewPassword);
+        var self = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == model.UserId.ToString();
+        var result = await service.ResetPasswordAsync(model.UserId, model.NewPassword, forceChange: !self);
         if (!result.Succeeded)
         {
             ModelState.AddModelError(string.Empty, result.Error!);
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Đặt lại mật khẩu", "Tài khoản", model.UserId, model.UserName);
         TempData["Success"] = $"Đã đặt lại mật khẩu cho {model.UserName}.";
         return RedirectToAction(nameof(Index));
     }

@@ -4,6 +4,8 @@ using FitGym.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using FitGym.Web.Features.Shared;
+
 namespace FitGym.Web.Features.Members;
 
 public sealed class MemberAccountViewModel
@@ -20,7 +22,7 @@ public sealed class MemberAccountViewModel
 }
 
 [Authorize(Roles = FitGymRoles.AllCsv)]
-public sealed class MemberAccountsController(IMemberService members, MemberAccountService accounts) : Controller
+public sealed class MemberAccountsController(IMemberService members, MemberAccountService accounts, FitGym.Infrastructure.Persistence.FitGymDbContext auditDb) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Create(int memberId, CancellationToken cancellationToken)
@@ -63,6 +65,7 @@ public sealed class MemberAccountsController(IMemberService members, MemberAccou
         var result = reset ? await accounts.ResetPasswordAsync(model.MemberId, model.Password, cancellationToken)
             : await accounts.CreateAsync(model.MemberId, model.UserName, model.Password, cancellationToken);
         if (!result.Succeeded) { ModelState.AddModelError(string.Empty, result.Error!); return View("Form", model); }
+        await AuditTrail.WriteAsync(auditDb, User, reset ? "Đặt lại mật khẩu hội viên" : "Tạo tài khoản hội viên", "Hội viên", model.MemberId, model.MemberName);
         TempData["Success"] = reset ? "Đã đặt lại mật khẩu tài khoản hội viên." : "Đã tạo tài khoản ứng dụng. Bàn giao thông tin đăng nhập trực tiếp cho hội viên.";
         return RedirectToAction("Details", "Members", new { id = model.MemberId });
     }

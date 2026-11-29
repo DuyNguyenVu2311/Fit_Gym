@@ -12,12 +12,12 @@ public sealed record PaymentIndexViewModel(MembershipPaymentFilter Filter, Membe
 
 [Authorize(Roles = FitGymRoles.AllCsv)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PaymentsController(IMembershipPaymentQuery query, IMembershipPaymentConfirmation confirmation, CurrentEmployeeService currentEmployeeService) : Controller
+public sealed class PaymentsController(IMembershipPaymentQuery query, IMembershipPaymentConfirmation confirmation, CurrentEmployeeService currentEmployeeService, FitGym.Infrastructure.Persistence.FitGymDbContext auditDb) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(DateTime? from, DateTime? to, string? search, string? method, string? status, int page = 1, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Index(DateTime? from, DateTime? to, string? search, string? method, string? status, string? source, int page = 1, CancellationToken cancellationToken = default)
     {
-        var filter = new MembershipPaymentFilter(from, to, search, method, status, page);
+        var filter = new MembershipPaymentFilter(from, to, search, method, status, page, string.IsNullOrWhiteSpace(source) ? null : source);
         if (!ModelState.IsValid) { Response.StatusCode = 400; return View(new PaymentIndexViewModel(filter, new([], 1, 50, 0))); }
         var result = await query.SearchAsync(filter, cancellationToken);
         if (!result.Succeeded)
@@ -32,7 +32,10 @@ public sealed class PaymentsController(IMembershipPaymentQuery query, IMembershi
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
         var item = await query.GetAsync(id, cancellationToken);
-        return item is null ? NotFound() : View(item);
+        if (item is null) return NotFound();
+        // A counter sale has its own page (items, QR, confirm/cancel).
+        if (item.Source == PaymentSources.Sale && item.SaleId.HasValue) return RedirectToAction("Details", "Sales", new { id = item.SaleId.Value });
+        return View(item);
     }
 
     [HttpPost]
@@ -41,6 +44,8 @@ public sealed class PaymentsController(IMembershipPaymentQuery query, IMembershi
     {
         var item = await query.GetAsync(id, cancellationToken);
         if (item is null) return NotFound();
+        // Counter sales are confirmed on their own page (it re-checks stock).
+        if (item.Source == PaymentSources.Sale && item.SaleId.HasValue) return RedirectToAction("Details", "Sales", new { id = item.SaleId.Value });
         if (!receiptVerified)
         {
             ModelState.AddModelError(string.Empty, "Vui lòng kiểm tra giao dịch và xác nhận đã nhận đủ tiền.");
@@ -61,6 +66,7 @@ public sealed class PaymentsController(IMembershipPaymentQuery query, IMembershi
             return View("Details", await query.GetAsync(id, cancellationToken) ?? item);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Xác nhận thanh toán QR", "Thanh toán", id, null, cancellationToken);
         TempData["Success"] = "Đã xác nhận thanh toán và cập nhật gói tập.";
         return RedirectToAction(nameof(Details), new { id });
     }

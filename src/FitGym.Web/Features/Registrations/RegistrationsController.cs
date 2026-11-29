@@ -15,6 +15,7 @@ namespace FitGym.Web.Features.Registrations;
 
 [Authorize(Roles = FitGymRoles.AllCsv)]
 public sealed class RegistrationsController(
+    FitGym.Infrastructure.Persistence.FitGymDbContext auditDb,
     IRegistrationService registrationService,
     IMemberService memberService,
     IPackageService packageService,
@@ -150,6 +151,7 @@ public sealed class RegistrationsController(
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Đăng ký gói", "Đăng ký", result.Value, $"{model.PhuongThucThanhToan}, hội viên {model.MaHoiVien}, gói {model.MaGoiTap}");
         TempData["Success"] = model.PhuongThucThanhToan == PaymentMethods.Cash
             ? "Đăng ký và thanh toán tiền mặt đã được ghi nhận."
             : "Đã tạo yêu cầu QR. Đăng ký đang chờ thanh toán và chưa có hiệu lực.";
@@ -163,6 +165,7 @@ public sealed class RegistrationsController(
     public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
     {
         var result = await registrationService.CancelPendingAsync(id, cancellationToken);
+        if (result.Succeeded) await AuditTrail.WriteAsync(auditDb, User, "Hủy đăng ký", "Đăng ký", id, null, cancellationToken);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "Đã hủy yêu cầu đăng ký chưa thanh toán." : result.Error;
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -216,6 +219,7 @@ public sealed class RegistrationsController(
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(auditDb, User, "Gia hạn gói", "Đăng ký", result.Value, $"{model.PhuongThucThanhToan}, gói {model.MaGoiTap}");
         TempData["Success"] = model.PhuongThucThanhToan == PaymentMethods.Cash
             ? "Gia hạn và thanh toán tiền mặt đã được ghi nhận."
             : "Đã tạo yêu cầu QR. Kỳ gia hạn đang chờ thanh toán và chưa có hiệu lực.";

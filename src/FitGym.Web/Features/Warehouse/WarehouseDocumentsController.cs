@@ -10,6 +10,7 @@ namespace FitGym.Web.Features.Warehouse;
 // Catalog, stock and exercise library are manager work; desk staff only sell and check members in.
 [Authorize(Roles = FitGymRoles.QuanLy)]
 public sealed class WarehouseDocumentsController(
+    FitGym.Infrastructure.Persistence.FitGymDbContext auditDb,
     IWarehouseService warehouseService,
     CurrentEmployeeService currentEmployeeService) : Controller
 {
@@ -48,6 +49,7 @@ public sealed class WarehouseDocumentsController(
             TempData["Error"] = result.Error;
             return RedirectToAction(nameof(Create), new { type = form.LoaiPhieu });
         }
+        await AuditTrail.WriteAsync(auditDb, User, form.LoaiPhieu == DocumentTypes.Inbound ? "Nhập kho" : "Xuất kho", "Phiếu kho", result.Value, form.LoaiPhieu == DocumentTypes.Inbound ? form.GhiChu : form.LyDo + " " + form.GhiChu, cancellationToken);
         TempData["Success"] = form.LoaiPhieu == DocumentTypes.Inbound ? "Đã nhập kho." : "Đã xuất kho.";
         return RedirectToAction(nameof(Details), new { id = result.Value });
     }

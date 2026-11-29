@@ -8,6 +8,8 @@ namespace FitGym.Infrastructure.Persistence;
 public sealed class AppUser : IdentityUser<int>
 {
     public string TrangThai { get; set; } = "HoatDong";
+    /// <summary>Set when a manager resets this employee's password; cleared once the employee chooses a new one.</summary>
+    public bool PhaiDoiMatKhau { get; set; }
 }
 
 public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
@@ -18,6 +20,8 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<NhanVien> NhanVien => Set<NhanVien>();
     public DbSet<HoiVien> HoiVien => Set<HoiVien>();
     public DbSet<KhuyenMai> KhuyenMai => Set<KhuyenMai>();
+    public DbSet<CaLam> CaLam => Set<CaLam>();
+    public DbSet<NhatKyThaoTac> NhatKyThaoTac => Set<NhatKyThaoTac>();
     public DbSet<GoiTap> GoiTap => Set<GoiTap>();
     public DbSet<DangKyGoiTap> DangKyGoiTap => Set<DangKyGoiTap>();
     public DbSet<ThanhToan> ThanhToan => Set<ThanhToan>();
@@ -95,6 +99,25 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.HasOne<GoiTap>().WithMany().HasForeignKey(x => x.MaGoiTap).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNhanVien).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<KhuyenMai>().WithMany().HasForeignKey(x => x.MaKhuyenMai).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<CaLam>(e =>
+        {
+            e.ToTable("CA_LAM");
+            e.HasKey(x => x.MaCa);
+            e.Property(x => x.GhiChu).HasMaxLength(500);
+            e.HasIndex(x => new { x.MaNhanVien, x.DenLuc });
+            e.HasIndex(x => new { x.MaNhanVien, x.TuLuc }).IsUnique(); // one close per period start: blocks double submits
+            e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNhanVien).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<NhatKyThaoTac>(e =>
+        {
+            e.ToTable("NHAT_KY_THAO_TAC");
+            e.HasKey(x => x.MaNhatKy);
+            e.Property(x => x.TenDangNhap).HasMaxLength(256);
+            e.Property(x => x.HanhDong).HasMaxLength(100);
+            e.Property(x => x.DoiTuong).HasMaxLength(100);
+            e.Property(x => x.ChiTiet).HasMaxLength(1000);
+            e.HasIndex(x => x.ThoiGian);
         });
         modelBuilder.Entity<KhuyenMai>(e =>
         {
