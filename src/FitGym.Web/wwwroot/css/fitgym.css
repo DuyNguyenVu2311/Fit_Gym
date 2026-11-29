@@ -358,7 +358,9 @@ textarea.form-control { min-height: 96px; }
 
 /* ---------- Tables ---------- */
 .table-responsive { overflow-x: auto; }
-.table { width: 100%; margin: 0; color: var(--text); font-size: 14px; border-collapse: collapse; --bs-table-bg: transparent; --bs-table-hover-bg: var(--surface-hover); }
+.table { width: 100%; margin: 0; color: var(--text); font-size: 14px; border-collapse: collapse; --bs-table-bg: transparent; --bs-table-hover-bg: var(--surface-hover);
+  /* Bootstrap paints cell text from these, not from .table's color; without them dark mode had dark text on a dark surface. */
+  --bs-table-color: var(--text); --bs-table-hover-color: var(--text); --bs-table-striped-color: var(--text); --bs-table-active-color: var(--text); }
 .table > :not(caption) > * > * { box-shadow: none; }
 .table thead th, .work-page .work-table thead th {
   padding: 10px 16px; border-bottom: 1px solid var(--line);
@@ -762,6 +764,17 @@ body.login-page { min-height: 100vh; background: var(--bg); }
   .ops-main > * { animation: none !important; }
   .fit-card { border: 0; }
   body.operations-app { background: var(--surface); }
+}
+
+/* Bootstrap's own colour variables follow the FitGym tokens, so its components (text, muted text, borders) switch with the theme. */
+:root {
+  --bs-body-color: var(--text);
+  --bs-body-bg: var(--bg);
+  --bs-emphasis-color: var(--text);
+  --bs-heading-color: var(--text);
+  --bs-secondary-color: var(--text-2);
+  --bs-tertiary-color: var(--text-3);
+  --bs-border-color: var(--line-strong);
 }
 
 /* ---------- Dark theme ----------

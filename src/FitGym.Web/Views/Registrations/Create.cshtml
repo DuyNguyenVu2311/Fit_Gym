@@ -37,7 +37,7 @@
                     <label asp-for="MaGoiTap" class="form-label"></label>
                     <select asp-for="MaGoiTap" class="form-select" required>
                         <option value="">Chọn gói tập</option>
-                        @foreach (var package in Model.Packages) { <option value="@package.MaGoiTap">@package.TenGoi · @package.ThoiHanThang tháng · @VndMoney.Format(package.GiaTien)</option> }
+                        @foreach (var package in Model.Packages) { <option value="@package.MaGoiTap">@package.TenGoi@(package.TenGoi.Contains("tháng", StringComparison.OrdinalIgnoreCase) || package.TenGoi.Contains("năm", StringComparison.OrdinalIgnoreCase) ? "" : $" · {package.ThoiHanThang} tháng") · @VndMoney.Format(package.GiaTien)</option> }
                     </select>
                     <span asp-validation-for="MaGoiTap" class="text-danger"></span>
                 </div>
@@ -64,7 +64,7 @@
             <div><dt>Hội viên</dt><dd data-review-member>—</dd></div>
             <div><dt>Gói</dt><dd data-quote-name>Chưa chọn</dd></div>
             <div><dt>Thời hạn</dt><dd data-review-dates>—</dd></div>
-            <div><dt>Kết thúc</dt><dd data-quote-end>—</dd></div>
+            <span class="visually-hidden" data-quote-end></span>
             <div class="summary-promo" data-quote-promo hidden><dt>Khuyến mãi</dt><dd></dd></div>
             <div class="summary-total"><dt>Tổng tiền</dt><dd data-quote-total>—</dd></div>
         </dl>

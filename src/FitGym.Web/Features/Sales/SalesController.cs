@@ -22,7 +22,9 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
         var today = FitGym.Web.Models.PlanBarModel.VietnamToday;
         return View(new SalesIndexViewModel
         {
-            Goods = await warehouse.SearchGoodsAsync(null, GoodsStatuses.Active, cancellationToken),
+            // What can be sold comes first; sold-out goods sink to the end of the grid.
+            Goods = (await warehouse.SearchGoodsAsync(null, GoodsStatuses.Active, cancellationToken))
+                .OrderBy(x => x.TonKho <= 0).ThenBy(x => x.TenHang).ToList(),
             Today = await warehouse.ListSalesAsync(today, today, cancellationToken),
             Pending = await warehouse.ListPendingSalesAsync(cancellationToken),
             RequestKey = Guid.NewGuid().ToString("N"),
