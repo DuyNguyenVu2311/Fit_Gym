@@ -633,6 +633,9 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 .work-payment-action { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
 .work-qr { display: grid; justify-items: center; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; }
 .work-qr img { display: block; max-width: 100%; height: auto; }
+/* The 64-char payment code must wrap; otherwise it widens the grid column and pushes the QR out of the card. */
+.work-qr { grid-template-columns: minmax(0, 1fr); }
+.work-qr .mono { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
 .work-payment-check { align-self: center; max-width: 460px; }
 .work-payment-check h2 { margin: 0 0 6px; font-size: 17px; font-weight: 500; }
 .work-payment-check p { margin: 0 0 16px; color: var(--text-2); font-size: 14px; }
