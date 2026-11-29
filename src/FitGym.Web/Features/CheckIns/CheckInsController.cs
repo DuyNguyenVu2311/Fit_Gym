@@ -152,6 +152,8 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
                     RegistrationValidity.Expired => $"Gói đã hết hạn {shown.NgayKetThuc:dd/MM/yyyy}",
                     _ => "Không có gói dùng được hôm nay"
                 };
+            else if (await FitGym.Infrastructure.Features.Freezes.FreezeService.FrozenUntilAsync(db, usable.MaDangKy, today, cancellationToken) is DateTime frozenUntil)
+                block = $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}";
 
             result.Add(new CounterCandidate(
                 member.MaHoiVien, shown?.MaDangKy, member.HoTen, member.SoDienThoai, shown?.TenGoi,

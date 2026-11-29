@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddSingleton<ICheckInCodeService, CheckInCodeService>();
         services.AddScoped<IWarehouseService, WarehouseService>();
         services.AddScoped<FitGym.Application.Features.Promotions.IPromotionService, Features.Promotions.PromotionService>();
+        services.AddScoped<FitGym.Application.Features.Freezes.IFreezeService, Features.Freezes.FreezeService>();
         services.AddScoped<IEquipmentService, EquipmentService>();
         services.AddScoped<ITrainingFoundationService, TrainingFoundationService>();
         services.AddScoped<IPlanSuggestionService, PlanSuggestionService>();

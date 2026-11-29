@@ -298,6 +298,9 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
         if (validity == RegistrationValidity.PaymentUnconfirmed) return EligibilityResult.Fail("Đăng ký chưa được thanh toán thành công.");
         if (validity == RegistrationValidity.NotStarted) return EligibilityResult.Fail("Gói tập chưa đến ngày bắt đầu.");
         if (validity == RegistrationValidity.Expired) return EligibilityResult.Fail("Gói tập đã hết hạn; cần gia hạn trước khi check-in.");
+        // Covers desk and app QR entries alike: a frozen package cannot be used until the freeze ends.
+        var frozenUntil = await Freezes.FreezeService.FrozenUntilAsync(dbContext, registrationId, DateTime.Today, cancellationToken);
+        if (frozenUntil.HasValue) return EligibilityResult.Fail($"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}.");
         var memberActive = await dbContext.HoiVien.AsNoTracking().AnyAsync(
             x => x.MaHoiVien == registration.MaHoiVien && x.TrangThai == MemberStatuses.Active,
             cancellationToken);

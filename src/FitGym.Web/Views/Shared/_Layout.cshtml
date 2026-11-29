@@ -29,6 +29,7 @@
     {
         groups.Add(("Danh mục & kho", new[] {
             ("Packages", "Index", "tag", "Gói tập & khuyến mãi", current is "Packages" or "Promotions"),
+            ("Freezes", "Index", "calendar", "Bảo lưu", current == "Freezes"),
             ("Goods", "Index", "box", "Hàng hóa & kho", current is "Goods" or "WarehouseDocuments"),
             ("Equipment", "Index", "equipment", "Thiết bị & bảo trì", current == "Equipment"),
             ("Training", "Exercises", "list", "Danh mục bài tập", exercisePage)

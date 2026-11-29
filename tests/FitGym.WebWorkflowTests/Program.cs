@@ -244,6 +244,49 @@ try
     Ensure(promoQuote.GetProperty("total").GetDecimal() == discounted && promoQuote.GetProperty("originalTotal").GetDecimal() == package.GiaTien
         && promoQuote.GetProperty("promotionName").GetString() == marker + " KM20", "The desk quote shows the same discounted price and names the promotion.");
     await db.KhuyenMai.Where(x => x.TenKhuyenMai.StartsWith(marker)).ExecuteDeleteAsync();
+
+    // Freeze (bảo lưu): 3-month package up to 7 days, 1-year up to 30, 1-month none; once per registration;
+    // staff request, manager approves; approval extends the end date and blocks check-in during the freeze.
+    var freezes = new FitGym.Infrastructure.Features.Freezes.FreezeService(db);
+    var pkg3 = new GoiTap { TenGoi = marker + " 3T", ThoiHanThang = 3, GiaTien = 1m, TrangThai = "HoatDong" };
+    var frozenMember = new HoiVien { HoTen = marker + " BL", SoDienThoai = "0900000077", NgayThamGia = DateTime.Today, TrangThai = "HoatDong" };
+    var oneMonthMember = new HoiVien { HoTen = marker + " BL1", SoDienThoai = "0900000078", NgayThamGia = DateTime.Today, TrangThai = "HoatDong" };
+    db.AddRange(pkg3, frozenMember, oneMonthMember); await db.SaveChangesAsync();
+    var reg3 = new DangKyGoiTap { MaHoiVien = frozenMember.MaHoiVien, MaGoiTap = pkg3.MaGoiTap, NgayBatDau = DateTime.Today, NgayKetThuc = DateTime.Today.AddMonths(3).AddDays(-1), TongTien = 1m, TrangThai = RegistrationStatuses.Active };
+    var reg1 = new DangKyGoiTap { MaHoiVien = oneMonthMember.MaHoiVien, MaGoiTap = package.MaGoiTap, NgayBatDau = DateTime.Today, NgayKetThuc = DateTime.Today.AddMonths(1).AddDays(-1), TongTien = 1m, TrangThai = RegistrationStatuses.Active };
+    db.AddRange(reg3, reg1); await db.SaveChangesAsync();
+    db.ThanhToan.AddRange(
+        new ThanhToan { MaDangKy = reg3.MaDangKy, MaYeuCau = marker + "BL3", SoTien = 1m, NgayThanhToan = DateTime.UtcNow, PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded },
+        new ThanhToan { MaDangKy = reg1.MaDangKy, MaYeuCau = marker + "BL1", SoTien = 1m, NgayThanhToan = DateTime.UtcNow, PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded });
+    await db.SaveChangesAsync();
+    Ensure(!(await freezes.RequestAsync(reg3.MaDangKy, DateTime.Today, 8, marker, employee.MaNhanVien)).Succeeded, "A 3-month package freezes at most 7 days.");
+    Ensure(!(await freezes.RequestAsync(reg1.MaDangKy, DateTime.Today, 3, marker, employee.MaNhanVien)).Succeeded, "A 1-month package cannot be frozen.");
+    Ensure(!(await freezes.RequestAsync(reg3.MaDangKy, DateTime.Today.AddDays(-1), 3, marker, employee.MaNhanVien)).Succeeded, "A freeze cannot start in the past.");
+    Ensure(!(await freezes.RequestAsync(reg3.MaDangKy, DateTime.Today, 3, new string('x', 501), employee.MaNhanVien)).Succeeded, "An over-long reason is refused with a message, not a database error.");
+    var freezeRequest = await freezes.RequestAsync(reg3.MaDangKy, DateTime.Today, 5, marker, employee.MaNhanVien);
+    Ensure(freezeRequest.Succeeded, freezeRequest.Error ?? "A valid freeze request must be accepted.");
+    Ensure(!(await freezes.RequestAsync(reg3.MaDangKy, DateTime.Today.AddDays(10), 2, marker, employee.MaNhanVien)).Succeeded, "Only one freeze per registration.");
+    Ensure((await new CheckInService(db).RecordManualAsync(reg3.MaDangKy, "Test")).Succeeded, "A pending (unapproved) freeze does not block check-in.");
+    var endBeforeFreeze = reg3.NgayKetThuc; // the service shares this DbContext and updates the tracked entity
+    Ensure((await freezes.ApproveAsync(freezeRequest.Value, employee.MaNhanVien)).Succeeded, "Manager approves the freeze.");
+    db.ChangeTracker.Clear();
+    Ensure(await db.DangKyGoiTap.AnyAsync(x => x.MaDangKy == reg3.MaDangKy && x.NgayKetThuc == endBeforeFreeze.AddDays(5)), "Approval moves the end date by the frozen days.");
+    var frozenEntry = await new CheckInService(db).RecordManualAsync(reg3.MaDangKy, "Test");
+    Ensure(!frozenEntry.Succeeded && frozenEntry.Error!.Contains("bảo lưu", StringComparison.OrdinalIgnoreCase), "Check-in is blocked while the package is frozen: " + frozenEntry.Error);
+    Ensure(WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns?q=0900000077")).Contains("đang bảo lưu"), "The desk shows why a frozen member cannot enter.");
+    Ensure(!(await freezes.ApproveAsync(freezeRequest.Value, employee.MaNhanVien)).Succeeded, "A freeze is approved once.");
+    // A registration with a renewal chained after it cannot be frozen: extending it would overlap the renewal.
+    var chainedMember = new HoiVien { HoTen = marker + " BL2", SoDienThoai = "0900000079", NgayThamGia = DateTime.Today, TrangThai = "HoatDong" };
+    db.HoiVien.Add(chainedMember); await db.SaveChangesAsync();
+    var chainedNow = new DangKyGoiTap { MaHoiVien = chainedMember.MaHoiVien, MaGoiTap = pkg3.MaGoiTap, NgayBatDau = DateTime.Today, NgayKetThuc = DateTime.Today.AddMonths(3).AddDays(-1), TongTien = 1m, TrangThai = RegistrationStatuses.Active };
+    db.DangKyGoiTap.Add(chainedNow); await db.SaveChangesAsync();
+    var chainedNext = new DangKyGoiTap { MaDangKyGoc = chainedNow.MaDangKy, MaHoiVien = chainedMember.MaHoiVien, MaGoiTap = pkg3.MaGoiTap, NgayBatDau = chainedNow.NgayKetThuc.AddDays(1), NgayKetThuc = chainedNow.NgayKetThuc.AddMonths(3), TongTien = 1m, TrangThai = RegistrationStatuses.Active };
+    db.DangKyGoiTap.Add(chainedNext); await db.SaveChangesAsync();
+    db.ThanhToan.AddRange(
+        new ThanhToan { MaDangKy = chainedNow.MaDangKy, MaYeuCau = marker + "BL4", SoTien = 1m, NgayThanhToan = DateTime.UtcNow, PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded },
+        new ThanhToan { MaDangKy = chainedNext.MaDangKy, MaYeuCau = marker + "BL5", SoTien = 1m, NgayThanhToan = DateTime.UtcNow, PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded });
+    await db.SaveChangesAsync();
+    Ensure(!(await freezes.RequestAsync(chainedNow.MaDangKy, DateTime.Today.AddDays(1), 3, marker, employee.MaNhanVien)).Succeeded, "A registration with a chained renewal cannot be frozen.");
     Ensure(saved.TongTien == package.GiaTien && saved.NgayKetThuc == DateTime.Today.AddMonths(1).AddDays(-1), "Posted total/end-date tampering must have no effect.");
     var replay = await PostAsync("/Registrations/Create", form, new(data));
     Ensure(replay.StatusCode == HttpStatusCode.Redirect && replay.Headers.Location == confirmed.Headers.Location && await db.DangKyGoiTap.CountAsync(x => x.MaHoiVien == member.MaHoiVien) == 1,
@@ -521,7 +564,7 @@ try
     Ensure(!staffHome.Contains("data-profile-missing"), "Staff with an employee profile must not see the missing-profile warning.");
     foreach (var hidden in new[] { "Tổng quan", "Tài khoản & nhân viên", "Báo cáo", "Gói tập", "Hàng hóa", "Danh mục bài tập", "Thông tin đơn vị" })
         Ensure(!staffNav.Contains(hidden), $"Staff navigation must not show manager destination '{hidden}'.");
-    foreach (var route in new[] { "/Home/Snapshot", "/Packages", "/Promotions", "/Goods", "/WarehouseDocuments", "/Training/Exercises" })
+    foreach (var route in new[] { "/Home/Snapshot", "/Packages", "/Promotions", "/Freezes", "/Goods", "/WarehouseDocuments", "/Training/Exercises" })
     {
         var denied = await http.GetAsync(route);
         Ensure(denied.StatusCode == HttpStatusCode.Redirect && denied.Headers.Location!.ToString().Contains("AccessDenied"), route + " must be manager-only.");
@@ -628,6 +671,9 @@ try
     Ensure(!(await http.GetStringAsync("/Members?search=" + Uri.EscapeDataString(walkIn.HoTen))).Contains($"/Members/Details/{walkIn.MaHoiVien}\""), "The walk-in system record must not be listed as a member.");
     Ensure(!(await http.GetStringAsync("/CheckIns?q=" + Uri.EscapeDataString(walkIn.HoTen))).Contains($"data-candidate=\"{walkIn.MaHoiVien}\""), "The walk-in system record must not be a check-in candidate.");
     Ensure(!(await http.GetStringAsync("/Registrations/Create")).Contains($"value=\"{dayPassPackage.MaGoiTap}\""), "The day pass is not offered as a membership package.");
+    var dayPassPage = await http.GetStringAsync($"/Registrations/Details/{dayReg.MaDangKy}");
+    Ensure(!dayPassPage.Contains("data-freeze-form") && !dayPassPage.Contains($"/Registrations/Renew/{dayReg.MaDangKy}") && !dayPassPage.Contains($"/Members/Details/{walkIn.MaHoiVien}\""),
+        "A day-pass registration page offers no renew, freeze or member-profile links.");
     Console.WriteLine("approved Web workflow behavioral scenarios: PASS");
 
     async Task<HttpResponseMessage> PostAsync(string route, string html, Dictionary<string, string> values)
@@ -654,6 +700,7 @@ async Task CleanupAsync()
     db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => plans.Contains(x.MaKeHoach)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => ids.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(marker)));
+    await db.BaoLuu.Where(x => registrations.Contains(x.MaDangKy)).ExecuteDeleteAsync();
     db.LichSuCheckIn.RemoveRange(db.LichSuCheckIn.Where(x => registrations.Contains(x.MaDangKy)));
     db.ThanhToan.RemoveRange(db.ThanhToan.Where(x => x.MaDangKy.HasValue && registrations.Contains(x.MaDangKy.Value)));
     db.DangKyGoiTap.RemoveRange(db.DangKyGoiTap.Where(x => registrations.Contains(x.MaDangKy)));

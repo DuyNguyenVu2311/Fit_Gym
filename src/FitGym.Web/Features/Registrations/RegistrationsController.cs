@@ -97,7 +97,12 @@ public sealed class RegistrationsController(
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
         var registration = await registrationService.GetAsync(id, cancellationToken);
-        return registration is null ? NotFound() : View(registration);
+        if (registration is null) return NotFound();
+        // The page offers only what this package allows: a day pass is not renewed, frozen or tied to a member profile.
+        var months = (await packageService.GetAsync(registration.MaGoiTap, cancellationToken))?.ThoiHanThang ?? 0;
+        ViewData["DayPass"] = months == 0;
+        ViewData["FreezeMaxDays"] = FitGym.Application.Features.Freezes.IFreezeService.MaxDays(months);
+        return View(registration);
     }
 
     [HttpGet]

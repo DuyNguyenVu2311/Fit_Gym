@@ -1,0 +1,42 @@
+@model IReadOnlyList<FitGym.Application.Features.Freezes.FreezeSummary>
+@using FitGym.Application.Features.Freezes
+@{
+    ViewData["Title"] = "Bảo lưu";
+    var status = ViewData["Status"] as string;
+    (string Label, string Tone) State(string s) => s == FreezeStatuses.Pending ? ("Chờ duyệt", "warning") : s == FreezeStatuses.Approved ? ("Đã duyệt", "active") : ("Từ chối", "neutral");
+}
+<div class="work-page">
+    <div class="page-heading work-heading"><div><h1>Bảo lưu</h1><p>Gói 3 tháng tối đa 7 ngày, gói 1 năm tối đa 30 ngày, mỗi đăng ký một lần. Duyệt thì ngày hết hạn lùi theo số ngày bảo lưu và hội viên không check-in được trong thời gian đó</p></div></div>
+    @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+    @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    <nav class="segmented mb-3" aria-label="Lọc trạng thái">
+        <a class="@(status is null ? "active" : "")" asp-action="Index">Tất cả</a>
+        <a class="@(status == FreezeStatuses.Pending ? "active" : "")" asp-action="Index" asp-route-status="@FreezeStatuses.Pending">Chờ duyệt</a>
+        <a class="@(status == FreezeStatuses.Approved ? "active" : "")" asp-action="Index" asp-route-status="@FreezeStatuses.Approved">Đã duyệt</a>
+    </nav>
+    <section class="fit-card">
+        <div class="table-responsive"><table class="table work-table align-middle mb-0">
+            <thead><tr><th>Hội viên</th><th>Gói</th><th>Bảo lưu</th><th>Lý do</th><th>Người tạo</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+            @if (Model.Count == 0) { <tr><td colspan="7"><div class="empty-state"><h2>Không có yêu cầu bảo lưu</h2></div></td></tr> }
+            @foreach (var f in Model)
+            {
+                var st = State(f.TrangThai);
+                <tr data-freeze="@f.MaBaoLuu">
+                    <td><a asp-controller="Members" asp-action="Details" asp-route-id="@f.MaHoiVien"><strong>@f.HoTen</strong></a><div class="small text-secondary"><a class="work-code" asp-controller="Registrations" asp-action="Details" asp-route-id="@f.MaDangKy">DK-@f.MaDangKy.ToString("D6")</a></div></td>
+                    <td>@f.TenGoi</td>
+                    <td class="num text-nowrap">@f.SoNgay ngày · @f.NgayBatDau.ToString("dd/MM") – @f.NgayBatDau.AddDays(f.SoNgay - 1).ToString("dd/MM/yyyy")</td>
+                    <td class="text-secondary">@f.LyDo</td>
+                    <td>@f.NguoiTao<div class="small text-secondary">@f.NgayTao.ToString("dd/MM HH:mm")</div></td>
+                    <td><span class="status-pill @st.Tone">@st.Label</span></td>
+                    <td class="text-end text-nowrap">@if (f.TrangThai == FreezeStatuses.Pending)
+                    {
+                        <form asp-action="Approve" asp-route-id="@f.MaBaoLuu" method="post" class="d-inline" data-submit-once><button class="btn btn-sm btn-fitgym" type="submit">Duyệt</button></form>
+                        <form asp-action="Reject" asp-route-id="@f.MaBaoLuu" method="post" class="d-inline" data-submit-once><button class="btn btn-sm btn-outline-dark" type="submit">Từ chối</button></form>
+                    }</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+</div>

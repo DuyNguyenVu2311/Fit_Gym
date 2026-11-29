@@ -251,3 +251,19 @@ public sealed class NhatKyThaoTac
     public int? MaDoiTuong { get; set; }
     public string? ChiTiet { get; set; }
 }
+
+
+/// <summary>Package freeze: staff request, manager approval; approval moves the registration end date by SoNgay.</summary>
+public sealed class BaoLuu
+{
+    public int MaBaoLuu { get; set; }
+    public int MaDangKy { get; set; }
+    public DateTime NgayBatDau { get; set; }
+    public int SoNgay { get; set; }
+    public string? LyDo { get; set; }
+    public string TrangThai { get; set; } = string.Empty;
+    public int MaNguoiTao { get; set; }
+    public DateTime NgayTao { get; set; }
+    public int? MaNguoiDuyet { get; set; }
+    public DateTime? NgayDuyet { get; set; }
+}

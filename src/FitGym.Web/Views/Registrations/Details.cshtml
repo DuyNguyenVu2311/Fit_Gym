@@ -3,6 +3,8 @@
 @using FitGym.Web.Models
 @inject FitGym.Application.Features.Organization.IOrganizationService OrganizationService
 @{
+    var dayPass = ViewData["DayPass"] as bool? == true;
+    var freezeMax = ViewData["FreezeMaxDays"] as int? ?? 0;
     var organization = await OrganizationService.GetAsync();
     ViewData["Title"] = "Đăng ký DK-" + Model.MaDangKy.ToString("D6");
     var paid = Model.TrangThaiThanhToan == PaymentStatuses.Succeeded;
@@ -33,12 +35,25 @@
         <p>@Model.SoDienThoai · @Model.TenGoi</p>
     </div>
     <div class="d-flex">
-        <a class="btn btn-outline-dark" asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien"><svg class="icon"><use href="#i-user" /></svg>Hồ sơ hội viên</a>
-        @if (Model.TrangThai == RegistrationStatuses.Active && paid) { <a class="btn btn-fitgym" asp-action="Renew" asp-route-id="@Model.MaDangKy">Gia hạn</a> }
+        @if (!dayPass) { <a class="btn btn-outline-dark" asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien"><svg class="icon"><use href="#i-user" /></svg>Hồ sơ hội viên</a> }
+        @if (Model.TrangThai == RegistrationStatuses.Active && paid && !dayPass) { <a class="btn btn-fitgym" asp-action="Renew" asp-route-id="@Model.MaDangKy">Gia hạn</a> }
     </div>
 </div>
 @if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+@if (Model.TrangThai == RegistrationStatuses.Active && paid && freezeMax > 0)
+{
+    <details class="fit-card registration-section mb-3" data-freeze-form>
+        <summary><strong>Bảo lưu gói</strong> <span class="text-secondary small">Tối đa @freezeMax ngày, một lần cho mỗi đăng ký. Quản lý duyệt</span></summary>
+        <form asp-controller="Freezes" asp-action="Request" method="post" class="registration-fields mt-3" data-submit-once>
+            <input type="hidden" name="registrationId" value="@Model.MaDangKy" />
+            <div><label class="form-label" for="freeze-start">Từ ngày</label><input id="freeze-start" name="start" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+            <div style="width:120px"><label class="form-label" for="freeze-days">Số ngày</label><input id="freeze-days" name="days" type="number" min="1" max="@freezeMax" class="form-control" required /></div>
+            <div class="grow"><label class="form-label" for="freeze-reason">Lý do</label><input id="freeze-reason" name="reason" class="form-control" maxlength="500" placeholder="Công tác, ốm, về quê…" /></div>
+            <button class="btn btn-outline-dark" type="submit">Gửi yêu cầu</button>
+        </form>
+    </details>
+}
 
 <div class="split">
     <div class="stack">
@@ -96,7 +111,7 @@
         <section class="fit-card">
             <div class="panel-heading"><h2>Hội viên</h2></div>
             <dl class="kv-list">
-                <div><dt>Họ tên</dt><dd><a asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien">@Model.HoTenHoiVien</a></dd></div>
+                <div><dt>Họ tên</dt><dd>@if (dayPass) { @Model.HoTenHoiVien } else { <a asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien">@Model.HoTenHoiVien</a> }</dd></div>
                 <div><dt>Điện thoại</dt><dd class="num">@Model.SoDienThoai</dd></div>
                 <div><dt>Gói tập</dt><dd>@Model.TenGoi</dd></div>
             </dl>

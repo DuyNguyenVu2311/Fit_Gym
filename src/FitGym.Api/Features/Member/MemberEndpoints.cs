@@ -256,6 +256,9 @@ public static class MemberEndpoints
             .Where(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, x.Paid, today) == RegistrationValidity.Usable)
             .OrderByDescending(x => x.NgayKetThuc).FirstOrDefault();
         if (usable is null) return Results.NotFound(new { message = "Bạn chưa có gói tập dùng được hôm nay." });
+        // Same rule as the desk: no entry while an approved freeze covers today.
+        var frozenUntil = await FitGym.Infrastructure.Features.Freezes.FreezeService.FrozenUntilAsync(db, usable.MaDangKy, today, cancellationToken);
+        if (frozenUntil.HasValue) return Results.NotFound(new { message = $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}." });
         var ticket = codes.Issue(usable.MaDangKy);
         httpContext.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new { code = ticket.Code, expiresAtUtc = ticket.ExpiresUtc, registrationId = usable.MaDangKy });

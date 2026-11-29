@@ -454,6 +454,13 @@ try
         await db.DangKyGoiTap.AsNoTracking().AnyAsync(x => x.MaDangKy == onlineId && x.TrangThai == "HieuLuc") &&
         await db.ThanhToan.AsNoTracking().AnyAsync(x => x.MaThanhToan == onlinePayment.MaThanhToan && x.TrangThai == "ThanhCong" && x.MaNhanVien == employee.MaNhanVien),
         "Confirming payment must atomically activate the online renewal and record the confirming employee.");
+    // A frozen package must not get an app check-in code (the desk would refuse it anyway).
+    Ensure((await http.GetAsync("/api/member/check-in-code")).IsSuccessStatusCode, "An active member gets a check-in code.");
+    var apiFreeze = new BaoLuu { MaDangKy = registration.MaDangKy, NgayBatDau = DateTime.Today, SoNgay = 3, TrangThai = "DaDuyet", MaNguoiTao = employee.MaNhanVien, NgayTao = DateTime.UtcNow };
+    db.BaoLuu.Add(apiFreeze); await db.SaveChangesAsync();
+    var frozenCode = await http.GetAsync("/api/member/check-in-code");
+    Ensure(!frozenCode.IsSuccessStatusCode && (await frozenCode.Content.ReadAsStringAsync()).Contains("bảo lưu"), "The app must not issue a check-in code while the package is frozen.");
+    db.BaoLuu.Remove(apiFreeze); await db.SaveChangesAsync();
     var staffRole = await db.Roles.SingleAsync(x => x.Name == "NhanVien");
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = memberUser.Id, RoleId = staffRole.Id }); await db.SaveChangesAsync();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Role changes must invalidate previously issued claims.");
@@ -542,6 +549,7 @@ static async Task CleanupAsync(FitGymDbContext db)
     db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));
     await db.SaveChangesAsync();
 
+    await db.BaoLuu.Where(x => registrationIds.Contains(x.MaDangKy)).ExecuteDeleteAsync();
     db.LichSuCheckIn.RemoveRange(db.LichSuCheckIn.Where(x => registrationIds.Contains(x.MaDangKy)));
     db.ThanhToan.RemoveRange(db.ThanhToan.Where(x => x.MaDangKy != null && registrationIds.Contains(x.MaDangKy.Value)));
     db.DuLieuKhuonMat.RemoveRange(db.DuLieuKhuonMat.Where(x => memberIds.Contains(x.MaHoiVien)));

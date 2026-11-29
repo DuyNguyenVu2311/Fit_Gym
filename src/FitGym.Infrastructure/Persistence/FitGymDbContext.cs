@@ -21,6 +21,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<HoiVien> HoiVien => Set<HoiVien>();
     public DbSet<KhuyenMai> KhuyenMai => Set<KhuyenMai>();
     public DbSet<CaLam> CaLam => Set<CaLam>();
+    public DbSet<BaoLuu> BaoLuu => Set<BaoLuu>();
     public DbSet<NhatKyThaoTac> NhatKyThaoTac => Set<NhatKyThaoTac>();
     public DbSet<GoiTap> GoiTap => Set<GoiTap>();
     public DbSet<DangKyGoiTap> DangKyGoiTap => Set<DangKyGoiTap>();
@@ -99,6 +100,17 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.HasOne<GoiTap>().WithMany().HasForeignKey(x => x.MaGoiTap).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNhanVien).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<KhuyenMai>().WithMany().HasForeignKey(x => x.MaKhuyenMai).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<BaoLuu>(e =>
+        {
+            e.ToTable("BAO_LUU", t => t.HasCheckConstraint("CK_BAO_LUU_SoNgay", "[SoNgay] BETWEEN 1 AND 30"));
+            e.HasKey(x => x.MaBaoLuu);
+            e.Property(x => x.LyDo).HasMaxLength(500);
+            e.Property(x => x.TrangThai).HasMaxLength(20);
+            // One live freeze per registration; a rejected one can be asked again.
+            e.HasIndex(x => x.MaDangKy).IsUnique().HasFilter("[TrangThai] <> N'TuChoi'");
+            e.HasOne<DangKyGoiTap>().WithMany().HasForeignKey(x => x.MaDangKy).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNguoiTao).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<CaLam>(e =>
         {
