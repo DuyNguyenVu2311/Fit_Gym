@@ -187,7 +187,7 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Nhân viên sẽ xem và duyệt kế hoạch trước khi áp dụng',
+                'Lưu xong, vào Lịch tập để đề xuất kế hoạch',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppTheme.faint, fontSize: 13),
               ),

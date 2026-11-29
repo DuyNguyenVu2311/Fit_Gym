@@ -139,6 +139,16 @@ class ApiClient {
         : MemberPlan.fromJson(row as Map<String, dynamic>);
   }
 
+  Future<MemberPlan> suggestPlan() async => MemberPlan.fromJson(
+    await _post('/api/member/training-plans/suggest', {})
+        as Map<String, dynamic>,
+  );
+
+  Future<MemberPlan> applyPlan(int id) async => MemberPlan.fromJson(
+    await _post('/api/member/training-plans/$id/apply', {})
+        as Map<String, dynamic>,
+  );
+
   Future<List<MemberSession>> loadSessions(DateTime from, DateTime to) async {
     String date(DateTime x) =>
         '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';

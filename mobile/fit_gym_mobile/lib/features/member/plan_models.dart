@@ -24,7 +24,14 @@ class PlanExercise {
 }
 
 class MemberPlan {
-  const MemberPlan(this.id, this.title, this.start, this.end, this.exercises);
+  const MemberPlan(
+    this.id,
+    this.title,
+    this.start,
+    this.end,
+    this.exercises, {
+    this.conditions,
+  });
   factory MemberPlan.fromJson(Map<String, dynamic> json) => MemberPlan(
     json['maKeHoach'] as int,
     json['tenKeHoach'] as String,
@@ -33,9 +40,11 @@ class MemberPlan {
     (json['baiTap'] as List<dynamic>)
         .map((x) => PlanExercise.fromJson(x as Map<String, dynamic>))
         .toList(),
+    conditions: json['dieuKienTap'] as String?,
   );
   final int id;
   final String title;
+  final String? conditions;
   final DateTime start, end;
   final List<PlanExercise> exercises;
 }

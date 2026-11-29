@@ -192,7 +192,7 @@ Báo cáo tuần 1 ghi "Google ML Kit Pose Detection". Báo cáo cuối dùng Me
 
 ## 7. Hiện trạng mã nguồn (commit `e811c4d`, 29/11/2026)
 
-Chi tiết schema và quy tắc: `PROJECT_KNOWLEDGE_BASE.md`. Mục này chỉ ghi phần cần cho báo cáo. Ngoài các mục ghi rõ là lấy từ README, mọi mục "đã có" dưới đây mới được xác nhận bằng đọc code. Lệnh test chưa được chạy lại trong buổi này; muốn ghi kết quả test vào báo cáo phải chạy lại trước.
+Chi tiết schema và quy tắc: `PROJECT_KNOWLEDGE_BASE.md`. Mục này chỉ ghi phần cần cho báo cáo. Ngoài các mục ghi rõ là lấy từ README, mọi mục "đã có" dưới đây mới được xác nhận bằng đọc code. Kết quả chạy ngày 29/11/2026 (sau việc 8.2.1, chưa commit): `dotnet build` 0 lỗi; `dotnet test` không chạy test nào vì 10 project trong `tests/` là console app, phải chạy bằng `dotnet run --project tests/<tên>`. PASS: ApiFunctionalTests, TrainingFunctionalTests, RegistrationRulesTests, ReportsFunctionalTests, WarehouseFunctionalTests, WebWorkflowTests. Không chạy được do môi trường: EquipmentFunctionalTests và FunctionalTests (cần biến `FITGYM_TEST_CONNECTION`), OrganizationTests (cần database chưa cấu hình đơn vị). `flutter analyze` không lỗi, `flutter test` 19/19 PASS.
 
 ### 7.1. Web (`src/FitGym.Web/Features`)
 Accounts, AuditLog, CheckIns, Equipment, Freezes, Members, Organization, Packages, Promotions, Registrations, Reports, Sales, Shared, Shifts, Training, Warehouse.
@@ -203,10 +203,10 @@ Accounts, AuditLog, CheckIns, Equipment, Freezes, Members, Organization, Package
 - Training trên web chỉ còn danh mục bài tập. Hồ sơ mục tiêu và duyệt kế hoạch đã gỡ khỏi web.
 
 ### 7.2. API (`src/FitGym.Api`)
-`/api/auth/login`, `/api/auth/change-password`; `/api/member/`: `me`, `subscriptions`, `subscriptions/current`, `packages`, `renewals/quote`, `POST renewals`, `payments`, `payments/{id}/qr`, `check-ins`, `check-in-code`, `training-profile` (GET/PUT), `exercises`, `exercises/{id}`, `training-plans/current`, `training-sessions`, `training-sessions/{id}/complete`, `training-sessions/{id}/analyses` (GET), `progress`, `notifications`; `/api/organization`, `/api/organization/logo`; `/api/gate/access`, `/api/gate/entry` (khóa API); `/api/health`.
+`/api/auth/login`, `/api/auth/change-password`; `/api/member/`: `me`, `subscriptions`, `subscriptions/current`, `packages`, `renewals/quote`, `POST renewals`, `payments`, `payments/{id}/qr`, `check-ins`, `check-in-code`, `training-profile` (GET/PUT), `exercises`, `exercises/{id}`, `training-plans/current`, `POST training-plans/suggest`, `POST training-plans/{id}/apply`, `training-sessions`, `training-sessions/{id}/complete`, `training-sessions/{id}/analyses` (GET), `progress`, `notifications`; `/api/organization`, `/api/organization/logo`; `/api/gate/access`, `/api/gate/entry` (khóa API); `/api/health`.
 
 ### 7.3. App Flutter (`mobile/fit_gym_mobile/lib/features`)
-Đăng nhập, trang chủ, gia hạn, lịch sử, mục tiêu tập (`training_goals_page`), bài tập, lịch tập (`schedule_page`), tiến độ, thông báo, đổi mật khẩu. Màn thử camera pose mở từ màn đăng nhập. Thiết kế 18 màn hình ở `docs/design/` (bản thiết kế phong cách iOS, app thực tế chạy Android).
+Đăng nhập, trang chủ, gia hạn, lịch sử, mục tiêu tập (`training_goals_page`), bài tập, lịch tập (`schedule_page`), đề xuất và áp dụng kế hoạch (`plan_preview_page`), tiến độ, thông báo, đổi mật khẩu. Màn thử camera pose mở từ màn đăng nhập. Thiết kế 18 màn hình ở `docs/design/` (bản thiết kế phong cách iOS, app thực tế chạy Android).
 
 ### 7.4. CSDL
 22 bảng nghiệp vụ theo ERD đã duyệt ngày 08/11 cộng các bảng Identity. Migrations thêm sau ngày duyệt: `AddTrainingPlanApprovalTime`, `DayPassSchema`/`DayPassData`, `Promotions` (`KHUYEN_MAI`), `ShiftsAndAudit`, `Freezes` (`BAO_LUU`). Báo cáo cuối phải cập nhật ERD, RBTV và data dictionary cho các bảng này, và giải thích lý do thêm.
@@ -225,14 +225,19 @@ Accounts, AuditLog, CheckIns, Equipment, Freezes, Members, Organization, Package
 | Hoàn thiện thống kê doanh thu, báo cáo quản lý | Đã có | `ReportService`, `/Reports`, xuất CSV, `FitGym.ReportsFunctionalTests` |
 | Flutter: xem gói tập | Đã có | `member_home_page`, `renewal_page` |
 | Flutter: thiết lập mục tiêu | Đã có | `training_goals_page`, `PUT /api/member/training-profile` |
-| Flutter: theo dõi lịch tập | Có giao diện và API, nhưng chưa có dữ liệu | Chưa có chỗ tạo kế hoạch nên lịch tập trống |
-| Thử nghiệm đề xuất kế hoạch | Có service, chưa dùng được | `PlanSuggestionService` có sẵn; còn thiếu màn hội viên tự đề xuất và áp dụng trong app (mục 8.2) |
+| Flutter: theo dõi lịch tập | Đã có | Hội viên tự đề xuất và áp dụng kế hoạch trong app (xong ngày 29/11/2026, sau hạn tuần 7), lịch tập có buổi từ đó |
+| Thử nghiệm đề xuất kế hoạch | Đã có (làm xong ngày 29/11/2026) | `PlanSuggestionRules.Build`, `PlanSuggestionService.SuggestAsync/ApplyAsync`, `POST /api/member/training-plans/suggest` và `/{id}/apply`, `plan_preview_page.dart`; test: `FitGym.TrainingFunctionalTests`, `FitGym.ApiFunctionalTests`, `test/member_plan_test.dart` |
 | Thử nghiệm phân tích động tác AI | Mới ở bước thử camera | `pose_camera_test_page` đo FPS và vẽ điểm khớp; chưa đếm lần, chưa có luật, chưa có `POST .../analyses`, chưa có số liệu đánh giá |
 
 Khi viết báo cáo tuần 7: ghi đúng bảng trên. Phần chưa xong ghi "đang thực hiện, chuyển sang tuần 8" kèm lý do. Không ghi là đã hoàn thành.
 
 ### 8.2. Quyết định mới cần làm trong code (tuần 8)
-1. **Kế hoạch tập:** hội viên tự bấm "Đề xuất kế hoạch" trong app, xem trước, bấm "Áp dụng". Không cần nhân viên duyệt. Phải cập nhật lại use case, activity và đặc tả trong báo cáo vì đặc tả tuần 7 ghi là nhân viên duyệt.
+1. **Kế hoạch tập (code xong 29/11/2026):** hội viên tự bấm "Đề xuất kế hoạch" ở màn Lịch tập, xem trước, bấm "Áp dụng kế hoạch". Không cần nhân viên duyệt. Code:
+   - `POST /api/member/training-plans/suggest`: tạo kế hoạch `DeXuat` 4 tuần (28 ngày) từ hôm nay (giờ UTC+7), trả bản xem trước gồm bài tập và `DieuKienTap`. Mỗi hội viên giữ một bản đề xuất chưa áp dụng; đề xuất lại thì xóa bản cũ. Chưa có hồ sơ mục tiêu → 400.
+   - `POST /api/member/training-plans/{id}/apply`: chỉ chủ kế hoạch (kế hoạch người khác → 404); áp dụng lần hai → 400. Kế hoạch `DangApDung` cũ chuyển `DaKetThuc`; các buổi `DaLenLich` của kế hoạch cũ từ ngày bắt đầu kế hoạch mới bị xóa, giữ buổi đã hoàn thành hoặc đã có kết quả AI. Sinh `BuoiTap` theo lịch. Cột `NgayDuyet` nay là thời điểm hội viên áp dụng.
+   - `IPlanSuggestionService.ApproveAsync(id)` đổi thành `ApplyAsync(memberId, id)`. `EditAsync` (sửa kế hoạch của nhân viên) còn trong service nhưng không còn nơi gọi.
+   - App: nút "Đề xuất kế hoạch" (chưa có kế hoạch) và "Đề xuất kế hoạch mới" ở `schedule_page.dart`; màn `plan_preview_page.dart` hiện bài theo thứ, cảnh báo nếu hồ sơ có điều kiện tập (không tự bỏ bài). Thông báo đổi thành "Kế hoạch tập mới đã được áp dụng."
+   - Báo cáo còn phải sửa: use case, activity và đặc tả kế hoạch tập (đặc tả tuần 7 và `WEEK7_SPEC_3.md` mục 5.1 ghi nhân viên duyệt).
 2. **AI Squat (Must):** làm theo `docs/AI_FORM_CHECK.md`: máy trạng thái đếm lần (đứng > 160°, xuống < 110°), 5 luật SQ-DEPTH, SQ-TORSO, SQ-HEEL, SQ-TEMPO, SQ-FATIGUE với ngưỡng đặt trong file cấu hình; clip vẽ lại từ tọa độ khớp, không có hình người; `POST /api/member/training-sessions/{id}/analyses`. Ngưỡng hiện là giá trị khởi đầu chưa được huấn luyện viên xác nhận.
 3. **Đánh giá AI:** 10–20 video squat nghiêng, đếm tay làm chuẩn, tính tỉ lệ đếm đúng; với mỗi mã lỗi ghi số lần bắt đúng, bỏ sót, báo nhầm; ghi tên máy và FPS đo được. Chưa đo thì ghi `[CHƯA CÓ SỐ LIỆU]`.
 4. **Chỉ số cơ thể + TDEE (Should):** thêm bảng mới (tên dự kiến `CHI_SO_CO_THE`: mã, mã hội viên, ngày đo, cân nặng, chiều cao, vòng eo, vòng ngực, vòng đùi...) và migration. TDEE tính bằng công thức Mifflin-St Jeor nhân hệ số vận động; trích nguồn công thức. Ghi rõ đây là ước tính tham khảo, không phải tư vấn dinh dưỡng. Cập nhật ERD, 3NF, RBTV.
@@ -318,4 +323,4 @@ Không đọc slide, không giải thích lại lý thuyết ERD/UML/BPMN. Mỗi
 | Có ghi bản đồng ý dùng camera lên máy chủ không (`AI_FORM_CHECK.md` mục 3) | Cần chốt |
 | Kết quả khảo sát | Chưa có |
 | Số liệu đánh giá AI, FPS thiết bị thật | Chưa có |
-| Kết quả chạy toàn bộ test ở commit hiện tại | Chưa chạy lại |
+| Kết quả chạy toàn bộ test ở commit hiện tại | Đã chạy 29/11/2026, xem mục 7; còn 3 project chưa chạy được do môi trường |

@@ -92,10 +92,12 @@ class MemberState extends StatelessWidget {
     required this.icon,
     required this.message,
     this.onRetry,
+    this.actionLabel = 'Thử lại',
   });
   final IconData icon;
   final String message;
   final VoidCallback? onRetry;
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -113,7 +115,7 @@ class MemberState extends StatelessWidget {
           ),
           if (onRetry != null) ...[
             const SizedBox(height: 20),
-            OutlinedButton(onPressed: onRetry, child: const Text('Thử lại')),
+            OutlinedButton(onPressed: onRetry, child: Text(actionLabel)),
           ],
         ],
       ),

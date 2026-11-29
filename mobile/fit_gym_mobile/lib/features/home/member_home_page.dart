@@ -588,7 +588,7 @@ class _HomeTab extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: Text(
-                      'Buổi tập sẽ xuất hiện sau khi kế hoạch được duyệt',
+                      'Buổi tập sẽ xuất hiện sau khi bạn áp dụng kế hoạch',
                       style: TextStyle(color: AppTheme.muted),
                     ),
                   ),

@@ -17,6 +17,10 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         var library = await db.BaiTap.AsNoTracking().ToListAsync(cancellationToken);
         var details = PlanSuggestionRules.Build(profile, library);
         if (details.Count == 0) return OperationResult<int>.Failure("Cần ít nhất một bài tập và thời lượng từ 15 phút mỗi buổi.");
+        // Only the latest preview is kept; older unapplied suggestions are discarded.
+        var stale = await db.KeHoachTapLuyen.Where(x => x.MaHoiVien == memberId && x.TrangThai == PlanStatuses.Suggested).Select(x => x.MaKeHoach).ToListAsync(cancellationToken);
+        db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => stale.Contains(x.MaKeHoach)));
+        db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => stale.Contains(x.MaKeHoach)));
         var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested };
         db.KeHoachTapLuyen.Add(plan);
         await db.SaveChangesAsync(cancellationToken);
@@ -86,17 +90,21 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         return OperationResult.Success();
     }
 
-    public async Task<OperationResult> ApproveAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<OperationResult> ApplyAsync(int memberId, int id, CancellationToken cancellationToken = default)
     {
-        var plan = await db.KeHoachTapLuyen.FindAsync([id], cancellationToken);
+        var plan = await db.KeHoachTapLuyen.FirstOrDefaultAsync(x => x.MaKeHoach == id && x.MaHoiVien == memberId, cancellationToken);
         if (plan is null) return OperationResult.Failure("Không tìm thấy kế hoạch.");
-        if (plan.TrangThai != PlanStatuses.Suggested) return OperationResult.Failure("Kế hoạch đã được duyệt.");
+        if (plan.TrangThai != PlanStatuses.Suggested) return OperationResult.Failure("Kế hoạch đã được áp dụng.");
         var weekdays = await db.ChiTietKeHoach.AsNoTracking().Where(x => x.MaKeHoach == id).Select(x => x.ThuTrongTuan).Distinct().ToListAsync(cancellationToken);
         if (weekdays.Count == 0) return OperationResult.Failure("Kế hoạch chưa có bài tập.");
         var profile = await db.HoSoTapLuyen.AsNoTracking().FirstOrDefaultAsync(x => x.MaHoiVien == plan.MaHoiVien, cancellationToken);
         if (profile is null) return OperationResult.Failure("Hội viên chưa có hồ sơ mục tiêu.");
         var previous = await db.KeHoachTapLuyen.Where(x => x.MaHoiVien == plan.MaHoiVien && x.MaKeHoach != id && x.TrangThai == PlanStatuses.Active).ToListAsync(cancellationToken);
         foreach (var item in previous) item.TrangThai = PlanStatuses.Ended;
+        // Drop the old plan's unstarted sessions so the calendar has one session per day; keep done or analysed ones.
+        var previousIds = previous.Select(x => x.MaKeHoach).ToList();
+        db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => previousIds.Contains(x.MaKeHoach) && x.NgayTap >= plan.NgayBatDau.Date && x.TrangThai == SessionStatuses.Scheduled
+            && !db.KetQuaPhanTichAI.Any(r => r.MaBuoiTap == x.MaBuoiTap)));
         plan.TrangThai = PlanStatuses.Active;
         plan.NgayDuyet = DateTime.UtcNow;
         var day = plan.NgayBatDau.Date;

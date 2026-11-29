@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/member_ui.dart';
 import 'plan_models.dart';
 import 'exercises_page.dart';
+import 'plan_preview_page.dart';
 
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key, required this.apiClient});
@@ -62,6 +63,16 @@ class _SchedulePageState extends State<SchedulePage> {
     }
   }
 
+  Future<void> suggestPlan() async {
+    final applied = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlanPreviewPage(apiClient: widget.apiClient),
+      ),
+    );
+    if (applied == true) await load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
@@ -73,9 +84,12 @@ class _SchedulePageState extends State<SchedulePage> {
       );
     }
     if (plan == null) {
-      return const MemberState(
+      return MemberState(
         icon: Icons.calendar_month_outlined,
-        message: 'Chưa có kế hoạch được duyệt.',
+        message:
+            'Chưa có kế hoạch tập. Đề xuất kế hoạch theo mục tiêu của bạn.',
+        actionLabel: 'Đề xuất kế hoạch',
+        onRetry: suggestPlan,
       );
     }
     final start = selected.subtract(Duration(days: selected.weekday - 1));
@@ -110,7 +124,14 @@ class _SchedulePageState extends State<SchedulePage> {
             'Tu\u1ea7n ${shortDate(start)} - ${shortDate(days.last)} \u00b7 \u0110\u00e3 t\u1eadp ${weekSessions.where((x) => x.completed).length}/${weekSessions.length} bu\u1ed5i',
             style: const TextStyle(color: AppTheme.faint, fontSize: 13),
           ),
-          const SizedBox(height: 18),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: suggestPlan,
+              child: const Text('Đề xuất kế hoạch mới'),
+            ),
+          ),
+          const SizedBox(height: 6),
           GestureDetector(
             onHorizontalDragEnd: (details) => setState(
               () => selected = selected.add(

@@ -28,7 +28,8 @@ public interface IPlanSuggestionService
     Task<TrainingPlan?> GetCurrentAsync(int memberId, DateTime today, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TrainingPlan>> ListAsync(int memberId, CancellationToken cancellationToken = default);
     Task<OperationResult> EditAsync(int id, IReadOnlyList<PlanExerciseEdit> exercises, CancellationToken cancellationToken = default);
-    Task<OperationResult> ApproveAsync(int id, CancellationToken cancellationToken = default);
+    // Member applies their own suggestion; no staff approval (decision 29/11/2026).
+    Task<OperationResult> ApplyAsync(int memberId, int id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TrainingSession>> SessionsAsync(int memberId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
     Task<TrainingSession?> GetSessionAsync(int memberId, int sessionId, CancellationToken cancellationToken = default);
     Task<OperationResult> CompleteAsync(int memberId, int sessionId, CancellationToken cancellationToken = default);

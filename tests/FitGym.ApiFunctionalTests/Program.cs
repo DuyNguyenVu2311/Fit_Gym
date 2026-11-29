@@ -1,13 +1,13 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FitGym.Application.Features.Training;
 using FitGym.Application.Models;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FitGym.Infrastructure;
 using FitGym.Infrastructure.Features.Payments;
-using FitGym.Infrastructure.Features.Training;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -172,6 +172,7 @@ try
     Ensure((int)(await http.GetAsync("/api/member/exercises")).StatusCode == 401, "Exercises must reject anonymous access.");
     Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 401, "Plans must reject anonymous access.");
     Ensure((int)(await http.GetAsync("/api/member/training-sessions")).StatusCode == 401, "Sessions must reject anonymous access.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/training-plans/suggest", new { })).StatusCode == 401, "Plan suggestion must reject anonymous access.");
     Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = memberPassword, newPassword = memberPassword + "New", confirmPassword = memberPassword + "New" })).StatusCode == 401,
         "Changing a password must reject anonymous access.");
 
@@ -221,15 +222,24 @@ try
 
     Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 204,
         "Member must not see an unapproved plan.");
-    var planService = new PlanSuggestionService(db);
     var planStart = DateTime.UtcNow.AddHours(7).Date;
-    var suggestionResult = await planService.SuggestAsync(member.MaHoiVien, planStart, planStart.AddDays(27));
-    Ensure(suggestionResult.Succeeded, "Plan suggestion must be saved.");
+    var suggestResponse = await http.PostAsJsonAsync("/api/member/training-plans/suggest", new { });
+    suggestResponse.EnsureSuccessStatusCode();
+    int planId;
+    using (var preview = JsonDocument.Parse(await suggestResponse.Content.ReadAsStringAsync()))
+    {
+        planId = preview.RootElement.GetProperty("maKeHoach").GetInt32();
+        Ensure(preview.RootElement.GetProperty("trangThai").GetString() == PlanStatuses.Suggested &&
+               preview.RootElement.GetProperty("dieuKienTap").GetString() == "Đau gối" &&
+               preview.RootElement.GetProperty("baiTap").GetArrayLength() > 0,
+            "Suggestion preview must show exercises, status and the member's stated condition.");
+    }
     Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 204,
         "Suggested plan must remain hidden from the member.");
     Ensure((int)(await http.GetAsync($"/api/member/training-sessions?from={planStart:yyyy-MM-dd}&to={planStart.AddDays(62):yyyy-MM-dd}")).StatusCode == 400,
         "Session range longer than 62 days must be rejected.");
-    Ensure((await planService.ApproveAsync(suggestionResult.Value!)).Succeeded, "Plan approval must succeed.");
+    Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-plans/{planId}/apply", new { })).StatusCode == 200, "Member must apply own suggestion.");
+    Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-plans/{planId}/apply", new { })).StatusCode == 400, "An applied plan must not be applied twice.");
     using (var currentPlan = JsonDocument.Parse(await http.GetStringAsync("/api/member/training-plans/current")))
         Ensure(currentPlan.RootElement.GetProperty("baiTap").GetArrayLength() > 0, "Approved plan must contain exercises.");
     using (var sessionRows = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions?from={planStart:yyyy-MM-dd}&to={planStart.AddDays(27):yyyy-MM-dd}")))
@@ -244,6 +254,8 @@ try
         otherLogin.EnsureSuccessStatusCode();
         using (var otherLoginPayload = JsonDocument.Parse(await otherLogin.Content.ReadAsStringAsync()))
             http.DefaultRequestHeaders.Authorization = new("Bearer", otherLoginPayload.RootElement.GetProperty("accessToken").GetString());
+        Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-plans/{planId}/apply", new { })).StatusCode == 404,
+            "Another member must not apply this plan.");
         Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).StatusCode == 404 &&
                (int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/analyses")).StatusCode == 404,
             "Another member must not access or complete this session.");
@@ -253,8 +265,8 @@ try
         "Unknown session must return 404.");
     (await http.GetAsync("/api/member/progress?period=week")).EnsureSuccessStatusCode();
     using (var notices = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications")))
-        Ensure(notices.RootElement.EnumerateArray().Any(x => x.GetProperty("id").GetString() == "plan-" + suggestionResult.Value),
-            "Recently approved plan must produce a member notification.");
+        Ensure(notices.RootElement.EnumerateArray().Any(x => x.GetProperty("id").GetString() == "plan-" + planId),
+            "Recently applied plan must produce a member notification.");
 
     Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new
     { currentPassword = "wrong", newPassword = "FitGym@New2026!", confirmPassword = "FitGym@New2026!" })).StatusCode == 400,

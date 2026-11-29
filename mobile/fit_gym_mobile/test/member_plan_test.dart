@@ -90,6 +90,91 @@ void main() {
     expect(find.text('Đã hoàn thành'), findsOneWidget);
   });
 
+  testWidgets('member suggests, previews and applies a plan', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final now = DateTime.now();
+    String day(DateTime x) =>
+        '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+    Map<String, Object?> plan(String status) => {
+      'maKeHoach': 7,
+      'tenKeHoach': 'Kế hoạch Tăng cơ',
+      'ngayBatDau': day(now),
+      'ngayKetThuc': day(now.add(const Duration(days: 27))),
+      'trangThai': status,
+      'dieuKienTap': 'Đau gối',
+      'baiTap': [
+        {
+          'maBaiTap': 8,
+          'tenBaiTap': 'Squat',
+          'nhomCoChinh': 'Chân',
+          'thuTrongTuan': now.weekday,
+          'thuTu': 1,
+          'soHiep': 3,
+          'soLan': 12,
+          'nghiGiay': 60,
+        },
+      ],
+    };
+    var applied = false;
+    var applies = 0;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return http.Response('{"accessToken":"test"}', 200);
+          case '/api/member/training-plans/current':
+            return applied
+                ? jsonResponse(plan('DangApDung'))
+                : http.Response('', 204);
+          case '/api/member/training-sessions':
+            return jsonResponse(
+              applied
+                  ? [
+                      {
+                        'maBuoiTap': 3,
+                        'maKeHoach': 7,
+                        'ngayTap': day(now),
+                        'thoiLuongPhut': 60,
+                        'trangThai': 'DaLenLich',
+                      },
+                    ]
+                  : [],
+            );
+          case '/api/member/training-plans/suggest':
+            expect(request.method, 'POST');
+            return jsonResponse(plan('DeXuat'));
+          case '/api/member/training-plans/7/apply':
+            applies++;
+            applied = true;
+            return jsonResponse(plan('DangApDung'));
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    await api.login('member', 'password');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SchedulePage(apiClient: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đề xuất kế hoạch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Squat'), findsOneWidget);
+    expect(find.textContaining('Đau gối'), findsOneWidget);
+    expect(applies, 0);
+    await tester.tap(find.text('Áp dụng kế hoạch'));
+    await tester.pumpAndSettle();
+    expect(applies, 1);
+    expect(find.text('Kế hoạch Tăng cơ'), findsOneWidget);
+    expect(find.text('Đánh dấu hoàn thành'), findsOneWidget);
+  });
+
   testWidgets('progress and notifications show server data', (tester) async {
     final api = ApiClient(
       client: MockClient((request) async {

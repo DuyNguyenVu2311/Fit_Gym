@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FitGym.Api.Features.Member;
 
 public sealed record MemberPlanExerciseDto(int MaBaiTap, string TenBaiTap, string NhomCoChinh, int ThuTrongTuan, int ThuTu, int SoHiep, int SoLan, int NghiGiay);
-public sealed record MemberTrainingPlanDto(int MaKeHoach, string TenKeHoach, DateTime NgayBatDau, DateTime NgayKetThuc, IReadOnlyList<MemberPlanExerciseDto> BaiTap);
+public sealed record MemberTrainingPlanDto(int MaKeHoach, string TenKeHoach, DateTime NgayBatDau, DateTime NgayKetThuc, IReadOnlyList<MemberPlanExerciseDto> BaiTap, string TrangThai, string? DieuKienTap);
 public sealed record MemberTrainingSessionDto(int MaBuoiTap, int MaKeHoach, DateTime NgayTap, int ThoiLuongPhut, string TrangThai, string? GhiChu);
 public sealed record MemberAnalysisDto(int MaPhanTich, int MaBaiTap, int SoLanDemDuoc, string? NhanXet, decimal DoTinCay, DateTime NgayPhanTich, string PhienBanMoHinh);
 public sealed record MemberNotificationDto(string Id, string Title, string Message, string Type, DateTime Date);
@@ -19,6 +19,8 @@ public static class MemberPlanEndpoints
     public static RouteGroupBuilder MapMemberPlanEndpoints(this RouteGroupBuilder group)
     {
         group.MapGet("/api/member/training-plans/current", CurrentAsync);
+        group.MapPost("/api/member/training-plans/suggest", SuggestAsync);
+        group.MapPost("/api/member/training-plans/{id:int}/apply", ApplyAsync);
         group.MapGet("/api/member/training-sessions", SessionsAsync);
         group.MapPost("/api/member/training-sessions/{id:int}/complete", CompleteAsync);
         group.MapGet("/api/member/training-sessions/{id:int}/analyses", AnalysesAsync);
@@ -32,8 +34,29 @@ public static class MemberPlanEndpoints
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
         if (member is null) return MissingMember();
         var plan = await plans.GetCurrentAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(7), ct);
-        return plan is null ? Results.NoContent() : Results.Ok(new MemberTrainingPlanDto(plan.Id, plan.Title, plan.Start, plan.End,
-            plan.Exercises.Select(x => new MemberPlanExerciseDto(x.ExerciseId, x.Name, x.MuscleGroup, x.Weekday, x.Order, x.Sets, x.Reps, x.RestSeconds)).ToList()));
+        return plan is null ? Results.NoContent() : Results.Ok(ToDto(plan));
+    }
+
+    // Four weeks from today (UTC+7); the member previews the suggestion, then applies it.
+    private static async Task<IResult> SuggestAsync(ClaimsPrincipal principal, FitGymDbContext db, IPlanSuggestionService plans, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var today = DateTime.UtcNow.AddHours(7).Date;
+        var result = await plans.SuggestAsync(member.MaHoiVien, today, today.AddDays(27), ct);
+        if (!result.Succeeded) return Results.BadRequest(new { message = result.Error });
+        return Results.Ok(ToDto((await plans.GetAsync(result.Value!, ct))!));
+    }
+
+    private static async Task<IResult> ApplyAsync(ClaimsPrincipal principal, FitGymDbContext db, IPlanSuggestionService plans, int id, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var plan = await plans.GetAsync(id, ct);
+        if (plan is null || plan.MemberId != member.MaHoiVien) return Results.NotFound(new { message = "Không tìm thấy kế hoạch." });
+        var result = await plans.ApplyAsync(member.MaHoiVien, id, ct);
+        if (!result.Succeeded) return Results.BadRequest(new { message = result.Error });
+        return Results.Ok(ToDto((await plans.GetAsync(id, ct))!));
     }
 
     private static async Task<IResult> SessionsAsync(ClaimsPrincipal principal, FitGymDbContext db, IPlanSuggestionService plans, DateTime? from, DateTime? to, CancellationToken ct)
@@ -107,10 +130,13 @@ public static class MemberPlanEndpoints
         var approvedPlans = await db.KeHoachTapLuyen.AsNoTracking().Where(x => x.MaHoiVien == member.MaHoiVien && x.NgayDuyet >= DateTime.UtcNow.AddDays(-30))
             .Select(x => new { x.MaKeHoach, x.NgayDuyet }).ToListAsync(ct);
         foreach (var plan in approvedPlans)
-            rows.Add(new MemberNotificationDto("plan-" + plan.MaKeHoach, "Kế hoạch tập", "Kế hoạch tập mới đã được duyệt.", "plan", plan.NgayDuyet!.Value.AddHours(7)));
+            rows.Add(new MemberNotificationDto("plan-" + plan.MaKeHoach, "Kế hoạch tập", "Kế hoạch tập mới đã được áp dụng.", "plan", plan.NgayDuyet!.Value.AddHours(7)));
         return Results.Ok(rows.OrderByDescending(x => x.Date));
     }
 
+    private static MemberTrainingPlanDto ToDto(TrainingPlan plan) => new(plan.Id, plan.Title, plan.Start, plan.End,
+        plan.Exercises.Select(x => new MemberPlanExerciseDto(x.ExerciseId, x.Name, x.MuscleGroup, x.Weekday, x.Order, x.Sets, x.Reps, x.RestSeconds)).ToList(),
+        plan.Status, plan.Conditions);
     private static MemberTrainingSessionDto ToDto(TrainingSession session) => new(session.Id, session.PlanId, session.Date, session.DurationMinutes, session.Status, session.Note);
     private static IResult MissingMember() => Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
 }

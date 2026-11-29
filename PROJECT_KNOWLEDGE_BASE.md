@@ -389,7 +389,7 @@ erDiagram
   * Route: `/Equipment`, `/Equipment/Details/{id}`, `/Equipment/AddMaintenance`
   * Quản lý máy móc, lịch sử bảo trì và chi phí sửa chữa.
 * **`TrainingController`:**
-  * Route: `/Training/Exercises` — chỉ còn Danh mục bài tập (nội dung cho app). Hồ sơ mục tiêu, đề xuất/duyệt giáo án và AI phân tích động tác **đã gỡ khỏi web**, sẽ làm trong app hội viên; service `IPlanSuggestionService` và các API `/api/member/training-*` vẫn giữ. Hiện chưa có nơi tạo giáo án mới cho tới khi app làm phần này.
+  * Route: `/Training/Exercises` — chỉ còn Danh mục bài tập (nội dung cho app). Hồ sơ mục tiêu, đề xuất/duyệt giáo án và AI phân tích động tác **đã gỡ khỏi web**, sẽ làm trong app hội viên; service `IPlanSuggestionService` và các API `/api/member/training-*` vẫn giữ. Hội viên tự đề xuất và áp dụng giáo án trong app (`POST /api/member/training-plans/suggest`, `/{id}/apply`), không cần nhân viên duyệt.
   * Cập nhật hồ sơ thể lực hội viên và danh mục bài tập.
 * **`ReportsController` (Chỉ Quản lý):**
   * Route: `/Reports`

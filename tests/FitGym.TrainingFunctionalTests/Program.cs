@@ -63,7 +63,9 @@ try
     Ensure(proposed.Succeeded, "Plan must be saved as a suggestion.");
     Ensure(await plans.GetCurrentAsync(member.MaHoiVien, monday) is null, "Member must not see unapproved plan.");
     Ensure((await plans.SessionsAsync(member.MaHoiVien, monday, monday.AddDays(27))).Count == 0, "Unapproved plan must have no sessions.");
-    Ensure((await plans.ApproveAsync(proposed.Value!)).Succeeded, "Staff must be able to approve plan.");
+    Ensure(!(await plans.ApplyAsync(member.MaHoiVien + 999999, proposed.Value!)).Succeeded, "Another member must not apply this plan.");
+    Ensure((await plans.ApplyAsync(member.MaHoiVien, proposed.Value!)).Succeeded, "Member must be able to apply own plan.");
+    Ensure(!(await plans.ApplyAsync(member.MaHoiVien, proposed.Value!)).Succeeded, "An applied plan must not be applied twice.");
     Ensure(await db.KeHoachTapLuyen.AsNoTracking().AnyAsync(x => x.MaKeHoach == proposed.Value && x.NgayDuyet != null), "Approval time must be persisted for member notifications.");
     var approved = await plans.GetCurrentAsync(member.MaHoiVien, monday);
     Ensure(approved?.Status == PlanStatuses.Active, "Member must see approved plan.");
@@ -73,6 +75,15 @@ try
     Ensure((await plans.CompleteAsync(member.MaHoiVien, sessions[0].Id)).Succeeded, "First completion must succeed.");
     Ensure((await plans.CompleteAsync(member.MaHoiVien, sessions[0].Id)).Succeeded, "Second completion must be idempotent.");
     Ensure(!(await plans.CompleteAsync(member.MaHoiVien + 999999, sessions[0].Id)).Succeeded, "Other member must not complete this session.");
+
+    var discarded = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));
+    var replacement = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));
+    Ensure(!await db.KeHoachTapLuyen.AnyAsync(x => x.MaKeHoach == discarded.Value), "A newer suggestion must replace the unapplied one.");
+    Ensure((await plans.ApplyAsync(member.MaHoiVien, replacement.Value!)).Succeeded, "Member must be able to switch to a new plan.");
+    var switched = await plans.SessionsAsync(member.MaHoiVien, monday, monday.AddDays(27));
+    Ensure(switched.Count == 13 && switched.Count(x => x.PlanId == proposed.Value) == 1 && switched.Single(x => x.PlanId == proposed.Value).Status == SessionStatuses.Completed,
+        "Switching plans must keep the completed session and drop the old plan's unstarted sessions.");
+    Ensure((await plans.GetCurrentAsync(member.MaHoiVien, monday))?.Id == replacement.Value, "The newly applied plan must be current.");
 
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
