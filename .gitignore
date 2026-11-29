@@ -386,7 +386,6 @@ FodyWeavers.xsd
 
 # VS Code files for those working on multiple tools
 .vscode/*
-!.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
@@ -496,3 +495,24 @@ $RECYCLE.BIN/
 # Local dev test account
 .claude/test-admin.local.json
 .superpowers/
+
+# Local working notes and AI assistant files (kept on the developer machine only)
+.claude/
+CLAUDE.md
+context.md
+docs/WEEK7_SPEC_3.md
+docs/QUY_TAC_VIET.md
+
+# Course materials from the university (not part of this project)
+BaoCao/CÁC NỘI DUNG CẦN NGHIÊM TÚC BÁM SÁT.docx
+BaoCao/KeHoach3TuanCuoi.pdf
+BaoCao/Phieu theo doi tien do DACN.doc
+BaoCao/RubricDoAn.pdf
+BaoCao/YEUCAUBAOCAO(dukien).pdf
+BaoCao/YEUCAUNOIDUNGDOAN(ThamKhao).pdf
+BaoCao/YeuCau_DACN_HTTT(TaiLieuGoc).pdf
+BaoCao/[[]3] Trang bia DACN.doc
+BaoCao/[[]4] Huong dan viet DACN.doc
+
+# Office lock files
+~$*

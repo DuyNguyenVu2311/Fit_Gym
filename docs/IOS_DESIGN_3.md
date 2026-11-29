@@ -1,6 +1,6 @@
 # Thiết kế giao diện app hội viên FitGym (iOS)
 
-Đặc tả để dựng bằng Flutter, giao diện theo chuẩn iOS. Bản dựng HTML tương tác (16 màn) đã được tạo bằng công cụ thiết kế, nhưng Codex không cần truy cập nó: mọi thông số cần thiết có ở dưới. Tất cả số liệu trong màn hình dưới đây (tên, giá, số buổi, độ tin cậy 0,86…) là DỮ LIỆU MẪU, phải thay bằng dữ liệu từ API.
+Đặc tả để dựng bằng Flutter, giao diện theo chuẩn iOS. Bản dựng HTML tương tác nằm ở `docs/design/member-app-prototype.html`; mọi thông số cần thiết có ở dưới. Tất cả số liệu trong màn hình dưới đây (tên, giá, số buổi, độ tin cậy 0,86…) là DỮ LIỆU MẪU, phải thay bằng dữ liệu từ API.
 
 ## 1. Hướng thiết kế
 - Sản phẩm: app cho hội viên phòng gym xem gói tập, gia hạn, đặt mục tiêu, theo dõi lịch tập, thử phân tích động tác.
@@ -46,7 +46,7 @@ Gói tập    → Thanh toán QR → Lịch sử
 ```
 
 ## 4. Từng màn hình
-Cột "Dữ liệu" là nguồn thật (xem `WEEK7_SPEC.md` mục 4).
+Cột "Dữ liệu" là API thật cung cấp dữ liệu cho màn đó (`src/FitGym.Api/Features/Member`).
 
 1. **Đăng nhập.** Tên đơn vị (từ `/api/organization`), ô tài khoản/email, ô mật khẩu, nút "Đăng nhập". Lỗi: "Sai tài khoản hoặc mật khẩu". Dữ liệu: `POST /api/auth/login`.
 2. **Trang chủ.** Tiêu đề; thẻ hội viên (tên gói, "còn N ngày", ngày kết thúc, mã hội viên, trạng thái hiệu lực), chạm mở Gói tập. Mục "Buổi tập hôm nay": tên buổi, thời lượng, từng bài với hàng chấm hiệp; nút "Bắt đầu buổi tập". Dữ liệu: `subscriptions/current`, `training-sessions`.

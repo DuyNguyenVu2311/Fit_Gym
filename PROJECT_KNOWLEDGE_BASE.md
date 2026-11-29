@@ -56,7 +56,6 @@
 Fit_Gym/
 ├── FitGym.sln                          # Solution chính chứa 4 dự án backend + test projects
 ├── README.md                           # Tài liệu hướng dẫn chuẩn dự án
-├── FitGym_Tuan6_30_du_lieu_mau.xlsx    # File dữ liệu mẫu tuần 6
 ├── .config/
 │   └── dotnet-tools.json               # Cấu hình dotnet-ef tool (v9.0.0)
 │

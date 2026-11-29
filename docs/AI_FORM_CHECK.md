@@ -1,6 +1,6 @@
 # Phân tích động tác bằng AI trong app hội viên
 
-Đặc tả cho Codex. Thay thế mục 5.2 của `WEEK7_SPEC.md` khi hai bên khác nhau. Đọc kèm `AGENTS.md` và `QUY_TAC_VIET.md`. Giao diện: màn "Đồng ý dùng camera", "Phân tích động tác", "Kết quả", "Xem lại động tác" (xem mục 9).
+Đặc tả chức năng phân tích động tác bằng AI (xử lý trên điện thoại). Giao diện: màn "Đồng ý dùng camera", "Phân tích động tác", "Kết quả", "Xem lại động tác" (xem mục 9).
 
 ## 1. Yêu cầu của chủ dự án
 1. Hội viên cho phép app dùng camera để theo dõi chuyển động.
@@ -75,7 +75,7 @@ Khuôn một luật trong cấu hình:
   - `NhanXet`: tối đa 2 câu sửa lỗi, nối bằng dấu chấm. Ví dụ: "Xuống chưa đủ sâu ở lần 8 và 9. Thân người đổ về trước ở lần 9."
   - `PhienBanMoHinh`: ví dụ "mediapipe-pose-lite + luat-1.0".
   - `NgayPhanTich`, `MaBuoiTap`, `MaBaiTap`.
-- API mới (nhóm hội viên, dùng lại `ResolveMemberAsync`): `POST /api/member/training-sessions/{id}/analyses` nhận 5 trường trên, kiểm tra bài thuộc buổi tập của hội viên đó, trả 400 nếu `DoTinCay` ngoài [0,1] hoặc `SoLanDemDuoc` < 0. `GET .../analyses` đã có trong `WEEK7_SPEC.md`.
+- API mới (nhóm hội viên, dùng lại `ResolveMemberAsync`): `POST /api/member/training-sessions/{id}/analyses` nhận 5 trường trên, kiểm tra bài thuộc buổi tập của hội viên đó, trả 400 nếu `DoTinCay` ngoài [0,1] hoặc `SoLanDemDuoc` < 0. `GET .../analyses` đã có trong `MemberPlanEndpoints`.
 - Không lưu số đo từng lần lên máy chủ (không có cột). Nếu sau này cần thống kê lỗi theo thời gian, thêm bảng riêng bằng migration `AddChiTietPhanTich`.
 
 ## 8. Clip mô hình cơ bắp (không có ảnh người)
