@@ -19,7 +19,8 @@ class SchedulePage extends StatefulWidget {
 class _SchedulePageState extends State<SchedulePage> {
   MemberPlan? plan;
   List<MemberSession> sessions = [];
-  DateTime selected = DateTime.now();
+  // Date only: week bounds below compare against sessions dated at 00:00.
+  DateTime selected = DateUtils.dateOnly(DateTime.now());
   String? error;
   bool loading = true;
 
@@ -52,6 +53,13 @@ class _SchedulePageState extends State<SchedulePage> {
         setState(() {
           plan = results[0] as MemberPlan?;
           sessions = results[1] as List<MemberSession>;
+          // No session on the selected day: jump to the next upcoming one (e.g. plan applied on a rest day).
+          if (!sessions.any((x) => DateUtils.isSameDay(x.date, selected))) {
+            final next = sessions
+                .where((x) => !x.date.isBefore(selected))
+                .firstOrNull;
+            if (next != null) selected = DateUtils.dateOnly(next.date);
+          }
         });
       }
     } on ApiException catch (e) {

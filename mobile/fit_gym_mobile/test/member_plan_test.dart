@@ -175,6 +175,68 @@ void main() {
     expect(find.text('Đánh dấu hoàn thành'), findsOneWidget);
   });
 
+  testWidgets('rest day opens on the next session and counts only its week', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final tomorrow = DateUtils.dateOnly(DateTime.now())
+        .add(const Duration(days: 1));
+    String day(DateTime x) =>
+        '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+    final api = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return http.Response('{"accessToken":"test"}', 200);
+          case '/api/member/training-plans/current':
+            return jsonResponse({
+              'maKeHoach': 1,
+              'tenKeHoach': 'Kế hoạch Tăng cơ',
+              'ngayBatDau': day(tomorrow),
+              'ngayKetThuc': day(tomorrow.add(const Duration(days: 27))),
+              'baiTap': [
+                {
+                  'maBaiTap': 8,
+                  'tenBaiTap': 'Squat',
+                  'nhomCoChinh': 'Chân',
+                  'thuTrongTuan': tomorrow.weekday,
+                  'thuTu': 1,
+                  'soHiep': 2,
+                  'soLan': 12,
+                  'nghiGiay': 60,
+                },
+              ],
+            });
+          case '/api/member/training-sessions':
+            return jsonResponse([
+              {
+                'maBuoiTap': 3,
+                'maKeHoach': 1,
+                'ngayTap': '${day(tomorrow)}T00:00:00',
+                'thoiLuongPhut': 60,
+                'trangThai': 'DaLenLich',
+              },
+            ]);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    await api.login('member', 'password');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SchedulePage(apiClient: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Squat'), findsOneWidget);
+    expect(find.textContaining('Đã tập 0/1 buổi'), findsOneWidget);
+  });
+
   testWidgets('progress and notifications show server data', (tester) async {
     final api = ApiClient(
       client: MockClient((request) async {
