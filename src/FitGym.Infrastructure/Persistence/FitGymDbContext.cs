@@ -17,6 +17,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<CoSo> CoSo => Set<CoSo>();
     public DbSet<NhanVien> NhanVien => Set<NhanVien>();
     public DbSet<HoiVien> HoiVien => Set<HoiVien>();
+    public DbSet<KhuyenMai> KhuyenMai => Set<KhuyenMai>();
     public DbSet<GoiTap> GoiTap => Set<GoiTap>();
     public DbSet<DangKyGoiTap> DangKyGoiTap => Set<DangKyGoiTap>();
     public DbSet<ThanhToan> ThanhToan => Set<ThanhToan>();
@@ -68,13 +69,14 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
         {
             e.ToTable("HOI_VIEN");
             e.HasKey(x => x.MaHoiVien);
+            e.Property(x => x.LaHeThong).HasDefaultValue(false);
             e.HasOne<AppUser>().WithOne().HasForeignKey<HoiVien>(x => x.MaTaiKhoan).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<GoiTap>(e =>
         {
             e.ToTable("GOI_TAP", t =>
             {
-                t.HasCheckConstraint("CK_GOI_TAP_ThoiHan", "[ThoiHanThang] > 0");
+                t.HasCheckConstraint("CK_GOI_TAP_ThoiHan", "[ThoiHanThang] > 0 OR [ThoiHanNgay] > 0");
                 t.HasCheckConstraint("CK_GOI_TAP_Gia", "[GiaTien] >= 0");
             });
             e.HasKey(x => x.MaGoiTap);
@@ -83,7 +85,8 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
         {
             e.ToTable("DANG_KY_GOI_TAP", t =>
             {
-                t.HasCheckConstraint("CK_DANG_KY_ThoiHan", "[NgayKetThuc] > [NgayBatDau]");
+                // >= so a day pass can start and end on the same (inclusive) day.
+                t.HasCheckConstraint("CK_DANG_KY_ThoiHan", "[NgayKetThuc] >= [NgayBatDau]");
                 t.HasCheckConstraint("CK_DANG_KY_TongTien", "[TongTien] >= 0");
             });
             e.HasKey(x => x.MaDangKy);
@@ -91,6 +94,20 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<GoiTap>().WithMany().HasForeignKey(x => x.MaGoiTap).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNhanVien).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<KhuyenMai>().WithMany().HasForeignKey(x => x.MaKhuyenMai).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<KhuyenMai>(e =>
+        {
+            e.ToTable("KHUYEN_MAI", t =>
+            {
+                t.HasCheckConstraint("CK_KHUYEN_MAI_PhanTram", "[PhanTramGiam] BETWEEN 1 AND 100");
+                t.HasCheckConstraint("CK_KHUYEN_MAI_ThoiGian", "[NgayKetThuc] >= [NgayBatDau]");
+            });
+            e.HasKey(x => x.MaKhuyenMai);
+            e.Property(x => x.TenKhuyenMai).HasMaxLength(200);
+            e.Property(x => x.TrangThai).HasMaxLength(20);
+            e.HasIndex(x => new { x.MaGoiTap, x.NgayBatDau, x.NgayKetThuc });
+            e.HasOne<GoiTap>().WithMany().HasForeignKey(x => x.MaGoiTap).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ThanhToan>(e =>
         {

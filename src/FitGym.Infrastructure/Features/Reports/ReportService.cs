@@ -35,7 +35,9 @@ public sealed class ReportService(FitGymDbContext db) : IReportService
         var checkInMethods = successful.GroupBy(x => x.PhuongThuc).OrderBy(x => x.Key)
             .Select(x => new ReportBucket(x.Key, x.Count(), 0)).ToList();
 
-        var registrations = await db.DangKyGoiTap.AsNoTracking().ToListAsync(cancellationToken);
+        // Membership figures (new, renewals, expiring, expired) leave out walk-in day passes.
+        var registrations = await db.DangKyGoiTap.AsNoTracking()
+            .Where(r => !db.HoiVien.Any(m => m.MaHoiVien == r.MaHoiVien && m.LaHeThong)).ToListAsync(cancellationToken);
         var paidRegistrationIds = await db.ThanhToan.AsNoTracking().Where(x => x.MaDangKy != null && x.TrangThai == PaymentStatuses.Succeeded)
             .Select(x => x.MaDangKy!.Value).Distinct().ToListAsync(cancellationToken);
         var paidSet = paidRegistrationIds.ToHashSet();
@@ -51,6 +53,17 @@ public sealed class ReportService(FitGymDbContext db) : IReportService
                                from document in documents.DefaultIfEmpty()
                                select new { item.MaHangHoa, Quantity = line == null || document == null || document.TrangThai != DocumentStatuses.Confirmed ? 0 : document.LoaiPhieu == DocumentTypes.Inbound ? line.SoLuong : -line.SoLuong }).ToListAsync(cancellationToken);
         var lowStock = stockRows.GroupBy(x => x.MaHangHoa).Count(x => x.Sum(y => y.Quantity) < lowStockThreshold);
+        // Counter sales: paid charges tied to a sale document, in the same Vietnam-day window as package revenue.
+        var goodsPayments = await db.ThanhToan.AsNoTracking()
+            .Where(p => p.MaPhieuKho != null && p.TrangThai == PaymentStatuses.Succeeded && p.NgayThanhToan >= startUtc && p.NgayThanhToan < endUtc)
+            .Select(p => new { SaleId = p.MaPhieuKho!.Value, p.SoTien }).ToListAsync(cancellationToken);
+        var saleIds = goodsPayments.Select(x => x.SaleId).ToList();
+        var topGoods = (await (from line in db.ChiTietPhieuKho.AsNoTracking()
+                               join item in db.HangHoa.AsNoTracking() on line.MaHangHoa equals item.MaHangHoa
+                               where saleIds.Contains(line.MaPhieu)
+                               select new { item.TenHang, line.SoLuong, Amount = line.SoLuong * line.DonGia }).ToListAsync(cancellationToken))
+            .GroupBy(x => x.TenHang).Select(g => new ReportBucket(g.Key, g.Sum(x => x.SoLuong), g.Sum(x => x.Amount)))
+            .OrderByDescending(x => x.Count).ThenByDescending(x => x.Amount).Take(5).ToList();
         var maintenanceEquipment = await db.ThietBi.AsNoTracking().CountAsync(x => x.TrangThai == EquipmentStatuses.UnderMaintenance, cancellationToken);
         var retiredEquipment = await db.ThietBi.AsNoTracking().CountAsync(x => x.TrangThai == EquipmentStatuses.Retired, cancellationToken);
         var maintenanceCost = await db.LichSuBaoTri.AsNoTracking().Where(x => x.NgayBaoTri >= from.Date && x.NgayBaoTri < to.Date.AddDays(1))
@@ -61,6 +74,7 @@ public sealed class ReportService(FitGymDbContext db) : IReportService
             checkIns.Count(x => x.TrangThai != CheckInStatuses.Succeeded),
             periodRegistrations.Count(x => x.MaDangKyGoc == null), periodRegistrations.Count(x => x.MaDangKyGoc != null),
             usable.Count(x => x.NgayKetThuc.Date <= today.AddDays(7)), expired, lowStock,
-            maintenanceEquipment, retiredEquipment, maintenanceCost, transactions);
+            maintenanceEquipment, retiredEquipment, maintenanceCost, transactions,
+            goodsPayments.Sum(x => x.SoTien), goodsPayments.Count, topGoods);
     }
 }

@@ -1,0 +1,25 @@
+@model FitGym.Web.Features.Packages.PackageFormViewModel
+@using FitGym.Application.Features.Packages
+<div asp-validation-summary="ModelOnly" class="text-danger validation-summary"></div>
+<div class="form-grid">
+    <div><label asp-for="TenGoi" class="form-label"></label><input asp-for="TenGoi" class="form-control" /><span asp-validation-for="TenGoi" class="text-danger"></span></div>
+    @if (Model.IsDayPass)
+    {
+        <div><span class="form-label d-block">Thời hạn</span><input type="hidden" asp-for="ThoiHanThang" /><input type="hidden" asp-for="IsDayPass" /><p class="form-control-plaintext mb-0">1 ngày (vé ngày, cố định)</p></div>
+    }
+    else if (Model.DurationLocked)
+    {
+        <div><span class="form-label d-block">Thời hạn</span><input type="hidden" asp-for="ThoiHanThang" /><input type="hidden" asp-for="DurationLocked" /><p class="form-control-plaintext mb-0">@Model.ThoiHanThang tháng (cố định: gói đã bán hoặc gói cũ)</p></div>
+    }
+    else
+    {
+        <div><label asp-for="ThoiHanThang" class="form-label"></label><select asp-for="ThoiHanThang" class="form-select"><option value="1">1 tháng</option><option value="3">3 tháng</option><option value="12">12 tháng (1 năm)</option></select><span asp-validation-for="ThoiHanThang" class="text-danger"></span></div>
+    }
+    <div><label asp-for="GiaTien" class="form-label"></label><input asp-for="GiaTien" class="form-control" /><span asp-validation-for="GiaTien" class="text-danger"></span></div>
+    @if (Model.MaGoiTap > 0)
+    {
+        <div><label asp-for="TrangThai" class="form-label"></label><select asp-for="TrangThai" class="form-select"><option value="@PackageStatuses.Active">Đang hoạt động</option><option value="@PackageStatuses.Inactive">Ngừng hoạt động</option></select></div>
+    }
+    <div class="full-width"><label asp-for="MoTa" class="form-label"></label><textarea asp-for="MoTa" class="form-control" rows="5"></textarea><span asp-validation-for="MoTa" class="text-danger"></span></div>
+</div>
+

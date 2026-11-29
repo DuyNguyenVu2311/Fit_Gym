@@ -30,8 +30,8 @@
         <div class="metric-main"><strong class="metric-value">@Model.Total</strong><span class="metric-context">@Model.ActiveMemberships hội viên đang có gói</span></div>
     </a>
     <a class="metric-card is-key" asp-controller="Payments" asp-action="Index" asp-route-from="@Model.Date.ToString("yyyy-MM-dd")" asp-route-to="@Model.Date.ToString("yyyy-MM-dd")" asp-route-status="ThanhCong">
-        <div class="metric-label">Doanh thu gói tập · @dayLabel</div>
-        <div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.RevenueOnDate)</strong><span class="metric-context">@Model.PaidOnDate giao dịch đã thu</span></div>
+        <div class="metric-label">Doanh thu · @dayLabel</div>
+        <div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.RevenueOnDate + Model.GoodsRevenueOnDate)</strong><span class="metric-context">Gói @VndMoney.Format(Model.RevenueOnDate) · Hàng @VndMoney.Format(Model.GoodsRevenueOnDate)</span></div>
     </a>
     <a class="metric-card" asp-controller="Registrations" asp-action="Index">
         <div class="metric-label">Đăng ký mới · @dayLabel</div>

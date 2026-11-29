@@ -90,4 +90,11 @@ public interface IRegistrationService
     Task<OperationResult<OnlineRenewalResult>> RenewOnlineAsync(OnlineRenewalCreateRequest request, CancellationToken cancellationToken = default);
     /// <summary>Cancels a registration that was never paid (e.g. an abandoned QR request) so the member can renew again.</summary>
     Task<OperationResult> CancelPendingAsync(int registrationId, CancellationToken cancellationToken = default);
+    /// <summary>Package price today after the best active promotion (the single pricing rule for every quote).</summary>
+    Task<OperationResult<FitGym.Application.Features.Promotions.PromotionPrice>> QuotePriceAsync(int packageId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Walk-in day pass: a one-day registration on the system "Khách vãng lai" member at the catalog price.
+    /// Cash records the entry at once; QR waits for payment confirmation. RequestKey makes a resent form idempotent.
+    /// </summary>
+    Task<OperationResult<int>> SellDayPassAsync(int employeeId, string method, string requestKey, CancellationToken cancellationToken = default);
 }

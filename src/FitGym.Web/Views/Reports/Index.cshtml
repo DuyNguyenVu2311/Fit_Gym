@@ -38,8 +38,9 @@
     </form>
 </section>
 
-<div class="metrics-grid">
+<div class="metrics-grid metrics-grid-five">
     <div class="metric-card is-key" data-revenue="@Model.Revenue.ToString("F2", inv)"><div class="metric-label">Doanh thu đã xác nhận</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.Revenue)</strong><span class="metric-context">@Model.PaidTransactions giao dịch</span></div></div>
+    <div class="metric-card" data-goods-revenue="@Model.GoodsRevenue.ToString("F2", inv)"><div class="metric-label">Doanh thu bán hàng</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.GoodsRevenue)</strong><span class="metric-context">@Model.GoodsTransactions đơn · tách riêng doanh thu gói</span></div></div>
     <div class="metric-card"><div class="metric-label">Yêu cầu QR chờ</div><div class="metric-main"><strong class="metric-value">@Model.PendingQrRequests</strong><span class="metric-context">Chưa tính vào doanh thu</span></div></div>
     <div class="metric-card"><div class="metric-label">Đăng ký mới · gia hạn</div><div class="metric-main"><strong class="metric-value">@Model.NewRegistrations <span class="text-muted" style="font-size:20px">/</span> @Model.Renewals</strong><span class="metric-context">@Model.ExpiringRegistrations sắp hết hạn 7 ngày</span></div></div>
     <div class="metric-card"><div class="metric-label">Lượt vào phòng</div><div class="metric-main"><strong class="metric-value">@Model.SuccessfulCheckIns</strong><span class="metric-context @(Model.FailedCheckIns > 0 ? "tone-danger" : "")">@Model.FailedCheckIns nhận diện lỗi</span></div></div>
@@ -97,6 +98,22 @@
                 @foreach (var row in Model.Packages.OrderByDescending(x => x.Amount))
                 {
                     <li class="@(row.Amount == packageMax ? "is-top" : "")"><span>@row.Label</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Amount * 100m / packageMax).ToString("0.#", inv))%"></span></span><span class="bar-value">@VndMoney.Format(row.Amount) <span class="text-muted" style="font-weight:400">· @row.Count</span></span></li>
+                }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Mặt hàng bán chạy</h2><span class="panel-meta">Theo số lượng</span></div>
+            @if (Model.TopGoods.Count == 0) { <div class="queue-empty">Chưa bán món nào trong kỳ</div> }
+            else
+            {
+                var goodsMax = Math.Max(1, Model.TopGoods.Max(x => x.Count));
+                <ul class="bar-list">
+                @foreach (var row in Model.TopGoods)
+                {
+                    <li class="@(row.Count == goodsMax ? "is-top" : "")"><span>@row.Label</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Count * 100.0 / goodsMax).ToString("0.#", inv))%"></span></span><span class="bar-value">@row.Count <span class="text-muted" style="font-weight:400">· @VndMoney.Format(row.Amount)</span></span></li>
                 }
                 </ul>
             }

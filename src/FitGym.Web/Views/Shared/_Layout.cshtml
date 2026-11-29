@@ -14,6 +14,7 @@
     if (manager) desk.Add(("Home", "Index", "dashboard", "Tổng quan", current == "Home"));
     desk.Add(("CheckIns", "Index", "check", "Check-in", current == "CheckIns"));
     desk.Add(("Registrations", "Create", "plus", "Đăng ký tại quầy", current == "Registrations" && action == "Create"));
+    desk.Add(("Sales", "Index", "cash", "Bán hàng", current == "Sales"));
     var groups = new List<(string Caption, (string Controller, string Action, string Icon, string Label, bool Active)[] Links)>
     {
         ("Quầy lễ tân", desk.ToArray()),
@@ -26,7 +27,7 @@
     if (manager)
     {
         groups.Add(("Danh mục & kho", new[] {
-            ("Packages", "Index", "tag", "Gói tập", current == "Packages"),
+            ("Packages", "Index", "tag", "Gói tập & khuyến mãi", current is "Packages" or "Promotions"),
             ("Goods", "Index", "box", "Hàng hóa & kho", current is "Goods" or "WarehouseDocuments"),
             ("Equipment", "Index", "equipment", "Thiết bị & bảo trì", current == "Equipment"),
             ("Training", "Exercises", "list", "Danh mục bài tập", exercisePage)

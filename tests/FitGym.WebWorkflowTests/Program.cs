@@ -148,15 +148,18 @@ try
     packageValues["MaGoiTap"] = uiPackageId.ToString(); packageValues["GiaTien"] = "480000"; packageValues["TrangThai"] = "HoatDong";
     var editedPackage = await PostAsync("/Packages/Edit", await http.GetStringAsync($"/Packages/Edit/{uiPackageId}"), packageValues);
     Ensure(editedPackage.StatusCode == HttpStatusCode.Redirect && await db.GoiTap.AnyAsync(x => x.MaGoiTap == uiPackageId && x.GiaTien == 480000m), "Package update must persist actual submitted price.");
+    // Packages are the fixed 1 / 3 / 12-month kinds; a sold package keeps its duration (only name, price, note, status change).
+    var oddPackage = await PostAsync("/Packages/Create", packageForm, new() { ["TenGoi"] = marker + "ODD", ["ThoiHanThang"] = "2", ["GiaTien"] = "1" });
+    Ensure(oddPackage.StatusCode == HttpStatusCode.OK && !await db.GoiTap.AnyAsync(x => x.TenGoi == marker + "ODD"), "Only 1, 3 or 12-month packages can be created.");
 
     var form = await http.GetStringAsync("/Registrations/Create");
-    Ensure(form.Contains("data-registration-wizard"), "Registration must expose the approved five-step desk wizard.");
+    Ensure(form.Contains("data-registration-wizard"), "Registration must expose the one-page desk registration.");
     var date = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
     var quote = await http.GetAsync($"/Registrations/Quote?memberId={member.MaHoiVien}&packageId={package.MaGoiTap}&startDate={date}");
     quote.EnsureSuccessStatusCode();
     using var json = JsonDocument.Parse(await quote.Content.ReadAsStringAsync());
     Ensure(json.RootElement.GetProperty("total").GetDecimal() == package.GiaTien, "Quote reads actual package price.");
-    Ensure(json.RootElement.GetProperty("endDate").GetString() == DateTime.Today.AddDays(1).AddMonths(1).ToString("yyyy-MM-dd"), "Quote uses server calendar-month terms.");
+    Ensure(json.RootElement.GetProperty("endDate").GetString() == DateTime.Today.AddDays(1).AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd"), "Quote uses server calendar-month terms (end date inclusive).");
     var tomorrowQuoteToken = json.RootElement.GetProperty("quoteToken").GetString();
     Ensure((await http.GetAsync($"/Registrations/Quote?memberId={member.MaHoiVien}&packageId={inactive.MaGoiTap}&startDate={date}")).StatusCode == HttpStatusCode.BadRequest, "Inactive package cannot be quoted.");
     Ensure((await http.GetAsync($"/Registrations/Quote?memberId={member.MaHoiVien}&packageId={package.MaGoiTap}&startDate=9999-12-31")).StatusCode == HttpStatusCode.BadRequest, "Overflow date must return a validation response.");
@@ -188,7 +191,36 @@ try
     var confirmed = await PostAsync("/Registrations/Create", form, data);
     Ensure(confirmed.StatusCode == HttpStatusCode.Redirect, "Confirmed desk cash creates registration.");
     var saved = await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaHoiVien == member.MaHoiVien);
-    Ensure(saved.TongTien == package.GiaTien && saved.NgayKetThuc == DateTime.Today.AddMonths(1), "Posted total/end-date tampering must have no effect.");
+    // A package with a registration keeps its duration.
+    var soldDurationEdit = await PostAsync("/Packages/Edit", await http.GetStringAsync($"/Packages/Edit/{package.MaGoiTap}"), new()
+        { ["MaGoiTap"] = package.MaGoiTap.ToString(), ["TenGoi"] = package.TenGoi, ["ThoiHanThang"] = "12", ["GiaTien"] = "765432.25", ["TrangThai"] = "HoatDong" });
+    db.ChangeTracker.Clear();
+    Ensure(await db.GoiTap.AnyAsync(x => x.MaGoiTap == package.MaGoiTap && x.ThoiHanThang == package.ThoiHanThang), "A package already sold keeps its duration.");
+    // Older packages (e.g. 6 months) stay as they are: price edits work and the duration is never silently rewritten.
+    var legacy = new GoiTap { TenGoi = marker + " LEGACY", ThoiHanThang = 6, GiaTien = 1000000m, TrangThai = "HoatDong" };
+    db.GoiTap.Add(legacy); await db.SaveChangesAsync();
+    var legacyEdit = await new FitGym.Infrastructure.Features.Packages.PackageService(db).UpdateAsync(new FitGym.Application.Features.Packages.PackageUpdateRequest(legacy.MaGoiTap, legacy.TenGoi, 1, 1100000m, null, "HoatDong"));
+    db.ChangeTracker.Clear();
+    Ensure(legacyEdit.Succeeded && await db.GoiTap.AnyAsync(x => x.MaGoiTap == legacy.MaGoiTap && x.ThoiHanThang == 6 && x.GiaTien == 1100000m), "Editing an older 6-month package changes its price and keeps its duration.");
+    Ensure((await http.GetStringAsync($"/Packages/Edit/{legacy.MaGoiTap}")).Contains("6 tháng"), "The edit form shows an older package's duration as fixed.");
+    // Promotions: % off one package for a date range, applied automatically; overlapping ones -> the highest wins.
+    var promotions = new FitGym.Infrastructure.Features.Promotions.PromotionService(db);
+    var promoToday = DateTime.Today;
+    Ensure((await promotions.CreateAsync(new(marker + " KM10", package.MaGoiTap, 10, promoToday.AddDays(-1), promoToday.AddDays(5)))).Succeeded
+        && (await promotions.CreateAsync(new(marker + " KM20", package.MaGoiTap, 20, promoToday, promoToday))).Succeeded
+        && (await promotions.CreateAsync(new(marker + " KM50 cũ", package.MaGoiTap, 50, promoToday.AddDays(-10), promoToday.AddDays(-1)))).Succeeded, "Manager can create promotions.");
+    Ensure(!(await promotions.CreateAsync(new(marker + " KM sai", package.MaGoiTap, 0, promoToday, promoToday))).Succeeded
+        && !(await promotions.CreateAsync(new(marker + " KM ngược", package.MaGoiTap, 10, promoToday, promoToday.AddDays(-1)))).Succeeded, "Percent must be 1–100 and the end not before the start.");
+    var dayPassForPromo = await db.GoiTap.AsNoTracking().SingleAsync(x => x.ThoiHanThang == 0 && x.ThoiHanNgay == 1);
+    Ensure(!(await promotions.CreateAsync(new(marker + " KM vé ngày", dayPassForPromo.MaGoiTap, 10, promoToday, promoToday))).Succeeded, "The day pass never takes a promotion.");
+    var discounted = Math.Round(package.GiaTien * 0.8m, 0, MidpointRounding.AwayFromZero);
+    var promoRenewal = await new FitGym.Infrastructure.Features.Registrations.RegistrationService(db).QuoteRenewalAsync(saved.MaDangKy, package.MaGoiTap);
+    Ensure(promoRenewal.Succeeded && promoRenewal.Value!.Total == discounted, $"Renewal applies the best active promotion (expected {discounted}, got {promoRenewal.Value?.Total}).");
+    var promoQuote = JsonDocument.Parse(await http.GetStringAsync($"/Registrations/Quote?memberId={member.MaHoiVien}&packageId={package.MaGoiTap}&startDate={DateTime.Today:yyyy-MM-dd}")).RootElement;
+    Ensure(promoQuote.GetProperty("total").GetDecimal() == discounted && promoQuote.GetProperty("originalTotal").GetDecimal() == package.GiaTien
+        && promoQuote.GetProperty("promotionName").GetString() == marker + " KM20", "The desk quote shows the same discounted price and names the promotion.");
+    await db.KhuyenMai.Where(x => x.TenKhuyenMai.StartsWith(marker)).ExecuteDeleteAsync();
+    Ensure(saved.TongTien == package.GiaTien && saved.NgayKetThuc == DateTime.Today.AddMonths(1).AddDays(-1), "Posted total/end-date tampering must have no effect.");
     var replay = await PostAsync("/Registrations/Create", form, new(data));
     Ensure(replay.StatusCode == HttpStatusCode.Redirect && replay.Headers.Location == confirmed.Headers.Location && await db.DangKyGoiTap.CountAsync(x => x.MaHoiVien == member.MaHoiVien) == 1,
         "Replaying the same confirmed desk submission must return the original registration without a second charge.");
@@ -352,7 +384,7 @@ try
     var vnToday = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date;
     var paidNewToday = await db.ThanhToan.Where(p => p.MaDangKy != null && p.TrangThai == PaymentStatuses.Succeeded
             && p.NgayThanhToan >= vnToday.AddHours(-7) && p.NgayThanhToan < vnToday.AddHours(17))
-        .Join(db.DangKyGoiTap.Where(r => r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled), p => p.MaDangKy, r => (int?)r.MaDangKy, (p, r) => r.MaDangKy)
+        .Join(db.DangKyGoiTap.Where(r => r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled && !db.HoiVien.Any(m => m.MaHoiVien == r.MaHoiVien && m.LaHeThong)), p => p.MaDangKy, r => (int?)r.MaDangKy, (p, r) => r.MaDangKy)
         .Distinct().CountAsync();
     var todaySnapshot = WebUtility.HtmlDecode(await http.GetStringAsync("/Home/Snapshot"));
     var shownNew = Regex.Match(todaySnapshot, "Đăng ký mới[^<]*</div>\\s*<div class=\"metric-main\"><strong class=\"metric-value\">(\\d+)").Groups[1].Value;
@@ -465,7 +497,7 @@ try
     Ensure(!staffHome.Contains("data-profile-missing"), "Staff with an employee profile must not see the missing-profile warning.");
     foreach (var hidden in new[] { "Tổng quan", "Tài khoản & nhân viên", "Báo cáo", "Gói tập", "Hàng hóa", "Danh mục bài tập", "Thông tin đơn vị" })
         Ensure(!staffNav.Contains(hidden), $"Staff navigation must not show manager destination '{hidden}'.");
-    foreach (var route in new[] { "/Home/Snapshot", "/Packages", "/Goods", "/WarehouseDocuments", "/Training/Exercises" })
+    foreach (var route in new[] { "/Home/Snapshot", "/Packages", "/Promotions", "/Goods", "/WarehouseDocuments", "/Training/Exercises" })
     {
         var denied = await http.GetAsync(route);
         Ensure(denied.StatusCode == HttpStatusCode.Redirect && denied.Headers.Location!.ToString().Contains("AccessDenied"), route + " must be manager-only.");
@@ -486,6 +518,65 @@ try
     Ensure((await http.GetAsync("/Payments")).IsSuccessStatusCode && (await http.GetAsync($"/Payments/Details/{cashPaymentId}")).IsSuccessStatusCode, "Desk staff can read actual membership payments.");
     var staffPackageCreate = await http.GetAsync("/Packages/Create");
     Ensure(staffPackageCreate.StatusCode == HttpStatusCode.Redirect && staffPackageCreate.Headers.Location!.ToString().Contains("AccessDenied"), "Desk staff cannot create package catalog entries.");
+    // Counter sale from the desk: cash deducts stock and records one paid charge; a resent form does not sell twice.
+    var saleGoods = new HangHoa { TenHang = marker + " nước", DonViTinh = "chai", GiaBan = 12000, TrangThai = "HoatDong" };
+    db.HangHoa.Add(saleGoods);
+    var receipt = new PhieuNhapXuatKho { MaNhanVien = employee.MaNhanVien, LoaiPhieu = "Nhap", NgayLap = DateTime.Now, TrangThai = "DaXacNhan" };
+    db.PhieuNhapXuatKho.Add(receipt);
+    await db.SaveChangesAsync();
+    db.ChiTietPhieuKho.Add(new ChiTietPhieuKho { MaPhieu = receipt.MaPhieu, MaHangHoa = saleGoods.MaHangHoa, SoLuong = 5, DonGia = 12000 });
+    await db.SaveChangesAsync();
+    var salesPage = WebUtility.HtmlDecode(await http.GetStringAsync("/Sales"));
+    Ensure(salesPage.Contains($"data-goods=\"{saleGoods.MaHangHoa}\"") && salesPage.Contains("data-stock=\"5\""), "The sales screen must list goods with their stock.");
+    var saleKey = Regex.Match(salesPage, "name=\"RequestKey\" value=\"([^\"]+)\"").Groups[1].Value;
+    var saleForm = new Dictionary<string, string> { ["Lines[0].MaHangHoa"] = saleGoods.MaHangHoa.ToString(), ["Lines[0].SoLuong"] = "2", ["PhuongThuc"] = PaymentMethods.Cash, ["RequestKey"] = saleKey };
+    var sold = await PostAsync("/Sales/Create", salesPage, new(saleForm));
+    var resent = await PostAsync("/Sales/Create", salesPage, new(saleForm));
+    var salePayments = await db.ThanhToan.AsNoTracking().Where(x => x.MaYeuCau == "BH-" + saleKey).ToListAsync();
+    Ensure(sold.StatusCode == HttpStatusCode.Redirect && resent.StatusCode == HttpStatusCode.Redirect && salePayments.Count == 1
+        && salePayments[0].SoTien == 24000 && salePayments[0].TrangThai == PaymentStatuses.Succeeded, "Desk staff can sell for cash exactly once per form.");
+    Ensure(WebUtility.HtmlDecode(await http.GetStringAsync("/Sales")).Contains("data-stock=\"3\""), "A cash sale deducts stock at once.");
+    Ensure(WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns")).Contains("Bán hàng"), "Desk navigation must include counter sales.");
+    // Walk-in day pass: no profile, attaches to the system member, cash records the entry at once, one per form.
+    var walkIn = await db.HoiVien.AsNoTracking().SingleAsync(x => x.LaHeThong);
+    var dayPassPackage = await db.GoiTap.AsNoTracking().SingleAsync(x => x.ThoiHanThang == 0 && x.ThoiHanNgay == 1 && x.TrangThai == "HoatDong");
+    var deskForDayPass = WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns"));
+    Ensure(deskForDayPass.Contains("data-day-pass") && deskForDayPass.Contains(VndMoneyText(dayPassPackage.GiaTien)), "Check-in must offer the day pass with its price.");
+    var dayKey = Regex.Match(deskForDayPass, "name=\"RequestKey\" value=\"([^\"]+)\"").Groups[1].Value;
+    var dayForm = new Dictionary<string, string> { ["PhuongThuc"] = PaymentMethods.Cash, ["RequestKey"] = dayKey };
+    var dayPass = await PostAsync("/Sales/DayPass", deskForDayPass, new(dayForm));
+    var dayPassAgain = await PostAsync("/Sales/DayPass", deskForDayPass, new(dayForm));
+    var dayRegs = await db.DangKyGoiTap.AsNoTracking().Where(x => x.MaHoiVien == walkIn.MaHoiVien && x.MaNhanVien == employee.MaNhanVien).ToListAsync();
+    Ensure(dayPass.StatusCode == HttpStatusCode.Redirect && dayPassAgain.StatusCode == HttpStatusCode.Redirect && dayRegs.Count == 1, "One day pass per form, attached to the walk-in member.");
+    var dayReg = dayRegs[0];
+    Ensure(dayReg.MaGoiTap == dayPassPackage.MaGoiTap && dayReg.NgayBatDau == DateTime.Today && dayReg.NgayKetThuc == DateTime.Today && dayReg.TongTien == dayPassPackage.GiaTien, "A day pass is valid today only, at the catalog price.");
+    Ensure(await db.ThanhToan.CountAsync(x => x.MaDangKy == dayReg.MaDangKy && x.TrangThai == PaymentStatuses.Succeeded) == 1
+        && await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == dayReg.MaDangKy && x.PhuongThuc == CheckInMethods.Manual) == 1, "A cash day pass is paid and records the entry at once.");
+    // QR day pass: entry is recorded when the money is confirmed, exactly once.
+    var qrDesk = WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns"));
+    var qrKey = Regex.Match(qrDesk, "name=\"RequestKey\" value=\"([^\"]+)\"").Groups[1].Value;
+    await PostAsync("/Sales/DayPass", qrDesk, new() { ["PhuongThuc"] = PaymentMethods.Qr, ["RequestKey"] = qrKey });
+    var qrReg = await db.DangKyGoiTap.AsNoTracking().Where(x => x.MaHoiVien == walkIn.MaHoiVien && x.MaNhanVien == employee.MaNhanVien && x.MaDangKy != dayReg.MaDangKy).SingleAsync();
+    Ensure(!await db.LichSuCheckIn.AnyAsync(x => x.MaDangKy == qrReg.MaDangKy), "A QR day pass waits for the money before recording the entry.");
+    var qrPayment = await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaDangKy == qrReg.MaDangKy);
+    var confirmer = new FitGym.Infrastructure.Features.Payments.MembershipPaymentConfirmation(db);
+    Ensure((await confirmer.ConfirmAsync(qrPayment.MaThanhToan, employee.MaNhanVien)).Succeeded
+        && await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == qrReg.MaDangKy && x.TrangThai == CheckInStatuses.Succeeded) == 1, "Confirming a QR day pass records the entry once.");
+    // A day pass is not a membership: it cannot be renewed into one, and the walk-in record cannot be registered or opened.
+    var regService = new FitGym.Infrastructure.Features.Registrations.RegistrationService(db);
+    Ensure(!(await regService.QuoteRenewalAsync(dayReg.MaDangKy, package.MaGoiTap)).Succeeded, "A day pass must not be renewable into a monthly package.");
+    Ensure((await http.GetAsync($"/Members/Details/{walkIn.MaHoiVien}")).StatusCode == HttpStatusCode.NotFound, "The walk-in system record has no member profile page.");
+    Ensure((await http.GetAsync("/CheckIns")).Headers.CacheControl?.NoStore == true, "Check-in must not be restored from cache: its day-pass key must be fresh after Back.");
+    // Editing the day pass (price) must keep it a day pass.
+    var packages = new FitGym.Infrastructure.Features.Packages.PackageService(db);
+    var dayPassEdit = await packages.UpdateAsync(new FitGym.Application.Features.Packages.PackageUpdateRequest(dayPassPackage.MaGoiTap, dayPassPackage.TenGoi, 0, dayPassPackage.GiaTien, dayPassPackage.MoTa, dayPassPackage.TrangThai));
+    db.ChangeTracker.Clear();
+    var dayPassAfter = await db.GoiTap.AsNoTracking().SingleAsync(x => x.MaGoiTap == dayPassPackage.MaGoiTap);
+    Ensure(dayPassEdit.Succeeded && dayPassAfter.ThoiHanThang == 0 && dayPassAfter.ThoiHanNgay == 1, "Editing the day pass keeps it a one-day pass.");
+    // The walk-in record never shows up as a member.
+    Ensure(!(await http.GetStringAsync("/Members?search=" + Uri.EscapeDataString(walkIn.HoTen))).Contains($"/Members/Details/{walkIn.MaHoiVien}\""), "The walk-in system record must not be listed as a member.");
+    Ensure(!(await http.GetStringAsync("/CheckIns?q=" + Uri.EscapeDataString(walkIn.HoTen))).Contains($"data-candidate=\"{walkIn.MaHoiVien}\""), "The walk-in system record must not be a check-in candidate.");
+    Ensure(!(await http.GetStringAsync("/Registrations/Create")).Contains($"value=\"{dayPassPackage.MaGoiTap}\""), "The day pass is not offered as a membership package.");
     Console.WriteLine("approved Web workflow behavioral scenarios: PASS");
 
     async Task<HttpResponseMessage> PostAsync(string route, string html, Dictionary<string, string> values)
@@ -518,6 +609,19 @@ async Task CleanupAsync()
     db.DongYSinhTracHoc.RemoveRange(db.DongYSinhTracHoc.Where(x => ids.Contains(x.MaHoiVien)));
     db.DuLieuKhuonMat.RemoveRange(db.DuLieuKhuonMat.Where(x => ids.Contains(x.MaHoiVien)));
     db.HoiVien.RemoveRange(db.HoiVien.Where(x => ids.Contains(x.MaHoiVien)));
+    // Day passes sold by the test employee, attached to the shared walk-in member.
+    var testEmployees = await db.NhanVien.Where(x => x.HoTen == marker).Select(x => x.MaNhanVien).ToListAsync();
+    var dayPassRegs = await db.DangKyGoiTap.Where(x => x.MaNhanVien != null && testEmployees.Contains(x.MaNhanVien.Value) && db.HoiVien.Any(m => m.MaHoiVien == x.MaHoiVien && m.LaHeThong)).Select(x => x.MaDangKy).ToListAsync();
+    await db.LichSuCheckIn.Where(x => dayPassRegs.Contains(x.MaDangKy)).ExecuteDeleteAsync();
+    await db.ThanhToan.Where(x => x.MaDangKy != null && dayPassRegs.Contains(x.MaDangKy.Value)).ExecuteDeleteAsync();
+    await db.DangKyGoiTap.Where(x => dayPassRegs.Contains(x.MaDangKy)).ExecuteDeleteAsync();
+    var testGoods = await db.HangHoa.Where(x => x.TenHang.StartsWith(marker)).Select(x => x.MaHangHoa).ToListAsync();
+    var testDocs = await db.ChiTietPhieuKho.Where(x => testGoods.Contains(x.MaHangHoa)).Select(x => x.MaPhieu).Distinct().ToListAsync();
+    await db.ThanhToan.Where(x => x.MaPhieuKho != null && testDocs.Contains(x.MaPhieuKho.Value)).ExecuteDeleteAsync();
+    await db.ChiTietPhieuKho.Where(x => testDocs.Contains(x.MaPhieu)).ExecuteDeleteAsync();
+    await db.PhieuNhapXuatKho.Where(x => testDocs.Contains(x.MaPhieu)).ExecuteDeleteAsync();
+    await db.HangHoa.Where(x => testGoods.Contains(x.MaHangHoa)).ExecuteDeleteAsync();
+    await db.KhuyenMai.Where(x => x.TenKhuyenMai.StartsWith(marker)).ExecuteDeleteAsync();
     db.GoiTap.RemoveRange(db.GoiTap.Where(x => x.TenGoi.StartsWith(marker)));
     db.NhanVien.RemoveRange(db.NhanVien.Where(x => x.HoTen == marker));
     await db.SaveChangesAsync();
@@ -525,6 +629,8 @@ async Task CleanupAsync()
     db.UserRoles.RemoveRange(db.UserRoles.Where(x => users.Select(u => u.Id).Contains(x.UserId)));
     db.Users.RemoveRange(users); await db.SaveChangesAsync();
 }
+static string VndMoneyText(decimal amount) => amount.ToString("#,0", CultureInfo.GetCultureInfo("vi-VN")) + " VND";
+
 static void Ensure(bool condition, string message) { if (!condition) throw new Exception(message); }
 
 sealed class ShiftedTime(TimeSpan shift) : TimeProvider

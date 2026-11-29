@@ -9,7 +9,9 @@ public sealed record OperationsReport(
     IReadOnlyList<ReportBucket> CheckInDays, IReadOnlyList<ReportBucket> CheckInMethods,
     int FailedCheckIns, int NewRegistrations, int Renewals, int ExpiringRegistrations,
     int ExpiredRegistrations, int LowStockItems, int MaintenanceEquipment,
-    int RetiredEquipment, decimal MaintenanceCost, IReadOnlyList<ReportTransaction> Transactions);
+    int RetiredEquipment, decimal MaintenanceCost, IReadOnlyList<ReportTransaction> Transactions,
+    // Counter sales, kept apart from package revenue. TopGoods: Count = quantity sold.
+    decimal GoodsRevenue, int GoodsTransactions, IReadOnlyList<ReportBucket> TopGoods);
 
 public interface IReportService
 {

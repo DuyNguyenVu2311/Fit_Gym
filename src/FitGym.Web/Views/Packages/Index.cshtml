@@ -1,0 +1,57 @@
+@model FitGym.Web.Features.Packages.PackageIndexViewModel
+@using FitGym.Application.Features.Packages
+@{
+    ViewData["Title"] = "Gói tập";
+    var activeCount = Model.Packages.Count(x => x.TrangThai == PackageStatuses.Active);
+}
+<div class="page-heading">
+    <div>
+        <h1>Gói tập</h1>
+        <p>@activeCount gói đang bán · @(Model.Packages.Count - activeCount) gói đã ngừng</p>
+    </div>
+    @if (User.IsInRole("QuanLy")) { <a class="btn btn-fitgym" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Tạo gói tập</a> }
+</div>
+<nav class="segmented mb-3" aria-label="Gói tập và khuyến mãi">
+    <a class="active" aria-current="page" asp-action="Index">Gói tập</a>
+    <a asp-controller="Promotions" asp-action="Index">Khuyến mãi</a>
+</nav>
+@if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
+
+<section class="fit-card">
+    <form method="get" class="account-toolbar">
+        <div class="work-field" style="flex:1 1 280px">
+            <label class="form-label" for="package-search">Tìm gói</label>
+            <input id="package-search" name="search" value="@Model.Search" class="form-control" placeholder="Tên gói tập" />
+        </div>
+        <div class="work-field" style="flex:0 1 220px">
+            <label class="form-label" for="package-status">Trạng thái</label>
+            <select id="package-status" name="status" class="form-select">
+                <option value="">Tất cả</option>
+                <option value="@PackageStatuses.Active" selected="@(Model.Status == PackageStatuses.Active)">Đang bán</option>
+                <option value="@PackageStatuses.Inactive" selected="@(Model.Status == PackageStatuses.Inactive)">Ngừng bán</option>
+            </select>
+        </div>
+        <button class="btn btn-outline-dark" type="submit"><svg class="icon"><use href="#i-search" /></svg>Lọc</button>
+    </form>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Tên gói</th><th>Thời hạn</th><th class="text-end">Giá bán</th><th class="text-end">Bình quân / tháng</th><th>Trạng thái</th><th></th></tr></thead>
+        <tbody>
+        @if (Model.Packages.Count == 0)
+        {
+            <tr><td colspan="6"><div class="empty-state"><svg class="icon"><use href="#i-tag" /></svg><h2>Chưa có gói tập phù hợp</h2>@if (User.IsInRole("QuanLy")) { <a class="btn btn-fitgym" asp-action="Create">Tạo gói tập</a> }</div></td></tr>
+        }
+        @foreach (var package in Model.Packages.OrderBy(x => x.ThoiHanThang))
+        {
+            var on = package.TrangThai == PackageStatuses.Active;
+            <tr>
+                <td><a asp-action="Details" asp-route-id="@package.MaGoiTap" style="color:var(--text)"><strong>@package.TenGoi</strong></a></td>
+                <td class="num">@(package.ThoiHanThang == 0 ? "1 ngày" : $"{package.ThoiHanThang} tháng")</td>
+                <td class="text-end work-money">@VndMoney.Format(package.GiaTien)</td>
+                <td class="text-end work-money text-secondary">@VndMoney.Format(Math.Round(package.GiaTien / Math.Max(1, package.ThoiHanThang)))</td>
+                <td><span class="status-pill @(on ? "active" : "neutral")">@(on ? "Đang bán" : "Ngừng bán")</span></td>
+                <td class="actions"><a class="btn btn-sm btn-outline-dark" asp-action="Details" asp-route-id="@package.MaGoiTap">Chi tiết</a></td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</section>

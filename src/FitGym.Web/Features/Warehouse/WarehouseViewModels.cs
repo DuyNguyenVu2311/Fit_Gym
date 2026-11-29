@@ -30,29 +30,17 @@ public sealed class WarehouseDocumentIndexViewModel
     public IReadOnlyList<WarehouseDocumentSummary> Documents { get; init; } = [];
 }
 
-public sealed class WarehouseDocumentCreateViewModel
+public sealed class StockMoveViewModel
 {
-    [Required, Display(Name = "Loại phiếu")]
-    public string LoaiPhieu { get; set; } = DocumentTypes.Inbound;
-    [StringLength(256), Display(Name = "Ghi chú")]
+    public string LoaiPhieu { get; init; } = DocumentTypes.Inbound;
+    public IReadOnlyList<GoodsSummary> Goods { get; init; } = [];
+}
+
+/// <summary>Posted receipt/issue. Lines reuse the sales cart input; issues pick a reason from IssueReasons.</summary>
+public sealed class StockMoveForm
+{
+    public string? LoaiPhieu { get; set; }
+    public string? LyDo { get; set; }
     public string? GhiChu { get; set; }
+    public List<FitGym.Web.Features.Sales.CartLineInput>? Lines { get; set; }
 }
-
-public sealed class WarehouseLineViewModel
-{
-    public int MaPhieu { get; set; }
-    [Range(1, int.MaxValue), Display(Name = "Hàng hóa")]
-    public int MaHangHoa { get; set; }
-    [Range(1, int.MaxValue), Display(Name = "Số lượng")]
-    public int SoLuong { get; set; } = 1;
-    [Range(typeof(decimal), "0", "9999999999999999"), Display(Name = "Đơn giá")]
-    public decimal DonGia { get; set; }
-}
-
-public sealed class WarehouseDocumentDetailsViewModel
-{
-    public required WarehouseDocumentDetail Document { get; init; }
-    public IReadOnlyList<GoodsSummary> AvailableGoods { get; init; } = [];
-    public WarehouseLineViewModel NewLine { get; init; } = new();
-}
-

@@ -43,6 +43,15 @@ public sealed class MembershipPaymentConfirmation(FitGymDbContext db) : IMembers
         if (updatedRegistration != 1)
             return OperationResult.Failure("Trạng thái đăng ký đã thay đổi. Vui lòng tải lại trang.");
 
+        // A walk-in paid a day pass by QR to go in now: record the entry once, while the pass is still valid today.
+        var isDayPass = await db.GoiTap.AsNoTracking().AnyAsync(x => x.MaGoiTap == registration.MaGoiTap && x.ThoiHanThang == 0 && x.ThoiHanNgay > 0, cancellationToken);
+        if (isDayPass && registration.NgayKetThuc.Date >= DateTime.Today
+            && !await db.LichSuCheckIn.AnyAsync(x => x.MaDangKy == registration.MaDangKy, cancellationToken))
+        {
+            db.LichSuCheckIn.Add(Registrations.RegistrationService.DayPassEntry(registration.MaDangKy));
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return OperationResult.Success();
     }

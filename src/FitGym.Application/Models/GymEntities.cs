@@ -23,6 +23,8 @@ public sealed class HoiVien
     public string SoDienThoai { get; set; } = string.Empty;
     public DateTime NgayThamGia { get; set; }
     public string TrangThai { get; set; } = string.Empty;
+    /// <summary>System record (the walk-in "Khách vãng lai" that day passes attach to); hidden from member lists.</summary>
+    public bool LaHeThong { get; set; }
 }
 
 public sealed class GoiTap
@@ -30,6 +32,8 @@ public sealed class GoiTap
     public int MaGoiTap { get; set; }
     public string TenGoi { get; set; } = string.Empty;
     public int ThoiHanThang { get; set; }
+    /// <summary>Day-based package (walk-in day pass): ThoiHanThang = 0 and ThoiHanNgay > 0.</summary>
+    public int? ThoiHanNgay { get; set; }
     public decimal GiaTien { get; set; }
     public string? MoTa { get; set; }
     public string TrangThai { get; set; } = string.Empty;
@@ -45,6 +49,21 @@ public sealed class DangKyGoiTap
     public DateTime NgayBatDau { get; set; }
     public DateTime NgayKetThuc { get; set; }
     public decimal TongTien { get; set; }
+    public string TrangThai { get; set; } = string.Empty;
+    /// <summary>Catalog price before a promotion; null when no promotion applied.</summary>
+    public decimal? GiaGoc { get; set; }
+    public int? MaKhuyenMai { get; set; }
+}
+
+/// <summary>% off one package between two days (inclusive). Overlapping promotions: the highest applies.</summary>
+public sealed class KhuyenMai
+{
+    public int MaKhuyenMai { get; set; }
+    public string TenKhuyenMai { get; set; } = string.Empty;
+    public int MaGoiTap { get; set; }
+    public int PhanTramGiam { get; set; }
+    public DateTime NgayBatDau { get; set; }
+    public DateTime NgayKetThuc { get; set; }
     public string TrangThai { get; set; } = string.Empty;
 }
 

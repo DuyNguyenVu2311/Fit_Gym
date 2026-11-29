@@ -10,7 +10,9 @@ document.addEventListener('submit', event => {
     if (!form.matches('[data-submit-once]')) return;
     if (form.dataset.submitting) { event.preventDefault(); return; }
     form.dataset.submitting = '1';
-    form.querySelectorAll('button[type=submit]').forEach(button => { button.disabled = true; });
+    // Disable on the next tick: a button disabled now is dropped from the form data, losing its name/value
+    // (e.g. the day pass "Thu tiền mặt" button carries PhuongThuc). The flag above already blocks a second submit.
+    setTimeout(() => form.querySelectorAll('button[type=submit]').forEach(button => { button.disabled = true; }), 0);
 });
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {

@@ -36,10 +36,13 @@ public sealed class RegistrationsController(
         var package = await packageService.GetAsync(packageId, cancellationToken);
         if (package is null || package.TrangThai != PackageStatuses.Active)
             return BadRequest(new { message = "Gói tập không còn được cung cấp. Vui lòng chọn lại." });
+        // Same pricing rule as RegistrationService (best active promotion), so the signed quote matches the saved total.
+        var price = await registrationService.QuotePriceAsync(package.MaGoiTap, cancellationToken);
+        if (!price.Succeeded) return BadRequest(new { message = price.Error });
         try
         {
-            var terms = RegistrationTerms.Calculate(startDate, package.ThoiHanThang, package.GiaTien);
-            return QuoteResult(memberId, package.MaGoiTap, package.TenGoi, terms, 0);
+            var terms = RegistrationTerms.Calculate(startDate, package.ThoiHanThang, price.Value!.Price);
+            return QuoteResult(memberId, package.MaGoiTap, package.TenGoi, terms, 0, price.Value);
         }
         catch (ArgumentException error) { return BadRequest(new { message = error.Message }); }
     }
@@ -53,13 +56,15 @@ public sealed class RegistrationsController(
         var quote = await registrationService.QuoteRenewalAsync(registrationId, packageId, cancellationToken);
         if (!quote.Succeeded) return BadRequest(new { message = quote.Error });
         var package = await packageService.GetAsync(packageId, cancellationToken);
-        return QuoteResult(source.MaHoiVien, packageId, package!.TenGoi, quote.Value!, registrationId);
+        var price = await registrationService.QuotePriceAsync(packageId, cancellationToken);
+        return QuoteResult(source.MaHoiVien, packageId, package!.TenGoi, quote.Value!, registrationId, price.Value);
     }
 
-    private IActionResult QuoteResult(int memberId, int packageId, string name, RegistrationTerms terms, int sourceId)
+    private IActionResult QuoteResult(int memberId, int packageId, string name, RegistrationTerms terms, int sourceId, FitGym.Application.Features.Promotions.PromotionPrice? price = null)
     {
         var token = _quoteProtector.Protect(JsonSerializer.Serialize(new RegistrationQuoteSnapshot(memberId, packageId, sourceId, terms, DateTime.UtcNow.AddMinutes(15), User.FindFirstValue(ClaimTypes.NameIdentifier)!)));
-        return Json(new { memberId, packageId, packageName = name, startDate = terms.StartDate.ToString("yyyy-MM-dd"), endDate = terms.EndDate.ToString("yyyy-MM-dd"), total = terms.Total, quoteToken = token });
+        return Json(new { memberId, packageId, packageName = name, startDate = terms.StartDate.ToString("yyyy-MM-dd"), endDate = terms.EndDate.ToString("yyyy-MM-dd"), total = terms.Total,
+            originalTotal = price?.Original ?? terms.Total, promotionName = price?.PromotionName, promotionPercent = price?.Percent ?? 0, quoteToken = token });
     }
 
     private RegistrationTerms? ReadQuote(string? token, int memberId, int packageId, int sourceId, DateTime? startDate = null)
@@ -220,10 +225,10 @@ public sealed class RegistrationsController(
     private async Task PopulateCreateOptionsAsync(RegistrationCreateViewModel model, CancellationToken cancellationToken)
     {
         model.Members = await memberService.SearchAsync(null, MemberStatuses.Active, cancellationToken);
-        model.Packages = await packageService.SearchAsync(null, PackageStatuses.Active, cancellationToken);
+        model.Packages = (await packageService.SearchAsync(null, PackageStatuses.Active, cancellationToken)).Where(p => p.ThoiHanThang > 0).ToList(); // day pass: desk only
     }
 
     private async Task PopulateRenewalOptionsAsync(RenewalViewModel model, CancellationToken cancellationToken) =>
-        model.Packages = await packageService.SearchAsync(null, PackageStatuses.Active, cancellationToken);
+        model.Packages = (await packageService.SearchAsync(null, PackageStatuses.Active, cancellationToken)).Where(p => p.ThoiHanThang > 0).ToList(); // day pass: desk only
 }
 

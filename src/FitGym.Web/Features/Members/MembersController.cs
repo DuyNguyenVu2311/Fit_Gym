@@ -37,7 +37,7 @@ public sealed class MembersController(IMemberService memberService, MemberAccoun
             Status = status,
             Plan = plan,
             PackageId = packageId,
-            Packages = await db.GoiTap.AsNoTracking().OrderBy(g => g.ThoiHanThang).Select(g => new MemberPackageOption(g.MaGoiTap, g.TenGoi)).ToListAsync(cancellationToken),
+            Packages = await db.GoiTap.AsNoTracking().Where(g => g.ThoiHanThang > 0).OrderBy(g => g.ThoiHanThang).Select(g => new MemberPackageOption(g.MaGoiTap, g.TenGoi)).ToListAsync(cancellationToken),
             Members = members,
             Current = memberships.Where(x => ids.Contains(x.Key) && x.Value.Count > 0).ToDictionary(x => x.Key, x => PickCurrent(x.Value)),
             LastVisits = lastVisits

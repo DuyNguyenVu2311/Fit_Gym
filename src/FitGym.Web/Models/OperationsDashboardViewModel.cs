@@ -12,7 +12,9 @@ public sealed class OperationsDashboardViewModel
     public int Total { get; init; }
     public IReadOnlyList<CheckInHistoryItem> Recent { get; init; } = [];
 
+    /// <summary>Package revenue of the day; counter sales are in GoodsRevenueOnDate.</summary>
     public decimal RevenueOnDate { get; init; }
+    public decimal GoodsRevenueOnDate { get; init; }
     public int PaidOnDate { get; init; }
     public int NewRegistrations { get; init; }
     public int PendingQrCount { get; init; }

@@ -24,6 +24,7 @@
     @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
     @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }
 
+    @if (Model.DayPass is not null) { ViewData["DayPassReturn"] = "CheckIns"; <partial name="_DayPass" model="Model.DayPass" /> }
     <section class="fit-card desk-box">
         <form asp-action="Lookup" method="post" class="desk-form" autocomplete="off" data-submit-once>
             <label class="desk-label" for="desk-q">Quét mã trên ứng dụng hoặc gõ tên, số điện thoại</label>

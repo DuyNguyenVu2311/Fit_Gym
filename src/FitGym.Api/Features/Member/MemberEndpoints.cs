@@ -138,7 +138,7 @@ public static class MemberEndpoints
     private static async Task<IResult> GetPackagesAsync(FitGymDbContext db, CancellationToken cancellationToken)
     {
         var packages = await db.GoiTap.AsNoTracking()
-            .Where(x => x.TrangThai == PackageStatuses.Active)
+            .Where(x => x.TrangThai == PackageStatuses.Active && x.ThoiHanThang > 0) // day passes are sold at the desk only
             .OrderBy(x => x.GiaTien).ThenBy(x => x.MaGoiTap)
             .Select(x => new MemberPackageDto(x.MaGoiTap, x.TenGoi, x.ThoiHanThang, x.GiaTien))
             .ToListAsync(cancellationToken);

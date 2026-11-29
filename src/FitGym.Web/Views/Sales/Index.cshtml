@@ -1,0 +1,87 @@
+@model FitGym.Web.Features.Sales.SalesIndexViewModel
+@using FitGym.Application.Features.Registrations
+@using FitGym.Application.Features.Warehouse
+@{
+    ViewData["Title"] = "Bán hàng";
+    var paid = Model.Today.Where(x => x.TrangThai == DocumentStatuses.Confirmed).ToList();
+    string StatusLabel(string s) => s == DocumentStatuses.Confirmed ? "Đã thu" : s == DocumentStatuses.PendingPayment ? "Chờ QR" : "Đã hủy";
+    string StatusTone(string s) => s == DocumentStatuses.Confirmed ? "active" : s == DocumentStatuses.PendingPayment ? "warning" : "neutral";
+}
+<div class="work-page">
+    <div class="page-heading work-heading">
+        <div>
+            <h1>Bán hàng</h1>
+            <p>Nước, khăn, đồ ăn nhẹ tại quầy. Bấm vào mặt hàng để thêm vào đơn</p>
+        </div>
+        <div class="work-count"><strong class="num">@VndMoney.Format(paid.Sum(x => x.TongTien))</strong><span>đã thu hôm nay · @paid.Count đơn</span></div>
+    </div>
+
+    @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
+    @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }
+
+    @if (Model.DayPass is not null) { ViewData["DayPassReturn"] = "Sales"; <partial name="_DayPass" model="Model.DayPass" /> }
+    <form asp-action="Create" method="post" class="pos" data-cart="sale" data-submit-once>
+        <input type="hidden" name="RequestKey" value="@Model.RequestKey" />
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Mặt hàng</h2><span class="panel-meta">@Model.Goods.Count mặt hàng đang bán</span></div>
+            <partial name="_GoodsTiles" model="Model.Goods" />
+        </section>
+
+        <aside class="fit-card cart" aria-label="Đơn đang bán">
+            <div class="panel-heading"><h2>Đơn hàng</h2><span class="panel-meta" data-cart-count>0 món</span></div>
+            <p class="cart-empty" data-cart-empty>Chưa có món nào</p>
+            <ul class="cart-lines" data-cart-lines></ul>
+            <div class="cart-foot">
+                <div class="cart-total"><span>Tổng tiền</span><strong class="num" data-cart-total>0 VND</strong></div>
+                <fieldset class="role-seg pay-seg">
+                    <legend class="visually-hidden">Phương thức thanh toán</legend>
+                    <label><input type="radio" name="PhuongThuc" value="@PaymentMethods.Cash" checked /><span><svg class="icon"><use href="#i-cash" /></svg>Tiền mặt</span></label>
+                    <label><input type="radio" name="PhuongThuc" value="@PaymentMethods.Qr" /><span><svg class="icon"><use href="#i-qr" /></svg>Chuyển khoản QR</span></label>
+                </fieldset>
+                <button class="btn btn-fitgym cart-submit" type="submit" data-cart-submit disabled>Thu tiền</button>
+            </div>
+        </aside>
+    </form>
+
+    @if (Model.Pending.Count > 0)
+    {
+        <section class="fit-card work-panel" data-pending-sales>
+            <div class="panel-heading"><h2>QR chờ xác nhận</h2><span class="panel-meta">@Model.Pending.Count đơn chưa thu tiền</span></div>
+            <ul class="action-list">
+            @foreach (var s in Model.Pending)
+            {
+                <li>
+                    <div class="who"><strong>BH-@s.MaPhieu.ToString("D6")</strong><span>@s.NgayLap.ToString("dd/MM HH:mm") · @s.SoMon món · @s.NhanVien</span></div>
+                    <span class="when">@VndMoney.Format(s.TongTien)</span>
+                    <a class="btn btn-sm btn-outline-dark" asp-action="Details" asp-route-id="@s.MaPhieu">Xác nhận / hủy</a>
+                </li>
+            }
+            </ul>
+        </section>
+    }
+
+    <section class="fit-card work-panel">
+        <div class="collection-header work-list-header"><strong>Đơn lập hôm nay</strong><span>@Model.Today.Count đơn</span></div>
+        <div class="table-responsive">
+            <table class="table work-table align-middle mb-0">
+                <thead><tr><th>Giờ</th><th>Mã đơn</th><th class="text-end">Số món</th><th class="text-end">Tổng tiền</th><th>Thanh toán</th><th>Người bán</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                @if (Model.Today.Count == 0) { <tr><td colspan="7"><div class="empty-state"><h2>Chưa có đơn bán hôm nay</h2></div></td></tr> }
+                @foreach (var s in Model.Today)
+                {
+                    <tr>
+                        <td class="work-time">@s.NgayLap.ToString("HH:mm")</td>
+                        <td><a class="work-code" asp-action="Details" asp-route-id="@s.MaPhieu">BH-@s.MaPhieu.ToString("D6")</a></td>
+                        <td class="text-end num">@s.SoMon</td>
+                        <td class="text-end work-money">@VndMoney.Format(s.TongTien)</td>
+                        <td>@(s.PhuongThuc == PaymentMethods.Qr ? "QR" : "Tiền mặt")</td>
+                        <td>@s.NhanVien</td>
+                        <td><span class="status-pill @StatusTone(s.TrangThai)">@StatusLabel(s.TrangThai)</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+@section Scripts { <script src="~/js/sales.js" asp-append-version="true"></script> }

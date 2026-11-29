@@ -57,16 +57,19 @@ public class HomeController : Controller
         var trendStart = selected.AddDays(1 - TrendDays);
         var dayStartUtc = selected.AddHours(-7);
         var payments = await _db.ThanhToan.AsNoTracking()
-            .Where(p => p.MaDangKy != null && p.NgayThanhToan >= trendStart.AddHours(-7) && p.NgayThanhToan < dayStartUtc.AddDays(1))
+            .Where(p => p.NgayThanhToan >= trendStart.AddHours(-7) && p.NgayThanhToan < dayStartUtc.AddDays(1))
             .Select(p => new { p.MaDangKy, p.SoTien, p.TrangThai, Day = p.NgayThanhToan.AddHours(7).Date })
             .ToListAsync(cancellationToken);
-        var paidOnDate = payments.Where(p => p.Day == selected && p.TrangThai == PaymentStatuses.Succeeded).ToList();
+        // Package charges carry MaDangKy, counter sales carry MaPhieuKho; the dashboard shows both, split.
+        var paidOnDate = payments.Where(p => p.Day == selected && p.TrangThai == PaymentStatuses.Succeeded && p.MaDangKy != null).ToList();
+        var goodsOnDate = payments.Where(p => p.Day == selected && p.TrangThai == PaymentStatuses.Succeeded && p.MaDangKy == null).Sum(p => p.SoTien);
 
         // New = not a renewal (no MaDangKyGoc) and paid on this day. Confirming a QR stamps NgayThanhToan with the
         // confirmation time, so counting pending charges would move the figure to another day after the fact.
         var chargedToday = paidOnDate.Select(p => p.MaDangKy!.Value).Distinct().ToList();
         var newRegistrations = await _db.DangKyGoiTap.AsNoTracking()
-            .CountAsync(r => chargedToday.Contains(r.MaDangKy) && r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled, cancellationToken);
+            .CountAsync(r => chargedToday.Contains(r.MaDangKy) && r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled
+                && !_db.HoiVien.Any(m => m.MaHoiVien == r.MaHoiVien && m.LaHeThong), cancellationToken);
 
         var visitsByDay = await _db.LichSuCheckIn.AsNoTracking()
             .Where(c => c.TrangThai == CheckInStatuses.Succeeded && c.ThoiGianVao >= trendStart && c.ThoiGianVao < selected.AddDays(1))
@@ -94,13 +97,14 @@ public class HomeController : Controller
             from r in _db.DangKyGoiTap.AsNoTracking()
             join m in _db.HoiVien.AsNoTracking() on r.MaHoiVien equals m.MaHoiVien
             where r.TrangThai == RegistrationStatuses.Active && r.NgayBatDau <= selected && r.NgayKetThuc >= selected
-                  && m.TrangThai == FitGym.Application.Features.Members.MemberStatuses.Active
+                  && m.TrangThai == FitGym.Application.Features.Members.MemberStatuses.Active && !m.LaHeThong
                   && _db.ThanhToan.Any(p => p.MaDangKy == r.MaDangKy && p.TrangThai == PaymentStatuses.Succeeded)
             select r.MaHoiVien).Distinct().CountAsync(cancellationToken);
 
         return new OperationsDashboardViewModel
         {
             RevenueOnDate = paidOnDate.Sum(x => x.SoTien),
+            GoodsRevenueOnDate = goodsOnDate,
             PaidOnDate = paidOnDate.Count,
             NewRegistrations = newRegistrations,
             PendingQrCount = pendingCount,

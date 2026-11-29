@@ -51,6 +51,7 @@ public static class DependencyInjection
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton(services, TimeProvider.System);
         services.AddSingleton<ICheckInCodeService, CheckInCodeService>();
         services.AddScoped<IWarehouseService, WarehouseService>();
+        services.AddScoped<FitGym.Application.Features.Promotions.IPromotionService, Features.Promotions.PromotionService>();
         services.AddScoped<IEquipmentService, EquipmentService>();
         services.AddScoped<ITrainingFoundationService, TrainingFoundationService>();
         services.AddScoped<IPlanSuggestionService, PlanSuggestionService>();

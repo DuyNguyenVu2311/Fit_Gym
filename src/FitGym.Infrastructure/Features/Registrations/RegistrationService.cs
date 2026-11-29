@@ -1,6 +1,7 @@
 using FitGym.Application.Common;
 using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Packages;
+using FitGym.Application.Features.Promotions;
 using FitGym.Application.Features.Registrations;
 using FitGym.Application.Models;
 using FitGym.Infrastructure.Persistence;
@@ -121,7 +122,8 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         if (!validation.Succeeded) return OperationResult<int>.Failure(validation.Error!);
         var package = validation.Package!;
         RegistrationTerms terms;
-        try { terms = RegistrationTerms.Calculate(request.NgayBatDau, package.ThoiHanThang, package.GiaTien); }
+        var priced = await Promotions.PromotionService.PriceAsync(dbContext, package, DateTime.Today, cancellationToken);
+        try { terms = RegistrationTerms.Calculate(request.NgayBatDau, package.ThoiHanThang, priced.Price); }
         catch (ArgumentException error) { return OperationResult<int>.Failure(error.Message); }
         if (request.ConfirmedTerms is not null && request.ConfirmedTerms != terms)
             return OperationResult<int>.Failure("Giá hoặc thời hạn đã thay đổi. Vui lòng xem lại và xác nhận thanh toán lại.");
@@ -133,6 +135,8 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
             NgayBatDau = terms.StartDate,
             NgayKetThuc = terms.EndDate,
             TongTien = terms.Total,
+            GiaGoc = priced.PromotionId.HasValue ? priced.Original : null,
+            MaKhuyenMai = priced.PromotionId,
             TrangThai = request.PhuongThucThanhToan == PaymentMethods.Cash
                 ? RegistrationStatuses.Active
                 : RegistrationStatuses.PendingPayment
@@ -172,6 +176,7 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         var source = await dbContext.DangKyGoiTap.AsNoTracking()
             .SingleOrDefaultAsync(x => x.MaDangKy == request.MaDangKyGoc, cancellationToken);
         if (source is null) return OperationResult<int>.Failure("Không tìm thấy đăng ký cần gia hạn.");
+        if (await IsDayPassAsync(source, cancellationToken)) return OperationResult<int>.Failure(DayPassNotRenewable);
         if (source.TrangThai != RegistrationStatuses.Active || !await dbContext.ThanhToan.AsNoTracking()
                 .AnyAsync(x => x.MaDangKy == source.MaDangKy && x.TrangThai == PaymentStatuses.Succeeded, cancellationToken))
             return OperationResult<int>.Failure("Chỉ có thể gia hạn từ đăng ký đã thanh toán.");
@@ -209,7 +214,8 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
 
         var package = validation.Package!;
         RegistrationTerms terms;
-        try { terms = RegistrationTerms.Calculate(await RenewalStartAsync(source.MaHoiVien, cancellationToken), package.ThoiHanThang, package.GiaTien); }
+        var priced = await Promotions.PromotionService.PriceAsync(dbContext, package, DateTime.Today, cancellationToken);
+        try { terms = RegistrationTerms.Calculate(await RenewalStartAsync(source.MaHoiVien, cancellationToken), package.ThoiHanThang, priced.Price); }
         catch (ArgumentException error) { return OperationResult<int>.Failure(error.Message); }
         if (request.ConfirmedTerms is not null && request.ConfirmedTerms != terms)
             return OperationResult<int>.Failure("Giá hoặc thời hạn gia hạn đã thay đổi. Vui lòng xem lại và xác nhận thanh toán lại.");
@@ -223,6 +229,8 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
             NgayBatDau = terms.StartDate,
             NgayKetThuc = terms.EndDate,
             TongTien = terms.Total,
+            GiaGoc = priced.PromotionId.HasValue ? priced.Original : null,
+            MaKhuyenMai = priced.PromotionId,
             TrangThai = request.PhuongThucThanhToan == PaymentMethods.Cash
                 ? RegistrationStatuses.Active
                 : RegistrationStatuses.PendingPayment
@@ -265,6 +273,7 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         if (source is null || source.TrangThai != RegistrationStatuses.Active || !await dbContext.ThanhToan.AsNoTracking()
                 .AnyAsync(x => x.MaDangKy == source.MaDangKy && x.TrangThai == PaymentStatuses.Succeeded, cancellationToken))
             return OperationResult<OnlineRenewalResult>.Failure("Không tìm thấy đăng ký đã thanh toán để gia hạn.");
+        if (await IsDayPassAsync(source, cancellationToken)) return OperationResult<OnlineRenewalResult>.Failure(DayPassNotRenewable);
         if (!await dbContext.HoiVien.AsNoTracking().AnyAsync(x => x.MaHoiVien == request.MemberId && x.TrangThai == MemberStatuses.Active, cancellationToken))
             return OperationResult<OnlineRenewalResult>.Failure("Hội viên không còn hoạt động.");
         if (await dbContext.DangKyGoiTap.AsNoTracking().AnyAsync(x => x.MaHoiVien == request.MemberId && x.TrangThai == RegistrationStatuses.PendingPayment, cancellationToken))
@@ -273,7 +282,8 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
             .SingleOrDefaultAsync(x => x.MaGoiTap == request.PackageId && x.TrangThai == PackageStatuses.Active, cancellationToken);
         if (package is null) return OperationResult<OnlineRenewalResult>.Failure("Gói tập không còn được cung cấp.");
         RegistrationTerms terms;
-        try { terms = RegistrationTerms.Calculate(await RenewalStartAsync(request.MemberId, cancellationToken), package.ThoiHanThang, package.GiaTien); }
+        var priced = await Promotions.PromotionService.PriceAsync(dbContext, package, DateTime.Today, cancellationToken);
+        try { terms = RegistrationTerms.Calculate(await RenewalStartAsync(request.MemberId, cancellationToken), package.ThoiHanThang, priced.Price); }
         catch (ArgumentException error) { return OperationResult<OnlineRenewalResult>.Failure(error.Message); }
         if (request.ExpectedTerms.StartDate.Date != terms.StartDate || request.ExpectedTerms.EndDate.Date != terms.EndDate || request.ExpectedTerms.Total != terms.Total)
             return OperationResult<OnlineRenewalResult>.Failure("Giá hoặc thời hạn đã thay đổi. Vui lòng xem lại trước khi gia hạn.");
@@ -287,6 +297,8 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
             NgayBatDau = terms.StartDate,
             NgayKetThuc = terms.EndDate,
             TongTien = terms.Total,
+            GiaGoc = priced.PromotionId.HasValue ? priced.Original : null,
+            MaKhuyenMai = priced.PromotionId,
             TrangThai = RegistrationStatuses.PendingPayment
         };
         dbContext.DangKyGoiTap.Add(renewal);
@@ -332,13 +344,15 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         if (source is null || source.TrangThai != RegistrationStatuses.Active || !await dbContext.ThanhToan.AsNoTracking()
                 .AnyAsync(x => x.MaDangKy == registrationId && x.TrangThai == PaymentStatuses.Succeeded, cancellationToken))
             return OperationResult<RegistrationTerms>.Failure("Không tìm thấy đăng ký đã thanh toán để gia hạn.");
+        if (await IsDayPassAsync(source, cancellationToken)) return OperationResult<RegistrationTerms>.Failure(DayPassNotRenewable);
         var package = await dbContext.GoiTap.AsNoTracking().SingleOrDefaultAsync(x => x.MaGoiTap == packageId && x.TrangThai == PackageStatuses.Active, cancellationToken);
         if (package is null) return OperationResult<RegistrationTerms>.Failure("Gói tập không còn được cung cấp.");
         if (await dbContext.DangKyGoiTap.AnyAsync(x => x.MaHoiVien == source.MaHoiVien && x.TrangThai == RegistrationStatuses.PendingPayment, cancellationToken))
             return OperationResult<RegistrationTerms>.Failure("Hội viên đang có một giao dịch chờ thanh toán.");
         try
         {
-            return OperationResult<RegistrationTerms>.Success(RegistrationTerms.Calculate(await RenewalStartAsync(source.MaHoiVien, cancellationToken), package.ThoiHanThang, package.GiaTien));
+            var priced = await Promotions.PromotionService.PriceAsync(dbContext, package, DateTime.Today, cancellationToken);
+            return OperationResult<RegistrationTerms>.Success(RegistrationTerms.Calculate(await RenewalStartAsync(source.MaHoiVien, cancellationToken), package.ThoiHanThang, priced.Price));
         }
         catch (ArgumentException error) { return OperationResult<RegistrationTerms>.Failure(error.Message); }
     }
@@ -351,6 +365,70 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
             .MaxAsync(x => (DateTime?)x.NgayKetThuc, cancellationToken);
         return latestEnd.HasValue && latestEnd.Value.Date >= DateTime.Today ? latestEnd.Value.Date.AddDays(1) : DateTime.Today;
     }
+
+    public async Task<OperationResult<PromotionPrice>> QuotePriceAsync(int packageId, CancellationToken cancellationToken = default)
+    {
+        var package = await dbContext.GoiTap.AsNoTracking().SingleOrDefaultAsync(x => x.MaGoiTap == packageId, cancellationToken);
+        return package is null
+            ? OperationResult<PromotionPrice>.Failure("Không tìm thấy gói tập.")
+            : OperationResult<PromotionPrice>.Success(await Promotions.PromotionService.PriceAsync(dbContext, package, DateTime.Today, cancellationToken));
+    }
+
+    public async Task<OperationResult<int>> SellDayPassAsync(int employeeId, string method, string requestKey, CancellationToken cancellationToken = default)
+    {
+        if (!PaymentMethods.All.Contains(method, StringComparer.Ordinal))
+            return OperationResult<int>.Failure("Phương thức thanh toán không hợp lệ.");
+        if (string.IsNullOrWhiteSpace(requestKey) || requestKey.Length > 60 || !requestKey.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+            return OperationResult<int>.Failure("Mã yêu cầu không hợp lệ. Vui lòng tải lại trang.");
+        if (!await dbContext.NhanVien.AsNoTracking().AnyAsync(x => x.MaNhanVien == employeeId && x.TrangThai == MemberStatuses.Active, cancellationToken))
+            return OperationResult<int>.Failure("Tài khoản chưa liên kết nhân viên đang hoạt động.");
+        var requestCode = "VN-" + requestKey;
+
+        // Read the two fixed rows before the serializable transaction so it does not range-lock HOI_VIEN / GOI_TAP.
+        var walkIn = await dbContext.HoiVien.AsNoTracking().Where(x => x.LaHeThong).Select(x => (int?)x.MaHoiVien).FirstOrDefaultAsync(cancellationToken);
+        var package = await dbContext.GoiTap.AsNoTracking()
+            .Where(x => x.ThoiHanThang == 0 && x.ThoiHanNgay > 0 && x.TrangThai == PackageStatuses.Active)
+            .OrderBy(x => x.MaGoiTap).FirstOrDefaultAsync(cancellationToken);
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        // Same pattern as CreateAsync: the unique MaYeuCau index + range lock serialize the first insert and retries.
+        var existing = await dbContext.ThanhToan.FromSqlInterpolated($"SELECT * FROM THANH_TOAN WITH (UPDLOCK, HOLDLOCK) WHERE MaYeuCau = {requestCode}")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (existing is not null)
+            return existing.MaDangKy.HasValue && existing.PhuongThuc == method
+                ? OperationResult<int>.Success(existing.MaDangKy.Value)
+                : OperationResult<int>.Failure("Vé này đã được gửi trước đó. Vui lòng tải lại trang.");
+
+        if (walkIn is null || package is null)
+            return OperationResult<int>.Failure("Chưa cấu hình vé ngày. Vui lòng liên hệ quản lý.");
+
+        var terms = RegistrationTerms.CalculateDays(DateTime.Today, package.ThoiHanNgay!.Value, package.GiaTien);
+        var cash = method == PaymentMethods.Cash;
+        var registration = new DangKyGoiTap
+        {
+            MaHoiVien = walkIn.Value, MaGoiTap = package.MaGoiTap, MaNhanVien = employeeId,
+            NgayBatDau = terms.StartDate, NgayKetThuc = terms.EndDate, TongTien = terms.Total,
+            TrangThai = cash ? RegistrationStatuses.Active : RegistrationStatuses.PendingPayment
+        };
+        dbContext.DangKyGoiTap.Add(registration);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        var payment = await CreatePaymentAsync(registration, employeeId, method, cancellationToken);
+        payment.MaYeuCau = requestCode;
+        dbContext.ThanhToan.Add(payment);
+        // A walk-in buys the pass to go in now: cash records the entry in the same transaction.
+        if (cash) dbContext.LichSuCheckIn.Add(DayPassEntry(registration.MaDangKy));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return OperationResult<int>.Success(registration.MaDangKy);
+    }
+
+    internal static LichSuCheckIn DayPassEntry(int registrationId) => new()
+    {
+        MaDangKy = registrationId,
+        ThoiGianVao = DateTime.Now,
+        PhuongThuc = FitGym.Application.Features.CheckIns.CheckInMethods.Manual,
+        TrangThai = FitGym.Application.Features.CheckIns.CheckInStatuses.Succeeded
+    };
 
     private async Task<ThanhToan> CreatePaymentAsync(
         DangKyGoiTap registration,
@@ -377,6 +455,12 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         };
     }
 
+    private const string DayPassNotRenewable = "Vé ngày không gia hạn được. Hãy đăng ký gói cho khách bằng hồ sơ hội viên riêng.";
+
+    // A day pass belongs to the walk-in system record; renewing it would create a membership for nobody.
+    private Task<bool> IsDayPassAsync(DangKyGoiTap source, CancellationToken cancellationToken) =>
+        dbContext.HoiVien.AsNoTracking().AnyAsync(x => x.MaHoiVien == source.MaHoiVien && x.LaHeThong, cancellationToken);
+
     private async Task<ReferenceValidation> ValidateReferencesAsync(
         int memberId,
         int packageId,
@@ -388,7 +472,7 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
             return ReferenceValidation.Fail("Phương thức thanh toán không hợp lệ.");
         var member = await dbContext.HoiVien.AsNoTracking()
             .SingleOrDefaultAsync(x => x.MaHoiVien == memberId, cancellationToken);
-        if (member is null || member.TrangThai != MemberStatuses.Active)
+        if (member is null || member.TrangThai != MemberStatuses.Active || member.LaHeThong)
             return ReferenceValidation.Fail("Hội viên không tồn tại hoặc đã ngừng hoạt động.");
         var package = await dbContext.GoiTap.AsNoTracking()
             .SingleOrDefaultAsync(x => x.MaGoiTap == packageId, cancellationToken);

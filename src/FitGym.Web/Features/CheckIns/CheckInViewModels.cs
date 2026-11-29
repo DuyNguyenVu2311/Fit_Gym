@@ -14,6 +14,7 @@ public sealed class CheckInIndexViewModel
     public bool MoreCandidates { get; init; }
     /// <summary>Desk sales and registrations need an employee profile; staff no longer see the dashboard warning.</summary>
     public bool EmployeeProfileMissing { get; init; }
+    public FitGym.Web.Features.Sales.DayPassOffer? DayPass { get; init; }
 }
 
 /// <summary>

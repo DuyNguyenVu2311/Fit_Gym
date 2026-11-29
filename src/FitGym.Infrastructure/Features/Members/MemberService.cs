@@ -13,7 +13,8 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
         string? status,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.HoiVien.AsNoTracking();
+        // The walk-in system record (day passes) is not a member.
+        var query = dbContext.HoiVien.AsNoTracking().Where(x => !x.LaHeThong);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -30,8 +31,9 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
     }
 
     public async Task<MemberDetail?> GetAsync(int id, CancellationToken cancellationToken = default) =>
+        // The walk-in system record is not a member: no profile, edit, registration or app account through here.
         await dbContext.HoiVien.AsNoTracking()
-            .Where(x => x.MaHoiVien == id)
+            .Where(x => x.MaHoiVien == id && !x.LaHeThong)
             .Select(x => new MemberDetail(
                 x.MaHoiVien, x.MaTaiKhoan, x.HoTen, x.NgaySinh, x.GioiTinh,
                 x.DiaChi, x.SoDienThoai, x.NgayThamGia, x.TrangThai))
@@ -72,7 +74,7 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
         if (!MemberStatuses.All.Contains(request.TrangThai, StringComparer.Ordinal))
             return OperationResult.Failure("Trạng thái hội viên không hợp lệ.");
 
-        var member = await dbContext.HoiVien.SingleOrDefaultAsync(x => x.MaHoiVien == request.MaHoiVien, cancellationToken);
+        var member = await dbContext.HoiVien.SingleOrDefaultAsync(x => x.MaHoiVien == request.MaHoiVien && !x.LaHeThong, cancellationToken);
         if (member is null) return OperationResult.Failure("Không tìm thấy hội viên.");
 
         var phone = request.SoDienThoai.Trim();
@@ -99,7 +101,7 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
     {
         if (!MemberStatuses.All.Contains(status, StringComparer.Ordinal))
             return OperationResult.Failure("Trạng thái hội viên không hợp lệ.");
-        var member = await dbContext.HoiVien.SingleOrDefaultAsync(x => x.MaHoiVien == id, cancellationToken);
+        var member = await dbContext.HoiVien.SingleOrDefaultAsync(x => x.MaHoiVien == id && !x.LaHeThong, cancellationToken);
         if (member is null) return OperationResult.Failure("Không tìm thấy hội viên.");
 
         member.TrangThai = status == MemberStatuses.Active ? MemberStatuses.Active : "NgungHoatDong";

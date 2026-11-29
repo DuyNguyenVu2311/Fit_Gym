@@ -12,11 +12,14 @@ namespace FitGym.Web.Features.CheckIns;
 // Without a gate device, the front desk is the main way members get in:
 // search by name/phone and record the entry, or scan the member's app code.
 [Authorize(Roles = FitGymRoles.AllCsv)]
-public sealed class CheckInsController(ICheckInService checkInService, ICheckInCodeService codes, FitGymDbContext db) : Controller
+public sealed class CheckInsController(ICheckInService checkInService, ICheckInCodeService codes, FitGymDbContext db,
+    FitGym.Application.Features.Packages.IPackageService packages) : Controller
 {
     private const int MaxCandidates = 12;
 
+    // no-store: Back must reload the desk with a fresh day-pass key, never replay an old one.
     [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(DateTime? date, string? search, string? q, CancellationToken cancellationToken)
     {
         var selectedDate = date?.Date ?? DateTime.Today;
@@ -28,6 +31,7 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
             Date = selectedDate, Search = search, History = history, Query = q,
             Candidates = candidates.Take(MaxCandidates).ToList(),
             MoreCandidates = candidates.Count > MaxCandidates,
+            DayPass = await FitGym.Web.Features.Sales.SalesController.DayPassOfferAsync(packages, cancellationToken),
             EmployeeProfileMissing = !await db.NhanVien.AsNoTracking().AnyAsync(x => x.MaTaiKhoan == accountId, cancellationToken)
         });
     }
@@ -102,7 +106,7 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
         // Package validity follows the Vietnam calendar day, like plan bars and the member list.
         var today = FitGym.Web.Models.PlanBarModel.VietnamToday;
         var members = await db.HoiVien.AsNoTracking()
-            .Where(m => m.HoTen.Contains(term) || m.SoDienThoai.Contains(term))
+            .Where(m => !m.LaHeThong && (m.HoTen.Contains(term) || m.SoDienThoai.Contains(term)))
             .OrderBy(m => m.HoTen).Take(MaxCandidates + 1) // one extra tells the view the list was cut
             .Select(m => new { m.MaHoiVien, m.HoTen, m.SoDienThoai, m.TrangThai })
             .ToListAsync(cancellationToken);
