@@ -236,7 +236,7 @@ Khi viết báo cáo tuần 7: ghi đúng bảng trên. Phần chưa xong ghi "�
 2. **AI Squat (Must):** làm theo `docs/AI_FORM_CHECK.md`: máy trạng thái đếm lần (đứng > 160°, xuống < 110°), 5 luật SQ-DEPTH, SQ-TORSO, SQ-HEEL, SQ-TEMPO, SQ-FATIGUE với ngưỡng đặt trong file cấu hình; clip vẽ lại từ tọa độ khớp, không có hình người; `POST /api/member/training-sessions/{id}/analyses`. Ngưỡng hiện là giá trị khởi đầu chưa được huấn luyện viên xác nhận.
 3. **Đánh giá AI:** 10–20 video squat nghiêng, đếm tay làm chuẩn, tính tỉ lệ đếm đúng; với mỗi mã lỗi ghi số lần bắt đúng, bỏ sót, báo nhầm; ghi tên máy và FPS đo được. Chưa đo thì ghi `[CHƯA CÓ SỐ LIỆU]`.
 4. **Chỉ số cơ thể + TDEE (Should):** thêm bảng mới (tên dự kiến `CHI_SO_CO_THE`: mã, mã hội viên, ngày đo, cân nặng, chiều cao, vòng eo, vòng ngực, vòng đùi...) và migration. TDEE tính bằng công thức Mifflin-St Jeor nhân hệ số vận động; trích nguồn công thức. Ghi rõ đây là ước tính tham khảo, không phải tư vấn dinh dưỡng. Cập nhật ERD, 3NF, RBTV.
-5. **Ghi nhận buổi tập:** theo phỏng vấn, cần lưu bài, số hiệp, số lần, mức tạ. Bảng `BUOI_TAP` hiện chỉ có ngày, thời lượng, trạng thái, ghi chú; `WEEK7_SPEC_3.md` ghi "KHÔNG lưu kg". Cần chốt: thêm bảng chi tiết buổi tập (bài, hiệp, lần, kg) hay giữ như đặc tả. **[CẦN CHỐT]**
+5. **Ghi nhận buổi tập (đã chốt 29/11/2026: CÓ lưu mức tạ):** thay cho dòng "KHÔNG lưu kg" ở `WEEK7_SPEC_3.md` mục 4.2. Thêm bảng `CHI_TIET_BUOI_TAP` bằng migration: `MaChiTietBuoiTap` (PK), `MaBuoiTap` (FK → `BUOI_TAP`), `MaBaiTap` (FK → `BAI_TAP`), `HiepSo` (> 0), `SoLan` (≥ 0), `KhoiLuongKg` (decimal, ≥ 0, null với bài không dùng tạ). UNIQUE (`MaBuoiTap`, `MaBaiTap`, `HiepSo`). Chỉ hội viên sở hữu buổi tập được ghi (lấy mã hội viên từ token, buổi của người khác trả 404). Màn Tiến độ hiển thị mức tạ theo thời gian cho từng bài. Báo cáo phải cập nhật ERD, 3NF, RBTV và giải thích lý do tách bảng (một buổi có nhiều bài, mỗi bài có nhiều hiệp; để trong `BUOI_TAP` sẽ lặp nhóm, vi phạm 1NF).
 6. **Push-up, Bicep curl (Could):** chỉ làm sau khi Squat đã có bảng đánh giá.
 
 ### 8.3. Việc phải làm cho báo cáo (không phải code)
@@ -314,7 +314,7 @@ Không đọc slide, không giải thích lại lý thuyết ERD/UML/BPMN. Mỗi
 | Mục | Trạng thái |
 |---|---|
 | Góp ý của GVHD ở các mốc duyệt | Chưa ghi nhận |
-| Lưu mức tạ trong buổi tập (mục 8.2.5) | Cần chốt |
+| Lưu mức tạ trong buổi tập (mục 8.2.5) | Đã chốt: có lưu, bảng `CHI_TIET_BUOI_TAP` |
 | Có ghi bản đồng ý dùng camera lên máy chủ không (`AI_FORM_CHECK.md` mục 3) | Cần chốt |
 | Kết quả khảo sát | Chưa có |
 | Số liệu đánh giá AI, FPS thiết bị thật | Chưa có |
