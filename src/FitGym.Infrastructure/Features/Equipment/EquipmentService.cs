@@ -90,6 +90,25 @@ public sealed class EquipmentService(FitGymDbContext dbContext) : IEquipmentServ
         return OperationResult.Success();
     }
 
+    public async Task<OperationResult<int>> ReportBrokenAsync(int equipmentId, int employeeId, string description, CancellationToken cancellationToken = default)
+    {
+        const string prefix = "Báo hỏng: ";
+        var text = description?.Trim() ?? "";
+        if (text.Length == 0) return OperationResult<int>.Failure("Vui lòng mô tả hỏng hóc.");
+        // MoTa is nvarchar(256) and carries the prefix.
+        if (text.Length > 256 - prefix.Length) return OperationResult<int>.Failure($"Mô tả tối đa {256 - prefix.Length} ký tự.");
+        if (!await dbContext.ThietBi.AsNoTracking().AnyAsync(x => x.MaThietBi == equipmentId && x.TrangThai == EquipmentStatuses.Active, cancellationToken))
+            return OperationResult<int>.Failure("Chỉ báo hỏng được thiết bị đang hoạt động.");
+        // Log and status change commit together, so a logged report never leaves the machine marked Active.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var logged = await AddMaintenanceAsync(new MaintenanceCreateRequest(equipmentId, employeeId, DateTime.Today, prefix + text, 0), cancellationToken);
+        if (!logged.Succeeded) return logged;
+        await dbContext.ThietBi.Where(x => x.MaThietBi == equipmentId)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.TrangThai, EquipmentStatuses.UnderMaintenance), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return logged;
+    }
+
     public async Task<OperationResult<int>> AddMaintenanceAsync(
         MaintenanceCreateRequest request,
         CancellationToken cancellationToken = default)

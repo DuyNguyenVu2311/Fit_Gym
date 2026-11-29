@@ -1,45 +1,152 @@
 @model FitGym.Application.Features.Members.MemberDetail
 @using FitGym.Application.Features.Members
+@using FitGym.Application.Features.Registrations
+@using FitGym.Application.Features.CheckIns
+@using FitGym.Web.Models
+@using FitGym.Web.Features.Members
 @{
-    ViewData["Title"] = "Chi tiết hội viên";
+    ViewData["Title"] = Model.HoTen;
+    var profile = ViewData["Profile"] as MemberProfileExtras ?? new();
+    var current = profile.Current;
+    var active = Model.TrangThai == MemberStatuses.Active;
+    var initials = string.Concat(Model.HoTen.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(x => char.ToUpperInvariant(x[0])));
+    var appUser = ViewData["MemberUserName"] as string;
+    var lastVisit = profile.Visits.FirstOrDefault(x => x.Status == CheckInStatuses.Succeeded);
+    var canRenew = current is not null && current.Paid && current.Status == RegistrationStatuses.Active;
+    string RegistrationLabel(MemberMembershipRow row, PlanBarModel bar) =>
+        row.Status == RegistrationStatuses.Cancelled ? "Đã hủy"
+        : !row.Paid ? (row.PaymentStatus == PaymentStatuses.Failed ? "Thanh toán lỗi" : "Chờ thanh toán")
+        : bar.Over ? "Hết hạn" : bar.NotStarted ? "Chưa bắt đầu" : "Đang dùng";
 }
 
 <div class="page-heading">
-    <div>
-        <p class="eyebrow">Hồ sơ HV-@Model.MaHoiVien.ToString("D5")</p>
-        <h1>@Model.HoTen</h1>
-        
+    <div class="profile-head">
+        <span class="avatar">@initials</span>
+        <div>
+            <h1>@Model.HoTen</h1>
+            <div class="profile-meta">
+                <span class="mono">HV-@Model.MaHoiVien.ToString("D5")</span>
+                <span><a href="tel:@Model.SoDienThoai">@Model.SoDienThoai</a></span>
+                <span>Tham gia @Model.NgayThamGia.ToString("dd/MM/yyyy")</span>
+                <span class="status-pill @(active ? "active" : "inactive")">@(active ? "Đang hoạt động" : "Ngừng hoạt động")</span>
+            </div>
+        </div>
     </div>
-    <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Index">Danh sách</a>
-        <a class="btn btn-fitgym" asp-action="Edit" asp-route-id="@Model.MaHoiVien">Chỉnh sửa</a>
-        @if (!Model.MaTaiKhoan.HasValue) { <a class="btn btn-outline-dark" asp-controller="MemberAccounts" asp-action="Create" asp-route-memberId="@Model.MaHoiVien">Cấp tài khoản app</a> }
-        else if (User.IsInRole("QuanLy")) { <a class="btn btn-outline-dark" asp-controller="MemberAccounts" asp-action="ResetPassword" asp-route-memberId="@Model.MaHoiVien">Đặt lại mật khẩu app</a> }
+    <div class="d-flex">
+        <a class="btn btn-outline-dark" asp-action="Edit" asp-route-id="@Model.MaHoiVien"><svg class="icon"><use href="#i-edit" /></svg>Sửa hồ sơ</a>
+        @if (canRenew) { <a class="btn btn-fitgym" asp-controller="Registrations" asp-action="Renew" asp-route-id="@current!.RegistrationId">Gia hạn gói</a> }
+        else if (active) { <a class="btn btn-fitgym" asp-controller="Registrations" asp-action="Create" asp-route-memberId="@Model.MaHoiVien"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký gói</a> }
     </div>
 </div>
 
 @if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
 
-<section class="fit-card detail-card">
-    <div class="detail-grid">
-        <div><span>Họ và tên</span><strong>@Model.HoTen</strong></div>
-        <div><span>Số điện thoại</span><strong>@Model.SoDienThoai</strong></div>
-        <div><span>Ngày sinh</span><strong>@(Model.NgaySinh?.ToString("dd/MM/yyyy") ?? "Chưa cung cấp")</strong></div>
-        <div><span>Giới tính</span><strong>@(Model.GioiTinh ?? "Chưa cung cấp")</strong></div>
-        <div><span>Địa chỉ</span><strong>@(Model.DiaChi ?? "Chưa cung cấp")</strong></div>
-        <div><span>Ngày tham gia</span><strong>@Model.NgayThamGia.ToString("dd/MM/yyyy")</strong></div>
-        <div><span>Tài khoản ứng dụng</span><strong>@(ViewData["MemberUserName"] as string ?? "Chưa liên kết")</strong></div>
-        <div><span>Trạng thái</span><strong>@(Model.TrangThai == MemberStatuses.Active ? "Đang hoạt động" : "Ngừng hoạt động")</strong></div>
-    </div>
-    <div class="form-actions">
-        <form asp-action="SetStatus" method="post">
-            <input type="hidden" name="id" value="@Model.MaHoiVien" />
-            <input type="hidden" name="status" value="@(Model.TrangThai == MemberStatuses.Active ? MemberStatuses.Inactive : MemberStatuses.Active)" />
-            <button class="btn @(Model.TrangThai == MemberStatuses.Active ? "btn-outline-danger" : "btn-outline-success")" type="submit">
-                @(Model.TrangThai == MemberStatuses.Active ? "Ngừng hoạt động" : "Kích hoạt lại")
-            </button>
-        </form>
-    </div>
-</section>
+<div class="split">
+    <div class="stack">
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Gói hiện tại</h2>@if (current is not null) { <a class="work-code" asp-controller="Registrations" asp-action="Details" asp-route-id="@current.RegistrationId">DK-@current.RegistrationId.ToString("D6")</a> }</div>
+            @if (current is null)
+            {
+                <div class="empty-state"><svg class="icon"><use href="#i-tag" /></svg><h2>Chưa đăng ký gói tập</h2><p>Đăng ký gói để hội viên có thể vào phòng tập</p>@if (active) { <a class="btn btn-fitgym" asp-controller="Registrations" asp-action="Create" asp-route-memberId="@Model.MaHoiVien">Đăng ký gói</a> }</div>
+            }
+            else
+            {
+                <div class="membership-card">
+                    <p class="plan-name">@current.PackageName</p>
+                    <p class="plan-dates">@current.Start.ToString("dd/MM/yyyy") – @current.End.ToString("dd/MM/yyyy") · @VndMoney.Format(current.Total)</p>
+                    <partial name="_PlanBar" model="new PlanBarModel(current.Start, current.End, current.Paid, true)" />
+                    <div class="detail-grid cols-3">
+                        <div><span>Lần đến gần nhất</span><strong>@(lastVisit is null ? "Chưa đến" : lastVisit.Time.ToString("dd/MM/yyyy HH:mm"))</strong></div>
+                        <div><span>Lượt vào 30 ngày qua</span><strong class="num">@profile.VisitsLast30Days</strong></div>
+                        <div><span>Tổng đã thanh toán</span><strong class="num">@VndMoney.Format(profile.TotalPaid)</strong></div>
+                    </div>
+                </div>
+            }
+        </section>
 
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Lịch sử đăng ký</h2><span class="panel-meta">@profile.History.Count kỳ</span></div>
+            <div class="table-responsive"><table class="table align-middle mb-0">
+                <thead><tr><th>Mã</th><th>Gói tập</th><th>Thời hạn</th><th class="text-end">Số tiền</th><th>Trạng thái</th></tr></thead>
+                <tbody>
+                @if (profile.History.Count == 0) { <tr><td colspan="5"><div class="empty-state"><h2>Chưa có đăng ký</h2></div></td></tr> }
+                @foreach (var row in profile.History)
+                {
+                    var label = RegistrationLabel(row, new PlanBarModel(row.Start, row.End, row.Paid));
+                    var tone = label == "Đang dùng" ? "active" : label is "Chờ thanh toán" or "Chưa bắt đầu" ? "info" : label == "Thanh toán lỗi" ? "inactive" : "neutral";
+                    <tr>
+                        <td><a class="work-code" asp-controller="Registrations" asp-action="Details" asp-route-id="@row.RegistrationId">DK-@row.RegistrationId.ToString("D6")</a></td>
+                        <td>@row.PackageName</td>
+                        <td class="num text-nowrap">@row.Start.ToString("dd/MM/yyyy")<span class="work-date-separator">–</span>@row.End.ToString("dd/MM/yyyy")</td>
+                        <td class="text-end work-money">@VndMoney.Format(row.Total)</td>
+                        <td><span class="status-pill @tone">@label</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        </section>
+
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Lượt vào gần đây</h2><span class="panel-meta">12 lượt mới nhất</span></div>
+            @if (profile.Visits.Count == 0)
+            {
+                <div class="queue-empty"><svg class="icon"><use href="#i-info" /></svg>Chưa có lượt vào nào được ghi nhận</div>
+            }
+            else
+            {
+                <ul class="timeline">
+                @foreach (var visit in profile.Visits)
+                {
+                    var ok = visit.Status == CheckInStatuses.Succeeded;
+                    <li class="@(ok ? "is-ok" : "is-bad")">
+                        <span>@(ok ? (visit.Method == CheckInMethods.Face ? "Vào bằng khuôn mặt" : visit.Method == CheckInMethods.QrCode ? "Vào bằng mã QR" : "Check-in tại quầy") : "Nhận diện thất bại") <span class="text-muted">· @visit.PackageName</span></span>
+                        <span class="t-time">@visit.Time.ToString("dd/MM/yyyy HH:mm")</span>
+                    </li>
+                }
+                </ul>
+            }
+        </section>
+    </div>
+
+    <div class="stack">
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Thông tin cá nhân</h2></div>
+            <dl class="kv-list">
+                <div><dt>Ngày sinh</dt><dd>@(Model.NgaySinh?.ToString("dd/MM/yyyy") ?? "Chưa cung cấp")</dd></div>
+                <div><dt>Giới tính</dt><dd>@(Model.GioiTinh ?? "Chưa cung cấp")</dd></div>
+                <div><dt>Địa chỉ</dt><dd>@(Model.DiaChi ?? "Chưa cung cấp")</dd></div>
+                <div><dt>Ngày tham gia</dt><dd>@Model.NgayThamGia.ToString("dd/MM/yyyy")</dd></div>
+            </dl>
+        </section>
+
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Ứng dụng hội viên</h2>@if (Model.MaTaiKhoan.HasValue) { <span class="status-pill active">Đã liên kết</span> } else { <span class="status-pill neutral">Chưa liên kết</span> }</div>
+            <div class="panel-body">
+                @if (Model.MaTaiKhoan.HasValue)
+                {
+                    <p class="mb-3 text-secondary">Tên đăng nhập <strong class="mono" style="color:var(--text)">@(appUser ?? "—")</strong></p>
+                    @if (User.IsInRole("QuanLy")) { <a class="btn btn-outline-dark" asp-controller="MemberAccounts" asp-action="ResetPassword" asp-route-memberId="@Model.MaHoiVien"><svg class="icon"><use href="#i-key" /></svg>Đặt lại mật khẩu app</a> }
+                    else { <p class="mb-0 small text-muted">Chỉ quản lý được đặt lại mật khẩu app</p> }
+                }
+                else
+                {
+                    <p class="mb-3 text-secondary">Cấp tài khoản để hội viên xem gói, lịch sử lượt vào và gia hạn trên điện thoại</p>
+                    <a class="btn btn-outline-dark" asp-controller="MemberAccounts" asp-action="Create" asp-route-memberId="@Model.MaHoiVien"><svg class="icon"><use href="#i-key" /></svg>Cấp tài khoản app</a>
+                }
+            </div>
+        </section>
+
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Trạng thái hồ sơ</h2></div>
+            <div class="panel-body">
+                <p class="mb-3 text-secondary">@(active ? "Ngừng hoạt động sẽ chặn hội viên vào phòng dù gói còn hạn. Hồ sơ và lịch sử được giữ nguyên." : "Hồ sơ đang ngừng hoạt động. Kích hoạt lại để hội viên dùng được gói còn hạn.")</p>
+                <form asp-action="SetStatus" method="post">
+                    <input type="hidden" name="id" value="@Model.MaHoiVien" />
+                    <input type="hidden" name="status" value="@(active ? MemberStatuses.Inactive : MemberStatuses.Active)" />
+                    <button class="btn @(active ? "btn-outline-danger" : "btn-outline-success")" type="submit">@(active ? "Ngừng hoạt động" : "Kích hoạt lại")</button>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>

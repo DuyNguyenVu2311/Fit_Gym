@@ -1,0 +1,27 @@
+@model IReadOnlyList<FitGym.Application.Models.NhatKyThaoTac>
+@{
+    ViewData["Title"] = "Nhật ký thao tác";
+    var day = (DateTime)ViewData["Date"]!;
+    var actions = (IReadOnlyList<string>)ViewData["Actions"]!;
+}
+<div class="work-page">
+    <div class="page-heading work-heading"><div><h1>Nhật ký thao tác</h1></div></div>
+    <section class="fit-card work-panel">
+        <form method="get" class="account-toolbar work-toolbar">
+            <div class="work-field work-date-field"><label class="form-label" for="log-date">Ngày</label><input id="log-date" type="date" name="date" value="@day.ToString("yyyy-MM-dd")" class="form-control" /></div>
+            <div class="work-field work-search-field"><label class="form-label" for="log-user">Tài khoản</label><input id="log-user" name="user" value="@ViewData["User"]" class="form-control" placeholder="Tên đăng nhập" /></div>
+            <div class="work-field work-select-field"><label class="form-label" for="log-action">Thao tác</label><select id="log-action" name="kind" class="form-select"><option value="">Tất cả</option>@foreach (var a in actions) { <option value="@a" selected="@((string?)ViewData["Kind"] == a)">@a</option> }</select></div>
+            <button class="btn btn-outline-dark work-filter-button" type="submit">Xem</button>
+        </form>
+        <div class="table-responsive"><table class="table work-table align-middle mb-0">
+            <thead><tr><th>Giờ</th><th>Tài khoản</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
+            <tbody>
+            @if (Model.Count == 0) { <tr><td colspan="5"><div class="empty-state"><h2>Không có thao tác trong ngày này</h2></div></td></tr> }
+            @foreach (var x in Model)
+            {
+                <tr><td class="work-time">@x.ThoiGian.AddHours(7).ToString("HH:mm:ss")</td><td>@x.TenDangNhap</td><td><strong>@x.HanhDong</strong></td><td>@x.DoiTuong@(x.MaDoiTuong.HasValue ? $" #{x.MaDoiTuong}" : "")</td><td class="text-secondary">@x.ChiTiet</td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+</div>

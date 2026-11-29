@@ -15,9 +15,17 @@ public sealed class RegistrationIndexViewModel
 public sealed class RegistrationCreateViewModel
 {
     public string? QuoteToken { get; set; }
-    [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn hội viên.")]
+    /// <summary>MaHoiVien value meaning "new customer": the profile is created on submit, with the payment.</summary>
+    public const int NewCustomer = -1;
+
+    [Range(NewCustomer, int.MaxValue, ErrorMessage = "Vui lòng chọn hội viên.")]
     [Display(Name = "Hội viên")]
     public int MaHoiVien { get; set; }
+
+    [StringLength(256)] [Display(Name = "Họ và tên")] public string? HoTenMoi { get; set; }
+    [StringLength(30)] [Phone(ErrorMessage = "Số điện thoại không đúng định dạng.")] [Display(Name = "Số điện thoại")] public string? SoDienThoaiMoi { get; set; }
+    [DataType(DataType.Date)] [Display(Name = "Ngày sinh")] public DateTime? NgaySinhMoi { get; set; }
+    [StringLength(50)] [Display(Name = "Giới tính")] public string? GioiTinhMoi { get; set; }
 
     [Range(1, int.MaxValue, ErrorMessage = "Vui lòng chọn gói tập.")]
     [Display(Name = "Gói tập")]

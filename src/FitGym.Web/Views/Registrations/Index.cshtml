@@ -1,12 +1,17 @@
 @model FitGym.Web.Features.Registrations.RegistrationIndexViewModel
 @using FitGym.Application.Features.Registrations
+@using FitGym.Web.Models
 @{
-    ViewData["Title"] = "Đăng ký và gia hạn";
-    var today = DateTime.Today;
+    ViewData["Title"] = "Đăng ký & gia hạn";
+    var today = PlanBarModel.VietnamToday;
+    var tabs = new (string? Status, string Label)[] { (null, "Tất cả"), (RegistrationStatuses.Active, "Đã xác nhận"), (RegistrationStatuses.PendingPayment, "Chờ thanh toán"), (RegistrationStatuses.Cancelled, "Đã hủy") };
+    var total = Model.Registrations.Where(x => x.TrangThaiThanhToan == PaymentStatuses.Succeeded).Sum(x => x.TongTien);
 }
 <div class="work-page">
     <div class="page-heading work-heading">
-        <div><h1>Đăng ký và gia hạn</h1></div>
+        <div>
+            <h1>Đăng ký & gia hạn</h1>
+        </div>
         <a class="btn btn-fitgym" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký tại quầy</a>
     </div>
     <section class="fit-card work-panel">
@@ -15,48 +20,47 @@
                 <label class="form-label" for="registration-search">Hội viên</label>
                 <input id="registration-search" name="search" value="@Model.Search" class="form-control" placeholder="Tên hoặc số điện thoại" />
             </div>
-            <div class="work-field work-select-field">
-                <label class="form-label" for="registration-status">Trạng thái</label>
-                <select id="registration-status" name="status" class="form-select">
-                    <option value="">Tất cả</option>
-                    <option value="@RegistrationStatuses.Active" selected="@(Model.Status == RegistrationStatuses.Active)">Đã xác nhận</option>
-                    <option value="@RegistrationStatuses.PendingPayment" selected="@(Model.Status == RegistrationStatuses.PendingPayment)">Chờ thanh toán</option>
-                    <option value="@RegistrationStatuses.Cancelled" selected="@(Model.Status == RegistrationStatuses.Cancelled)">Đã hủy</option>
-                </select>
-            </div>
-            <button class="btn btn-outline-dark work-filter-button" type="submit">Lọc</button>
+            <input type="hidden" name="status" value="@Model.Status" />
+            <button class="btn btn-outline-dark work-filter-button" type="submit"><svg class="icon"><use href="#i-search" /></svg>Tìm</button>
+            <nav class="segmented ms-auto" aria-label="Lọc theo trạng thái">
+                @foreach (var tab in tabs)
+                {
+                    var on = (Model.Status ?? "") == (tab.Status ?? "");
+                    <a class="@(on ? "active" : "")" aria-current="@(on ? "page" : null)" asp-action="Index" asp-route-status="@tab.Status" asp-route-search="@Model.Search">@tab.Label</a>
+                }
+            </nav>
         </form>
-        <div class="collection-header work-list-header"><strong>Danh sách đăng ký</strong><span>@Model.Registrations.Count kết quả</span></div>
         <div class="table-responsive">
             <table class="table work-table align-middle mb-0">
-                <thead><tr><th>Mã</th><th>Hội viên</th><th>Gói tập</th><th>Thời hạn</th><th class="text-end">Tổng tiền</th><th>Hiệu lực</th><th>Thanh toán</th><th></th></tr></thead>
+                <thead><tr><th>Mã</th><th>Hội viên</th><th>Gói tập</th><th style="width:260px">Thời hạn</th><th class="text-end">Tổng tiền</th><th>Trạng thái</th><th></th></tr></thead>
                 <tbody>
                 @if (Model.Registrations.Count == 0)
                 {
-                    <tr><td colspan="8"><div class="empty-state"><h2>Không có đăng ký phù hợp</h2></div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><svg class="icon"><use href="#i-receipt" /></svg><h2>Không có đăng ký phù hợp</h2><p>Đổi tab trạng thái hoặc tìm bằng số điện thoại</p></div></td></tr>
                 }
                 @foreach (var item in Model.Registrations)
                 {
-                    var validityCode = RegistrationValidity.Evaluate(item.TrangThai, item.NgayBatDau, item.NgayKetThuc,
-                        item.TrangThaiThanhToan == PaymentStatuses.Succeeded, today);
-                    var validity = validityCode switch
+                    var paid = item.TrangThaiThanhToan == PaymentStatuses.Succeeded;
+                    var validityCode = RegistrationValidity.Evaluate(item.TrangThai, item.NgayBatDau, item.NgayKetThuc, paid, today);
+                    var (label, tone) = validityCode switch
                     {
-                        RegistrationValidity.Cancelled => "Đã hủy",
-                        RegistrationValidity.PaymentUnconfirmed => "Chưa có hiệu lực",
-                        RegistrationValidity.NotStarted => "Chưa bắt đầu",
-                        RegistrationValidity.Expired => "Hết hạn",
-                        _ => "Còn hiệu lực"
+                        RegistrationValidity.Cancelled => ("Đã hủy", "neutral"),
+                        RegistrationValidity.PaymentUnconfirmed => (item.TrangThaiThanhToan == PaymentStatuses.Failed ? "Thanh toán lỗi" : "Chờ thanh toán", item.TrangThaiThanhToan == PaymentStatuses.Failed ? "inactive" : "info"),
+                        RegistrationValidity.NotStarted => ("Chưa bắt đầu", "info"),
+                        RegistrationValidity.Expired => ("Hết hạn", "neutral"),
+                        _ => ("Còn hiệu lực", "active")
                     };
-                    var validityTone = validity == "Còn hiệu lực" ? "active" : validity == "Hết hạn" ? "warning" : "neutral";
                     <tr>
                         <td><a class="work-code" asp-action="Details" asp-route-id="@item.MaDangKy">DK-@item.MaDangKy.ToString("D6")</a></td>
                         <td><strong>@item.HoTenHoiVien</strong></td>
                         <td>@item.TenGoi</td>
-                        <td class="text-nowrap"><span>@item.NgayBatDau.ToString("dd/MM/yyyy")</span><span class="work-date-separator">–</span><span>@item.NgayKetThuc.ToString("dd/MM/yyyy")</span></td>
+                        <td>@if (item.TrangThai == RegistrationStatuses.Cancelled) { <span class="text-muted num">@item.NgayBatDau.ToString("dd/MM/yyyy") – @item.NgayKetThuc.ToString("dd/MM/yyyy")</span> } else { <partial name="_PlanBar" model="new PlanBarModel(item.NgayBatDau, item.NgayKetThuc, paid)" /> }</td>
                         <td class="text-end text-nowrap work-money">@VndMoney.Format(item.TongTien)</td>
-                        <td><span class="status-pill @validityTone">@validity</span></td>
-                        <td><span class="status-pill @(item.TrangThaiThanhToan == PaymentStatuses.Succeeded ? "active" : item.TrangThaiThanhToan == PaymentStatuses.Failed ? "inactive" : "neutral")">@(item.TrangThaiThanhToan == PaymentStatuses.Succeeded ? "Đã thanh toán" : item.TrangThaiThanhToan == PaymentStatuses.Failed ? "Thất bại" : item.TrangThaiThanhToan == PaymentStatuses.Pending ? "Chờ thanh toán" : "Chưa ghi nhận")</span></td>
-                        <td class="text-end"><a class="btn btn-sm btn-outline-dark" asp-action="Details" asp-route-id="@item.MaDangKy">Chi tiết</a></td>
+                        <td><span class="status-pill @tone">@label</span></td>
+                        <td class="actions">
+                            @if (validityCode == RegistrationValidity.Usable || validityCode == RegistrationValidity.Expired) { <a class="btn btn-sm btn-outline-dark" asp-action="Renew" asp-route-id="@item.MaDangKy">Gia hạn</a> }
+                            <a class="btn btn-sm btn-ghost" asp-action="Details" asp-route-id="@item.MaDangKy" aria-label="Chi tiết DK-@item.MaDangKy.ToString("D6")"><svg class="icon"><use href="#i-chevron" /></svg></a>
+                        </td>
                     </tr>
                 }
                 </tbody>

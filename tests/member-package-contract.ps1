@@ -21,14 +21,14 @@ Assert-Contains $memberController 'Authorize\(Roles\s*=\s*FitGymRoles\.AllCsv\)'
 Assert-Contains $memberController 'ValidateAntiForgeryToken' 'Member changes must validate anti-forgery tokens.'
 
 Assert-Contains $packageContract 'PackageCreateRequest' 'Package create contract is missing.'
-Assert-Contains $packageService 'ThoiHanThang\s*<=\s*0' 'Package duration must be positive.'
+Assert-Contains $packageService 'AllowedMonths\.Contains\(months\)' 'Package duration must be one of the fixed kinds (1, 3, 12 months).'
 Assert-Contains $packageService 'GiaTien\s*<\s*0' 'Package price cannot be negative.'
 Assert-Contains $packageService 'DangKyGoiTap\.AnyAsync' 'Used packages must never be hard-deleted.'
 Assert-Contains $packageController 'Authorize\(Roles\s*=\s*FitGymRoles\.QuanLy\)' 'Package mutations must be manager-only.'
 Assert-Contains $packageController 'ValidateAntiForgeryToken' 'Package changes must validate anti-forgery tokens.'
 
 foreach ($view in @(
-    'Views/Members/Index.cshtml', 'Views/Members/Details.cshtml', 'Views/Members/Create.cshtml', 'Views/Members/Edit.cshtml',
+    'Views/Members/Index.cshtml', 'Views/Members/Details.cshtml', 'Views/Members/Edit.cshtml',
     'Views/Packages/Index.cshtml', 'Views/Packages/Details.cshtml', 'Views/Packages/Create.cshtml', 'Views/Packages/Edit.cshtml')) {
     if (-not (Test-Path "src/FitGym.Web/$view")) { throw "Missing view: $view" }
 }

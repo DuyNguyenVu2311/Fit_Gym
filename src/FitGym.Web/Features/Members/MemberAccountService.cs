@@ -1,3 +1,4 @@
+using FitGym.Infrastructure.Features.Members;
 using System.Data;
 using System.Text.RegularExpressions;
 using FitGym.Application.Common;
@@ -25,9 +26,11 @@ public sealed class MemberAccountService(FitGymDbContext db, UserManager<AppUser
         try
         {
             // Serialize provisioning for this member; concurrent submissions cannot create orphan accounts.
-            var member = await db.HoiVien.FromSqlInterpolated($"SELECT * FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaHoiVien = {memberId}").SingleOrDefaultAsync(cancellationToken);
+            var member = await db.HoiVien.FromSqlInterpolated($"SELECT * FROM HOI_VIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaHoiVien = {memberId} AND LaHeThong = 0").SingleOrDefaultAsync(cancellationToken);
             if (member is null || member.TrangThai != "HoatDong") return OperationResult.Failure("Hội viên không tồn tại hoặc đã ngừng hoạt động.");
             if (member.MaTaiKhoan.HasValue) return OperationResult.Failure("Hội viên đã có tài khoản ứng dụng.");
+            if (!await db.HoiVien.Where(x => x.MaHoiVien == memberId).Paid(db).AnyAsync(cancellationToken))
+                return OperationResult.Failure("Hội viên chưa hoàn tất thanh toán gói nên chưa cấp được tài khoản ứng dụng.");
             if (await users.FindByNameAsync(userName) is not null) return OperationResult.Failure("Tên đăng nhập đã được sử dụng.");
             var user = new AppUser { UserName = userName, TrangThai = "HoatDong" };
             var created = await users.CreateAsync(user, password);

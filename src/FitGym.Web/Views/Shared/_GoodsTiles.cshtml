@@ -1,0 +1,21 @@
+@model IReadOnlyList<FitGym.Application.Features.Warehouse.GoodsSummary>
+@* Tappable goods for a cart (sales.js). Stock shows so staff see what is left before promising it. *@
+@if (Model.Count == 0)
+{
+    <div class="empty-state"><h2>Chưa có hàng đang bán</h2><p>Quản lý thêm hàng hóa và nhập kho trước</p></div>
+}
+else
+{
+    <div class="goods-grid">
+    @foreach (var g in Model)
+    {
+        <button type="button" class="goods-tile @(g.TonKho <= 0 ? "is-out" : g.TonKho <= 5 ? "is-low" : "")"
+                data-goods="@g.MaHangHoa" data-name="@g.TenHang" data-unit="@g.DonViTinh"
+                data-price="@g.GiaBan.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-stock="@g.TonKho">
+            <strong>@g.TenHang</strong>
+            <span class="goods-price num">@VndMoney.Format(g.GiaBan)</span>
+            <span class="goods-stock">@(g.TonKho <= 0 ? "Hết hàng" : $"Còn {g.TonKho} {g.DonViTinh}")</span>
+        </button>
+    }
+    </div>
+}

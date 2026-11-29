@@ -1,0 +1,14 @@
+@model FitGym.Web.Features.Sales.DayPassOffer
+@using FitGym.Application.Features.Registrations
+@* One-click walk-in day pass. No profile: it attaches to the "Khách vãng lai" system record. *@
+<section class="fit-card day-pass" data-day-pass>
+    <div class="day-pass-info">
+        <strong>@Model.Name <span class="num">@VndMoney.Format(Model.Price)</span></strong>
+        <span>Khách vãng lai tập trong hôm nay, không cần hồ sơ. Tiền mặt ghi lượt vào ngay</span>
+    </div>
+    <form asp-controller="Sales" asp-action="DayPass" method="post" class="day-pass-actions" data-submit-once>
+        <input type="hidden" name="RequestKey" value="@Model.RequestKey" />
+        <button class="btn btn-fitgym" type="submit" name="PhuongThuc" value="@PaymentMethods.Cash"><svg class="icon"><use href="#i-cash" /></svg>Thu tiền mặt</button>
+        <button class="btn btn-outline-dark" type="submit" name="PhuongThuc" value="@PaymentMethods.Qr"><svg class="icon"><use href="#i-qr" /></svg>QR</button>
+    </form>
+</section>

@@ -3,10 +3,13 @@ using FitGym.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using FitGym.Web.Features.Shared;
+
 namespace FitGym.Web.Features.Warehouse;
 
-[Authorize(Roles = FitGymRoles.AllCsv)]
-public sealed class GoodsController(IWarehouseService warehouseService) : Controller
+// Catalog, stock and exercise library are manager work; desk staff only sell and check members in.
+[Authorize(Roles = FitGymRoles.QuanLy)]
+public sealed class GoodsController(IWarehouseService warehouseService, FitGym.Infrastructure.Persistence.FitGymDbContext auditDb) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string? search, string? status, CancellationToken cancellationToken)
@@ -31,6 +34,7 @@ public sealed class GoodsController(IWarehouseService warehouseService) : Contro
             ModelState.AddModelError(string.Empty, result.Error!);
             return View(model);
         }
+        await AuditTrail.WriteAsync(auditDb, User, "Tạo hàng hóa", "Hàng hóa", null, $"{model.TenHang}, {VndMoney.Format(model.GiaBan)}");
         TempData["Success"] = "Đã tạo hàng hóa.";
         return RedirectToAction(nameof(Index));
     }
@@ -63,6 +67,7 @@ public sealed class GoodsController(IWarehouseService warehouseService) : Contro
             ModelState.AddModelError(string.Empty, result.Error!);
             return View(model);
         }
+        await AuditTrail.WriteAsync(auditDb, User, "Sửa hàng hóa", "Hàng hóa", model.MaHangHoa, $"Giá {VndMoney.Format(model.GiaBan)}, trạng thái {model.TrangThai}");
         TempData["Success"] = "Đã cập nhật hàng hóa.";
         return RedirectToAction(nameof(Index));
     }

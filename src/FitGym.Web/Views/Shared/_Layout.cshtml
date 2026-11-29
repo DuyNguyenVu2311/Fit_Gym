@@ -2,19 +2,42 @@
 @{
     var organization = await OrganizationService.GetPublicAsync();
     var current = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var manager = User.IsInRole("QuanLy");
     var userName = User.Identity?.Name ?? "Tài khoản";
     var initials = userName.Length > 1 ? userName[..2].ToUpperInvariant() : userName.ToUpperInvariant();
-    var links = new[] {
-        ("Home", "Index", "dashboard", "Tổng quan", "Vận hành"),
-        ("CheckIns", "Index", "check", "Lượt vào phòng", "Vận hành"),
-        ("Members", "Index", "users", "Hội viên", "Hội viên và dịch vụ"),
-        ("Packages", "Index", "tag", "Gói tập", "Hội viên và dịch vụ"),
-        ("Registrations", "Index", "receipt", "Đăng ký & gia hạn", "Hội viên và dịch vụ"),
-        ("Payments", "Index", "receipt", "Thanh toán gói tập", "Hội viên và dịch vụ"),
-        ("Goods", "Index", "box", "Hàng hóa & kho", "Cơ sở vật chất"),
-        ("Equipment", "Index", "equipment", "Thiết bị & bảo trì", "Cơ sở vật chất")
+    var vnToday = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
+    string[] weekdays = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+    var exercisePage = current == "Training";
+    // Desk staff see desk work only; managers also get the back office. Controllers enforce the same split.
+    var desk = new List<(string Controller, string Action, string Icon, string Label, bool Active)>();
+    if (manager) desk.Add(("Home", "Index", "dashboard", "Tổng quan", current == "Home"));
+    desk.Add(("CheckIns", "Index", "check", "Check-in", current == "CheckIns"));
+    desk.Add(("Registrations", "Create", "plus", "Đăng ký tại quầy", current == "Registrations" && action == "Create"));
+    desk.Add(("Sales", "Index", "cash", "Bán hàng", current == "Sales"));
+    desk.Add(("Shifts", "Index", "wallet", "Chốt ca", current == "Shifts"));
+    var groups = new List<(string Caption, (string Controller, string Action, string Icon, string Label, bool Active)[] Links)>
+    {
+        ("Quầy lễ tân", desk.ToArray()),
+        ("Hội viên & doanh thu", new[] {
+            ("Members", "Index", "users", "Hội viên", current is "Members" or "MemberAccounts"),
+            ("Registrations", "Index", "receipt", "Đăng ký & gia hạn", current == "Registrations" && action != "Create")
+        })
     };
+    if (manager)
+    {
+        groups.Add(("Danh mục & kho", new[] {
+            ("Packages", "Index", "tag", "Gói tập & khuyến mãi", current is "Packages" or "Promotions"),
+            ("Freezes", "Index", "calendar", "Bảo lưu", current == "Freezes"),
+            ("Goods", "Index", "box", "Hàng hóa & kho", current is "Goods" or "WarehouseDocuments"),
+            ("Equipment", "Index", "equipment", "Thiết bị & bảo trì", current == "Equipment"),
+            ("Training", "Exercises", "list", "Danh mục bài tập", exercisePage)
+        }));
+    }
+    else
+    {
+        groups.Add(("Cơ sở vật chất", new[] { ("Equipment", "Index", "equipment", "Thiết bị", current == "Equipment") }));
+    }
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -22,60 +45,64 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] · @organization.DisplayName</title>
+    <partial name="_ThemeBoot" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/design-refresh.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/week6.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/fitgym.css" asp-append-version="true" />
 </head>
 <body class="operations-app">
     <partial name="_Icons" />
     <button class="sidebar-scrim" type="button" aria-label="Đóng điều hướng" data-sidebar-toggle></button>
     <aside class="ops-sidebar" aria-label="Điều hướng chính">
         <a class="ops-brand" asp-controller="Home" asp-action="Index" title="@organization.DisplayName">
-            @if (organization.HasLogo) { <img class="organization-brand-logo" src="@Url.Action("Logo", "Organization")" alt="Logo @organization.DisplayName" /> }
-            else { <span class="brand-icon"><svg class="icon"><use href="#i-equipment" /></svg></span> }
-            <span><strong>@organization.DisplayName</strong></span>
+            @if (organization.HasLogo) { <img class="organization-brand-logo" src="@Url.Action("Logo", "Organization")" alt="" /> }
+            else { <span class="brand-mark"><svg class="icon"><use href="#i-equipment" /></svg></span> }
+            <strong>@organization.DisplayName</strong>
         </a>
         @if (!organization.IsConfigured || organization.SiteName != organization.DisplayName)
         {
             <div class="ops-scope">@(organization.IsConfigured ? organization.SiteName : "Chưa thiết lập đơn vị")</div>
         }
         <nav class="ops-nav">
-            @foreach (var group in links.GroupBy(x => x.Item5))
+            @foreach (var group in groups)
             {
-                <div class="ops-nav-caption">@group.Key</div>
-                @foreach (var item in group)
+                <div class="ops-nav-caption">@group.Caption</div>
+                @foreach (var item in group.Links)
                 {
-                    var active = current == item.Item1 || (item.Item1 == "Goods" && current == "WarehouseDocuments");
-                    <a class="ops-nav-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)" asp-controller="@item.Item1" asp-action="@item.Item2"><svg class="icon"><use href="#i-@item.Item3" /></svg><span>@item.Item4</span></a>
+                    <a class="ops-nav-link @(item.Active ? "active" : "")" aria-current="@(item.Active ? "page" : null)" asp-controller="@item.Controller" asp-action="@item.Action"><svg class="icon"><use href="#i-@item.Icon" /></svg><span>@item.Label</span></a>
                 }
             }
-            <div class="ops-nav-caption">Nội dung tập luyện</div>
-            @{
-                var trainingAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
-                var exercisePage = current == "Training" && trainingAction.Contains("Exercise");
-                var profilePage = current == "Training" && !exercisePage;
-            }
-            <a class="ops-nav-link @(profilePage ? "active" : "")" aria-current="@(profilePage ? "page" : null)" asp-controller="Training" asp-action="Profiles"><svg class="icon"><use href="#i-activity" /></svg><span>Hồ sơ mục tiêu</span></a>
-            <a class="ops-nav-link @(exercisePage ? "active" : "")" aria-current="@(exercisePage ? "page" : null)" asp-controller="Training" asp-action="Exercises"><svg class="icon"><use href="#i-equipment" /></svg><span>Danh mục bài tập</span></a>
             @if (manager)
             {
-                <div class="ops-nav-caption">Quản trị hệ thống</div>
-                <a class="ops-nav-link @(current == "Reports" ? "active" : "")" asp-controller="Reports" asp-action="Index"><svg class="icon"><use href="#i-chart" /></svg><span>Báo cáo vận hành</span></a>
-                <a class="ops-nav-link @(current == "Accounts" ? "active" : "")" asp-controller="Accounts" asp-action="Index"><svg class="icon"><use href="#i-settings" /></svg><span>Tài khoản & nhân viên</span></a>
-                <a class="ops-nav-link @(current == "Organization" ? "active" : "")" asp-controller="Organization" asp-action="Index"><svg class="icon"><use href="#i-info" /></svg><span>Thông tin đơn vị</span></a>
+                <div class="ops-nav-caption">Quản trị</div>
+                <a class="ops-nav-link @(current == "Reports" ? "active" : "")" aria-current="@(current == "Reports" ? "page" : null)" asp-controller="Reports" asp-action="Index"><svg class="icon"><use href="#i-chart" /></svg><span>Báo cáo</span></a>
+                <a class="ops-nav-link @(current == "Accounts" ? "active" : "")" aria-current="@(current == "Accounts" ? "page" : null)" asp-controller="Accounts" asp-action="Index"><svg class="icon"><use href="#i-settings" /></svg><span>Tài khoản & nhân viên</span></a>
+                <a class="ops-nav-link @(current == "AuditLog" ? "active" : "")" aria-current="@(current == "AuditLog" ? "page" : null)" asp-controller="AuditLog" asp-action="Index"><svg class="icon"><use href="#i-history" /></svg><span>Nhật ký thao tác</span></a>
+                <a class="ops-nav-link @(current == "Organization" ? "active" : "")" aria-current="@(current == "Organization" ? "page" : null)" asp-controller="Organization" asp-action="Index"><svg class="icon"><use href="#i-building" /></svg><span>Thông tin đơn vị</span></a>
             }
         </nav>
         <div class="ops-sidebar-bottom">
-            <div class="ops-user"><span class="avatar">@initials</span><span><strong>@userName</strong><small><b>@(manager ? "Quản lý" : "Nhân viên")</b></small></span></div>
+            <div class="ops-user"><span class="avatar">@initials</span><span><strong>@userName</strong><small>@(manager ? "Quản lý" : "Nhân viên")</small></span></div>
             <form asp-controller="Account" asp-action="Logout" method="post"><button class="ops-logout" type="submit"><svg class="icon"><use href="#i-logout" /></svg>Đăng xuất</button></form>
         </div>
     </aside>
     <div class="ops-workspace">
         <header class="ops-topbar">
-            <div class="ops-breadcrumb"><button class="icon-button sidebar-toggle" type="button" aria-label="Mở hoặc thu gọn điều hướng" aria-expanded="false" data-sidebar-toggle><svg class="icon"><use href="#i-menu" /></svg></button><strong>@organization.DisplayName</strong><span class="breadcrumb-slash">/</span><span>@ViewData["Title"]</span></div>
-            <div class="ops-topbar-right"><span class="topbar-date"><svg class="icon"><use href="#i-calendar" /></svg>@DateTime.Today.ToString("dd/MM/yyyy")</span><span class="status-pill role">@(manager ? "Quản lý" : "Nhân viên")</span><span class="topbar-avatar">@initials</span></div>
+            <div class="ops-breadcrumb">
+                <button class="icon-button sidebar-toggle" type="button" aria-label="Mở điều hướng" aria-expanded="false" data-sidebar-toggle><svg class="icon"><use href="#i-menu" /></svg></button>
+                <span class="breadcrumb-org">@organization.DisplayName</span><span class="breadcrumb-slash">/</span><strong>@ViewData["Title"]</strong>
+            </div>
+            <div class="ops-topbar-right">
+                <form class="topbar-search" role="search" method="get" asp-controller="Members" asp-action="Index">
+                    <svg class="icon"><use href="#i-search" /></svg>
+                    <input type="search" name="search" placeholder="Tìm hội viên, số điện thoại" aria-label="Tìm hội viên" data-global-search autocomplete="off" />
+                    <span class="kbd" aria-hidden="true">/</span>
+                </form>
+                <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Chế độ tối" aria-pressed="false" title="Chế độ tối"><svg class="icon icon-moon"><use href="#i-moon" /></svg><svg class="icon icon-sun"><use href="#i-sun" /></svg></button>
+                <span class="topbar-date"><svg class="icon"><use href="#i-calendar" /></svg>@weekdays[(int)vnToday.DayOfWeek], @vnToday.ToString("dd/MM/yyyy")</span>
+            </div>
         </header>
         <main class="ops-main" id="main-content">@RenderBody()</main>
     </div>

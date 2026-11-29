@@ -1,9 +1,59 @@
-@model FitGym.Web.Features.Warehouse.WarehouseDocumentCreateViewModel
+@model FitGym.Web.Features.Warehouse.StockMoveViewModel
 @using FitGym.Application.Features.Warehouse
-@{ ViewData["Title"] = "Lập phiếu kho"; }
+@{
+    ViewData["Title"] = "Lập phiếu kho";
+    var issue = Model.LoaiPhieu == DocumentTypes.Outbound;
+}
 <div class="work-page">
-<div class="page-heading compact work-heading"><div><h1>Lập phiếu kho</h1></div></div>
-<form asp-action="Create" method="post" class="fit-card form-card work-form-card"><div asp-validation-summary="ModelOnly" class="text-danger validation-summary"></div><div class="form-grid"><div><label asp-for="LoaiPhieu" class="form-label"></label><select asp-for="LoaiPhieu" class="form-select"><option value="@DocumentTypes.Inbound">Nhập kho</option><option value="@DocumentTypes.Outbound">Xuất kho</option></select></div><div class="full-width"><label asp-for="GhiChu" class="form-label"></label><textarea asp-for="GhiChu" class="form-control" rows="3"></textarea><span asp-validation-for="GhiChu" class="text-danger"></span></div></div><div class="form-actions"><a class="btn btn-outline-secondary" asp-action="Index">Hủy</a><button class="btn btn-fitgym">Tạo bản nháp</button></div></form>
-</div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+    <div class="page-heading work-heading">
+        <div>
+            <h1>Lập phiếu kho</h1>
+        </div>
+        <a class="btn btn-outline-dark" asp-action="Index">Danh sách phiếu</a>
+    </div>
+    @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }
 
+    <form asp-action="Create" method="post" class="pos" data-cart="stock" data-submit-once>
+        <section class="fit-card">
+            <div class="panel-heading"><h2>Chọn hàng</h2><span class="panel-meta">Bấm để thêm vào phiếu</span></div>
+            <partial name="_GoodsTiles" model="Model.Goods" />
+        </section>
+
+        <aside class="fit-card cart" aria-label="Phiếu đang lập">
+            <div class="panel-heading">
+                <h2>Phiếu</h2>
+                <select class="form-select form-select-sm stock-type" name="LoaiPhieu" aria-label="Loại phiếu" data-cart-type>
+                    <option value="@DocumentTypes.Inbound" selected="@(!issue)">Nhập kho</option>
+                    <option value="@DocumentTypes.Outbound" selected="@issue">Xuất kho</option>
+                </select>
+            </div>
+            <p class="cart-empty" data-cart-empty>Chưa có mặt hàng nào</p>
+            <ul class="cart-lines" data-cart-lines></ul>
+            <div class="cart-foot">
+                <div data-issue-only>
+                    <label class="form-label" for="issue-reason">Lý do xuất</label>
+                    <select id="issue-reason" name="LyDo" class="form-select">
+                        @foreach (var reason in IssueReasons.All) { <option value="@reason">@reason</option> }
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="stock-note">Ghi chú</label>
+                    <input id="stock-note" name="GhiChu" class="form-control" maxlength="200" placeholder="Nhà cung cấp, số hóa đơn, chi tiết…" />
+                </div>
+                <div class="cart-total"><span>Giá trị theo giá bán</span><strong class="num" data-cart-total>0 VND</strong></div>
+                <button class="btn btn-fitgym cart-submit" type="submit" data-cart-submit disabled>Lưu phiếu</button>
+            </div>
+        </aside>
+    </form>
+</div>
+@section Scripts {
+    <script src="~/js/sales.js" asp-append-version="true"></script>
+    <script>
+        // The reason picker only applies to issues.
+        (function () {
+            const type = document.querySelector('[data-cart-type]'), reason = document.querySelector('[data-issue-only]');
+            const sync = () => { const issue = type.value === 'Xuat'; reason.hidden = !issue; reason.querySelector('select').disabled = !issue; };
+            type.addEventListener('change', sync); sync();
+        })();
+    </script>
+}

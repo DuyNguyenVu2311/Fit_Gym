@@ -1,0 +1,49 @@
+@model FitGym.Web.Features.Shifts.ShiftViewModel
+@{ ViewData["Title"] = "Chốt ca"; var inv = System.Globalization.CultureInfo.InvariantCulture; }
+<div class="work-page">
+    <div class="page-heading work-heading">
+        <div><h1>Chốt ca</h1></div>
+    </div>
+    @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
+    @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }
+    @if (Model.NoEmployee)
+    {
+        <div class="alert alert-warning">Tài khoản chưa có hồ sơ nhân viên nên chưa thu tiền và chốt ca được.</div>
+    }
+    else if (Model.Open is { } open)
+    {
+        <div class="metrics-grid metrics-grid-three">
+            <div class="metric-card is-key" data-cash-total="@open.Cash.ToString("F2", inv)"><div class="metric-label">Tiền mặt phải có</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(open.Cash)</strong><span class="metric-context">Từ @open.FromUtc.AddHours(7).ToString("HH:mm dd/MM")</span></div></div>
+            <div class="metric-card"><div class="metric-label">Đã nhận qua QR</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(open.Qr)</strong><span class="metric-context">Không nằm trong két</span></div></div>
+            <div class="metric-card"><div class="metric-label">Số giao dịch</div><div class="metric-main"><strong class="metric-value">@open.Count</strong><span class="metric-context">Gói, vé ngày, bán hàng</span></div></div>
+        </div>
+        <section class="fit-card registration-section mb-3">
+            <h2>Đếm két và chốt</h2>
+            <form asp-action="Close" method="post" class="registration-fields" data-submit-once onsubmit="return confirm('Chốt ca với số tiền mặt đã đếm?');">
+                <input type="hidden" name="PeriodStart" value="@open.FromUtc.Ticks" />
+                <div><label class="form-label" for="counted">Tiền mặt đếm được (VND)</label><input id="counted" name="TienMatThucDem" type="number" min="0" step="1" class="form-control" required /></div>
+                <div class="grow"><label class="form-label" for="shift-note">Ghi chú</label><input id="shift-note" name="GhiChu" class="form-control" maxlength="500" placeholder="Lý do chênh lệch, bàn giao cho ai…" /></div>
+                <button class="btn btn-fitgym" type="submit">Chốt ca</button>
+            </form>
+        </section>
+    }
+    <section class="fit-card">
+        <div class="collection-header work-list-header"><strong>@(Model.IsManager ? "Các ca đã chốt" : "Ca của bạn")</strong><span>@Model.History.Count ca gần nhất</span></div>
+        <div class="table-responsive"><table class="table work-table align-middle mb-0">
+            <thead><tr>@if (Model.IsManager) { <th>Nhân viên</th> }<th>Thời gian</th><th class="text-end">Tiền mặt hệ thống</th><th class="text-end">Đếm được</th><th class="text-end">Chênh lệch</th><th class="text-end">QR</th><th>Ghi chú</th></tr></thead>
+            <tbody>
+            @if (Model.History.Count == 0) { <tr><td colspan="7"><div class="empty-state"><h2>Chưa có ca nào được chốt</h2></div></td></tr> }
+            @foreach (var s in Model.History)
+            {
+                <tr>@if (Model.IsManager) { <td><strong>@s.Employee</strong></td> }
+                    <td class="num text-nowrap">@s.From.ToString("dd/MM HH:mm") – @s.To.ToString("HH:mm")</td>
+                    <td class="text-end work-money">@VndMoney.Format(s.SystemCash)</td>
+                    <td class="text-end work-money">@VndMoney.Format(s.CountedCash)</td>
+                    <td class="text-end work-money @(s.Difference < 0 ? "tone-danger" : s.Difference > 0 ? "tone-warning" : "")">@VndMoney.Format(s.Difference)</td>
+                    <td class="text-end work-money">@VndMoney.Format(s.Qr)</td>
+                    <td class="text-secondary">@s.Note</td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+</div>

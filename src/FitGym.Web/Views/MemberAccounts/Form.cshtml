@@ -1,6 +1,6 @@
 @model FitGym.Web.Features.Members.MemberAccountViewModel
 @{ ViewData["Title"] = Model.IsReset ? "Đặt lại mật khẩu hội viên" : "Cấp tài khoản ứng dụng"; }
-<div class="page-heading"><div><p class="eyebrow">Tài khoản hội viên</p><h1>@ViewData["Title"]</h1><p class="text-secondary">@Model.MemberName · HV-@Model.MemberId.ToString("D5")</p></div></div>
+<div class="page-heading"><div><p class="eyebrow">Tài khoản hội viên · @Model.MemberName · HV-@Model.MemberId.ToString("D5")</p><h1>@ViewData["Title"]</h1></div></div>
 <form asp-action="@(Model.IsReset ? "ResetPassword" : "Create")" method="post" class="fit-card form-card narrow-card">
     <input asp-for="MemberId" type="hidden" />
     <div asp-validation-summary="All" class="text-danger mb-3"></div>

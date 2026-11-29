@@ -5,50 +5,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FitGym.Web.Features.Training;
 
-[Authorize(Roles = FitGymRoles.AllCsv)]
+// Staff web keeps only the exercise library (content the member app reads).
+// Training profiles, plan suggestion/approval and AI analysis live in the member app via FitGym.Api.
+// Catalog, stock and exercise library are manager work; desk staff only sell and check members in.
+[Authorize(Roles = FitGymRoles.QuanLy)]
 public sealed class TrainingController(ITrainingFoundationService service) : Controller
 {
-    [HttpGet]
-    public async Task<IActionResult> Profiles(string? search, CancellationToken cancellationToken)
-    {
-        var profiles = await service.ListProfilesAsync(search, cancellationToken);
-        return View(new TrainingProfileIndexViewModel { Search = search, Profiles = profiles });
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> EditProfile(int memberId, CancellationToken cancellationToken)
-    {
-        var profile = await service.GetProfileAsync(memberId, cancellationToken);
-        if (profile is null) return NotFound();
-        return View(new TrainingProfileFormViewModel
-        {
-            MaHoiVien = profile.MaHoiVien,
-            HoTen = profile.HoTen,
-            MucTieu = profile.MucTieu ?? string.Empty,
-            TrinhDo = profile.TrinhDo ?? string.Empty,
-            SoNgayTuan = profile.SoNgayTuan ?? 3,
-            SoPhutBuoi = profile.SoPhutBuoi ?? 60,
-            DieuKienTap = profile.DieuKienTap
-        });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditProfile(TrainingProfileFormViewModel model, CancellationToken cancellationToken)
-    {
-        if (!ModelState.IsValid) return View(model);
-        var result = await service.UpsertProfileAsync(new TrainingProfileRequest(
-            model.MaHoiVien, model.MucTieu, model.TrinhDo,
-            model.SoNgayTuan, model.SoPhutBuoi, model.DieuKienTap), cancellationToken);
-        if (!result.Succeeded)
-        {
-            ModelState.AddModelError(string.Empty, result.Error!);
-            return View(model);
-        }
-        TempData["Success"] = "Đã cập nhật hồ sơ tập luyện.";
-        return RedirectToAction(nameof(Profiles));
-    }
-
     [HttpGet]
     public async Task<IActionResult> Exercises(string? search, CancellationToken cancellationToken)
     {

@@ -3,7 +3,6 @@
 @{ ViewData["Title"] = "Gia hạn gói tập"; }
 <div class="work-page">
 <div class="page-heading compact work-heading"><div><p class="eyebrow">Gia hạn gói tập</p><h1>@Model.HoTenHoiVien</h1></div></div>
-<link rel="stylesheet" href="~/css/registration.css" asp-append-version="true" />
 <form asp-action="Renew" method="post" class="fit-card form-card work-form-card" data-renewal-form data-quote-url="@Url.Action("RenewalQuote")">
     <input asp-for="MaDangKyGoc" type="hidden" /><input asp-for="HoTenHoiVien" type="hidden" />
     <input asp-for="QuoteToken" type="hidden" />

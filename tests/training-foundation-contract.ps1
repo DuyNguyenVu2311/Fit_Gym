@@ -6,8 +6,6 @@ $required = @(
     'src\FitGym.Infrastructure\Features\Training\TrainingFoundationService.cs',
     'src\FitGym.Web\Features\Training\TrainingController.cs',
     'src\FitGym.Web\Features\Training\TrainingViewModels.cs',
-    'src\FitGym.Web\Views\Training\Profiles.cshtml',
-    'src\FitGym.Web\Views\Training\EditProfile.cshtml',
     'src\FitGym.Web\Views\Training\Exercises.cshtml',
     'src\FitGym.Web\Views\Training\ExerciseForm.cshtml'
 )

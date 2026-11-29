@@ -29,9 +29,9 @@
                     <td><strong>@item.TenHang</strong></td>
                     <td>@item.DonViTinh</td>
                     <td class="text-end work-money">@VndMoney.Format(item.GiaBan)</td>
-                    <td class="text-end work-quantity">@item.TonKho</td>
+                    <td class="text-end work-quantity">@item.TonKho@if (item.TrangThai == GoodsStatuses.Active && item.TonKho <= 5) { <span class="status-pill @(item.TonKho <= 0 ? "inactive" : "warning") ms-2">@(item.TonKho <= 0 ? "Hết hàng" : "Sắp hết")</span> }</td>
                     <td><span class="status-pill @(item.TrangThai == GoodsStatuses.Active ? "active" : "inactive")">@(item.TrangThai == GoodsStatuses.Active ? "Đang hoạt động" : "Ngừng hoạt động")</span></td>
-                    <td class="text-end">@if (User.IsInRole("QuanLy")) { <a class="btn btn-sm btn-outline-dark" asp-action="Edit" asp-route-id="@item.MaHangHoa">Chỉnh sửa</a> }</td>
+                    <td class="text-end text-nowrap">@if (item.TrangThai == GoodsStatuses.Active) { <a class="btn btn-sm btn-ghost" asp-controller="WarehouseDocuments" asp-action="Create" asp-route-type="@DocumentTypes.Inbound">Nhập thêm</a> }<a class="btn btn-sm btn-outline-dark" asp-action="Edit" asp-route-id="@item.MaHangHoa">Chỉnh sửa</a></td>
                 </tr>
             }
             </tbody>

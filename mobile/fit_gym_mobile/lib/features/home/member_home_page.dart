@@ -1,9 +1,188 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/member_ui.dart';
+import '../member/change_password_page.dart';
+import '../member/exercises_page.dart';
+import '../member/history_page.dart';
 import '../member/member_models.dart';
 import '../member/renewal_page.dart';
+import '../member/training_goals_page.dart';
+import '../member/schedule_page.dart';
+import '../member/progress_page.dart';
+import '../member/notifications_page.dart';
+import '../member/plan_models.dart';
+import '../member/training_models.dart';
+
+class _AccountTab extends StatelessWidget {
+  const _AccountTab({
+    required this.data,
+    required this.trainingProfile,
+    required this.noticeCount,
+    required this.onOpenPackage,
+    required this.onOpenGoals,
+    required this.onOpenHistory,
+    required this.onOpenNotifications,
+    required this.onOpenPassword,
+    required this.onLogout,
+  });
+  final MemberDashboardData data;
+  final TrainingProfile? trainingProfile;
+  final int? noticeCount;
+  final VoidCallback onOpenPackage,
+      onOpenGoals,
+      onOpenHistory,
+      onOpenNotifications,
+      onOpenPassword,
+      onLogout;
+  @override
+  Widget build(BuildContext context) {
+    final names = data.profile.fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((x) => x.isNotEmpty)
+        .toList();
+    final initials = names.isEmpty
+        ? '?'
+        : names.reversed.take(2).map((x) => x[0]).join().toUpperCase();
+    final sub = data.subscription;
+    final remaining = sub == null
+        ? 0
+        : DateUtils.dateOnly(sub.endDate)
+              .difference(DateUtils.dateOnly(DateTime.now()))
+              .inDays
+              .clamp(0, 9999);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
+      children: [
+        Text('Tài khoản', style: Theme.of(context).textTheme.headlineLarge),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppTheme.raised,
+                border: Border.all(color: AppTheme.line),
+              ),
+              child: Text(
+                initials,
+                style: const TextStyle(fontSize: 19, color: AppTheme.muted),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    data.profile.fullName,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'HV-${data.profile.memberId.toString().padLeft(6, '0')} · ${data.profile.phoneNumber}',
+                    style: const TextStyle(color: AppTheme.faint, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        MemberPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              _row(
+                'Gói tập và gia hạn',
+                onOpenPackage,
+                subtitle: sub == null
+                    ? null
+                    : '${sub.packageName} · còn $remaining ngày',
+              ),
+              const Divider(height: 1),
+              _row(
+                'Mục tiêu tập luyện',
+                onOpenGoals,
+                subtitle: trainingProfile == null
+                    ? null
+                    : '${trainingProfile!.goal} · ${trainingProfile!.daysPerWeek} buổi mỗi tuần · ${trainingProfile!.minutesPerSession} phút',
+              ),
+              const Divider(height: 1),
+              _row('Lịch sử check-in và thanh toán', onOpenHistory),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        MemberPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              _row(
+                'Thông báo',
+                onOpenNotifications,
+                subtitle: noticeCount == null ? null : '$noticeCount thông báo',
+              ),
+              const Divider(height: 1),
+              _row('Đổi mật khẩu', onOpenPassword),
+              const Divider(height: 1),
+              _row('Đăng xuất', onLogout, destructive: true),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(
+    String label,
+    VoidCallback onTap, {
+    String? subtitle,
+    bool destructive = false,
+  }) => InkWell(
+    onTap: onTap,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 55),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: destructive ? AppTheme.negative : AppTheme.ink,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.faint,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (!destructive)
+              const Icon(Icons.chevron_right, size: 20, color: AppTheme.faint),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 class MemberHomePage extends StatefulWidget {
   const MemberHomePage({
@@ -11,11 +190,12 @@ class MemberHomePage extends StatefulWidget {
     required this.apiClient,
     required this.onLogout,
     this.organizationName = 'Fit_Gym',
+    this.initialTab = 0,
   });
-
   final ApiClient apiClient;
   final VoidCallback onLogout;
   final String organizationName;
+  final int initialTab;
 
   @override
   State<MemberHomePage> createState() => _MemberHomePageState();
@@ -23,13 +203,19 @@ class MemberHomePage extends StatefulWidget {
 
 class _MemberHomePageState extends State<MemberHomePage> {
   MemberDashboardData? _data;
+  MemberPlan? _plan;
+  MemberSession? _todaySession;
   String? _error;
   bool _loading = true;
-  int _tabIndex = 0;
+  int _tab = 0;
+  TrainingProfile? _trainingProfile;
+  int? _noticeCount;
 
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab;
+    _loadAccountDetails();
     _load();
   }
 
@@ -39,402 +225,407 @@ class _MemberHomePageState extends State<MemberHomePage> {
       _error = null;
     });
     try {
-      final data = await widget.apiClient.loadDashboard();
-      if (mounted) setState(() => _data = data);
-    } on ApiException catch (exception) {
-      if (mounted) setState(() => _error = exception.message);
-    } catch (_) {
+      final today = DateTime.now();
+      final results = await Future.wait<dynamic>([
+        widget.apiClient.loadDashboard(),
+        widget.apiClient.loadCurrentPlan(),
+        widget.apiClient.loadSessions(today, today),
+      ]);
       if (mounted) {
-        setState(() => _error = 'Không thể tải dữ liệu hội viên.');
+        setState(() {
+          _data = results[0] as MemberDashboardData;
+          _plan = results[1] as MemberPlan?;
+          final sessions = results[2] as List<MemberSession>;
+          _todaySession = sessions.isEmpty ? null : sessions.first;
+        });
       }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Không thể tải dữ liệu hội viên.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.organizationName,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        actions: [
-          IconButton(
-            onPressed: _load,
-            tooltip: 'Làm mới',
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            onPressed: widget.onLogout,
-            tooltip: 'Đăng xuất',
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: _buildBody(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (index) => setState(() => _tabIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            label: 'Tổng quan',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            label: 'Thanh toán',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.login_outlined),
-            label: 'Lượt vào',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Cá nhân',
-          ),
-        ],
-      ),
-    );
+  Future<void> _loadAccountDetails() async {
+    try {
+      final profile = await widget.apiClient.loadTrainingProfile();
+      if (mounted) setState(() => _trainingProfile = profile);
+    } catch (_) {
+      /* Optional summary; the detail screen has retry. */
+    }
+    try {
+      final notices = await widget.apiClient.loadNotices();
+      if (mounted) setState(() => _noticeCount = notices.length);
+    } catch (_) {
+      /* No unread count exists in the API. */
+    }
   }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) {
+      await _load();
+      await _loadAccountDetails();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: _buildBody()),
+    bottomNavigationBar: Container(
+      decoration: const BoxDecoration(
+        color: AppTheme.rail,
+        border: Border(top: BorderSide(color: AppTheme.line)),
+      ),
+      padding: const EdgeInsets.only(bottom: 34),
+      child: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (index) => setState(() => _tab = index),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(CupertinoIcons.house),
+            selectedIcon: const Icon(CupertinoIcons.house),
+            label: 'Trang chủ',
+          ),
+          NavigationDestination(
+            icon: const Icon(CupertinoIcons.calendar),
+            selectedIcon: const Icon(CupertinoIcons.calendar),
+            label: 'Lịch tập',
+          ),
+          NavigationDestination(
+            icon: Transform.rotate(
+              angle: -0.785398,
+              child: const Icon(Icons.fitness_center_outlined),
+            ),
+            selectedIcon: Transform.rotate(
+              angle: -0.785398,
+              child: const Icon(Icons.fitness_center_outlined),
+            ),
+            label: 'Bài tập',
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.show_chart),
+            selectedIcon: const Icon(Icons.show_chart),
+            label: 'Tiến độ',
+          ),
+          NavigationDestination(
+            icon: const Icon(CupertinoIcons.person),
+            selectedIcon: const Icon(CupertinoIcons.person),
+            label: 'Tài khoản',
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _buildBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off_outlined, size: 52),
-              const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              FilledButton.tonal(
-                onPressed: _load,
-                child: const Text('Thử lại'),
-              ),
-            ],
-          ),
-        ),
+      return MemberState(
+        icon: Icons.cloud_off_outlined,
+        message: _error!,
+        onRetry: _load,
       );
     }
     final data = _data!;
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: IndexedStack(
-        index: _tabIndex,
-        children: [
-          _OverviewTab(data: data, onRenew: _openRenewal),
-          _PaymentsTab(payments: data.payments, apiClient: widget.apiClient),
-          _CheckInsTab(checkIns: data.checkIns),
-          _ProfileTab(profile: data.profile),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _openRenewal() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => RenewalPage(apiClient: widget.apiClient),
-    ));
-    if (mounted) await _load();
+    switch (_tab) {
+      case 0:
+        return _HomeTab(
+          data: data,
+          organizationName: widget.organizationName,
+          onOpenPackage: () => _open(RenewalPage(apiClient: widget.apiClient)),
+          onOpenSchedule: () => setState(() => _tab = 1),
+          onRefresh: _load,
+          plan: _plan,
+          todaySession: _todaySession,
+          onOpenSession: _todaySession == null
+              ? null
+              : () => _open(
+                  SessionPage(
+                    apiClient: widget.apiClient,
+                    session: _todaySession!,
+                    exercises:
+                        _plan?.exercises
+                            .where((x) => x.weekday == DateTime.now().weekday)
+                            .toList() ??
+                        [],
+                  ),
+                ),
+        );
+      case 1:
+        return SchedulePage(apiClient: widget.apiClient);
+      case 2:
+        return ExercisesPage(apiClient: widget.apiClient);
+      case 3:
+        return ProgressPage(apiClient: widget.apiClient);
+      default:
+        return _AccountTab(
+          data: data,
+          trainingProfile: _trainingProfile,
+          noticeCount: _noticeCount,
+          onOpenPackage: () => _open(RenewalPage(apiClient: widget.apiClient)),
+          onOpenGoals: () =>
+              _open(TrainingGoalsPage(apiClient: widget.apiClient)),
+          onOpenHistory: () => _open(HistoryPage(apiClient: widget.apiClient)),
+          onOpenNotifications: () =>
+              _open(NotificationsPage(apiClient: widget.apiClient)),
+          onOpenPassword: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ChangePasswordPage(
+                apiClient: widget.apiClient,
+                onPasswordChanged: widget.onLogout,
+              ),
+            ),
+          ),
+          onLogout: widget.onLogout,
+        );
+    }
   }
 }
 
-class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({required this.data, required this.onRenew});
+class _HomeTab extends StatelessWidget {
+  const _HomeTab({
+    required this.data,
+    required this.organizationName,
+    required this.onOpenPackage,
+    required this.onOpenSchedule,
+    required this.onRefresh,
+    required this.plan,
+    required this.todaySession,
+    required this.onOpenSession,
+  });
   final MemberDashboardData data;
-  final VoidCallback onRenew;
+  final String organizationName;
+  final VoidCallback onOpenPackage, onOpenSchedule;
+  final Future<void> Function() onRefresh;
+  final MemberPlan? plan;
+  final MemberSession? todaySession;
+  final VoidCallback? onOpenSession;
 
   @override
   Widget build(BuildContext context) {
-    final subscription = data.subscription;
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(
-          data.profile.fullName,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          color: subscription == null ? Colors.white : AppTheme.rail,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: subscription == null
-                ? const _EmptyState(
-                    icon: Icons.card_membership_outlined,
-                    message: 'Chưa có gói tập hiện hành.',
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final now = DateUtils.dateOnly(DateTime.now());
+    final sub = data.subscription;
+    final days = sub == null
+        ? 0
+        : DateUtils.dateOnly(sub.endDate).difference(now).inDays.clamp(0, 9999);
+    final duration = sub == null
+        ? 1
+        : sub.endDate.difference(sub.startDate).inDays;
+    final exercises =
+        plan?.exercises.where((x) => x.weekday == now.weekday).toList() ??
+        <PlanExercise>[];
+    final visits = data.checkIns.toList()
+      ..sort((a, b) => b.checkedInAt.compareTo(a.checkedInAt));
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
+        children: [
+          Text('Hôm nay', style: Theme.of(context).textTheme.headlineLarge),
+          const SizedBox(height: 6),
+          Text(
+            '${now.weekday == 7 ? 'Chủ nhật' : ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][now.weekday - 1]}, ${memberDate(now)}',
+            style: const TextStyle(color: AppTheme.faint, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          InkWell(
+            onTap: onOpenPackage,
+            borderRadius: BorderRadius.circular(16),
+            child: MemberPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      const Text(
-                        'Gói tập hiện tại',
-                        style: TextStyle(color: Color(0xFFC6CDC4)),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        subscription.packageName,
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w500,
-                            ),
-                      ),
-                      const SizedBox(height: 24),
-                      _InfoRow(
-                        label: 'Bắt đầu',
-                        value: _date(subscription.startDate),
-                        onDark: true,
-                      ),
-                      _InfoRow(
-                        label: 'Kết thúc',
-                        value: _date(subscription.endDate),
-                        onDark: true,
-                      ),
-                      _InfoRow(
-                        label: 'Trạng thái',
-                        value: subscription.registrationStatus,
-                        onDark: true,
-                      ),
-                      if (subscription.paymentStatus != null)
-                        _InfoRow(
-                          label: 'Thanh toán',
-                          value: subscription.paymentStatus!,
-                          onDark: true,
+                      Expanded(
+                        child: Text(
+                          sub?.packageName ?? 'Chưa có gói tập',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
+                      ),
+                      const Icon(
+                        Icons.circle,
+                        size: 8,
+                        color: AppTheme.positive,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        sub == null
+                            ? 'Chưa có gói'
+                            : days > 0
+                            ? 'Còn hiệu lực'
+                            : 'Hết hạn',
+                        style: const TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 13,
+                        ),
+                      ),
                     ],
                   ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (data.canRenew)
-          FilledButton(onPressed: onRenew, child: const Text('Gia hạn gói tập')),
-      ],
-    );
-  }
-}
-
-class _PaymentsTab extends StatelessWidget {
-  const _PaymentsTab({required this.payments, required this.apiClient});
-  final List<MemberPayment> payments;
-  final ApiClient apiClient;
-
-  @override
-  Widget build(BuildContext context) {
-    if (payments.isEmpty) {
-      return ListView(
-        children: [
-          SizedBox(height: 160),
-          _EmptyState(
-            icon: Icons.receipt_long,
-            message: 'Chưa có lịch sử thanh toán.',
-          ),
-        ],
-      );
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: payments.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final payment = payments[index];
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.payments_outlined, color: AppTheme.muted),
-            title: Text(
-              _money(payment.amount),
-              style: const TextStyle(fontWeight: FontWeight.w500),
+                  const SizedBox(height: 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        '$days',
+                        style: const TextStyle(
+                          fontSize: 48,
+                          height: 1.15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'ngày còn lại',
+                        style: TextStyle(fontSize: 15, color: AppTheme.muted),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      minHeight: 4,
+                      value: (days / (duration <= 0 ? 1 : duration)).clamp(
+                        0,
+                        1,
+                      ),
+                      backgroundColor: AppTheme.raised,
+                      color: AppTheme.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        sub == null ? '' : memberDate(sub.startDate),
+                        style: const TextStyle(
+                          color: AppTheme.faint,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        sub == null ? '' : memberDate(sub.endDate),
+                        style: const TextStyle(
+                          color: AppTheme.faint,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 38),
+                  Row(
+                    children: [
+                      Text(
+                        'HV-${data.profile.memberId.toString().padLeft(6, '0')}',
+                        style: const TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          visits.isEmpty
+                              ? 'Chưa có lượt vào'
+                              : 'Lần vào gần nhất ${'${visits.first.checkedInAt.day}/${visits.first.checkedInAt.month}, ${visits.first.checkedInAt.hour.toString().padLeft(2, '0')}:${visits.first.checkedInAt.minute.toString().padLeft(2, '0')}'}',
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            color: AppTheme.muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            subtitle: Text('${_date(payment.paymentDate)} · ${payment.method == 'TienMat' ? 'Tiền mặt' : payment.method}'),
-            trailing: Text(payment.status == 'ThanhCong' ? 'Đã thanh toán' :
-              payment.status == 'ChoThanhToan' ? 'Chờ xác nhận' : 'Thất bại'),
-            onTap: payment.status == 'ChoThanhToan' && payment.method == 'QR'
-                ? () => showModalBottomSheet<void>(context: context, isScrollControlled: true,
-                    builder: (_) => SafeArea(child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: PaymentQrCard(apiClient: apiClient, paymentId: payment.paymentId,
-                        requestCode: payment.requestCode),
-                    )))
-                : null,
           ),
-        );
-      },
-    );
-  }
-}
-
-class _CheckInsTab extends StatelessWidget {
-  const _CheckInsTab({required this.checkIns});
-  final List<MemberCheckIn> checkIns;
-
-  @override
-  Widget build(BuildContext context) {
-    if (checkIns.isEmpty) {
-      return ListView(
-        children: [
-          SizedBox(height: 160),
-          _EmptyState(
-            icon: Icons.login,
-            message: 'Chưa có lượt vào trong 30 ngày.',
-          ),
-        ],
-      );
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: checkIns.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final checkIn = checkIns[index];
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.login_outlined, color: AppTheme.muted),
-            title: Text(
-              _dateTime(checkIn.checkedInAt),
-              style: const TextStyle(fontWeight: FontWeight.w500),
+          const SizedBox(height: 20),
+          MemberSectionTitle(
+            'Buổi tập hôm nay',
+            trailing: GestureDetector(
+              onTap: onOpenSchedule,
+              child: const Text(
+                'Xem lịch',
+                style: TextStyle(color: AppTheme.accent, fontSize: 15),
+              ),
             ),
-            subtitle: Text(checkIn.method == 'KhuonMat' ? 'Khuôn mặt' : 'Nhân viên hỗ trợ'),
           ),
-        );
-      },
-    );
-  }
-}
-
-class _ProfileTab extends StatelessWidget {
-  const _ProfileTab({required this.profile});
-  final MemberProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
+          const SizedBox(height: 12),
+          MemberPanel(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const CircleAvatar(
-                  radius: 34,
-                  child: Icon(Icons.person, size: 36),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        todaySession == null
+                            ? 'Chưa có buổi tập hôm nay'
+                            : plan?.title ?? 'Buổi tập',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    if (todaySession != null)
+                      Text(
+                        '${todaySession!.minutes} phút',
+                        style: const TextStyle(
+                          color: AppTheme.faint,
+                          fontSize: 13,
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  profile.fullName,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 18),
-                _InfoRow(label: 'Số điện thoại', value: profile.phoneNumber),
-                _InfoRow(
-                  label: 'Ngày tham gia',
-                  value: _date(profile.joinedDate),
-                ),
-                _InfoRow(label: 'Trạng thái', value: profile.status),
-                _InfoRow(
-                  label: 'Đồng ý sinh trắc học',
-                  value: profile.hasActiveBiometricConsent
-                      ? 'Còn hiệu lực'
-                      : 'Chưa có',
-                ),
-                _InfoRow(
-                  label: 'Dữ liệu khuôn mặt',
-                  value: profile.hasActiveFaceData
-                      ? 'Đang hoạt động'
-                      : 'Chưa có',
-                ),
+                if (todaySession == null)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text(
+                      'Buổi tập sẽ xuất hiện sau khi kế hoạch được duyệt',
+                      style: TextStyle(color: AppTheme.muted),
+                    ),
+                  ),
+                for (final exercise in exercises) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          exercise.name,
+                          style: const TextStyle(
+                            color: AppTheme.muted,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      SetDots(
+                        count: exercise.sets,
+                        completed: todaySession?.completed == true
+                            ? exercise.sets
+                            : 0,
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.label,
-    required this.value,
-    this.onDark = false,
-  });
-  final String label;
-  final String value;
-  final bool onDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: onDark ? const Color(0xFFC6CDC4) : AppTheme.muted,
-              ),
+          if (todaySession != null && !todaySession!.completed) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: onOpenSession,
+              child: const Text('Bắt đầu buổi tập'),
             ),
-          ),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: TextStyle(
-                color: onDark ? Colors.white : AppTheme.ink,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
+          ],
         ],
       ),
     );
   }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.icon, required this.message});
-  final IconData icon;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: AppTheme.muted),
-            const SizedBox(height: 10),
-            Text(message, textAlign: TextAlign.center),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-String _twoDigits(int value) => value.toString().padLeft(2, '0');
-String _date(DateTime value) =>
-    '${_twoDigits(value.day)}/${_twoDigits(value.month)}/${value.year}';
-String _dateTime(DateTime value) =>
-    '${_date(value)} · ${_twoDigits(value.hour)}:${_twoDigits(value.minute)}';
-String _money(double value) {
-  final parts = value.toStringAsFixed(2).split('.');
-  final digits = parts[0];
-  final buffer = StringBuffer();
-  for (var index = 0; index < digits.length; index++) {
-    if (index > 0 && (digits.length - index) % 3 == 0) buffer.write('.');
-    buffer.write(digits[index]);
-  }
-  final fraction = parts[1].replaceFirst(RegExp(r'0+$'), '');
-  return '${buffer.toString()}${fraction.isEmpty ? '' : ',$fraction'} VND';
 }

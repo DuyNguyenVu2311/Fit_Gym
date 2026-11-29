@@ -25,7 +25,12 @@ Assert-Contains $service 'CheckInMethods\.Manual' 'Manual check-in must be disti
 Assert-Contains $service 'MaSuKien' 'Device entry events must support idempotency.'
 Assert-Contains 'src/FitGym.Api/Features/Gate/GateEndpoints.cs' 'Gate:ApiKey' 'Gate API must require a configured device credential.'
 if ((Get-Content -Raw $service) -match 'override|MoCua|CongG') { throw 'Check-in service must not invent gate-control or expiry override behavior.' }
-if ((Get-Content -Raw $controller) -match 'Task<IActionResult>\s+Manual\(') { throw 'The staff Web must not offer manual check-in.' }
+# No gate device yet: the desk records entries by search (manual) or by scanning the member app code.
+Assert-Contains $controller 'RecordManualAsync' 'Desk check-in must go through the shared eligibility rules.'
+Assert-Contains $controller 'RecordQrAsync' 'Scanned app codes must be recorded through the check-in service.'
+Assert-Contains $controller 'ValidateAntiForgeryToken' 'Desk check-in writes must validate anti-forgery tokens.'
+Assert-Contains $contract 'RecordQrAsync' 'App code check-in workflow is missing.'
+Assert-Contains $service 'CheckInMethods\.QrCode' 'App code check-in must be distinguishable in history.'
 if (-not (Test-Path 'src/FitGym.Web/Views/CheckIns/Index.cshtml')) { throw 'Missing entry history view.' }
 if (Test-Path 'src/FitGym.Web/Views/CheckIns/Manual.cshtml') { throw 'The manual check-in view is obsolete.' }
 

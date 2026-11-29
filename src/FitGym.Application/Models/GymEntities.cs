@@ -23,6 +23,8 @@ public sealed class HoiVien
     public string SoDienThoai { get; set; } = string.Empty;
     public DateTime NgayThamGia { get; set; }
     public string TrangThai { get; set; } = string.Empty;
+    /// <summary>System record (the walk-in "Khách vãng lai" that day passes attach to); hidden from member lists.</summary>
+    public bool LaHeThong { get; set; }
 }
 
 public sealed class GoiTap
@@ -30,6 +32,8 @@ public sealed class GoiTap
     public int MaGoiTap { get; set; }
     public string TenGoi { get; set; } = string.Empty;
     public int ThoiHanThang { get; set; }
+    /// <summary>Day-based package (walk-in day pass): ThoiHanThang = 0 and ThoiHanNgay > 0.</summary>
+    public int? ThoiHanNgay { get; set; }
     public decimal GiaTien { get; set; }
     public string? MoTa { get; set; }
     public string TrangThai { get; set; } = string.Empty;
@@ -45,6 +49,21 @@ public sealed class DangKyGoiTap
     public DateTime NgayBatDau { get; set; }
     public DateTime NgayKetThuc { get; set; }
     public decimal TongTien { get; set; }
+    public string TrangThai { get; set; } = string.Empty;
+    /// <summary>Catalog price before a promotion; null when no promotion applied.</summary>
+    public decimal? GiaGoc { get; set; }
+    public int? MaKhuyenMai { get; set; }
+}
+
+/// <summary>% off one package between two days (inclusive). Overlapping promotions: the highest applies.</summary>
+public sealed class KhuyenMai
+{
+    public int MaKhuyenMai { get; set; }
+    public string TenKhuyenMai { get; set; } = string.Empty;
+    public int MaGoiTap { get; set; }
+    public int PhanTramGiam { get; set; }
+    public DateTime NgayBatDau { get; set; }
+    public DateTime NgayKetThuc { get; set; }
     public string TrangThai { get; set; } = string.Empty;
 }
 
@@ -167,6 +186,7 @@ public sealed class KeHoachTapLuyen
     public string TenKeHoach { get; set; } = string.Empty;
     public DateTime NgayBatDau { get; set; }
     public DateTime NgayKetThuc { get; set; }
+    public DateTime? NgayDuyet { get; set; }
     public string TrangThai { get; set; } = string.Empty;
 }
 
@@ -202,4 +222,48 @@ public sealed class KetQuaPhanTichAI
     public decimal DoTinCay { get; set; }
     public DateTime NgayPhanTich { get; set; }
     public string PhienBanMoHinh { get; set; } = string.Empty;
+}
+
+
+/// <summary>A closed desk shift: cash and QR the employee took between TuLuc and DenLuc (UTC), and the counted drawer.</summary>
+public sealed class CaLam
+{
+    public int MaCa { get; set; }
+    public int MaNhanVien { get; set; }
+    public DateTime TuLuc { get; set; }
+    public DateTime DenLuc { get; set; }
+    public decimal TienMatHeThong { get; set; }
+    public decimal TienMatThucDem { get; set; }
+    public decimal ChenhLech { get; set; }
+    public decimal QrHeThong { get; set; }
+    public string? GhiChu { get; set; }
+}
+
+/// <summary>Audit trail of money and account actions (who, when, what).</summary>
+public sealed class NhatKyThaoTac
+{
+    public int MaNhatKy { get; set; }
+    public int? MaTaiKhoan { get; set; }
+    public string TenDangNhap { get; set; } = string.Empty;
+    public DateTime ThoiGian { get; set; }
+    public string HanhDong { get; set; } = string.Empty;
+    public string DoiTuong { get; set; } = string.Empty;
+    public int? MaDoiTuong { get; set; }
+    public string? ChiTiet { get; set; }
+}
+
+
+/// <summary>Package freeze: staff request, manager approval; approval moves the registration end date by SoNgay.</summary>
+public sealed class BaoLuu
+{
+    public int MaBaoLuu { get; set; }
+    public int MaDangKy { get; set; }
+    public DateTime NgayBatDau { get; set; }
+    public int SoNgay { get; set; }
+    public string? LyDo { get; set; }
+    public string TrangThai { get; set; } = string.Empty;
+    public int MaNguoiTao { get; set; }
+    public DateTime NgayTao { get; set; }
+    public int? MaNguoiDuyet { get; set; }
+    public DateTime? NgayDuyet { get; set; }
 }

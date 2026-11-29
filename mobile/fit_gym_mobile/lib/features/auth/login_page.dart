@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
+import '../pose/pose_camera_test_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -23,16 +24,15 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _accountController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _account = TextEditingController();
+  final _password = TextEditingController();
   bool _submitting = false;
-  bool _obscurePassword = true;
   String? _error;
 
   @override
   void dispose() {
-    _accountController.dispose();
-    _passwordController.dispose();
+    _account.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -43,13 +43,10 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
     try {
-      await widget.apiClient.login(
-        _accountController.text.trim(),
-        _passwordController.text,
-      );
+      await widget.apiClient.login(_account.text.trim(), _password.text);
       if (mounted) widget.onLoggedIn();
-    } on ApiException catch (exception) {
-      if (mounted) setState(() => _error = exception.message);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'Không thể kết nối máy chủ. Vui lòng thử lại.');
@@ -60,123 +57,120 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+  Widget build(BuildContext context) => Scaffold(
+    floatingActionButton: PopupMenuButton<String>(
+      tooltip: 'Công cụ thử nghiệm',
+      icon: const Icon(Icons.more_horiz, color: AppTheme.faint, size: 18),
+      onSelected: (_) => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PoseCameraTestPage()),
+      ),
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: 'camera', child: Text('Thử camera')),
+      ],
+    ),
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Material(
-                color: Colors.transparent,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Align(
+              constraints: BoxConstraints(
+                maxWidth: 440,
+                minHeight: constraints.maxHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 155, 20, 50),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.logoUrl != null) ...[
+                        Align(
                           alignment: Alignment.centerLeft,
-                          child: SizedBox(
-                            width: 56,
-                            height: 4,
-                            child: ColoredBox(color: AppTheme.accent),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        if (widget.logoUrl case final logoUrl?)
-                          Image.network(
-                            logoUrl,
-                            height: 48,
-                            alignment: Alignment.centerLeft,
+                          child: Image.network(
+                            widget.logoUrl!,
+                            height: 44,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const Align(
-                              alignment: Alignment.centerLeft,
-                              child: Icon(Icons.fitness_center, size: 36),
-                            ),
-                          )
-                        else
-                          const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Icon(Icons.fitness_center, size: 36),
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
-                        const SizedBox(height: 20),
-                        Text(
-                          widget.organizationName,
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w500),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Đăng nhập tài khoản hội viên',
-                          style: TextStyle(color: AppTheme.muted),
-                        ),
-                        const SizedBox(height: 40),
-                        TextFormField(
-                          controller: _accountController,
-                          autofillHints: const [AutofillHints.username],
-                          decoration: const InputDecoration(
-                            labelText: 'Tên đăng nhập hoặc email',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Vui lòng nhập tài khoản.'
-                              : null,
                         ),
                         const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          autofillHints: const [AutofillHints.password],
-                          decoration: InputDecoration(
-                            labelText: 'Mật khẩu',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                          validator: (value) => value == null || value.isEmpty
-                              ? 'Vui lòng nhập mật khẩu.'
-                              : null,
-                          onFieldSubmitted: (_) {
-                            if (!_submitting) _submit();
-                          },
+                      ],
+                      Text(
+                        widget.organizationName,
+                        style: Theme.of(context).textTheme.headlineLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Đăng nhập bằng tài khoản phòng tập cấp cho bạn',
+                        style: TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 15,
+                          letterSpacing: -0.45,
                         ),
-                        if (_error != null) ...[
-                          const SizedBox(height: 14),
-                          Text(
-                            _error!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: _submitting ? null : _submit,
-                          child: _submitting
-                              ? const SizedBox.square(
-                                  dimension: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Đăng nhập'),
+                      ),
+                      const SizedBox(height: 52),
+                      const Text(
+                        'Tên đăng nhập hoặc email',
+                        style: TextStyle(color: AppTheme.muted, fontSize: 13),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _account,
+                        autofillHints: const [AutofillHints.username],
+                        textInputAction: TextInputAction.next,
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Vui lòng nhập tài khoản'
+                            : null,
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Mật khẩu',
+                        style: TextStyle(color: AppTheme.muted, fontSize: 13),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: true,
+                        autofillHints: const [AutofillHints.password],
+                        onFieldSubmitted: (_) {
+                          if (!_submitting) _submit();
+                        },
+                        validator: (value) => value == null || value.isEmpty
+                            ? 'Vui lòng nhập mật khẩu'
+                            : null,
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          _error!,
+                          style: const TextStyle(color: AppTheme.negative),
                         ),
                       ],
-                    ),
+                      SizedBox(
+                        height: constraints.maxHeight > 720
+                            ? constraints.maxHeight - 599
+                            : 32,
+                      ),
+                      FilledButton(
+                        onPressed: _submitting ? null : _submit,
+                        child: _submitting
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Đăng nhập'),
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Chưa có tài khoản? Liên hệ nhân viên tại quầy để được cấp',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppTheme.faint, fontSize: 13),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -184,6 +178,6 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

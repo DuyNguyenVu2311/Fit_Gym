@@ -1,10 +1,15 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 
 import '../../features/member/member_models.dart';
 import '../../features/member/renewal_models.dart';
+import '../../features/member/training_models.dart';
+import '../../features/member/plan_models.dart';
 import '../../features/organization/organization_brand.dart';
+import 'token_store.dart';
 
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode});
@@ -17,15 +22,23 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
+  ApiClient({http.Client? client, this.tokenStore})
+    : _client = client ?? http.Client();
 
-  static const String baseUrl = String.fromEnvironment(
+  static const String _configuredBaseUrl = String.fromEnvironment(
     'FITGYM_API_URL',
-    defaultValue: 'http://10.0.2.2:5202',
   );
+  static String get baseUrl => _configuredBaseUrl.isNotEmpty
+      ? _configuredBaseUrl
+      : !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? 'http://10.0.2.2:5202'
+      : 'http://localhost:5202';
 
   final http.Client _client;
+  final TokenStore? tokenStore;
+  Future<void> _storageTask = Future.value();
   String? _accessToken;
+  void Function()? onSessionExpired;
 
   Future<OrganizationBrand> loadBrand() async {
     final response = await _client
@@ -46,28 +59,171 @@ class ApiClient {
   }
 
   Future<void> login(String userNameOrEmail, String password) async {
-    final response = await _client.post(
-      Uri.parse('$baseUrl/api/auth/login'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'userNameOrEmail': userNameOrEmail,
-        'password': password,
-      }),
-    );
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/api/auth/login'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'userNameOrEmail': userNameOrEmail,
+            'password': password,
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) {
       throw ApiException(
         'Tài khoản hoặc mật khẩu không đúng.',
         statusCode: response.statusCode,
       );
     }
-    final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    _accessToken = json['accessToken'] as String?;
-    if (_accessToken == null || _accessToken!.isEmpty) {
+    final json =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final token = json['accessToken'] as String?;
+    if (token == null || token.isEmpty) {
       throw const ApiException('Máy chủ không trả về access token.');
+    }
+    try {
+      if (tokenStore != null) {
+        await _enqueueStorage(() => tokenStore!.write(token));
+      }
+    } catch (_) {
+      throw const ApiException('Không thể lưu phiên đăng nhập an toàn.');
+    }
+    _accessToken = token;
+  }
+
+  Future<bool> restoreSession() async {
+    if (tokenStore == null) return false;
+    try {
+      await _storageTask;
+      final token = await tokenStore!.read();
+      if (token == null || token.isEmpty) return false;
+      _accessToken = token;
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
-  void logout() => _accessToken = null;
+  Future<void> clearSession() async {
+    _accessToken = null;
+    if (tokenStore != null) {
+      await _enqueueStorage(() => tokenStore!.clear());
+    }
+  }
+
+  void logout() => unawaited(clearSession().catchError((Object _) {}));
+
+  Future<void> _enqueueStorage(Future<void> Function() action) {
+    final task = _storageTask.then((_) => action());
+    _storageTask = task.catchError((Object _) {});
+    return task;
+  }
+
+  Future<TrainingProfile?> loadTrainingProfile() async {
+    final result = await _get(
+      '/api/member/training-profile',
+      allowNoContent: true,
+    );
+    return result == null
+        ? null
+        : TrainingProfile.fromJson(result as Map<String, dynamic>);
+  }
+
+  Future<MemberPlan?> loadCurrentPlan() async {
+    final row = await _get(
+      '/api/member/training-plans/current',
+      allowNoContent: true,
+    );
+    return row == null
+        ? null
+        : MemberPlan.fromJson(row as Map<String, dynamic>);
+  }
+
+  Future<List<MemberSession>> loadSessions(DateTime from, DateTime to) async {
+    String date(DateTime x) =>
+        '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+    final rows = await _get(
+      '/api/member/training-sessions?from=${date(from)}&to=${date(to)}',
+    ) as List<dynamic>;
+    return rows
+        .map((x) => MemberSession.fromJson(x as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<MemberSession> completeSession(int id) async => MemberSession.fromJson(
+    await _post('/api/member/training-sessions/$id/complete', {})
+        as Map<String, dynamic>,
+  );
+
+  Future<MemberProgress> loadProgress(String period) async =>
+      MemberProgress.fromJson(
+        await _get('/api/member/progress?period=$period')
+            as Map<String, dynamic>,
+      );
+
+  Future<List<MemberNotice>> loadNotices() async {
+    final rows = await _get('/api/member/notifications') as List<dynamic>;
+    return rows
+        .map((x) => MemberNotice.fromJson(x as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<TrainingProfile> saveTrainingProfile(
+    TrainingProfileInput input,
+  ) async {
+    final result = await _put('/api/member/training-profile', input.toJson());
+    return TrainingProfile.fromJson(result as Map<String, dynamic>);
+  }
+
+  Future<List<ExerciseSummary>> loadExercises({String? search}) async {
+    final query = search == null || search.trim().isEmpty
+        ? ''
+        : '?search=${Uri.encodeQueryComponent(search.trim())}';
+    final rows = await _get('/api/member/exercises$query') as List<dynamic>;
+    return rows
+        .map((row) => ExerciseSummary.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>?> loadLatestAnalysis() async {
+    final now = DateTime.now();
+    final sessions = await loadSessions(
+      now.subtract(const Duration(days: 90)),
+      now,
+    );
+    sessions.sort((a, b) => b.date.compareTo(a.date));
+    Map<String, dynamic>? latest;
+    for (final session in sessions) {
+      final rows = await _get(
+        '/api/member/training-sessions/${session.id}/analyses',
+      ) as List<dynamic>;
+      for (final row in rows.cast<Map<String, dynamic>>()) {
+        if (latest == null ||
+            DateTime.parse(row['ngayPhanTich'] as String)
+                .isAfter(DateTime.parse(latest['ngayPhanTich'] as String))) {
+          latest = row;
+        }
+      }
+    }
+    return latest;
+  }
+
+  Future<ExerciseDetail> loadExercise(int id) async => ExerciseDetail.fromJson(
+    await _get('/api/member/exercises/$id') as Map<String, dynamic>,
+  );
+
+  Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+    String confirmPassword,
+  ) async {
+    await _post('/api/auth/change-password', {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+      'confirmPassword': confirmPassword,
+    }, allowNoContent: true);
+    await clearSession();
+  }
 
   Future<MemberDashboardData> loadDashboard() async {
     final results = await Future.wait<dynamic>([
@@ -89,31 +245,60 @@ class ApiClient {
           .map((item) => MemberCheckIn.fromJson(item as Map<String, dynamic>))
           .toList(),
       subscriptions: (results[4] as List<dynamic>)
-          .map((item) => MemberRegistration.fromJson(item as Map<String, dynamic>))
+          .map(
+            (item) => MemberRegistration.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
     );
   }
 
   Future<List<MemberRegistration>> loadSubscriptions() async {
     final rows = await _get('/api/member/subscriptions') as List<dynamic>;
-    return rows.map((row) => MemberRegistration.fromJson(row as Map<String, dynamic>)).toList();
+    return rows
+        .map((row) => MemberRegistration.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<MemberPayment>> loadPayments() async {
+    final rows = await _get('/api/member/payments') as List<dynamic>;
+    return rows
+        .map((row) => MemberPayment.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<MemberCheckIn>> loadCheckIns() async {
+    final rows = await _get('/api/member/check-ins') as List<dynamic>;
+    return rows
+        .map((row) => MemberCheckIn.fromJson(row as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<MemberPackage>> loadPackages() async {
     final rows = await _get('/api/member/packages') as List<dynamic>;
-    return rows.map((row) => MemberPackage.fromJson(row as Map<String, dynamic>)).toList();
+    return rows
+        .map((row) => MemberPackage.fromJson(row as Map<String, dynamic>))
+        .toList();
   }
 
   Future<RenewalQuote> quoteRenewal(int registrationId, int packageId) async {
-    final uri = Uri(path: '/api/member/renewals/quote', queryParameters: {
-      'registrationId': '$registrationId',
-      'packageId': '$packageId',
-    });
-    return RenewalQuote.fromJson(await _get(uri.toString()) as Map<String, dynamic>);
+    final uri = Uri(
+      path: '/api/member/renewals/quote',
+      queryParameters: {
+        'registrationId': '$registrationId',
+        'packageId': '$packageId',
+      },
+    );
+    return RenewalQuote.fromJson(
+      await _get(uri.toString()) as Map<String, dynamic>,
+    );
   }
 
-  Future<RenewalResult> createRenewal(int registrationId, int packageId,
-      RenewalQuote quote, String requestKey) async {
+  Future<RenewalResult> createRenewal(
+    int registrationId,
+    int packageId,
+    RenewalQuote quote,
+    String requestKey,
+  ) async {
     final result = await _post('/api/member/renewals', {
       'sourceRegistrationId': registrationId,
       'packageId': packageId,
@@ -126,10 +311,12 @@ class ApiClient {
   }
 
   Future<List<int>> loadPaymentQr(int paymentId) async {
-    final response = await _client.get(
-      Uri.parse('$baseUrl/api/member/payments/$paymentId/qr'),
-      headers: _authorizedHeaders(),
-    );
+    final response = await _client
+        .get(
+          Uri.parse('$baseUrl/api/member/payments/$paymentId/qr'),
+          headers: _authorizedHeaders(),
+        )
+        .timeout(const Duration(seconds: 12));
     _ensureSuccess(response);
     if (response.headers['content-type']?.startsWith('image/png') != true) {
       throw const ApiException('Không thể tải mã QR thanh toán.');
@@ -137,11 +324,37 @@ class ApiClient {
     return response.bodyBytes;
   }
 
-  Future<dynamic> _post(String path, Map<String, dynamic> body) async {
-    final response = await _client.post(Uri.parse('$baseUrl$path'),
-      headers: {..._authorizedHeaders(), 'Content-Type': 'application/json'},
-      body: jsonEncode(body),
-    );
+  Future<dynamic> _post(
+    String path,
+    Map<String, dynamic> body, {
+    bool allowNoContent = false,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl$path'),
+          headers: {
+            ..._authorizedHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 12));
+    _ensureSuccess(response);
+    if (allowNoContent && response.statusCode == 204) return null;
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  Future<dynamic> _put(String path, Map<String, dynamic> body) async {
+    final response = await _client
+        .put(
+          Uri.parse('$baseUrl$path'),
+          headers: {
+            ..._authorizedHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 12));
     _ensureSuccess(response);
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
@@ -156,15 +369,22 @@ class ApiClient {
 
   void _ensureSuccess(http.Response response) {
     if (response.statusCode == 401) {
+      _expireSession();
       throw const ApiException('Phiên đăng nhập đã hết hạn.', statusCode: 401);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String? message;
       try {
-        final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        final body =
+            jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         message = body['message'] as String?;
-      } catch (_) { /* The server may return a non-JSON error. */ }
-      throw ApiException(message ?? 'Không thể xử lý yêu cầu.', statusCode: response.statusCode);
+      } catch (_) {
+        /* The server may return a non-JSON error. */
+      }
+      throw ApiException(
+        message ?? 'Không thể xử lý yêu cầu.',
+        statusCode: response.statusCode,
+      );
     }
   }
 
@@ -173,20 +393,23 @@ class ApiClient {
     if (token == null) {
       throw const ApiException('Phiên đăng nhập đã kết thúc.', statusCode: 401);
     }
-    final response = await _client.get(
-      Uri.parse('$baseUrl$path'),
-      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
-    );
+    final response = await _client
+        .get(
+          Uri.parse('$baseUrl$path'),
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Accept': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 12));
     if (allowNoContent && response.statusCode == 204) return null;
-    if (response.statusCode == 401) {
-      throw const ApiException('Phiên đăng nhập đã hết hạn.', statusCode: 401);
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(
-        'Không thể tải dữ liệu từ máy chủ.',
-        statusCode: response.statusCode,
-      );
-    }
+    _ensureSuccess(response);
     return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  void _expireSession() {
+    if (_accessToken == null) return;
+    logout();
+    onSessionExpired?.call();
   }
 }

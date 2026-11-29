@@ -12,7 +12,7 @@ var installation = CustomerInstallation.Resolve(builder.Configuration["FitGymDep
 builder.Services.AddDataProtection().SetApplicationName(installation.ApplicationName);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options => options.Filters.Add<FitGym.Web.Features.Shared.PasswordChangeFilter>());
 builder.Services.AddFitGymInfrastructure(
     builder.Configuration.GetConnectionString("FitGym")
     ?? throw new InvalidOperationException("Missing ConnectionStrings:FitGym."));

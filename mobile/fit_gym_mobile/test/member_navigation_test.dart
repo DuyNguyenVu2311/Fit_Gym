@@ -1,0 +1,130 @@
+import 'dart:convert';
+
+import 'package:fit_gym_mobile/app.dart';
+import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  testWidgets('member can open exercises, goals and password from five tabs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    Map<String, dynamic>? savedGoal;
+    Map<String, dynamic>? changedPassword;
+    final client = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/organization':
+            return http.Response('{"isConfigured":false}', 200);
+          case '/api/auth/login':
+            return http.Response('{"accessToken":"member-token"}', 200);
+          case '/api/auth/change-password':
+            changedPassword = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response('', 204);
+          case '/api/member/me':
+            return http.Response.bytes(
+              utf8.encode(
+                '{"memberId":12,"fullName":"Hội viên A","phoneNumber":"0900000000",'
+                '"joinedDate":"2026-11-01T00:00:00","status":"HoatDong",'
+                '"hasActiveBiometricConsent":false,"hasActiveFaceData":false}',
+              ),
+              200,
+            );
+          case '/api/member/subscriptions/current':
+          case '/api/member/training-plans/current':
+            return http.Response('', 204);
+          case '/api/member/training-profile':
+            if (request.method == 'PUT') {
+              savedGoal = jsonDecode(request.body) as Map<String, dynamic>;
+              return http.Response.bytes(
+                utf8.encode(
+                  '{"maHoSo":1,"mucTieu":"Tăng cơ","trinhDo":"Mới bắt đầu",'
+                  '"soNgayTuan":3,"soPhutBuoi":60,"dieuKienTap":""}',
+                ),
+                200,
+              );
+            }
+            return http.Response('', 204);
+          case '/api/member/payments':
+          case '/api/member/check-ins':
+          case '/api/member/subscriptions':
+          case '/api/member/exercises':
+          case '/api/member/training-sessions':
+          case '/api/member/notifications':
+            return http.Response('[]', 200);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    await tester.pumpWidget(FitGymApp(apiClient: client));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'member');
+    await tester.enterText(find.byType(TextFormField).at(1), 'secret');
+    await tester.tap(find.text('Đăng nhập'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    await tester.tap(find.text('Bài tập').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Không tìm thấy bài tập phù hợp'), findsOneWidget);
+
+    await tester.tap(find.text('Tài khoản').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lịch sử check-in và thanh toán'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có giao dịch thanh toán'), findsOneWidget);
+    expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mục tiêu tập luyện'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tăng cơ'));
+    await tester.scrollUntilVisible(
+      find.text('Lưu mục tiêu'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Lưu mục tiêu'));
+    await tester.pumpAndSettle();
+    expect(savedGoal?['mucTieu'], 'Tăng cơ');
+    expect(savedGoal?['soNgayTuan'], 3);
+    await tester.scrollUntilVisible(
+      find.byType(BackButton),
+      -200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đổi mật khẩu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cập nhật mật khẩu'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), 'old');
+    await tester.enterText(find.byType(TextFormField).at(1), 'New@12345');
+    await tester.enterText(find.byType(TextFormField).at(2), 'New@12345');
+    await tester.ensureVisible(find.text('Cập nhật mật khẩu'));
+    await tester.tap(find.text('Cập nhật mật khẩu'));
+    await tester.pumpAndSettle();
+    expect(changedPassword?['currentPassword'], 'old');
+    await tester.tap(find.text('Đăng nhập lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đăng nhập'), findsOneWidget);
+  });
+}

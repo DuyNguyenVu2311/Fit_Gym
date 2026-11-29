@@ -6,6 +6,7 @@ public static class CheckInMethods
 {
     public const string Face = "KhuonMat";
     public const string Manual = "ThuCong";
+    public const string QrCode = "MaQR";
 }
 
 public static class CheckInStatuses
@@ -47,4 +48,5 @@ public interface ICheckInService
     Task<CheckInResult> EvaluateGateAccessAsync(int registrationId, bool matched, CancellationToken cancellationToken = default);
     Task<CheckInResult> RecordGateFailureAsync(int registrationId, string eventId, CancellationToken cancellationToken = default);
     Task<OperationResult<int>> RecordGateEntryAsync(int registrationId, string eventId, CancellationToken cancellationToken = default);
+    Task<OperationResult<int>> RecordQrAsync(int registrationId, string codeId, CancellationToken cancellationToken = default);
 }

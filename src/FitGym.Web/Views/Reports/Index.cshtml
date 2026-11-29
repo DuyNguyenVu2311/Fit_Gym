@@ -1,26 +1,211 @@
-@model FitGym.Web.Features.Reports.OperationsReport
+@model FitGym.Application.Features.Reports.OperationsReport
 @using System.Globalization
-@{ ViewData["Title"] = "Báo cáo vận hành"; }
+@{
+    ViewData["Title"] = "Báo cáo quản lý";
+    var inv = CultureInfo.InvariantCulture;
+    var buckets = Model.RevenueBuckets;
+    var max = buckets.Count == 0 ? 1m : Math.Max(1m, buckets.Max(x => x.Amount));
+    var topBucket = buckets.Count == 0 ? null : buckets.MaxBy(x => x.Amount);
+    var packageMax = Model.Packages.Count == 0 ? 1m : Math.Max(1m, Model.Packages.Max(x => x.Amount));
+    var methodTotal = Math.Max(1m, Model.Methods.Sum(x => x.Amount));
+    var checkInMax = Model.CheckInDays.Count == 0 ? 1 : Math.Max(1, Model.CheckInDays.Max(x => x.Count));
+    const int W = 960, H = 260, padL = 64, padB = 28, padT = 16;
+    var plotW = W - padL - 8;
+    var plotH = H - padB - padT;
+    var slot = buckets.Count == 0 ? 0 : plotW / (double)buckets.Count;
+    var barW = Math.Min(36, slot * .64);
+    var labelEvery = Math.Max(1, (int)Math.Ceiling(buckets.Count / 12.0));
+    string Short(decimal v) => v >= 1_000_000 ? (v / 1_000_000m).ToString("0.#", new CultureInfo("vi-VN")) + " tr" : v >= 1000 ? (v / 1000m).ToString("0", inv) + "k" : v.ToString("0", inv);
+}
 
 <div class="page-heading">
-    <div><h1>Báo cáo vận hành</h1></div>
+    <div>
+        <h1>Báo cáo quản lý</h1>
+    </div>
+    <div class="d-flex">
+        <a class="btn btn-outline-dark" asp-action="Export" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-groupBy="@Model.GroupBy" asp-route-table="revenue"><svg class="icon"><use href="#i-download" /></svg>CSV doanh thu</a>
+        <a class="btn btn-outline-dark" asp-action="Export" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-groupBy="@Model.GroupBy" asp-route-table="transactions"><svg class="icon"><use href="#i-download" /></svg>CSV giao dịch</a>
+    </div>
 </div>
+
 <section class="collection-toolbar">
     <form method="get" class="account-toolbar">
         <div><label for="from" class="form-label">Từ ngày</label><input id="from" type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control date-filter" /></div>
         <div><label for="to" class="form-label">Đến ngày</label><input id="to" type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control date-filter" /></div>
-        <div class="align-self-end"><button class="btn btn-outline-dark" type="submit">Xem báo cáo</button></div>
+        <div><label for="groupBy" class="form-label">Gộp doanh thu</label><select id="groupBy" name="groupBy" class="form-select"><option value="day" selected="@(Model.GroupBy == "day")">Theo ngày</option><option value="month" selected="@(Model.GroupBy == "month")">Theo tháng</option></select></div>
+        <button class="btn btn-outline-dark" type="submit">Xem báo cáo</button>
     </form>
 </section>
+
 <div class="metrics-grid metrics-grid-three">
-    <div class="metric-card" data-revenue="@Model.Revenue.ToString("F2", CultureInfo.InvariantCulture)"><div class="metric-label">Doanh thu đã xác nhận</div><div class="metric-main"><strong class="metric-value">@VndMoney.Format(Model.Revenue)</strong></div><div class="metric-note">@Model.PaidTransactions giao dịch thành công</div></div>
-    <div class="metric-card"><div class="metric-label">Yêu cầu QR chờ</div><div class="metric-main"><strong class="metric-value">@Model.PendingQrRequests</strong></div></div>
-    <div class="metric-card"><div class="metric-label">Lượt vào phòng</div><div class="metric-main"><strong class="metric-value">@Model.SuccessfulCheckIns</strong></div></div>
+    <div class="metric-card is-key" data-revenue="@Model.Revenue.ToString("F2", inv)"><div class="metric-label">Doanh thu gói & vé ngày</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.Revenue)</strong><span class="metric-context">@Model.PaidTransactions giao dịch</span></div></div>
+    <div class="metric-card" data-goods-revenue="@Model.GoodsRevenue.ToString("F2", inv)"><div class="metric-label">Doanh thu bán hàng</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.GoodsRevenue)</strong><span class="metric-context">@Model.GoodsTransactions đơn · tách riêng doanh thu gói</span></div></div>
+    <div class="metric-card" data-renewal-rate="@(Model.RenewalRate?.ToString("F4", inv) ?? "")"><div class="metric-label">Tỷ lệ gia hạn</div><div class="metric-main"><strong class="metric-value">@(Model.RenewalRate is decimal rate ? (rate * 100).ToString("0.#", inv) + "%" : "—")</strong><span class="metric-context">@Model.Renewed / @Model.RenewalBase gói hết hạn trong kỳ được gia hạn trong 7 ngày (gói còn trong 7 ngày chờ chưa tính)</span></div></div>
+    <div class="metric-card"><div class="metric-label">Yêu cầu QR chờ</div><div class="metric-main"><strong class="metric-value">@Model.PendingQrRequests</strong><span class="metric-context">Chưa tính vào doanh thu</span></div></div>
+    <div class="metric-card"><div class="metric-label">Đăng ký mới · gia hạn</div><div class="metric-main"><strong class="metric-value">@Model.NewRegistrations <span class="text-muted" style="font-size:20px">/</span> @Model.Renewals</strong><span class="metric-context">@Model.ExpiringRegistrations sắp hết hạn 7 ngày</span></div></div>
+    <div class="metric-card"><div class="metric-label">Lượt vào phòng</div><div class="metric-main"><strong class="metric-value">@Model.SuccessfulCheckIns</strong><span class="metric-context @(Model.FailedCheckIns > 0 ? "tone-danger" : "")">@Model.FailedCheckIns nhận diện lỗi</span></div></div>
 </div>
-<section class="fit-card">
-    <div class="collection-header"><strong>Doanh thu theo gói tập</strong><span class="text-secondary">@Model.From.ToString("dd/MM/yyyy") – @Model.To.ToString("dd/MM/yyyy")</span></div>
-    <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Gói tập</th><th>Giao dịch thành công</th><th>Doanh thu</th></tr></thead><tbody>
-    @if (Model.Packages.Count == 0) { <tr><td colspan="3"><div class="empty-state"><h2>Chưa có doanh thu trong kỳ</h2></div></td></tr> }
-    @foreach (var package in Model.Packages) { <tr><td><strong>@package.PackageName</strong></td><td>@package.PaymentCount</td><td>@VndMoney.Format(package.Amount)</td></tr> }
-    </tbody></table></div>
+
+<section class="fit-card mb-3">
+    <div class="panel-heading">
+        <h2>Doanh thu theo @(Model.GroupBy == "month" ? "tháng" : "ngày")</h2>
+        @if (topBucket is not null) { <span class="panel-meta">Cao nhất <strong style="color:var(--accent-ink)">@topBucket.Label</strong> · @VndMoney.Format(topBucket.Amount)</span> }
+    </div>
+    @if (buckets.Count == 0)
+    {
+        <div class="chart-empty">Chưa có doanh thu trong kỳ</div>
+    }
+    else
+    {
+        var top = (double)max;
+        <div class="chart-panel">
+            <svg class="hourly-chart" viewBox="0 0 @W @H" preserveAspectRatio="none" role="img" aria-label="Biểu đồ doanh thu, tổng @VndMoney.Format(Model.Revenue)">
+                @for (var i = 0; i <= 4; i++)
+                {
+                    var v = top * i / 4;
+                    var y = padT + plotH - plotH * i / 4.0;
+                    <g><line class="grid" x1="@padL" x2="@(W - 8)" y1="@y.ToString("0.#", inv)" y2="@y.ToString("0.#", inv)" /><text x="@(padL - 8)" y="@((y + 3).ToString("0.#", inv))" text-anchor="end">@Short((decimal)v)</text></g>
+                }
+                @for (var i = 0; i < buckets.Count; i++)
+                {
+                    var b = buckets[i];
+                    var h = b.Amount == 0 ? 0 : Math.Max(2, plotH * (double)b.Amount / top);
+                    var x = padL + slot * i + (slot - barW) / 2;
+                    <g>
+                        <rect class="bar @(b == topBucket ? "is-peak" : "")" x="@x.ToString("0.#", inv)" y="@((padT + plotH - h).ToString("0.#", inv))" width="@barW.ToString("0.#", inv)" height="@h.ToString("0.#", inv)" rx="3"><title>@b.Label · @VndMoney.Format(b.Amount) · @b.Count giao dịch</title></rect>
+                        @if (i % labelEvery == 0) { <g><text x="@((x + barW / 2).ToString("0.#", inv))" y="@(H - 8)" text-anchor="middle">@(b.Label.Length > 5 ? b.Label[^5..] : b.Label)</text></g> }
+                    </g>
+                }
+            </svg>
+        </div>
+        <details class="panel-footer" style="display:block">
+            <summary style="cursor:pointer">Bảng số liệu @buckets.Count kỳ</summary>
+            <div class="table-responsive mt-2"><table class="table mb-0"><thead><tr><th>Kỳ</th><th class="text-end">Giao dịch</th><th class="text-end">Doanh thu</th></tr></thead><tbody>
+            @foreach (var row in buckets) { <tr><td class="mono">@row.Label</td><td class="text-end">@row.Count</td><td class="text-end work-money">@VndMoney.Format(row.Amount)</td></tr> }
+            </tbody></table></div>
+        </details>
+    }
 </section>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Doanh thu theo gói tập</h2><span class="panel-meta">@Model.Packages.Count gói</span></div>
+            @if (Model.Packages.Count == 0) { <div class="queue-empty">Chưa có giao dịch thành công trong kỳ</div> }
+            else
+            {
+                <ul class="bar-list">
+                @foreach (var row in Model.Packages.OrderByDescending(x => x.Amount))
+                {
+                    <li class="@(row.Amount == packageMax ? "is-top" : "")"><span>@row.Label</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Amount * 100m / packageMax).ToString("0.#", inv))%"></span></span><span class="bar-value">@VndMoney.Format(row.Amount) <span class="text-muted" style="font-weight:400">· @row.Count</span></span></li>
+                }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Doanh thu theo nguồn</h2><span class="panel-meta">Tổng @VndMoney.Format(Model.Sources.Sum(x => x.Amount))</span></div>
+            @{ var sourceMax = Math.Max(1m, Model.Sources.Max(x => x.Amount)); }
+            <ul class="bar-list" data-revenue-sources>
+            @foreach (var row in Model.Sources)
+            {
+                <li class="@(row.Amount == sourceMax ? "is-top" : "")"><span>@row.Label</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Amount * 100m / sourceMax).ToString("0.#", inv))%"></span></span><span class="bar-value">@VndMoney.Format(row.Amount) <span class="text-muted" style="font-weight:400">· @row.Count</span></span></li>
+            }
+            </ul>
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Lượt vào theo giờ</h2><span class="panel-meta">Giờ cao điểm để xếp ca</span></div>
+            @{ var hourMax = Math.Max(1, Model.CheckInHours.Max(x => x.Count)); var busyHours = Model.CheckInHours.Where(x => x.Count > 0).ToList(); }
+            @if (busyHours.Count == 0) { <div class="queue-empty">Chưa có lượt vào trong kỳ</div> }
+            else
+            {
+                <ul class="bar-list" data-checkin-hours>
+                @foreach (var row in busyHours)
+                {
+                    <li class="@(row.Count == hourMax ? "is-top" : "")"><span>@(row.Label)h</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Count * 100.0 / hourMax).ToString("0.#", inv))%"></span></span><span class="bar-value">@row.Count</span></li>
+                }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Mặt hàng bán chạy</h2><span class="panel-meta">Theo số lượng</span></div>
+            @if (Model.TopGoods.Count == 0) { <div class="queue-empty">Chưa bán món nào trong kỳ</div> }
+            else
+            {
+                var goodsMax = Math.Max(1, Model.TopGoods.Max(x => x.Count));
+                <ul class="bar-list">
+                @foreach (var row in Model.TopGoods)
+                {
+                    <li class="@(row.Count == goodsMax ? "is-top" : "")"><span>@row.Label</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Count * 100.0 / goodsMax).ToString("0.#", inv))%"></span></span><span class="bar-value">@row.Count <span class="text-muted" style="font-weight:400">· @VndMoney.Format(row.Amount)</span></span></li>
+                }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Phương thức thanh toán</h2></div>
+            @if (Model.Methods.Count == 0) { <div class="queue-empty">Chưa có giao dịch thành công trong kỳ</div> }
+            else
+            {
+                <ul class="bar-list">
+                @foreach (var row in Model.Methods.OrderByDescending(x => x.Amount))
+                {
+                    <li><span>@Code(row.Label)</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Amount * 100m / methodTotal).ToString("0.#", inv))%"></span></span><span class="bar-value">@((row.Amount * 100m / methodTotal).ToString("0", inv))% <span class="text-muted" style="font-weight:400">· @row.Count</span></span></li>
+                }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Lượt vào phòng</h2><span class="panel-meta">@Model.SuccessfulCheckIns thành công · @Model.FailedCheckIns thất bại</span></div>
+            @if (Model.CheckInDays.Count == 0) { <div class="queue-empty">Chưa có lượt vào trong kỳ</div> }
+            else
+            {
+                <ul class="bar-list">
+                @foreach (var row in Model.CheckInDays.OrderByDescending(x => x.Count).Take(7))
+                {
+                    <li><span class="bar-label">@row.Label</span><span class="bar-track"><span class="bar-fill" style="display:block;width:@((row.Count * 100.0 / checkInMax).ToString("0.#", inv))%"></span></span><span class="bar-value">@row.Count lượt</span></li>
+                }
+                </ul>
+            }
+            @if (Model.CheckInMethods.Count > 0)
+            {
+                <dl class="kv-list" style="border-top:1px solid var(--line)">
+                    @foreach (var row in Model.CheckInMethods) { <div><dt>@Code(row.Label)</dt><dd class="num">@row.Count</dd></div> }
+                </dl>
+            }
+        </section>
+    </div>
+    <div class="col-lg-6">
+        <section class="fit-card h-100">
+            <div class="panel-heading"><h2>Đăng ký, kho và thiết bị</h2></div>
+            <dl class="kv-list">
+                <div><dt>Đăng ký mới</dt><dd class="num">@Model.NewRegistrations</dd></div>
+                <div><dt>Gia hạn</dt><dd class="num">@Model.Renewals</dd></div>
+                <div><dt>Sắp hết hạn trong 7 ngày</dt><dd class="num">@Model.ExpiringRegistrations</dd></div>
+                <div><dt>Đã hết hạn</dt><dd class="num">@Model.ExpiredRegistrations</dd></div>
+                <div><dt>Mặt hàng dưới ngưỡng tồn</dt><dd class="num @(Model.LowStockItems > 0 ? "tone-warning" : "")">@Model.LowStockItems</dd></div>
+                <div><dt>Thiết bị đang bảo trì</dt><dd class="num">@Model.MaintenanceEquipment</dd></div>
+                <div><dt>Thiết bị ngừng sử dụng</dt><dd class="num">@Model.RetiredEquipment</dd></div>
+                <div><dt>Chi phí bảo trì trong kỳ</dt><dd class="num">@VndMoney.Format(Model.MaintenanceCost)</dd></div>
+            </dl>
+        </section>
+    </div>
+</div>
+
+@functions {
+    // Stored codes → desk wording; unknown codes show as-is.
+    static string Code(string code) => code switch
+    {
+        "TienMat" => "Tiền mặt", "QR" => "Chuyển khoản QR",
+        "ThuCong" => "Tại quầy", "MaQR" => "Mã QR", "KhuonMat" => "Khuôn mặt",
+        _ => code
+    };
+}

@@ -1,0 +1,60 @@
+@model FitGym.Web.Features.Promotions.PromotionIndexViewModel
+@using FitGym.Application.Features.Promotions
+@{
+    ViewData["Title"] = "Khuyến mãi";
+    var today = DateTime.Today;
+    (string Label, string Tone) State(PromotionSummary p) =>
+        p.TrangThai != PromotionStatuses.Active ? ("Đã dừng", "neutral")
+        : p.NgayKetThuc < today ? ("Đã hết hạn", "neutral")
+        : p.NgayBatDau > today ? ("Sắp diễn ra", "info")
+        : ("Đang áp dụng", "active");
+}
+<div class="page-heading">
+    <div>
+        <h1>Khuyến mãi</h1>
+    </div>
+</div>
+<nav class="segmented mb-3" aria-label="Gói tập và khuyến mãi">
+    <a asp-controller="Packages" asp-action="Index">Gói tập</a>
+    <a class="active" aria-current="page" asp-action="Index">Khuyến mãi</a>
+</nav>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<section class="fit-card registration-section mb-3">
+    <h2>Tạo khuyến mãi</h2>
+    <form asp-action="Create" method="post" class="registration-fields" data-submit-once>
+        <div class="grow"><label class="form-label" for="promo-name">Tên khuyến mãi</label><input id="promo-name" name="tenKhuyenMai" class="form-control" maxlength="200" required placeholder="Ưu đãi tháng 12" /></div>
+        <div><label class="form-label" for="promo-package">Gói</label><select id="promo-package" name="maGoiTap" class="form-select" required>@foreach (var p in Model.Packages) { <option value="@p.MaGoiTap">@p.TenGoi · @VndMoney.Format(p.GiaTien)</option> }</select></div>
+        <div style="width:110px"><label class="form-label" for="promo-percent">Giảm (%)</label><input id="promo-percent" name="phanTramGiam" type="number" min="1" max="100" class="form-control" required /></div>
+        <div><label class="form-label" for="promo-from">Từ ngày</label><input id="promo-from" name="ngayBatDau" type="date" class="form-control" value="@today.ToString("yyyy-MM-dd")" required /></div>
+        <div><label class="form-label" for="promo-to">Đến ngày</label><input id="promo-to" name="ngayKetThuc" type="date" class="form-control" required /></div>
+        <button class="btn btn-fitgym" type="submit">Tạo</button>
+    </form>
+</section>
+
+<section class="fit-card">
+    <div class="table-responsive">
+        <table class="table work-table align-middle mb-0">
+            <thead><tr><th>Khuyến mãi</th><th>Gói</th><th class="text-end">Giảm</th><th>Thời gian</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+            @if (Model.Promotions.Count == 0) { <tr><td colspan="6"><div class="empty-state"><h2>Chưa có khuyến mãi</h2></div></td></tr> }
+            @foreach (var p in Model.Promotions)
+            {
+                var state = State(p);
+                <tr>
+                    <td><strong>@p.TenKhuyenMai</strong></td>
+                    <td>@p.TenGoi</td>
+                    <td class="text-end num">@p.PhanTramGiam%</td>
+                    <td class="num">@p.NgayBatDau.ToString("dd/MM/yyyy") – @p.NgayKetThuc.ToString("dd/MM/yyyy")</td>
+                    <td><span class="status-pill @state.Tone">@state.Label</span></td>
+                    <td class="text-end">@if (p.TrangThai == PromotionStatuses.Active && p.NgayKetThuc >= today)
+                    {
+                        <form asp-action="Stop" asp-route-id="@p.MaKhuyenMai" method="post" onsubmit="return confirm('Dừng khuyến mãi này?');"><button class="btn btn-sm btn-outline-dark" type="submit">Dừng</button></form>
+                    }</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

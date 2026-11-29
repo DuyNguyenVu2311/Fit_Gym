@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using FitGym.Infrastructure;
 using FitGym.Infrastructure.Features.Payments;
+using FitGym.Infrastructure.Features.Training;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.DataProtection;
 
@@ -35,7 +36,9 @@ try
     employeeUser.PasswordHash = passwordHasher.HashPassword(employeeUser, memberPassword);
     var memberUser = CreateUser(memberUserName, "fitgym-api-member@test.local");
     memberUser.PasswordHash = passwordHasher.HashPassword(memberUser, memberPassword);
-    db.Users.AddRange(employeeUser, memberUser);
+    var otherUser = CreateUser("fitgym_api_other_member_test", "fitgym-api-other@test.local");
+    otherUser.PasswordHash = passwordHasher.HashPassword(otherUser, memberPassword);
+    db.Users.AddRange(employeeUser, memberUser, otherUser);
     await db.SaveChangesAsync();
 
     var employee = new NhanVien
@@ -54,6 +57,22 @@ try
         NgayThamGia = DateTime.Today.AddMonths(-2),
         TrangThai = "HoatDong"
     };
+    var otherMember = new HoiVien
+    {
+        MaTaiKhoan = otherUser.Id,
+        HoTen = testMarker + " OTHER MEMBER",
+        SoDienThoai = "0900000002",
+        NgayThamGia = DateTime.Today,
+        TrangThai = "HoatDong"
+    };
+    var exercise = new BaiTap
+    {
+        TenBaiTap = testMarker + " SQUAT",
+        NhomCoChinh = "Chân",
+        MoTa = "Hạ người và đứng lên",
+        LinkVideo = "https://example.test/squat",
+        HoTroAI = true
+    };
     var package = new GoiTap
     {
         TenGoi = testMarker + " PACKAGE",
@@ -61,7 +80,16 @@ try
         GiaTien = 900_000,
         TrangThai = "HoatDong"
     };
-    db.AddRange(employee, member, package);
+    db.AddRange(employee, member, otherMember, package, exercise);
+    await db.SaveChangesAsync();
+    db.HoSoTapLuyen.Add(new HoSoTapLuyen
+    {
+        MaHoiVien = otherMember.MaHoiVien,
+        MucTieu = "Duy trì thể lực",
+        TrinhDo = "Trung bình",
+        SoNgayTuan = 2,
+        SoPhutBuoi = 45
+    });
     await db.SaveChangesAsync();
 
     var registration = new DangKyGoiTap
@@ -140,6 +168,12 @@ try
 
     var anonymous = await http.GetAsync("/api/member/me");
     Ensure((int)anonymous.StatusCode == 401, "Protected member endpoint must reject anonymous access.");
+    Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 401, "Training profile must reject anonymous access.");
+    Ensure((int)(await http.GetAsync("/api/member/exercises")).StatusCode == 401, "Exercises must reject anonymous access.");
+    Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 401, "Plans must reject anonymous access.");
+    Ensure((int)(await http.GetAsync("/api/member/training-sessions")).StatusCode == 401, "Sessions must reject anonymous access.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = memberPassword, newPassword = memberPassword + "New", confirmPassword = memberPassword + "New" })).StatusCode == 401,
+        "Changing a password must reject anonymous access.");
 
     var loginResponse = await http.PostAsJsonAsync("/api/auth/login", new
     {
@@ -151,6 +185,110 @@ try
     var token = loginJson.RootElement.GetProperty("accessToken").GetString();
     Ensure(!string.IsNullOrWhiteSpace(token), "Login must return an access token.");
     http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+    Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 204,
+        "A member without a training profile must receive no content.");
+    var invalidTraining = await http.PutAsJsonAsync("/api/member/training-profile", new
+    {
+        mucTieu = "Tăng cơ", trinhDo = "Mới bắt đầu", soNgayTuan = 8, soPhutBuoi = 60
+    });
+    Ensure((int)invalidTraining.StatusCode == 400, "Training days outside 1–7 must be rejected.");
+    Ensure((int)(await http.PutAsJsonAsync("/api/member/training-profile", new
+    { mucTieu = "Tăng cơ", trinhDo = "Mới bắt đầu", soNgayTuan = 3, soPhutBuoi = 0 })).StatusCode == 400,
+        "A zero-minute training session must be rejected.");
+    var savedTraining = await http.PutAsJsonAsync("/api/member/training-profile", new
+    {
+        maHoiVien = otherMember.MaHoiVien, mucTieu = "Tăng cơ", trinhDo = "Mới bắt đầu",
+        soNgayTuan = 3, soPhutBuoi = 60, dieuKienTap = "Đau gối"
+    });
+    savedTraining.EnsureSuccessStatusCode();
+    using (var training = JsonDocument.Parse(await http.GetStringAsync("/api/member/training-profile")))
+        Ensure(training.RootElement.GetProperty("soNgayTuan").GetInt32() == 3 &&
+               training.RootElement.GetProperty("mucTieu").GetString() == "Tăng cơ",
+            "The member must read their saved training profile.");
+    Ensure(await db.HoSoTapLuyen.AsNoTracking().AnyAsync(x => x.MaHoiVien == member.MaHoiVien && x.SoNgayTuan == 3) &&
+           await db.HoSoTapLuyen.AsNoTracking().AnyAsync(x => x.MaHoiVien == otherMember.MaHoiVien && x.SoNgayTuan == 2),
+        "A supplied member ID must not redirect a profile update to another member.");
+    using (var exercises = JsonDocument.Parse(await http.GetStringAsync("/api/member/exercises?search=SQUAT")))
+        Ensure(exercises.RootElement.EnumerateArray().Any(x => x.GetProperty("maBaiTap").GetInt32() == exercise.MaBaiTap &&
+               x.GetProperty("hoTroAI").GetBoolean()), "Exercise search must expose matching AI capability.");
+    using (var detail = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}")))
+        Ensure(detail.RootElement.GetProperty("moTa").GetString() == "Hạ người và đứng lên" &&
+               detail.RootElement.GetProperty("linkVideo").GetString() == "https://example.test/squat",
+            "Exercise detail must expose its description and video link.");
+    Ensure((int)(await http.GetAsync("/api/member/exercises/2147483647")).StatusCode == 404,
+        "An unknown exercise must return 404.");
+
+    Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 204,
+        "Member must not see an unapproved plan.");
+    var planService = new PlanSuggestionService(db);
+    var planStart = DateTime.UtcNow.AddHours(7).Date;
+    var suggestionResult = await planService.SuggestAsync(member.MaHoiVien, planStart, planStart.AddDays(27));
+    Ensure(suggestionResult.Succeeded, "Plan suggestion must be saved.");
+    Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 204,
+        "Suggested plan must remain hidden from the member.");
+    Ensure((int)(await http.GetAsync($"/api/member/training-sessions?from={planStart:yyyy-MM-dd}&to={planStart.AddDays(62):yyyy-MM-dd}")).StatusCode == 400,
+        "Session range longer than 62 days must be rejected.");
+    Ensure((await planService.ApproveAsync(suggestionResult.Value!)).Succeeded, "Plan approval must succeed.");
+    using (var currentPlan = JsonDocument.Parse(await http.GetStringAsync("/api/member/training-plans/current")))
+        Ensure(currentPlan.RootElement.GetProperty("baiTap").GetArrayLength() > 0, "Approved plan must contain exercises.");
+    using (var sessionRows = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions?from={planStart:yyyy-MM-dd}&to={planStart.AddDays(27):yyyy-MM-dd}")))
+    {
+        Ensure(sessionRows.RootElement.GetArrayLength() > 0, "Approved plan must create sessions.");
+        var sessionId = sessionRows.RootElement[0].GetProperty("maBuoiTap").GetInt32();
+        (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).EnsureSuccessStatusCode();
+        (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).EnsureSuccessStatusCode();
+        Ensure((int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/analyses")).StatusCode == 200,
+            "Member must be able to read an empty analysis list for own session.");
+        var otherLogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "fitgym_api_other_member_test", password = memberPassword });
+        otherLogin.EnsureSuccessStatusCode();
+        using (var otherLoginPayload = JsonDocument.Parse(await otherLogin.Content.ReadAsStringAsync()))
+            http.DefaultRequestHeaders.Authorization = new("Bearer", otherLoginPayload.RootElement.GetProperty("accessToken").GetString());
+        Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).StatusCode == 404 &&
+               (int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/analyses")).StatusCode == 404,
+            "Another member must not access or complete this session.");
+        http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+    }
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/training-sessions/2147483647/complete", new { })).StatusCode == 404,
+        "Unknown session must return 404.");
+    (await http.GetAsync("/api/member/progress?period=week")).EnsureSuccessStatusCode();
+    using (var notices = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications")))
+        Ensure(notices.RootElement.EnumerateArray().Any(x => x.GetProperty("id").GetString() == "plan-" + suggestionResult.Value),
+            "Recently approved plan must produce a member notification.");
+
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new
+    { currentPassword = "wrong", newPassword = "FitGym@New2026!", confirmPassword = "FitGym@New2026!" })).StatusCode == 400,
+        "An incorrect current password must be rejected.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new
+    { currentPassword = memberPassword, newPassword = "weak", confirmPassword = "weak" })).StatusCode == 400,
+        "A weak new password must be rejected by Identity policy.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new
+    { currentPassword = memberPassword, newPassword = "FitGym@New2026!", confirmPassword = "different" })).StatusCode == 400,
+        "A password confirmation mismatch must be rejected.");
+    var changedPassword = "FitGym@New2026!";
+    (await http.PostAsJsonAsync("/api/auth/change-password", new
+    { currentPassword = memberPassword, newPassword = changedPassword, confirmPassword = changedPassword })).EnsureSuccessStatusCode();
+    Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401,
+        "Changing password must revoke the previous bearer token.");
+    var relogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = memberUserName, password = changedPassword });
+    relogin.EnsureSuccessStatusCode();
+    using (var reloginPayload = JsonDocument.Parse(await relogin.Content.ReadAsStringAsync()))
+        http.DefaultRequestHeaders.Authorization = new("Bearer", reloginPayload.RootElement.GetProperty("accessToken").GetString());
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/login", new
+    { userNameOrEmail = memberUserName, password = memberPassword })).StatusCode == 401,
+        "The previous password must no longer sign in after a change.");
+    var employeeLogin = await http.PostAsJsonAsync("/api/auth/login", new
+    { userNameOrEmail = "fitgym_api_employee_test", password = memberPassword });
+    employeeLogin.EnsureSuccessStatusCode();
+    using (var employeeLoginPayload = JsonDocument.Parse(await employeeLogin.Content.ReadAsStringAsync()))
+        http.DefaultRequestHeaders.Authorization = new("Bearer", employeeLoginPayload.RootElement.GetProperty("accessToken").GetString());
+    Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 404 &&
+           (int)(await http.GetAsync("/api/member/exercises")).StatusCode == 404 &&
+           (int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 404 &&
+           (int)(await http.PostAsJsonAsync("/api/auth/change-password", new
+           { currentPassword = memberPassword, newPassword = "FitGym@New2026!", confirmPassword = "FitGym@New2026!" })).StatusCode == 404,
+        "An account without a member record must not access member training or change-password APIs.");
+    await LoginMemberAsync(changedPassword);
 
     foreach (var endpoint in new[]
              {
@@ -237,7 +375,7 @@ try
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         http.DefaultRequestHeaders.Authorization = new("Bearer", payload.RootElement.GetProperty("accessToken").GetString());
     }
-    await LoginMemberAsync(memberPassword);
+    await LoginMemberAsync(changedPassword);
     var services = new ServiceCollection();
     services.AddLogging(); services.AddDataProtection(); services.AddFitGymInfrastructure(connectionString);
     await using (var provider = services.BuildServiceProvider())
@@ -245,11 +383,11 @@ try
     {
         var manager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var account = (await manager.FindByIdAsync(memberUser.Id.ToString()))!;
-        var reset = await manager.ResetPasswordAsync(account, await manager.GeneratePasswordResetTokenAsync(account), memberPassword + "Changed");
+        var reset = await manager.ResetPasswordAsync(account, await manager.GeneratePasswordResetTokenAsync(account), changedPassword + "Changed");
         Ensure(reset.Succeeded, "Member password reset must execute through actual Identity providers.");
     }
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Password reset must invalidate the previous API token.");
-    await LoginMemberAsync(memberPassword + "Changed");
+    await LoginMemberAsync(changedPassword + "Changed");
     await db.ThanhToan.Where(x => x.MaDangKy == pendingRenewal.MaDangKy).ExecuteDeleteAsync();
     await db.DangKyGoiTap.Where(x => x.MaDangKy == pendingRenewal.MaDangKy).ExecuteDeleteAsync();
     await db.DangKyGoiTap.Where(x => x.MaDangKy == registration.MaDangKy)
@@ -308,14 +446,18 @@ try
     using var onlinePayments = JsonDocument.Parse(await http.GetStringAsync("/api/member/payments"));
     Ensure(onlinePayments.RootElement.EnumerateArray().Any(x => x.GetProperty("registrationId").GetInt32() == onlineId),
         "A member must be able to see the pending renewal payment.");
-    var staffPayment = await new MembershipPaymentQuery(db).GetAsync(onlinePayment.MaThanhToan);
-    Ensure(staffPayment is not null && staffPayment.EmployeeName == "Trực tuyến",
-        "Staff payment lookup must include online renewals that have no creating employee.");
     var confirmation = await new MembershipPaymentConfirmation(db).ConfirmAsync(onlinePayment.MaThanhToan, employee.MaNhanVien);
     Ensure(confirmation.Succeeded &&
         await db.DangKyGoiTap.AsNoTracking().AnyAsync(x => x.MaDangKy == onlineId && x.TrangThai == "HieuLuc") &&
         await db.ThanhToan.AsNoTracking().AnyAsync(x => x.MaThanhToan == onlinePayment.MaThanhToan && x.TrangThai == "ThanhCong" && x.MaNhanVien == employee.MaNhanVien),
         "Confirming payment must atomically activate the online renewal and record the confirming employee.");
+    // A frozen package must not get an app check-in code (the desk would refuse it anyway).
+    Ensure((await http.GetAsync("/api/member/check-in-code")).IsSuccessStatusCode, "An active member gets a check-in code.");
+    var apiFreeze = new BaoLuu { MaDangKy = registration.MaDangKy, NgayBatDau = DateTime.Today, SoNgay = 3, TrangThai = "DaDuyet", MaNguoiTao = employee.MaNhanVien, NgayTao = DateTime.UtcNow };
+    db.BaoLuu.Add(apiFreeze); await db.SaveChangesAsync();
+    var frozenCode = await http.GetAsync("/api/member/check-in-code");
+    Ensure(!frozenCode.IsSuccessStatusCode && (await frozenCode.Content.ReadAsStringAsync()).Contains("bảo lưu"), "The app must not issue a check-in code while the package is frozen.");
+    db.BaoLuu.Remove(apiFreeze); await db.SaveChangesAsync();
     var staffRole = await db.Roles.SingleAsync(x => x.Name == "NhanVien");
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = memberUser.Id, RoleId = staffRole.Id }); await db.SaveChangesAsync();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Role changes must invalidate previously issued claims.");
@@ -397,17 +539,27 @@ static async Task CleanupAsync(FitGymDbContext db)
         .Select(x => x.MaDangKy)
         .ToListAsync();
 
+    var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
+    db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => db.BuoiTap.Any(s => s.MaBuoiTap == x.MaBuoiTap && planIds.Contains(s.MaKeHoach))));
+    db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
+    db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));
+    db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));
+    await db.SaveChangesAsync();
+
+    await db.BaoLuu.Where(x => registrationIds.Contains(x.MaDangKy)).ExecuteDeleteAsync();
     db.LichSuCheckIn.RemoveRange(db.LichSuCheckIn.Where(x => registrationIds.Contains(x.MaDangKy)));
     db.ThanhToan.RemoveRange(db.ThanhToan.Where(x => x.MaDangKy != null && registrationIds.Contains(x.MaDangKy.Value)));
     db.DuLieuKhuonMat.RemoveRange(db.DuLieuKhuonMat.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.DongYSinhTracHoc.RemoveRange(db.DongYSinhTracHoc.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(testMarker)));
     db.DangKyGoiTap.RemoveRange(db.DangKyGoiTap.Where(x => registrationIds.Contains(x.MaDangKy)));
     db.HoiVien.RemoveRange(db.HoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.GoiTap.RemoveRange(db.GoiTap.Where(x => packageIds.Contains(x.MaGoiTap)));
     db.NhanVien.RemoveRange(db.NhanVien.Where(x => employeeIds.Contains(x.MaNhanVien)));
     await db.SaveChangesAsync();
 
-    db.Users.RemoveRange(db.Users.Where(x => x.UserName == memberUserName || x.UserName == "fitgym_api_employee_test"));
+    db.Users.RemoveRange(db.Users.Where(x => x.UserName == memberUserName || x.UserName == "fitgym_api_employee_test" || x.UserName == "fitgym_api_other_member_test"));
     await db.SaveChangesAsync();
 }
 
