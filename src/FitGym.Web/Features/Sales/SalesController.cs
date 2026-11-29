@@ -125,6 +125,7 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    [Authorize(Roles = FitGymRoles.QuanLy)] // the customer may already have transferred: only a manager writes that off
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken)
     {

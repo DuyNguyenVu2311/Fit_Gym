@@ -43,9 +43,11 @@
                     <label class="form-check"><input class="form-check-input" type="checkbox" name="received" value="true" required /> <span>Đã thấy @VndMoney.Format(Model.TongTien) về tài khoản</span></label>
                     <button class="btn btn-fitgym" type="submit">Xác nhận đã nhận tiền</button>
                 </form>
+                @if (User.IsInRole("QuanLy")) {
                 <form asp-action="Cancel" asp-route-id="@Model.MaPhieu" method="post" onsubmit="return confirm('Hủy đơn này? Khách chưa chuyển khoản.');">
                     <button class="btn btn-outline-danger w-100" type="submit">Hủy đơn</button>
                 </form>
+                }
             </section>
         }
     </div>

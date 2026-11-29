@@ -252,13 +252,21 @@ public static class MemberEndpoints
             .Where(x => x.MaHoiVien == member.MaHoiVien && x.TrangThai == RegistrationStatuses.Active && x.NgayBatDau <= today && x.NgayKetThuc >= today)
             .Select(x => new { x.MaDangKy, x.TrangThai, x.NgayBatDau, x.NgayKetThuc, Paid = db.ThanhToan.Any(p => p.MaDangKy == x.MaDangKy && p.TrangThai == PaymentStatuses.Succeeded) })
             .ToListAsync(cancellationToken);
-        var usable = candidates
+        var usableList = candidates
             .Where(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, x.Paid, today) == RegistrationValidity.Usable)
-            .OrderByDescending(x => x.NgayKetThuc).FirstOrDefault();
-        if (usable is null) return Results.NotFound(new { message = "Bạn chưa có gói tập dùng được hôm nay." });
-        // Same rule as the desk: no entry while an approved freeze covers today.
-        var frozenUntil = await FitGym.Infrastructure.Features.Freezes.FreezeService.FrozenUntilAsync(db, usable.MaDangKy, today, cancellationToken);
-        if (frozenUntil.HasValue) return Results.NotFound(new { message = $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}." });
+            .OrderByDescending(x => x.NgayKetThuc).ToList();
+        if (usableList.Count == 0) return Results.NotFound(new { message = "Bạn chưa có gói tập dùng được hôm nay." });
+        // Same rule as the desk: skip packages under an approved freeze; refuse only if every usable one is frozen.
+        DateTime? frozenUntil = null;
+        var usable = usableList[0];
+        var found = false;
+        foreach (var candidate in usableList)
+        {
+            var until = await FitGym.Infrastructure.Features.Freezes.FreezeService.FrozenUntilAsync(db, candidate.MaDangKy, today, cancellationToken);
+            if (until is null) { usable = candidate; found = true; break; }
+            frozenUntil ??= until;
+        }
+        if (!found) return Results.NotFound(new { message = $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}." });
         var ticket = codes.Issue(usable.MaDangKy);
         httpContext.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new { code = ticket.Code, expiresAtUtc = ticket.ExpiresUtc, registrationId = usable.MaDangKy });

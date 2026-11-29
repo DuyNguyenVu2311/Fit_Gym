@@ -21,7 +21,7 @@
             <h2>Đếm két và chốt</h2>
             <form asp-action="Close" method="post" class="registration-fields" data-submit-once onsubmit="return confirm('Chốt ca với số tiền mặt đã đếm?');">
                 <input type="hidden" name="PeriodStart" value="@open.FromUtc.Ticks" />
-                <div><label class="form-label" for="counted">Tiền mặt đếm được (VND)</label><input id="counted" name="TienMatThucDem" type="number" min="0" step="1000" class="form-control" required /></div>
+                <div><label class="form-label" for="counted">Tiền mặt đếm được (VND)</label><input id="counted" name="TienMatThucDem" type="number" min="0" step="1" class="form-control" required /></div>
                 <div class="grow"><label class="form-label" for="shift-note">Ghi chú</label><input id="shift-note" name="GhiChu" class="form-control" maxlength="500" placeholder="Lý do chênh lệch, bàn giao cho ai…" /></div>
                 <button class="btn btn-fitgym" type="submit">Chốt ca</button>
             </form>

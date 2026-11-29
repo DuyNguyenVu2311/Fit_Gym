@@ -136,9 +136,15 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
         foreach (var member in members)
         {
             var mine = registrations.Where(r => r.MaHoiVien == member.MaHoiVien).ToList();
-            var usable = mine
+            var usableList = mine
                 .Where(r => RegistrationValidity.Evaluate(r.TrangThai, r.NgayBatDau, r.NgayKetThuc, r.Paid, today) == RegistrationValidity.Usable)
-                .OrderByDescending(r => r.NgayKetThuc).FirstOrDefault();
+                .OrderByDescending(r => r.NgayKetThuc).ToList();
+            // A frozen package must not hide another one valid today (approval pushes its end date to the front).
+            var frozenEnds = new List<DateTime?>();
+            foreach (var r in usableList) frozenEnds.Add(await FitGym.Infrastructure.Features.Freezes.FreezeService.FrozenUntilAsync(db, r.MaDangKy, today, cancellationToken));
+            var open = frozenEnds.FindIndex(x => x is null);
+            var usable = open >= 0 ? usableList[open] : usableList.FirstOrDefault();
+            var frozenUntil = open >= 0 ? null : frozenEnds.FirstOrDefault();
             var shown = usable ?? mine.OrderByDescending(r => r.NgayBatDau).FirstOrDefault();
 
             string? block = null;
@@ -152,8 +158,8 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
                     RegistrationValidity.Expired => $"Gói đã hết hạn {shown.NgayKetThuc:dd/MM/yyyy}",
                     _ => "Không có gói dùng được hôm nay"
                 };
-            else if (await FitGym.Infrastructure.Features.Freezes.FreezeService.FrozenUntilAsync(db, usable.MaDangKy, today, cancellationToken) is DateTime frozenUntil)
-                block = $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}";
+            else if (frozenUntil is DateTime frozenEnd)
+                block = $"Gói đang bảo lưu đến {frozenEnd:dd/MM/yyyy}";
 
             result.Add(new CounterCandidate(
                 member.MaHoiVien, shown?.MaDangKy, member.HoTen, member.SoDienThoai, shown?.TenGoi,

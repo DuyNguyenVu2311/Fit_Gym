@@ -275,6 +275,11 @@ try
     Ensure(!frozenEntry.Succeeded && frozenEntry.Error!.Contains("bảo lưu", StringComparison.OrdinalIgnoreCase), "Check-in is blocked while the package is frozen: " + frozenEntry.Error);
     Ensure(WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns?q=0900000077")).Contains("đang bảo lưu"), "The desk shows why a frozen member cannot enter.");
     Ensure(!(await freezes.ApproveAsync(freezeRequest.Value, employee.MaNhanVien)).Succeeded, "A freeze is approved once.");
+    var otherValid = new DangKyGoiTap { MaHoiVien = frozenMember.MaHoiVien, MaGoiTap = package.MaGoiTap, NgayBatDau = DateTime.Today, NgayKetThuc = DateTime.Today.AddDays(10), TongTien = 1m, TrangThai = RegistrationStatuses.Active };
+    db.DangKyGoiTap.Add(otherValid); await db.SaveChangesAsync();
+    db.ThanhToan.Add(new ThanhToan { MaDangKy = otherValid.MaDangKy, MaYeuCau = marker + "BL6", SoTien = 1m, NgayThanhToan = DateTime.UtcNow, PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded });
+    await db.SaveChangesAsync();
+    Ensure((await http.GetStringAsync("/CheckIns?q=0900000077")).Contains($"name=\"registrationId\" value=\"{otherValid.MaDangKy}\""), "A frozen package must not hide another package that is valid today.");
     // A registration with a renewal chained after it cannot be frozen: extending it would overlap the renewal.
     var chainedMember = new HoiVien { HoTen = marker + " BL2", SoDienThoai = "0900000079", NgayThamGia = DateTime.Today, TrangThai = "HoatDong" };
     db.HoiVien.Add(chainedMember); await db.SaveChangesAsync();
@@ -674,6 +679,11 @@ try
     var dayPassPage = await http.GetStringAsync($"/Registrations/Details/{dayReg.MaDangKy}");
     Ensure(!dayPassPage.Contains("data-freeze-form") && !dayPassPage.Contains($"/Registrations/Renew/{dayReg.MaDangKy}") && !dayPassPage.Contains($"/Members/Details/{walkIn.MaHoiVien}\""),
         "A day-pass registration page offers no renew, freeze or member-profile links.");
+    var dayPassEntries = await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == dayReg.MaDangKy);
+    await PostAsync("/CheckIns/Counter", deskForDayPass, new() { ["registrationId"] = dayReg.MaDangKy.ToString() });
+    Ensure(await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == dayReg.MaDangKy) == dayPassEntries, "One day pass lets one guest in: it cannot be reused at the counter.");
+    var staffSaleCancel = await PostAsync($"/Sales/Cancel/{salePayments[0].MaPhieuKho}", salesPage, new());
+    Ensure(staffSaleCancel.StatusCode == HttpStatusCode.Redirect && staffSaleCancel.Headers.Location!.ToString().Contains("AccessDenied"), "Only managers cancel a sale, as with registrations.");
     Console.WriteLine("approved Web workflow behavioral scenarios: PASS");
 
     async Task<HttpResponseMessage> PostAsync(string route, string html, Dictionary<string, string> values)
