@@ -55,7 +55,6 @@ try
     Ensure((await http.GetAsync("/Registrations/Quote?packageId=1")).StatusCode == HttpStatusCode.Redirect, "Quote requires authentication.");
     Ensure((await http.GetAsync("/Organization")).StatusCode == HttpStatusCode.Redirect, "Organization settings require authentication.");
     Ensure((await http.GetAsync("/Home/Snapshot")).StatusCode == HttpStatusCode.Redirect, "Dashboard refresh must require authentication.");
-    Ensure((await http.GetAsync("/Payments")).StatusCode == HttpStatusCode.Redirect, "Payment lookup requires staff authentication.");
     Ensure((await http.GetAsync("/Reports")).StatusCode == HttpStatusCode.Redirect, "Manager report requires authentication.");
     var login = await http.GetStringAsync("/Account/Login");
     Ensure(login.Contains("name=\"Role\"") && login.Contains("ForgotPassword"), "Login must offer staff/manager selection and a password-help link.");
@@ -130,10 +129,13 @@ try
     Ensure(!snapshotHtml.Contains("Điều khiển cửa") && !snapshotHtml.Contains("Thiết bị nhận diện: Chưa kết nối"), "Operations dashboard must not advertise unused door control or device placeholder panels.");
     Ensure(snapshot.Headers.CacheControl?.NoStore == true, "Authenticated snapshots must not be cached.");
     var decodedSnapshot = WebUtility.HtmlDecode(snapshotHtml);
-    Ensure(Regex.Matches(snapshotHtml, "data-trend-day=").Count == 30 && snapshotHtml.Contains("data-trend-range=\"7\"") && snapshotHtml.Contains("data-trend-range=\"30\""),
-        "Dashboard must chart the last 30 days with a 7/30-day switch.");
-    Ensure(Regex.IsMatch(snapshotHtml, "data-trend-range=\"7\"[^>]*aria-pressed=\"true\"") && Regex.IsMatch(snapshotHtml, "data-trend-range=\"30\"[^>]*aria-pressed=\"false\"")
-        && Regex.Matches(snapshotHtml, "--h7:").Count == 7, "7/30 buttons must announce their state and the 7-day view must scale to its own maximum.");
+    // Week view: Monday-to-Sunday, each day next to the same weekday of the week before, switchable entries/revenue.
+    var weekDays = Regex.Matches(snapshotHtml, "data-compare-day=\"([0-9-]+)\"").Select(m => m.Groups[1].Value).ToList();
+    Ensure(weekDays.Count == 7 && weekDays[0] == "2026-11-16" && weekDays[6] == "2026-11-22" && snapshotHtml.Contains("data-trend-metric=\"entries\"") && snapshotHtml.Contains("data-trend-metric=\"revenue\""),
+        "The dashboard compares a Monday-to-Sunday week day by day and switches between entries and revenue.");
+    Ensure(Regex.IsMatch(snapshotHtml, "data-trend-metric=\"entries\"[^>]*aria-pressed=\"true\"") && snapshotHtml.Contains("data-period-next"), "Metric buttons announce their state; a past week can step forward.");
+    var monthSnapshot = await http.GetStringAsync("/Home/Snapshot?period=thang&date=2026-11-18");
+    Ensure(Regex.Matches(monthSnapshot, "data-compare-day=").Count == 30 && monthSnapshot.Contains("data-period=\"thang\""), "The month view shows every day of the calendar month.");
     var managerShell = WebUtility.HtmlDecode(await http.GetStringAsync("/"));
     Ensure(Regex.IsMatch(managerShell, "data-theme-toggle[^>]*aria-label=\"Chế độ tối\""), "The theme toggle keeps one label; aria-pressed carries the state.");
     Ensure(decodedSnapshot.Contains("Đăng ký mới") && !decodedSnapshot.Contains("Vắng lâu") && !decodedSnapshot.Contains("Sắp hết hạn"),
@@ -356,59 +358,40 @@ try
         "Repeating a staff renewal submission must not create a second pending charge.");
     var pending = await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaHoiVien == member.MaHoiVien && x.MaDangKy != saved.MaDangKy);
     Ensure(pending.TrangThai == RegistrationStatuses.PendingPayment, "QR must remain pending without provider confirmation.");
-    var cashPaymentId = await db.ThanhToan.Where(x => x.MaDangKy == saved.MaDangKy).Select(x => x.MaThanhToan).SingleAsync();
     var pendingPaymentId = await db.ThanhToan.Where(x => x.MaDangKy == pending.MaDangKy).Select(x => x.MaThanhToan).SingleAsync();
-    var paymentsList = await http.GetAsync("/Payments?search=" + Uri.EscapeDataString(member.HoTen));
-    var paymentsHtml = await paymentsList.Content.ReadAsStringAsync();
-    Ensure(paymentsList.IsSuccessStatusCode, "Week 5 must provide actual membership payment lookup. HTTP " + (int)paymentsList.StatusCode + ": " + paymentsHtml[..Math.Min(2500, paymentsHtml.Length)]);
-    Ensure(paymentsHtml.Contains($"data-payment-id=\"{cashPaymentId}\"") && paymentsHtml.Contains($"data-payment-id=\"{pendingPaymentId}\""), "Payment lookup must include actual cash and pending QR records.");
-    var pendingOnly = await http.GetStringAsync("/Payments?status=ChoThanhToan&search=" + Uri.EscapeDataString(member.HoTen));
-    Ensure(pendingOnly.Contains($"data-payment-id=\"{pendingPaymentId}\"") && !pendingOnly.Contains($"data-payment-id=\"{cashPaymentId}\""), "Payment filtering must not relabel successful cash as pending.");
-    var paymentDetail = await http.GetStringAsync($"/Payments/Details/{cashPaymentId}");
-    Ensure(paymentDetail.Contains(saved.MaDangKy.ToString("D6")) && paymentDetail.Contains("data-amount=\"765432.25\""), "Payment detail must show persisted registration and exact paid amount.");
-    var pendingDetail = await http.GetStringAsync($"/Payments/Details/{pendingPaymentId}");
-    Ensure(pendingDetail.Contains($"/Payments/QrCode/{pendingPaymentId}") && !pendingDetail.Contains("mô phỏng", StringComparison.OrdinalIgnoreCase), "Pending payment must show a scannable QR without prototype labels.");
-    var demoQr = await http.GetAsync($"/Payments/QrCode/{pendingPaymentId}");
+    // Pending QR is found and confirmed on the registration itself (no separate payments ledger).
+    var pendingList = await http.GetStringAsync("/Registrations?status=ChoThanhToan&search=" + Uri.EscapeDataString(member.HoTen));
+    Ensure(pendingList.Contains($"/Registrations/Details/{pending.MaDangKy}") && !pendingList.Contains($"/Registrations/Details/{saved.MaDangKy}\""), "The pending tab lists the QR renewal and not the paid cash registration.");
+    var paidDetail = WebUtility.HtmlDecode(Regex.Replace(await http.GetStringAsync($"/Registrations/Details/{saved.MaDangKy}"), "<[^>]+>", " "));
+    Ensure(paidDetail.Contains("765.432,25"), "Visible amounts keep persisted fractional digits in Vietnamese number format.");
+    var pendingDetail = await http.GetStringAsync($"/Registrations/Details/{pending.MaDangKy}");
+    Ensure(pendingDetail.Contains("data-pending-qr") && pendingDetail.Contains($"/Registrations/QrCode/{pending.MaDangKy}") && !pendingDetail.Contains("mô phỏng", StringComparison.OrdinalIgnoreCase), "A pending registration shows a scannable QR and the confirm form.");
+    var demoQr = await http.GetAsync($"/Registrations/QrCode/{pending.MaDangKy}");
     Ensure(demoQr.IsSuccessStatusCode && demoQr.Content.Headers.ContentType?.MediaType == "image/svg+xml" && (await demoQr.Content.ReadAsStringAsync()).Contains("<svg"), "QR must be generated as an SVG image.");
-    Ensure((await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaThanhToan == pendingPaymentId)).TrangThai == PaymentStatuses.Pending, "Viewing or scanning demo QR must never mark payment successful.");
+    Ensure((await http.GetAsync($"/Registrations/QrCode/{saved.MaDangKy}")).StatusCode == HttpStatusCode.NotFound, "A paid registration has no QR to scan.");
+    Ensure((await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaThanhToan == pendingPaymentId)).TrangThai == PaymentStatuses.Pending, "Viewing or scanning the QR must never mark payment successful.");
+    Ensure((await http.GetAsync("/Payments")).StatusCode == HttpStatusCode.NotFound, "The separate payments ledger is gone.");
     var reportDate = DateTime.Today;
     var reportStartUtc = reportDate.AddHours(-7);
     var reportEndUtc = reportDate.AddDays(1).AddHours(-7);
     var expectedRevenue = await db.ThanhToan.AsNoTracking().Where(x => x.TrangThai == PaymentStatuses.Succeeded && x.MaDangKy != null && x.NgayThanhToan >= reportStartUtc && x.NgayThanhToan < reportEndUtc).SumAsync(x => (decimal?)x.SoTien) ?? 0m;
     var reportHtml = await http.GetStringAsync($"/Reports?from={reportDate:yyyy-MM-dd}&to={reportDate:yyyy-MM-dd}");
     Ensure(reportHtml.Contains($"data-revenue=\"{expectedRevenue.ToString("F2", CultureInfo.InvariantCulture)}\"") && reportHtml.Contains("Yêu cầu QR chờ") && !reportHtml.Contains("mô phỏng", StringComparison.OrdinalIgnoreCase), "Manager report must use persisted successful payments, show pending QR separately, and avoid prototype labels.");
-    var visiblePaymentDetail = WebUtility.HtmlDecode(Regex.Replace(paymentDetail, "<[^>]+>", " "));
-    var visiblePaymentList = WebUtility.HtmlDecode(Regex.Replace(paymentsHtml, "<[^>]+>", " "));
-    Ensure(visiblePaymentDetail.Contains("765.432,25") && visiblePaymentList.Contains("765.432,25"), "Visible payment amounts must preserve persisted fractional digits using Vietnamese number formatting.");
-    Ensure((await http.GetAsync("/Payments?from=2026-11-21&to=2026-11-20")).StatusCode == HttpStatusCode.BadRequest, "Reversed payment date range must be rejected.");
-    Ensure((await http.GetAsync("/Payments?status=InventedStatus")).StatusCode == HttpStatusCode.BadRequest, "Unknown payment filter status must not silently change meaning.");
-    foreach (var invalidFilter in new[] { "method=InventedMethod", "page=0", "page=2147483647", "from=invalid", "to=9999-12-31" })
-        Ensure((await http.GetAsync("/Payments?" + invalidFilter)).StatusCode == HttpStatusCode.BadRequest, "Invalid payment filter must return 400: " + invalidFilter);
-    var cashRecordedAt = await db.ThanhToan.Where(x => x.MaThanhToan == cashPaymentId).Select(x => x.NgayThanhToan).SingleAsync();
-    var pendingRecordedAt = await db.ThanhToan.Where(x => x.MaThanhToan == pendingPaymentId).Select(x => x.NgayThanhToan).SingleAsync();
-    await db.ThanhToan.Where(x => x.MaThanhToan == cashPaymentId).ExecuteUpdateAsync(set => set.SetProperty(x => x.NgayThanhToan, new DateTime(2026, 11, 19, 18, 0, 0)));
-    await db.ThanhToan.Where(x => x.MaThanhToan == pendingPaymentId).ExecuteUpdateAsync(set => set.SetProperty(x => x.NgayThanhToan, new DateTime(2026, 11, 19, 16, 59, 0)));
-    var vietnamDay = await http.GetStringAsync("/Payments?from=2026-11-20&to=2026-11-20&search=" + Uri.EscapeDataString(member.HoTen));
-    Ensure(vietnamDay.Contains($"data-payment-id=\"{cashPaymentId}\"") && !vietnamDay.Contains($"data-payment-id=\"{pendingPaymentId}\""), "Vietnam civil-day filter must include 01:00 local and exclude 23:59 the previous day, even when both UTC dates are the same.");
-    var secondPage = await http.GetStringAsync("/Payments?page=2&search=" + Uri.EscapeDataString(member.HoTen));
-    Ensure(!secondPage.Contains("data-payment-id="), "Payment page 2 must not repeat page 1 when fewer than 50 records match.");
-    await db.ThanhToan.Where(x => x.MaThanhToan == cashPaymentId).ExecuteUpdateAsync(set => set.SetProperty(x => x.NgayThanhToan, cashRecordedAt));
-    await db.ThanhToan.Where(x => x.MaThanhToan == pendingPaymentId).ExecuteUpdateAsync(set => set.SetProperty(x => x.NgayThanhToan, pendingRecordedAt));
-    Ensure((await http.GetAsync("/Payments/Details/2147483647")).StatusCode == HttpStatusCode.NotFound, "Unknown payment must return 404.");
     Ensure(pending.NgayBatDau == saved.NgayKetThuc.AddDays(1), "Renewal must follow previous term without overwriting it.");
     var checkIns = new CheckInService(db);
     Ensure(!(await checkIns.RecordManualAsync(pending.MaDangKy, "Test")).Succeeded, "Pending QR cannot pass manual check-in.");
-    var unverifiedConfirmation = await PostAsync($"/Payments/Confirm/{pendingPaymentId}", pendingDetail, new());
-    Ensure(unverifiedConfirmation.StatusCode == HttpStatusCode.OK
+    var unverifiedConfirmation = await PostAsync($"/Registrations/Confirm/{pending.MaDangKy}", pendingDetail, new());
+    Ensure(unverifiedConfirmation.StatusCode == HttpStatusCode.Redirect
         && (await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaThanhToan == pendingPaymentId)).TrangThai == PaymentStatuses.Pending,
         "A QR payment cannot be confirmed without explicit receipt verification.");
-    var confirmedPayment = await PostAsync($"/Payments/Confirm/{pendingPaymentId}", pendingDetail, new() { ["ReceiptVerified"] = "true" });
+    var confirmedPayment = await PostAsync($"/Registrations/Confirm/{pending.MaDangKy}", pendingDetail, new() { ["receiptVerified"] = "true" });
     Ensure(confirmedPayment.StatusCode == HttpStatusCode.Redirect
         && (await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaThanhToan == pendingPaymentId)).TrangThai == PaymentStatuses.Succeeded
         && (await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaDangKy == pending.MaDangKy)).TrangThai == RegistrationStatuses.Active,
         "Confirmed payment must activate the related registration in the same operation.");
-    var repeatedConfirmation = await PostAsync($"/Payments/Confirm/{pendingPaymentId}", pendingDetail, new() { ["ReceiptVerified"] = "true" });
-    Ensure(repeatedConfirmation.StatusCode == HttpStatusCode.OK, "A QR payment cannot be confirmed twice.");
+    Ensure(await db.NhatKyThaoTac.AnyAsync(x => x.HanhDong == "Xác nhận thanh toán QR" && x.MaDoiTuong == pendingPaymentId), "Confirming a QR payment writes an audit line.");
+    var repeatedConfirmation = await PostAsync($"/Registrations/Confirm/{pending.MaDangKy}", pendingDetail, new() { ["receiptVerified"] = "true" });
+    Ensure(repeatedConfirmation.StatusCode == HttpStatusCode.Redirect && await db.NhatKyThaoTac.CountAsync(x => x.HanhDong == "Xác nhận thanh toán QR" && x.MaDoiTuong == pendingPaymentId) == 1, "A QR payment cannot be confirmed twice.");
     Ensure((await checkIns.RecordManualAsync(saved.MaDangKy, "Test")).Succeeded, "Paid current registration can check in.");
     db.DuLieuKhuonMat.Add(new DuLieuKhuonMat { MaHoiVien = member.MaHoiVien, VectorKhuonMat = [1, 2, 3], PhienBanMoHinh = "workflow-test-only", NgayTao = DateTime.UtcNow, DangHoatDong = true });
     await db.SaveChangesAsync();
@@ -453,14 +436,21 @@ try
     var deskInput = Regex.Match(deskPage, "<input[^>]*data-desk-input[^>]*>").Value;
     Ensure(!deskInput.Contains(member.SoDienThoai), "The desk box must not keep the last search term, or the next scanned code is appended to it.");
     // "Đăng ký mới" counts only new registrations paid that day, so the figure does not move when a QR is confirmed later.
+    // This week's totals (Monday to today) match the stored check-ins, paid money and paid new registrations.
     var vnToday = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date;
-    var paidNewToday = await db.ThanhToan.Where(p => p.MaDangKy != null && p.TrangThai == PaymentStatuses.Succeeded
-            && p.NgayThanhToan >= vnToday.AddHours(-7) && p.NgayThanhToan < vnToday.AddHours(17))
-        .Join(db.DangKyGoiTap.Where(r => r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled && !db.HoiVien.Any(m => m.MaHoiVien == r.MaHoiVien && m.LaHeThong)), p => p.MaDangKy, r => (int?)r.MaDangKy, (p, r) => r.MaDangKy)
-        .Distinct().CountAsync();
-    var todaySnapshot = WebUtility.HtmlDecode(await http.GetStringAsync("/Home/Snapshot"));
-    var shownNew = Regex.Match(todaySnapshot, "Đăng ký mới[^<]*</div>\\s*<div class=\"metric-main\"><strong class=\"metric-value\">(\\d+)").Groups[1].Value;
-    Ensure(shownNew == paidNewToday.ToString(), $"New registrations must count paid new registrations of the day (shown {shownNew}, expected {paidNewToday}).");
+    var weekStart = vnToday.AddDays(-(((int)vnToday.DayOfWeek + 6) % 7));
+    var weekPaid = await db.ThanhToan.AsNoTracking().Where(p => p.TrangThai == PaymentStatuses.Succeeded && p.NgayThanhToan >= weekStart.AddHours(-7) && p.NgayThanhToan < vnToday.AddHours(17))
+        .Select(p => new { p.MaDangKy, p.SoTien }).ToListAsync();
+    var weekEntries = await db.LichSuCheckIn.CountAsync(c => c.TrangThai == CheckInStatuses.Succeeded && c.ThoiGianVao >= weekStart && c.ThoiGianVao < vnToday.AddDays(1));
+    var paidBeforeWeek = await db.ThanhToan.Where(p => p.TrangThai == PaymentStatuses.Succeeded && p.MaDangKy != null && p.NgayThanhToan < weekStart.AddHours(-7)).Select(p => p.MaDangKy).Distinct().ToListAsync();
+    var weekIds = weekPaid.Where(p => p.MaDangKy != null && !paidBeforeWeek.Contains(p.MaDangKy)).Select(p => p.MaDangKy!.Value).Distinct().ToList();
+    var weekNew = await db.DangKyGoiTap.CountAsync(r => weekIds.Contains(r.MaDangKy) && r.MaDangKyGoc == null && r.TrangThai != RegistrationStatuses.Cancelled && !db.HoiVien.Any(m => m.MaHoiVien == r.MaHoiVien && m.LaHeThong));
+    var weekSnapshot = await http.GetStringAsync("/Home/Snapshot");
+    var shownEntries = Regex.Match(weekSnapshot, "data-period-entries=\"([0-9]+)\"").Groups[1].Value;
+    var shownRevenue = Regex.Match(weekSnapshot, "data-period-revenue=\"([0-9.]+)\"").Groups[1].Value;
+    var shownNew = Regex.Match(weekSnapshot, "data-period-new>([0-9]+)<").Groups[1].Value;
+    Ensure(shownEntries == weekEntries.ToString() && shownRevenue == weekPaid.Sum(x => x.SoTien).ToString("F2", CultureInfo.InvariantCulture) && shownNew == weekNew.ToString(),
+        $"Week totals must come from stored data (entries {shownEntries}/{weekEntries}, revenue {shownRevenue}/{weekPaid.Sum(x => x.SoTien)}, new {shownNew}/{weekNew}).");
     // Member list filters by package state and package, using the same validity rule as check-in.
     var memberLink = $"/Members/Details/{member.MaHoiVien}\"";
     var savedPackage = await db.DangKyGoiTap.Where(x => x.MaDangKy == saved.MaDangKy).Select(x => x.MaGoiTap).SingleAsync();
@@ -501,9 +491,52 @@ try
     var paidCancel = await PostAsync($"/Registrations/Cancel/{saved.MaDangKy}", abandonedPage, new());
     Ensure(paidCancel.StatusCode == HttpStatusCode.Redirect && (await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaDangKy == saved.MaDangKy)).TrangThai == RegistrationStatuses.Active, "A paid registration must never be cancelled.");
 
-    var memberForm = await http.GetStringAsync("/Members/Create?returnToRegistration=true");
-    var newMember = await PostAsync("/Members/Create", memberForm, new() { ["HoTen"] = marker + "NEW", ["SoDienThoai"] = "0900000097", ["NgayThamGia"] = DateTime.Today.ToString("yyyy-MM-dd"), ["ReturnToRegistration"] = "true" });
-    Ensure(newMember.StatusCode == HttpStatusCode.Redirect && newMember.Headers.Location?.ToString().StartsWith("/Registrations/Create?memberId=") == true, "Creating member from wizard must return to registration with saved member ID.");
+    // A new customer gets a profile only with a registration. QR keeps it a hidden draft until the money arrives.
+    async Task<(HttpResponseMessage Response, int? MemberId)> RegisterNewAsync(string name, string phone, string method)
+    {
+        var page = await http.GetStringAsync("/Registrations/Create?memberId=-1");
+        using var q = JsonDocument.Parse(await http.GetStringAsync($"/Registrations/Quote?memberId=-1&packageId={package.MaGoiTap}&startDate={DateTime.Today:yyyy-MM-dd}"));
+        var response = await PostAsync("/Registrations/Create", page, new()
+        {
+            ["MaHoiVien"] = "-1", ["HoTenMoi"] = name, ["SoDienThoaiMoi"] = phone, ["MaGoiTap"] = package.MaGoiTap.ToString(),
+            ["NgayBatDau"] = DateTime.Today.ToString("yyyy-MM-dd"), ["PhuongThucThanhToan"] = method, ["DongYSinhTracHoc"] = "true",
+            ["CashReceived"] = method == PaymentMethods.Cash ? "true" : "false", ["QuoteToken"] = q.RootElement.GetProperty("quoteToken").GetString()!
+        });
+        db.ChangeTracker.Clear();
+        return (response, await db.HoiVien.AsNoTracking().Where(x => x.HoTen == name).Select(x => (int?)x.MaHoiVien).SingleOrDefaultAsync());
+    }
+    Ensure((await http.GetStringAsync("/Registrations/Create?memberId=-1")).Contains("data-new-customer"), "The desk registration offers a new-customer option.");
+    Ensure((await http.GetAsync("/Members/Create")).StatusCode == HttpStatusCode.NotFound, "There is no standalone profile creation any more.");
+    var cashNew = await RegisterNewAsync(marker + "NEW", "0900000197", PaymentMethods.Cash);
+    Ensure(cashNew.Response.StatusCode == HttpStatusCode.Redirect && cashNew.MemberId.HasValue
+        && WebUtility.HtmlDecode(await http.GetStringAsync("/Members?search=0900000197")).Contains(marker + "NEW"), "A new customer paying cash becomes a visible member at once.");
+    var draftNew = await RegisterNewAsync(marker + "DRAFT", "0900000196", PaymentMethods.Qr);
+    Ensure(draftNew.Response.StatusCode == HttpStatusCode.Redirect && draftNew.MemberId.HasValue, "A new customer paying by QR gets a draft profile to carry the QR.");
+    Ensure(!WebUtility.HtmlDecode(await http.GetStringAsync("/Members?search=0900000196")).Contains(marker + "DRAFT")
+        && !WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns?q=0900000196")).Contains(marker + "DRAFT"), "A draft profile is hidden from the member list and check-in search.");
+    var draftRegistration = await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaHoiVien == draftNew.MemberId);
+    var draftDetail = await http.GetStringAsync($"/Registrations/Details/{draftRegistration.MaDangKy}");
+    var draftConfirm = await PostAsync($"/Registrations/Confirm/{draftRegistration.MaDangKy}", draftDetail, new() { ["receiptVerified"] = "true" });
+    Ensure(draftConfirm.StatusCode == HttpStatusCode.Redirect && WebUtility.HtmlDecode(await http.GetStringAsync("/Members?search=0900000196")).Contains(marker + "DRAFT"), "Once the QR money is confirmed the draft becomes a visible member.");
+    var waiting = await RegisterNewAsync(marker + "WAIT", "0900000192", PaymentMethods.Qr);
+    var waitingRegistrationId = await db.DangKyGoiTap.Where(x => x.MaHoiVien == waiting.MemberId).Select(x => x.MaDangKy).SingleAsync();
+    var comeBack = await RegisterNewAsync(marker + "WAIT AGAIN", "0900000192", PaymentMethods.Cash);
+    Ensure(comeBack.Response.StatusCode == HttpStatusCode.Redirect && comeBack.Response.Headers.Location!.ToString().EndsWith($"/Registrations/Details/{waitingRegistrationId}")
+        && comeBack.MemberId is null && await db.HoiVien.CountAsync(x => x.SoDienThoai == "0900000192") == 1,
+        "A new customer who already has an open QR request is sent to that request instead of failing on the phone or getting a second profile.");
+    var dropped = await RegisterNewAsync(marker + "DROP", "0900000195", PaymentMethods.Qr);
+    var droppedRegistration = await db.DangKyGoiTap.AsNoTracking().SingleAsync(x => x.MaHoiVien == dropped.MemberId);
+    var droppedCancel = await PostAsync($"/Registrations/Cancel/{droppedRegistration.MaDangKy}", await http.GetStringAsync($"/Registrations/Details/{droppedRegistration.MaDangKy}"), new());
+    Ensure(droppedCancel.StatusCode == HttpStatusCode.Redirect && !await db.HoiVien.AnyAsync(x => x.MaHoiVien == dropped.MemberId)
+        && !await db.DangKyGoiTap.AnyAsync(x => x.MaDangKy == droppedRegistration.MaDangKy), "Cancelling a new customer's unpaid QR removes the draft profile with it.");
+    var stale = await RegisterNewAsync(marker + "STALE", "0900000194", PaymentMethods.Qr);
+    var staleRegistrationId = await db.DangKyGoiTap.Where(x => x.MaHoiVien == stale.MemberId).Select(x => x.MaDangKy).SingleAsync();
+    await db.ThanhToan.Where(x => x.MaDangKy == staleRegistrationId).ExecuteUpdateAsync(set => set.SetProperty(x => x.NgayThanhToan, DateTime.UtcNow.AddDays(-1).AddHours(-1)));
+    await http.GetStringAsync("/Members");
+    Ensure(!await db.HoiVien.AnyAsync(x => x.MaHoiVien == stale.MemberId), "A draft whose QR was not paid by the end of the day is deleted.");
+    Ensure(await db.HoiVien.AnyAsync(x => x.MaHoiVien == member.MaHoiVien), "Paid members are never purged.");
+    var staffDraft = await RegisterNewAsync(marker + "DESK", "0900000193", PaymentMethods.Qr);
+    var staffDraftRegistrationId = await db.DangKyGoiTap.Where(x => x.MaHoiVien == staffDraft.MemberId).Select(x => x.MaDangKy).SingleAsync();
     foreach (var route in new[] { "/", "/Members", "/Packages", "/CheckIns", "/Goods", "/Equipment", "/Training/Exercises", "/Accounts" })
         Ensure((await http.GetAsync(route)).IsSuccessStatusCode, route + " must render after workflow changes.");
 
@@ -565,7 +598,7 @@ try
     Ensure(staffLanding.StatusCode == HttpStatusCode.Redirect && staffLanding.Headers.Location!.ToString().Contains("/CheckIns"), "Desk staff must land on Check-in, not the manager dashboard.");
     var staffHome = WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns"));
     var staffNav = Regex.Match(staffHome, "<nav[^>]*class=\"ops-nav\"[^>]*>(.*?)</nav>", RegexOptions.Singleline).Groups[1].Value;
-    Ensure(staffNav.Contains("Check-in") && staffNav.Contains("Hội viên") && staffNav.Contains("Sổ thu"), "Staff navigation must keep desk work.");
+    Ensure(staffNav.Contains("Check-in") && staffNav.Contains("Hội viên") && staffNav.Contains("Đăng ký & gia hạn") && !staffNav.Contains("Sổ thu"), "Staff navigation keeps desk work; pending QR is confirmed from registrations.");
     Ensure(!staffHome.Contains("data-profile-missing"), "Staff with an employee profile must not see the missing-profile warning.");
     foreach (var hidden in new[] { "Tổng quan", "Tài khoản & nhân viên", "Báo cáo", "Gói tập", "Hàng hóa", "Danh mục bài tập", "Thông tin đơn vị" })
         Ensure(!staffNav.Contains(hidden), $"Staff navigation must not show manager destination '{hidden}'.");
@@ -586,8 +619,10 @@ try
     Ensure(staffReset.StatusCode == HttpStatusCode.Redirect && staffReset.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot reset member credentials.");
     var staffCancel = await PostAsync($"/Registrations/Cancel/{saved.MaDangKy}", await http.GetStringAsync("/Registrations/Create"), new());
     Ensure(staffCancel.StatusCode == HttpStatusCode.Redirect && staffCancel.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot cancel registrations.");
+    var staffDraftCancel = await PostAsync($"/Registrations/Cancel/{staffDraftRegistrationId}", await http.GetStringAsync($"/Registrations/Details/{staffDraftRegistrationId}"), new());
+    Ensure(staffDraftCancel.StatusCode == HttpStatusCode.Redirect && !await db.HoiVien.AnyAsync(x => x.MaHoiVien == staffDraft.MemberId), "Desk staff can drop a new customer's unpaid QR request.");
     Ensure((await http.GetAsync("/CheckIns?q=" + Uri.EscapeDataString(member.SoDienThoai))).IsSuccessStatusCode, "Desk staff can use counter check-in.");
-    Ensure((await http.GetAsync("/Payments")).IsSuccessStatusCode && (await http.GetAsync($"/Payments/Details/{cashPaymentId}")).IsSuccessStatusCode, "Desk staff can read actual membership payments.");
+    Ensure((await http.GetAsync("/Registrations?status=ChoThanhToan")).IsSuccessStatusCode && (await http.GetAsync($"/Registrations/Details/{saved.MaDangKy}")).IsSuccessStatusCode, "Desk staff can find pending QR registrations to confirm them.");
     var staffPackageCreate = await http.GetAsync("/Packages/Create");
     Ensure(staffPackageCreate.StatusCode == HttpStatusCode.Redirect && staffPackageCreate.Headers.Location!.ToString().Contains("AccessDenied"), "Desk staff cannot create package catalog entries.");
     // Counter sale from the desk: cash deducts stock and records one paid charge; a resent form does not sell twice.
@@ -599,6 +634,7 @@ try
     db.ChiTietPhieuKho.Add(new ChiTietPhieuKho { MaPhieu = receipt.MaPhieu, MaHangHoa = saleGoods.MaHangHoa, SoLuong = 5, DonGia = 12000 });
     await db.SaveChangesAsync();
     var salesPage = WebUtility.HtmlDecode(await http.GetStringAsync("/Sales"));
+    Ensure(!salesPage.Contains("data-day-pass"), "Day pass is sold from Check-in only, not from the goods counter.");
     Ensure(salesPage.Contains($"data-goods=\"{saleGoods.MaHangHoa}\"") && salesPage.Contains("data-stock=\"5\""), "The sales screen must list goods with their stock.");
     var saleKey = Regex.Match(salesPage, "name=\"RequestKey\" value=\"([^\"]+)\"").Groups[1].Value;
     var saleForm = new Dictionary<string, string> { ["Lines[0].MaHangHoa"] = saleGoods.MaHangHoa.ToString(), ["Lines[0].SoLuong"] = "2", ["PhuongThuc"] = PaymentMethods.Cash, ["RequestKey"] = saleKey };
@@ -608,15 +644,6 @@ try
     Ensure(sold.StatusCode == HttpStatusCode.Redirect && resent.StatusCode == HttpStatusCode.Redirect && salePayments.Count == 1
         && salePayments[0].SoTien == 24000 && salePayments[0].TrangThai == PaymentStatuses.Succeeded, "Desk staff can sell for cash exactly once per form.");
     Ensure(WebUtility.HtmlDecode(await http.GetStringAsync("/Sales")).Contains("data-stock=\"3\""), "A cash sale deducts stock at once.");
-    // One ledger for every charge: membership, day pass and counter sales, filterable by source.
-    var salePaymentId = salePayments[0].MaThanhToan;
-    var ledgerSales = await http.GetStringAsync("/Payments?source=BanHang");
-    var ledgerPackages = await http.GetStringAsync("/Payments?source=Goi");
-    Ensure(ledgerSales.Contains($"data-payment-id=\"{salePaymentId}\"") && !ledgerPackages.Contains($"data-payment-id=\"{salePaymentId}\""), "The payments ledger lists counter sales under their own source.");
-    var saleLedgerConfirm = await PostAsync($"/Payments/Confirm/{salePaymentId}", ledgerSales, new() { ["receiptVerified"] = "true" });
-    Ensure(saleLedgerConfirm.StatusCode == HttpStatusCode.Redirect && saleLedgerConfirm.Headers.Location!.ToString().Contains("/Sales/Details/"), "Confirming a sale charge from the ledger goes to its sale page, never the membership view.");
-    var saleLedgerDetail = await http.GetAsync($"/Payments/Details/{salePaymentId}");
-    Ensure(saleLedgerDetail.StatusCode == HttpStatusCode.Redirect && saleLedgerDetail.Headers.Location!.ToString().Contains("/Sales/Details/"), "A sale charge opens its sale page from the ledger.");
     // Shift close: the desk sees the cash it took since its last close, counts the drawer, the difference is kept.
     var shiftStartUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date.AddHours(-7);
     var myCash = await db.ThanhToan.AsNoTracking().Where(x => x.MaNhanVien == employee.MaNhanVien && x.TrangThai == PaymentStatuses.Succeeded && x.PhuongThuc == PaymentMethods.Cash && x.NgayThanhToan >= shiftStartUtc).SumAsync(x => (decimal?)x.SoTien) ?? 0m;
@@ -682,6 +709,15 @@ try
     var dayPassEntries = await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == dayReg.MaDangKy);
     await PostAsync("/CheckIns/Counter", deskForDayPass, new() { ["registrationId"] = dayReg.MaDangKy.ToString() });
     Ensure(await db.LichSuCheckIn.CountAsync(x => x.MaDangKy == dayReg.MaDangKy) == dayPassEntries, "One day pass lets one guest in: it cannot be reused at the counter.");
+    // Staff report a broken machine: one step marks it under maintenance and logs who reported what.
+    var machine = new ThietBi { TenThietBi = marker + " máy chạy", PhanLoai = "Cardio", NgayMua = DateTime.Today.AddYears(-1), TrangThai = "HoatDong" };
+    db.ThietBi.Add(machine); await db.SaveChangesAsync();
+    var machinePage = await http.GetStringAsync($"/Equipment/Details/{machine.MaThietBi}");
+    Ensure(machinePage.Contains("data-report-broken"), "Equipment page offers staff a report-broken form.");
+    var reported = await PostAsync($"/Equipment/ReportBroken/{machine.MaThietBi}", machinePage, new() { ["moTa"] = "Băng chạy kêu to" });
+    db.ChangeTracker.Clear();
+    Ensure(reported.StatusCode == HttpStatusCode.Redirect && await db.ThietBi.AnyAsync(x => x.MaThietBi == machine.MaThietBi && x.TrangThai == "DangBaoTri")
+        && await db.LichSuBaoTri.AnyAsync(x => x.MaThietBi == machine.MaThietBi && x.MoTa.StartsWith("Báo hỏng") && x.ChiPhi == 0), "Reporting a broken machine marks it under maintenance and records the report.");
     var staffSaleCancel = await PostAsync($"/Sales/Cancel/{salePayments[0].MaPhieuKho}", salesPage, new());
     Ensure(staffSaleCancel.StatusCode == HttpStatusCode.Redirect && staffSaleCancel.Headers.Location!.ToString().Contains("AccessDenied"), "Only managers cancel a sale, as with registrations.");
     Console.WriteLine("approved Web workflow behavioral scenarios: PASS");
@@ -730,6 +766,8 @@ async Task CleanupAsync()
     await db.PhieuNhapXuatKho.Where(x => testDocs.Contains(x.MaPhieu)).ExecuteDeleteAsync();
     await db.HangHoa.Where(x => testGoods.Contains(x.MaHangHoa)).ExecuteDeleteAsync();
     await db.KhuyenMai.Where(x => x.TenKhuyenMai.StartsWith(marker)).ExecuteDeleteAsync();
+    await db.LichSuBaoTri.Where(x => db.ThietBi.Any(t => t.MaThietBi == x.MaThietBi && t.TenThietBi.StartsWith(marker))).ExecuteDeleteAsync();
+    await db.ThietBi.Where(x => x.TenThietBi.StartsWith(marker)).ExecuteDeleteAsync();
     db.GoiTap.RemoveRange(db.GoiTap.Where(x => x.TenGoi.StartsWith(marker)));
     await db.CaLam.Where(x => db.NhanVien.Any(n => n.MaNhanVien == x.MaNhanVien && n.HoTen == marker)).ExecuteDeleteAsync();
     await db.NhatKyThaoTac.Where(x => x.TenDangNhap.StartsWith("fitgym_workflow_")).ExecuteDeleteAsync();

@@ -1,3 +1,5 @@
+using System.Data.Common;
+using FitGym.Infrastructure.Features.Members;
 using FitGym.Application.Common;
 using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Packages;
@@ -319,23 +321,61 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         return OperationResult<OnlineRenewalResult>.Success(new(renewal.MaDangKy, payment.MaThanhToan, key));
     }
 
-    public async Task<OperationResult> CancelPendingAsync(int registrationId, CancellationToken cancellationToken = default)
+    public async Task<OperationResult<bool>> CancelPendingAsync(int registrationId, CancellationToken cancellationToken = default)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         var registration = await dbContext.DangKyGoiTap.SingleOrDefaultAsync(x => x.MaDangKy == registrationId, cancellationToken);
-        if (registration is null) return OperationResult.Failure("Không tìm thấy đăng ký gói tập.");
+        if (registration is null) return OperationResult<bool>.Failure("Không tìm thấy đăng ký gói tập.");
         if (registration.TrangThai != RegistrationStatuses.PendingPayment)
-            return OperationResult.Failure("Chỉ hủy được đăng ký đang chờ thanh toán.");
+            return OperationResult<bool>.Failure("Chỉ hủy được đăng ký đang chờ thanh toán.");
         var payments = await dbContext.ThanhToan.Where(x => x.MaDangKy == registrationId).ToListAsync(cancellationToken);
         if (payments.Any(x => x.TrangThai == PaymentStatuses.Succeeded))
-            return OperationResult.Failure("Đăng ký đã thu tiền nên không thể hủy.");
+            return OperationResult<bool>.Failure("Đăng ký đã thu tiền nên không thể hủy.");
 
+        // A new customer who never paid has no profile to keep: the next visit starts from scratch.
+        var draft = await dbContext.HoiVien.Where(x => x.MaHoiVien == registration.MaHoiVien).Drafts(dbContext).AnyAsync(cancellationToken);
+        if (draft)
+        {
+            await MemberDrafts.DeleteAsync(dbContext, [registration.MaHoiVien], cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return OperationResult<bool>.Success(true);
+        }
         registration.TrangThai = RegistrationStatuses.Cancelled;
         foreach (var payment in payments.Where(x => x.TrangThai == PaymentStatuses.Pending))
             payment.TrangThai = PaymentStatuses.Failed;
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return OperationResult.Success();
+        return OperationResult<bool>.Success(false);
+    }
+
+    public Task<bool> IsDraftMemberAsync(int memberId, CancellationToken cancellationToken = default) =>
+        dbContext.HoiVien.AsNoTracking().Where(x => x.MaHoiVien == memberId).Drafts(dbContext).AnyAsync(cancellationToken);
+
+    // shortcut: runs when the desk opens the member, registration or check-in pages, not on a timer; fine for one site that opens them daily.
+    public async Task<int> PurgeStaleDraftsAsync(CancellationToken cancellationToken = default)
+    {
+        var todayStartUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date.AddHours(-7);
+        // Only drafts that asked for a package and let the whole day pass; anything requested today stays.
+        IQueryable<HoiVien> Stale() => dbContext.HoiVien.Drafts(dbContext)
+            .Where(m => dbContext.DangKyGoiTap.Any(r => r.MaHoiVien == m.MaHoiVien)
+                && !dbContext.ThanhToan.Any(p => p.NgayThanhToan >= todayStartUtc && dbContext.DangKyGoiTap.Any(r => r.MaDangKy == p.MaDangKy && r.MaHoiVien == m.MaHoiVien)));
+        // Cheap unlocked look first: nearly every page load finds nothing and takes no locks.
+        if (!await Stale().AnyAsync(cancellationToken)) return 0;
+        try
+        {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            // Re-read under the lock, so a QR confirmed meanwhile is never deleted.
+            var stale = await Stale().Select(m => m.MaHoiVien).ToListAsync(cancellationToken);
+            var removed = await MemberDrafts.DeleteAsync(dbContext, stale, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return removed;
+        }
+        catch (DbException)
+        {
+            // Two pages purging at once (or a confirm racing it) may deadlock; the next page load retries, the page itself must not fail.
+            dbContext.ChangeTracker.Clear();
+            return 0;
+        }
     }
 
     public async Task<OperationResult<RegistrationTerms>> QuoteRenewalAsync(int registrationId, int packageId, CancellationToken cancellationToken = default)

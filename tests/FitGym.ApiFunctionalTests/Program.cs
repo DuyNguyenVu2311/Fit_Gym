@@ -446,9 +446,6 @@ try
     using var onlinePayments = JsonDocument.Parse(await http.GetStringAsync("/api/member/payments"));
     Ensure(onlinePayments.RootElement.EnumerateArray().Any(x => x.GetProperty("registrationId").GetInt32() == onlineId),
         "A member must be able to see the pending renewal payment.");
-    var staffPayment = await new MembershipPaymentQuery(db).GetAsync(onlinePayment.MaThanhToan);
-    Ensure(staffPayment is not null && staffPayment.EmployeeName == "Trực tuyến",
-        "Staff payment lookup must include online renewals that have no creating employee.");
     var confirmation = await new MembershipPaymentConfirmation(db).ConfirmAsync(onlinePayment.MaThanhToan, employee.MaNhanVien);
     Ensure(confirmation.Succeeded &&
         await db.DangKyGoiTap.AsNoTracking().AnyAsync(x => x.MaDangKy == onlineId && x.TrangThai == "HieuLuc") &&

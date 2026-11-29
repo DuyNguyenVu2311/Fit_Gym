@@ -11,15 +11,12 @@
     <div class="page-heading work-heading">
         <div>
             <h1>Bán hàng</h1>
-            <p>Nước, khăn, đồ ăn nhẹ tại quầy. Bấm vào mặt hàng để thêm vào đơn</p>
         </div>
-        <div class="work-count"><strong class="num">@VndMoney.Format(paid.Sum(x => x.TongTien))</strong><span>đã thu hôm nay · @paid.Count đơn</span></div>
     </div>
 
     @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
     @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }
 
-    @if (Model.DayPass is not null) { ViewData["DayPassReturn"] = "Sales"; <partial name="_DayPass" model="Model.DayPass" /> }
     <form asp-action="Create" method="post" class="pos" data-cart="sale" data-submit-once>
         <input type="hidden" name="RequestKey" value="@Model.RequestKey" />
         <section class="fit-card">

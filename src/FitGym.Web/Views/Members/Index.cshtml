@@ -13,9 +13,8 @@
 <div class="page-heading">
     <div>
         <h1>Hội viên</h1>
-        <p>@Model.Members.Count hồ sơ · @withPlan đang có gói còn hạn · @joinedThisMonth tham gia tháng này</p>
     </div>
-    <a class="btn btn-fitgym" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Thêm hội viên</a>
+    <a class="btn btn-fitgym" asp-controller="Registrations" asp-action="Create" asp-route-memberId="-1"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký khách mới</a>
 </div>
 
 @if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
@@ -41,7 +40,6 @@
                 <option value="@MemberPlanStates.Training" selected="@(Model.Plan == MemberPlanStates.Training)">Đang tập</option>
                 <option value="@MemberPlanStates.Expiring" selected="@(Model.Plan == MemberPlanStates.Expiring)">Sắp hết hạn (≤ 7 ngày)</option>
                 <option value="@MemberPlanStates.Expired" selected="@(Model.Plan == MemberPlanStates.Expired)">Đã hết hạn</option>
-                <option value="@MemberPlanStates.None" selected="@(Model.Plan == MemberPlanStates.None)">Chưa đăng ký</option>
             </select>
         </div>
         <div class="work-field" style="flex:0 1 200px">
@@ -60,7 +58,7 @@
             <tbody>
             @if (Model.Members.Count == 0)
             {
-                <tr><td colspan="7"><div class="empty-state"><svg class="icon"><use href="#i-users" /></svg><h2>Không có hội viên phù hợp</h2><p>Thử tìm bằng số điện thoại hoặc bỏ bộ lọc trạng thái</p><a class="btn btn-fitgym" asp-action="Create">Thêm hội viên</a></div></td></tr>
+                <tr><td colspan="7"><div class="empty-state"><svg class="icon"><use href="#i-users" /></svg><h2>Không có hội viên phù hợp</h2><p>Thử tìm bằng số điện thoại hoặc bỏ bộ lọc trạng thái</p><a class="btn btn-fitgym" asp-controller="Registrations" asp-action="Create" asp-route-memberId="-1">Đăng ký khách mới</a></div></td></tr>
             }
             @foreach (var member in Model.Members)
             {

@@ -1,3 +1,4 @@
+using FitGym.Application.Common;
 using FitGym.Application.Features.Equipment;
 using FitGym.Application.Security;
 using FitGym.Web.Features.Shared;
@@ -109,5 +110,17 @@ public sealed class EquipmentController(
         }
         TempData["Success"] = "Đã ghi nhận lịch sử bảo trì.";
         return RedirectToAction(nameof(Details), new { id = model.MaThietBi });
+    }
+
+    // Desk staff flag a broken machine in one step; the manager follows up with a costed maintenance entry.
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReportBroken(int id, string? moTa, CancellationToken cancellationToken)
+    {
+        var employeeId = await currentEmployeeService.GetEmployeeIdAsync(User, cancellationToken);
+        var result = employeeId.HasValue
+            ? await equipmentService.ReportBrokenAsync(id, employeeId.Value, moTa ?? "", cancellationToken)
+            : OperationResult<int>.Failure("Tài khoản chưa liên kết hồ sơ nhân viên đang hoạt động.");
+        TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded ? "Đã báo hỏng, thiết bị chuyển sang bảo trì." : result.Error;
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

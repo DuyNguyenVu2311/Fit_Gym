@@ -28,7 +28,7 @@ Assert-Contains $packageController 'Authorize\(Roles\s*=\s*FitGymRoles\.QuanLy\)
 Assert-Contains $packageController 'ValidateAntiForgeryToken' 'Package changes must validate anti-forgery tokens.'
 
 foreach ($view in @(
-    'Views/Members/Index.cshtml', 'Views/Members/Details.cshtml', 'Views/Members/Create.cshtml', 'Views/Members/Edit.cshtml',
+    'Views/Members/Index.cshtml', 'Views/Members/Details.cshtml', 'Views/Members/Edit.cshtml',
     'Views/Packages/Index.cshtml', 'Views/Packages/Details.cshtml', 'Views/Packages/Create.cshtml', 'Views/Packages/Edit.cshtml')) {
     if (-not (Test-Path "src/FitGym.Web/$view")) { throw "Missing view: $view" }
 }

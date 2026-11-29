@@ -43,16 +43,16 @@ document.querySelectorAll('[data-theme-toggle]').forEach(button => {
         sync();
     });
 });
-// Dashboard 7/30-day switch. The range lives on the host, which survives the minute-by-minute snapshot refresh.
-const syncRange = host => host.querySelectorAll('[data-trend-range]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-trend-range') === host.getAttribute('data-range'))));
+// Dashboard entries/revenue switch. The choice lives on the host, which survives the minute-by-minute snapshot refresh.
+const syncRange = host => host.querySelectorAll('[data-trend-metric]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-trend-metric') === host.getAttribute('data-metric'))));
 document.addEventListener('click', event => {
-    const button = event.target.closest && event.target.closest('[data-trend-range]');
+    const button = event.target.closest && event.target.closest('[data-trend-metric]');
     const host = button && button.closest('[data-dashboard-host]');
     if (!host) return;
-    host.setAttribute('data-range', button.getAttribute('data-trend-range'));
+    host.setAttribute('data-metric', button.getAttribute('data-trend-metric'));
     syncRange(host);
 });
-// The minute refresh renders the buttons with the default state; re-apply the chosen range after each swap.
+// The minute refresh renders the buttons with the default state; re-apply the chosen metric after each swap.
 document.querySelectorAll('[data-dashboard-host]').forEach(host => new MutationObserver(() => syncRange(host)).observe(host, { childList: true }));
 // Back/forward cache restores a page whose desk form was already submitted; re-arm it so Enter and scans work again.
 window.addEventListener('pageshow', event => {

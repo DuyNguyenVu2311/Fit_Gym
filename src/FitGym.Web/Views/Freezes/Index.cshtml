@@ -6,7 +6,7 @@
     (string Label, string Tone) State(string s) => s == FreezeStatuses.Pending ? ("Chờ duyệt", "warning") : s == FreezeStatuses.Approved ? ("Đã duyệt", "active") : ("Từ chối", "neutral");
 }
 <div class="work-page">
-    <div class="page-heading work-heading"><div><h1>Bảo lưu</h1><p>Gói 3 tháng tối đa 7 ngày, gói 1 năm tối đa 30 ngày, mỗi đăng ký một lần. Duyệt thì ngày hết hạn lùi theo số ngày bảo lưu và hội viên không check-in được trong thời gian đó</p></div></div>
+    <div class="page-heading work-heading"><div><h1>Bảo lưu</h1></div></div>
     @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
     @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
     <nav class="segmented mb-3" aria-label="Lọc trạng thái">

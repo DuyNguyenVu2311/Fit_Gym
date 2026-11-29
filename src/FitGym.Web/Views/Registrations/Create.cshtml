@@ -2,7 +2,7 @@
 @using FitGym.Application.Features.Registrations
 @{ ViewData["Title"] = "Đăng ký hội viên tại quầy"; }
 <div class="page-heading">
-    <div><h1>Đăng ký tại quầy</h1><p>Chọn hội viên và gói, kiểm tra số tiền rồi thu tiền trên cùng một trang</p></div>
+    <div><h1>Đăng ký tại quầy</h1></div>
     <a class="btn btn-outline-dark" asp-action="Index">Danh sách đăng ký</a>
 </div>
 @* One page: every field is visible; the summary column on the right carries the quote and the payment. *@
@@ -21,13 +21,18 @@
                     <label asp-for="MaHoiVien" class="form-label"></label>
                     <select asp-for="MaHoiVien" class="form-select" required>
                         <option value="">Chọn hội viên đang hoạt động</option>
+                        <option value="@FitGym.Web.Features.Registrations.RegistrationCreateViewModel.NewCustomer">Khách mới (tạo hồ sơ khi thanh toán)</option>
                         @foreach (var member in Model.Members) { <option value="@member.MaHoiVien">@member.HoTen · @member.SoDienThoai</option> }
                     </select>
                     <span asp-validation-for="MaHoiVien" class="text-danger"></span>
                 </div>
-                <a class="btn btn-outline-dark" asp-controller="Members" asp-action="Create" asp-route-returnToRegistration="true"><svg class="icon"><use href="#i-plus" /></svg>Hồ sơ mới</a>
             </div>
-            @if (Model.Members.Count == 0) { <div class="alert alert-info mb-0 mt-3">Chưa có hội viên đang hoạt động. Tạo hồ sơ mới để tiếp tục.</div> }
+            <div class="registration-fields mt-3" data-new-customer hidden>
+                <div class="grow"><label asp-for="HoTenMoi" class="form-label"></label><input asp-for="HoTenMoi" class="form-control" autocomplete="off" /><span asp-validation-for="HoTenMoi" class="text-danger"></span></div>
+                <div><label asp-for="SoDienThoaiMoi" class="form-label"></label><input asp-for="SoDienThoaiMoi" class="form-control" inputmode="tel" autocomplete="off" /><span asp-validation-for="SoDienThoaiMoi" class="text-danger"></span></div>
+                <div><label asp-for="NgaySinhMoi" class="form-label"></label><input asp-for="NgaySinhMoi" type="date" class="form-control" /></div>
+                <div><label asp-for="GioiTinhMoi" class="form-label"></label><select asp-for="GioiTinhMoi" class="form-select"><option value="">—</option><option>Nam</option><option>Nữ</option><option>Khác</option></select></div>
+            </div>
         </section>
 
         <section class="fit-card registration-section">

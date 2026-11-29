@@ -10,11 +10,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace FitGym.Web.Features.Members;
 
 [Authorize(Roles = FitGymRoles.AllCsv)]
-public sealed class MembersController(IMemberService memberService, MemberAccountService memberAccounts, FitGymDbContext db) : Controller
+public sealed class MembersController(IMemberService memberService, MemberAccountService memberAccounts, FitGymDbContext db, IRegistrationService registrations) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string? search, string? status, string? plan, int? packageId, CancellationToken cancellationToken)
     {
+        await registrations.PurgeStaleDraftsAsync(cancellationToken);
         var members = await memberService.SearchAsync(search, status, cancellationToken);
         var memberships = await LoadMembershipsAsync(members.Select(x => x.MaHoiVien).ToList(), cancellationToken);
         // shortcut: package-state filters run in memory over the searched members; fine for one gym's few thousand members, move to SQL if lists get slow.
@@ -135,33 +136,6 @@ public sealed class MembersController(IMemberService memberService, MemberAccoun
             ?? live.Where(x => x.Paid && x.Start.Date > today).OrderBy(x => x.Start).FirstOrDefault()
             ?? live.FirstOrDefault()
             ?? rows[0];
-    }
-
-    [HttpGet]
-    public IActionResult Create(bool returnToRegistration = false) => View(new MemberFormViewModel
-    {
-        NgayThamGia = DateTime.Today,
-        ReturnToRegistration = returnToRegistration
-    });
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(MemberFormViewModel model, CancellationToken cancellationToken)
-    {
-        if (!ModelState.IsValid) return View(model);
-        var result = await memberService.CreateAsync(new MemberCreateRequest(
-            model.HoTen, model.NgaySinh, model.GioiTinh, model.DiaChi,
-            model.SoDienThoai, model.NgayThamGia), cancellationToken);
-        if (!result.Succeeded)
-        {
-            ModelState.AddModelError(string.Empty, result.Error!);
-            return View(model);
-        }
-
-        TempData["Success"] = "Đã tạo hồ sơ hội viên.";
-        if (model.ReturnToRegistration)
-            return RedirectToAction("Create", "Registrations", new { memberId = result.Value });
-        return RedirectToAction(nameof(Details), new { id = result.Value });
     }
 
     [HttpGet]

@@ -14,7 +14,8 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
         CancellationToken cancellationToken = default)
     {
         // The walk-in system record (day passes) is not a member.
-        var query = dbContext.HoiVien.AsNoTracking().Where(x => !x.LaHeThong);
+        // Draft profiles (new customer, QR not paid yet) are not members until the money arrives.
+        var query = dbContext.HoiVien.AsNoTracking().Where(x => !x.LaHeThong).Paid(dbContext);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();

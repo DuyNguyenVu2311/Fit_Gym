@@ -10,7 +10,6 @@
         <div>
             <p class="eyebrow work-code">PK-@Model.MaPhieu.ToString("D6")</p>
             <h1>@(inbound ? "Phiếu nhập kho" : "Phiếu xuất kho")</h1>
-            <p>@Model.NgayLap.ToString("dd/MM/yyyy HH:mm")@if (!string.IsNullOrWhiteSpace(Model.GhiChu)) { <span> · @Model.GhiChu</span> }</p>
         </div>
         <div class="work-heading-actions">
             <span class="status-pill @(counted ? "active" : "neutral")">@(counted ? "Đã ghi nhận" : "Bản nháp cũ, không tính tồn")</span>
@@ -19,6 +18,7 @@
     </div>
     @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
     <section class="fit-card work-panel">
+        <div class="collection-header work-list-header"><strong>@Model.NgayLap.ToString("dd/MM/yyyy HH:mm")</strong>@if (!string.IsNullOrWhiteSpace(Model.GhiChu)) { <span>@Model.GhiChu</span> }</div>
         <div class="table-responsive"><table class="table work-table align-middle mb-0">
             <thead><tr><th>Hàng hóa</th><th class="text-end">Số lượng</th><th class="text-end">Đơn giá</th><th class="text-end">Thành tiền</th></tr></thead>
             <tbody>

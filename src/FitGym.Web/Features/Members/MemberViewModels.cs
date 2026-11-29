@@ -44,7 +44,6 @@ public sealed class MemberProfileExtras
 
 public sealed class MemberFormViewModel
 {
-    public bool ReturnToRegistration { get; set; }
     public int MaHoiVien { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập họ tên.")]

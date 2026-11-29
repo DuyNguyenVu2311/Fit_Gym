@@ -21,8 +21,7 @@
         ("Quầy lễ tân", desk.ToArray()),
         ("Hội viên & doanh thu", new[] {
             ("Members", "Index", "users", "Hội viên", current is "Members" or "MemberAccounts"),
-            ("Registrations", "Index", "receipt", "Đăng ký & gia hạn", current == "Registrations" && action != "Create"),
-            ("Payments", "Index", "wallet", "Sổ thu", current == "Payments")
+            ("Registrations", "Index", "receipt", "Đăng ký & gia hạn", current == "Registrations" && action != "Create")
         })
     };
     if (manager)

@@ -2,7 +2,7 @@
 @{ ViewData["Title"] = "Chốt ca"; var inv = System.Globalization.CultureInfo.InvariantCulture; }
 <div class="work-page">
     <div class="page-heading work-heading">
-        <div><h1>Chốt ca</h1><p>Tiền bạn đã thu từ lần chốt trước (hoặc từ 0 giờ hôm nay). Đếm tiền mặt trong két rồi chốt</p></div>
+        <div><h1>Chốt ca</h1></div>
     </div>
     @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
     @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }

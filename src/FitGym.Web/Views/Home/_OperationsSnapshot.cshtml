@@ -1,19 +1,25 @@
 @model FitGym.Web.Models.OperationsDashboardViewModel
 @using FitGym.Application.Features.CheckIns
+@using FitGym.Web.Models
 @inject FitGym.Application.Features.Organization.IOrganizationService OrganizationService
 @{
     var organization = await OrganizationService.GetPublicAsync();
     ViewData["Title"] = "Tổng quan";
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
     string[] weekdays = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-    var dayLabel = Model.TrackToday ? "hôm nay" : Model.Date.ToString("dd/MM");
-    var recent = Model.Trend.Skip(Math.Max(0, Model.Trend.Count - 7)).ToList();
-    var maxEntries = Math.Max(1, Model.Trend.Count == 0 ? 0 : Model.Trend.Max(x => x.Entries));
-    // The 7-day view scales to its own peak, so a busy day three weeks ago does not flatten this week.
-    var maxRecent = Math.Max(1, recent.Count == 0 ? 0 : recent.Max(x => x.Entries));
-    string Pct(int entries, int max) => (entries == 0 ? 0 : Math.Max(3, 100.0 * entries / max)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-    string Sum(IEnumerable<FitGym.Web.Models.TrendDay> days) => $"{days.Sum(x => x.Entries)} lượt · {VndMoney.Format(days.Sum(x => x.Revenue))}";
+    var month = Model.Period == OperationsDashboardViewModel.Month;
+    var unit = month ? "tháng" : "tuần";
+    var periodLabel = month ? $"tháng {Model.From:MM/yyyy}" : Model.TrackToday ? "tuần này" : $"tuần {Model.From:dd/MM}–{Model.To:dd/MM}";
+    // A change always says what it is compared with; the previous period is cut to the same number of elapsed days.
+    string Change(decimal current, decimal previous) => previous == 0
+        ? (current == 0 ? $"bằng {unit} trước" : $"{unit} trước chưa có")
+        : $"{(current >= previous ? "+" : "−")}{Math.Abs((current - previous) * 100 / previous).ToString("0.#", inv)}% so với {unit} trước";
+    string Tone(decimal current, decimal previous) => current > previous ? "tone-up" : current < previous ? "tone-down" : "";
+    var maxEntries = Math.Max(1, Model.Days.Max(x => Math.Max(x.Entries, x.PreviousEntries)));
+    var maxRevenue = Math.Max(1m, Model.Days.Max(x => Math.Max(x.Revenue, x.PreviousRevenue)));
+    string Pct(double value) => value.ToString("0.#", inv);
 }
-<section data-dashboard-snapshot data-date="@Model.Date.ToString("yyyy-MM-dd")" data-live-day="@Model.TrackToday.ToString().ToLowerInvariant()">
+<section data-dashboard-snapshot data-date="@Model.Date.ToString("yyyy-MM-dd")" data-period="@Model.Period" data-live-day="@Model.TrackToday.ToString().ToLowerInvariant()">
 @if (Model.EmployeeProfileMissing)
 {
     <div class="alert alert-warning"><span><strong>Tài khoản chưa có hồ sơ nhân viên.</strong> Cần hoàn thiện hồ sơ trước khi lập giao dịch tại quầy.</span>
@@ -24,20 +30,34 @@
     <div class="alert alert-info"><span>Chưa thiết lập thông tin đơn vị sử dụng và cơ sở đầu tiên.</span><a class="btn btn-sm btn-fitgym" asp-controller="Organization" asp-action="Index">Thiết lập phòng gym</a></div>
 }
 
+<div class="period-bar">
+    <nav class="segmented" aria-label="Kỳ thống kê">
+        <a class="@(month ? "" : "active")" aria-current="@(month ? null : "page")" asp-action="Index" asp-route-period="@OperationsDashboardViewModel.Week" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">Tuần</a>
+        <a class="@(month ? "active" : "")" aria-current="@(month ? "page" : null)" asp-action="Index" asp-route-period="@OperationsDashboardViewModel.Month" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">Tháng</a>
+    </nav>
+    <div class="period-step">
+        <a class="icon-button" asp-action="Index" asp-route-period="@Model.Period" asp-route-date="@Model.PreviousFrom.ToString("yyyy-MM-dd")" aria-label="@unit trước" data-period-prev><svg class="icon icon-flip"><use href="#i-chevron" /></svg></a>
+        <strong class="period-name" data-period-label>@(month ? $"Tháng {Model.From:MM/yyyy}" : $"{Model.From:dd/MM} – {Model.To:dd/MM/yyyy}")</strong>
+        @if (Model.HasNext) { <a class="icon-button" asp-action="Index" asp-route-period="@Model.Period" asp-route-date="@Model.To.AddDays(1).ToString("yyyy-MM-dd")" aria-label="@unit sau" data-period-next><svg class="icon"><use href="#i-chevron" /></svg></a> }
+        else { <span class="icon-button is-disabled" aria-hidden="true"><svg class="icon"><use href="#i-chevron" /></svg></span> }
+        @if (!Model.TrackToday) { <a class="btn btn-sm btn-ghost" asp-action="Index" asp-route-period="@Model.Period">Về hiện tại</a> }
+    </div>
+</div>
+
 <div class="metrics-grid">
-    <a class="metric-card" asp-controller="CheckIns" asp-action="Index" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")">
-        <div class="metric-label">Lượt vào phòng · @dayLabel</div>
-        <div class="metric-main"><strong class="metric-value">@Model.Total</strong><span class="metric-context">@Model.ActiveMemberships hội viên đang có gói</span></div>
+    <a class="metric-card" asp-controller="CheckIns" asp-action="Index" data-period-entries="@Model.Current.Entries">
+        <div class="metric-label">Lượt vào · @periodLabel</div>
+        <div class="metric-main"><strong class="metric-value">@Model.Current.Entries</strong><span class="metric-context @Tone(Model.Current.Entries, Model.Previous.Entries)">@Change(Model.Current.Entries, Model.Previous.Entries)</span></div>
     </a>
-    <a class="metric-card is-key" asp-controller="Payments" asp-action="Index" asp-route-from="@Model.Date.ToString("yyyy-MM-dd")" asp-route-to="@Model.Date.ToString("yyyy-MM-dd")" asp-route-status="ThanhCong">
-        <div class="metric-label">Doanh thu · @dayLabel</div>
-        <div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.RevenueOnDate + Model.GoodsRevenueOnDate)</strong><span class="metric-context">Gói @VndMoney.Format(Model.RevenueOnDate) · Hàng @VndMoney.Format(Model.GoodsRevenueOnDate)</span></div>
+    <a class="metric-card is-key" asp-controller="Reports" asp-action="Index" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" data-period-revenue="@Model.Current.Revenue.ToString("F2", inv)">
+        <div class="metric-label">Doanh thu · @periodLabel</div>
+        <div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(Model.Current.Revenue)</strong><span class="metric-context @Tone(Model.Current.Revenue, Model.Previous.Revenue)">@Change(Model.Current.Revenue, Model.Previous.Revenue)</span></div>
     </a>
     <a class="metric-card" asp-controller="Registrations" asp-action="Index">
-        <div class="metric-label">Đăng ký mới · @dayLabel</div>
-        <div class="metric-main"><strong class="metric-value">@Model.NewRegistrations</strong><span class="metric-context">Không tính gia hạn</span></div>
+        <div class="metric-label">Đăng ký mới · @periodLabel</div>
+        <div class="metric-main"><strong class="metric-value" data-period-new>@Model.Current.NewRegistrations</strong><span class="metric-context @Tone(Model.Current.NewRegistrations, Model.Previous.NewRegistrations)">@Change(Model.Current.NewRegistrations, Model.Previous.NewRegistrations)</span></div>
     </a>
-    <a class="metric-card" asp-controller="Payments" asp-action="Index" asp-route-method="QR" asp-route-status="ChoThanhToan">
+    <a class="metric-card" asp-controller="Registrations" asp-action="Index" asp-route-status="ChoThanhToan">
         <div class="metric-label">QR chờ xác nhận</div>
         <div class="metric-main"><strong class="metric-value">@Model.PendingQrCount</strong><span class="metric-context @(Model.PendingQrCount > 0 ? "tone-warning" : "")">@(Model.PendingQrCount > 0 ? "Gói chưa có hiệu lực" : "Không có khoản chờ")</span></div>
     </a>
@@ -47,34 +67,26 @@
     <div class="dashboard-left">
         <section class="fit-card" data-trend>
             <div class="panel-heading">
-                <h2>Lượt vào và doanh thu</h2>
-                <div class="date-controls">
-                    <div class="segmented" role="group" aria-label="Khoảng thời gian">
-                        <button type="button" data-trend-range="7" aria-pressed="true">7 ngày</button>
-                        <button type="button" data-trend-range="30" aria-pressed="false">30 ngày</button>
-                    </div>
-                    <form method="get" asp-controller="Home" asp-action="Index">
-                        <label class="visually-hidden" for="dashboard-date">Đến ngày</label>
-                        <input class="form-control" id="dashboard-date" type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
-                        <noscript><button class="btn btn-sm btn-outline-dark" type="submit">Xem</button></noscript>
-                    </form>
-                    @if (!Model.TrackToday) { <a class="btn btn-sm btn-outline-dark" asp-action="Index">Hôm nay</a> }
+                <h2>@(month ? "Tháng này so với tháng trước" : "Tuần này so với tuần trước")</h2>
+                <div class="segmented" role="group" aria-label="Số liệu">
+                    <button type="button" data-trend-metric="entries" aria-pressed="true">Lượt vào</button>
+                    <button type="button" data-trend-metric="revenue" aria-pressed="false">Doanh thu</button>
                 </div>
             </div>
-            <div class="chart-summary">
-                <span data-trend-only="7">7 ngày: <strong>@Sum(recent)</strong></span>
-                <span data-trend-only="30">30 ngày: <strong>@Sum(Model.Trend)</strong></span>
+            <div class="chart-legend">
+                <span><i class="swatch is-current"></i>@(month ? $"Tháng {Model.From:MM}" : $"{Model.From:dd/MM}–{Model.To:dd/MM}")</span>
+                <span><i class="swatch is-previous"></i>@(month ? $"Tháng {Model.PreviousFrom:MM}" : $"{Model.PreviousFrom:dd/MM}–{Model.PreviousFrom.AddDays(6):dd/MM}")</span>
             </div>
-            <div class="trend-chart" role="img" aria-label="Lượt vào mỗi ngày đến @Model.Date.ToString("dd/MM/yyyy")">
-                @for (var i = 0; i < Model.Trend.Count; i++)
+            <div class="compare-chart @(month ? "is-month" : "")" role="img" aria-label="@(month ? "Từng ngày trong tháng" : "Từng ngày trong tuần") so với kỳ trước">
+                @foreach (var day in Model.Days)
                 {
-                    var day = Model.Trend[i];
-                    var isRecent = i >= Model.Trend.Count - 7;
-                    var isSelected = i == Model.Trend.Count - 1;
-                    <div class="trend-col @(isSelected ? "is-selected" : "")" data-trend-day="@day.Day.ToString("yyyy-MM-dd")" data-trend-recent="@(isRecent ? "true" : "false")" title="@day.Day.ToString("dd/MM") · @day.Entries lượt · @VndMoney.Format(day.Revenue)">
-                        <span class="trend-value">@(day.Entries > 0 ? day.Entries.ToString() : "")</span>
-                        <span class="trend-bar" style="--h:@Pct(day.Entries, maxEntries)%@(isRecent ? $";--h7:{Pct(day.Entries, maxRecent)}%" : "")"></span>
-                        <span class="trend-label">@(isRecent ? weekdays[(int)day.Day.DayOfWeek] + " " : "")@day.Day.ToString("dd")</span>
+                    var tip = $"{day.Day:dd/MM}: {day.Entries} lượt · {VndMoney.Format(day.Revenue)}" + (day.PreviousDay is DateTime p ? $" | {p:dd/MM}: {day.PreviousEntries} lượt · {VndMoney.Format(day.PreviousRevenue)}" : "");
+                    <div class="compare-col @(day.Future ? "is-future" : "") @(day.Day == FitGym.Web.Models.PlanBarModel.VietnamToday ? "is-today" : "")" data-compare-day="@day.Day.ToString("yyyy-MM-dd")" title="@tip">
+                        <div class="compare-bars">
+                            <span class="prev" style="--e:@Pct(100.0 * day.PreviousEntries / maxEntries)%;--r:@Pct((double)(100m * day.PreviousRevenue / maxRevenue))%"></span>
+                            <span class="cur" style="--e:@Pct(100.0 * day.Entries / maxEntries)%;--r:@Pct((double)(100m * day.Revenue / maxRevenue))%"></span>
+                        </div>
+                        <span class="trend-label">@(month ? day.Day.ToString("dd") : weekdays[(int)day.Day.DayOfWeek] + " " + day.Day.ToString("dd"))</span>
                     </div>
                 }
             </div>
@@ -97,7 +109,7 @@
 
     <div class="dashboard-right">
         <section class="fit-card">
-            <div class="panel-heading"><h2>QR chờ xác nhận</h2><a asp-controller="Payments" asp-action="Index" asp-route-method="QR" asp-route-status="ChoThanhToan">Tất cả</a></div>
+            <div class="panel-heading"><h2>QR chờ xác nhận</h2><a asp-controller="Registrations" asp-action="Index" asp-route-status="ChoThanhToan">Tất cả</a></div>
             @if (Model.PendingQr.Count == 0)
             {
                 <div class="queue-empty"><svg class="icon"><use href="#i-success" /></svg>Không có khoản QR nào chờ xác nhận</div>
@@ -110,7 +122,7 @@
                     <li>
                         <div class="who"><strong>@item.MemberName</strong><span>@item.PackageName · @item.CreatedAtVietnam.ToString("dd/MM HH:mm")</span></div>
                         <span class="when">@VndMoney.Format(item.Amount)</span>
-                        <a class="btn btn-sm btn-outline-dark" asp-controller="Payments" asp-action="Details" asp-route-id="@item.PaymentId">Xác nhận</a>
+                        <a class="btn btn-sm btn-outline-dark" asp-controller="Registrations" asp-action="Details" asp-route-id="@item.RegistrationId">Xác nhận</a>
                     </li>
                 }
                 </ul>

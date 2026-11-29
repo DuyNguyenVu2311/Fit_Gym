@@ -7,6 +7,7 @@
     if (!initial) return;
     const selectedDate = initial.dataset.date;
     const live = initial.dataset.liveDay === 'true';
+    const period = initial.dataset.period;
     let busy = false, stopped = false, controller;
     function vietnamDate() {
         const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -31,6 +32,7 @@
         try {
             const url = new URL(host.dataset.url, window.location.origin);
             url.searchParams.set('date', date);
+            if (period) url.searchParams.set('period', period);
             const response = await fetch(url, { headers: { Accept: 'text/html' }, cache: 'no-store', signal: controller.signal });
             if (response.redirected || response.status === 401 || response.status === 403) {
                 stopped = true; clearInterval(timer);

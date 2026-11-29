@@ -47,6 +47,29 @@ try
     Ensure(daily.GoodsRevenue >= 40m && daily.GoodsTransactions >= 1, "Paid counter sales must be reported as goods revenue.");
     Ensure(daily.TopGoods.Any(x => x.Label == marker && x.Count == 2 && x.Amount == 40m), "Best sellers must list the goods with quantity and amount.");
     Ensure(daily.Packages.Sum(x => x.Amount) == daily.Revenue, "Goods sales must never enter package revenue.");
+    // One "where the money came from" view: package, day pass and counter sales add up to all paid money.
+    Ensure(daily.Sources.Any(x => x.Label == "Bán hàng" && x.Amount >= 40m) && daily.Sources.Any(x => x.Label == "Gói tập" && x.Amount >= 100m),
+        "Revenue by source lists package and counter-sale money.");
+    Ensure(daily.Sources.Sum(x => x.Amount) == daily.Revenue + daily.GoodsRevenue, "Sources add up to package + day pass + goods revenue.");
+    Ensure(daily.CheckInHours.Count == 24, "Check-ins are bucketed by hour of day (0-23).");
+    // Renewal rate: of the periods that ended in the report window, how many continued within 7 days.
+    var ended = new DangKyGoiTap { MaHoiVien = member.MaHoiVien, MaGoiTap = package.MaGoiTap, NgayBatDau = day.AddDays(-30), NgayKetThuc = day.AddDays(-1), TongTien = 100m, TrangThai = RegistrationStatuses.Active };
+    db.DangKyGoiTap.Add(ended); await db.SaveChangesAsync();
+    db.ThanhToan.Add(new ThanhToan { MaDangKy = ended.MaDangKy, MaYeuCau = marker + "5", SoTien = 100m, NgayThanhToan = day.AddDays(-30).AddHours(-7), PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded });
+    await db.SaveChangesAsync();
+    var window = await service.GetAsync(day.AddDays(-1), day.AddDays(-1), "day", 5);
+    Ensure(window.RenewalBase >= 1 && window.Renewed >= 1 && window.RenewalRate is > 0m and <= 1m,
+        $"A period ending in the window and followed by a paid registration counts as renewed (base {window.RenewalBase}, renewed {window.Renewed}).");
+    // A period still inside its 7-day grace (or ending in the future) and not yet renewed is left out of the base.
+    var graceEnd = day.AddDays(20);
+    var beforeGrace = await service.GetAsync(graceEnd, graceEnd, "day", 5);
+    var inGrace = new DangKyGoiTap { MaHoiVien = member.MaHoiVien, MaGoiTap = package.MaGoiTap, NgayBatDau = day.AddDays(1), NgayKetThuc = graceEnd, TongTien = 100m, TrangThai = RegistrationStatuses.Active };
+    db.DangKyGoiTap.Add(inGrace); await db.SaveChangesAsync();
+    db.ThanhToan.Add(new ThanhToan { MaDangKy = inGrace.MaDangKy, MaYeuCau = marker + "6", SoTien = 100m, NgayThanhToan = day.AddHours(-6), PhuongThuc = PaymentMethods.Cash, TrangThai = PaymentStatuses.Succeeded });
+    await db.SaveChangesAsync();
+    var afterGrace = await service.GetAsync(graceEnd, graceEnd, "day", 5);
+    Ensure(afterGrace.RenewalBase == beforeGrace.RenewalBase,
+        $"An unrenewed period whose 7-day grace is not over must not count as lost (base {beforeGrace.RenewalBase} -> {afterGrace.RenewalBase}).");
     var monthly = await service.GetAsync(day.AddDays(-1), day, "month", 5);
     Ensure(monthly.RevenueBuckets.Sum(x => x.Amount) == monthly.Revenue, "Monthly buckets must sum to total.");
     Console.WriteLine("reports functional scenarios: PASS");

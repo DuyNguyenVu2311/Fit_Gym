@@ -11,7 +11,10 @@ public sealed record OperationsReport(
     int ExpiredRegistrations, int LowStockItems, int MaintenanceEquipment,
     int RetiredEquipment, decimal MaintenanceCost, IReadOnlyList<ReportTransaction> Transactions,
     // Counter sales, kept apart from package revenue. TopGoods: Count = quantity sold.
-    decimal GoodsRevenue, int GoodsTransactions, IReadOnlyList<ReportBucket> TopGoods);
+    decimal GoodsRevenue, int GoodsTransactions, IReadOnlyList<ReportBucket> TopGoods,
+    // Where paid money came from (Gói tập / Vé ngày / Bán hàng); check-ins per hour 0-23;
+    // renewal rate = periods ending in the window followed within 7 days by a paid registration (walk-ins and day passes excluded).
+    IReadOnlyList<ReportBucket> Sources, IReadOnlyList<ReportBucket> CheckInHours, int RenewalBase, int Renewed, decimal? RenewalRate);
 
 public interface IReportService
 {

@@ -100,7 +100,6 @@ Fit_Gym/
 │       │   ├── Members/                # Hồ sơ hội viên & cấp tài khoản app
 │       │   ├── Organization/           # Thiết lập đơn vị & cơ sở, tải Logo
 │       │   ├── Packages/               # Danh mục gói tập
-│       │   ├── Payments/               # Tra cứu & xác nhận thanh toán gói tập
 │       │   ├── Registrations/          # Đăng ký gói mới & Gia hạn gói
 │       │   ├── Reports/                # Báo cáo doanh thu & vận hành (Chỉ Quản lý)
 │       │   ├── Shared/                 # CurrentEmployeeService, VndMoney format
@@ -261,6 +260,8 @@ erDiagram
    * Tên đăng nhập từ 3 đến 100 ký tự, chỉ gồm chữ cái không dấu, chữ số, dấu chấm `.`, gạch dưới `_`, gạch ngang `-`.
    * Tài khoản hội viên **tuyệt đối không được gán bất kỳ vai trò nội bộ nào** (`Roles` rỗng). Chỉ Quản lý mới có quyền đặt lại mật khẩu cho tài khoản hội viên.
 
+5. **Menu theo vai trò:** Nhân viên vào thẳng trang Check-in và chỉ thấy việc quầy (check-in, đăng ký, bán hàng, chốt ca, hội viên, sổ thu, thiết bị). Quản lý vào trang Tổng quan và thấy thêm danh mục, kho, bảo lưu, báo cáo, tài khoản, nhật ký. Controller kiểm tra quyền tương ứng, không chỉ ẩn menu.
+
 ### 5.2. Đơn vị & Cơ sở (Organization Rules)
 1. **Mỗi instance chỉ có 1 Đơn vị duy nhất:** Ràng buộc DB khóa chặt `MaDonVi = 1`.
 2. **Cơ sở đầu tiên:** Phải được Quản lý thiết lập tại màn hình `/Organization`. Không tự động tạo cơ sở giả, không cho phép mở cơ sở thứ 2 khi chưa có bản nâng cấp tính năng đa chi nhánh.
@@ -268,9 +269,12 @@ erDiagram
 
 ### 5.3. Gói tập, Đăng ký & Gia hạn (Package & Registration Rules)
 1. **Tính ngày kết thúc (`RegistrationTerms`):**
-   * Ngày kết thúc = `Ngày bắt đầu + Thời hạn gói (tháng)`.
-   * Ví dụ: Bắt đầu `20/11/2026`, gói 1 tháng -> Kết thúc `20/12/2026`.
-   * Thời hạn gói phải từ 1 đến 120 tháng. Giá không được âm.
+   * Ngày kết thúc (tính cả ngày đó) = **ngày trước ngày cùng số của tháng sau** (`start.AddMonths(n) - 1 ngày`). Nếu tháng đích không có ngày đó thì kết thúc vào ngày cuối tháng đích.
+   * Ví dụ: Bắt đầu `20/11/2026`, gói 1 tháng -> Kết thúc `19/12/2026`; bắt đầu `31/01`, gói 1 tháng -> kết thúc `28/02` (hoặc `29/02`).
+   * **Hồ sơ chỉ có khi đã trả tiền gói.** Không còn trang "Thêm hội viên" riêng: khách mới được nhập ngay trong "Đăng ký tại quầy" (lựa chọn "Khách mới"). Trả tiền mặt thì hồ sơ thành hội viên ngay. Trả QR thì hồ sơ là **hồ sơ tạm**, ẩn khỏi danh sách/tìm kiếm Hội viên, ô check-in và cấp tài khoản app, cho tới khi xác nhận đã nhận tiền. Hủy yêu cầu QR của khách mới (nhân viên hoặc quản lý) xóa luôn hồ sơ tạm; yêu cầu QR từ trước hôm nay (giờ Việt Nam) mà chưa trả thì hồ sơ tạm tự bị xóa khi mở trang Hội viên, Đăng ký hoặc Check-in. Hủy yêu cầu chờ của hội viên cũ vẫn chỉ quản lý làm được.
+   * Chỉ có 4 gói cố định: **1, 3, 12 tháng** và **Vé ngày** (`ThoiHanNgay = 1`, 30.000đ, không cần hồ sơ hội viên, ghi vào hội viên hệ thống "Khách vãng lai" `LaHeThong = 1`). Quản lý chỉ sửa được giá; thời hạn của gói đã bán bị khóa.
+   * **Khuyến mãi** (`KHUYEN_MAI`): giảm theo %, áp cho gói trong khoảng ngày hiệu lực; nhiều khuyến mãi cùng lúc thì lấy mức cao nhất, làm tròn đến đồng. Đăng ký lưu `GiaGoc` và `MaKhuyenMai`.
+   * **Bảo lưu** (`BAO_LUU`): nhân viên gửi yêu cầu, quản lý duyệt/từ chối. Gói 3 tháng tối đa 7 ngày, gói 12 tháng tối đa 30 ngày, gói 1 tháng và vé ngày không được bảo lưu. Khi duyệt, ngày kết thúc lùi thêm số ngày bảo lưu; trong thời gian bảo lưu hội viên không check-in được.
 2. **Quy tắc ngày bắt đầu khi Đăng ký mới:** Ngày bắt đầu không thể ở quá khứ (`>= Today`).
 3. **Quy tắc Gia hạn gói (`Renewal`):**
    * Chỉ được gia hạn từ gói tập đã thanh toán thành công (`PaymentStatuses.Succeeded`) và đang có hiệu lực.
@@ -288,9 +292,15 @@ erDiagram
    * Khi lập tại quầy hoặc tạo gia hạn từ app Mobile, giao dịch có trạng thái ban đầu là `ChoThanhToan` (`Pending`). Gói tập ở trạng thái `ChoThanhToan` (`PendingPayment`).
    * Nội dung chuỗi payload QR: `PaymentQrPayload.Format(paymentId, amount, requestCode)` sinh ra chuỗi định dạng:  
      `FIT_GYM|TT-{paymentId:D6}|{amount:F2}|{requestCode}`
-   * **Xác nhận thanh toán QR:** Hiện tại hệ thống **chưa tích hợp webhook tự động thu tiền của ngân hàng**. Nhân viên/Quản lý tra cứu tại `/Payments` và bấm nút **"Xác nhận đã thanh toán"** để hoàn tất giao dịch. Khi đó trạng thái mới chuyển sang `ThanhCong`, gói tập mới kích hoạt thành `HieuLuc`.
+   * **Xác nhận thanh toán QR:** Hiện tại hệ thống **chưa tích hợp webhook tự động thu tiền của ngân hàng**. Nhân viên/Quản lý mở đăng ký đang chờ (`/Registrations?status=ChoThanhToan`) và bấm **"Xác nhận đã nhận tiền"** để hoàn tất giao dịch. Khi đó trạng thái mới chuyển sang `ThanhCong`, gói tập mới kích hoạt thành `HieuLuc`.
 3. **Báo cáo Doanh thu (`/Reports`):**
    * Chỉ tính các giao dịch có trạng thái `ThanhCong` (`Succeeded`). Các yêu cầu QR đang chờ (`ChoThanhToan`) được đếm riêng, không cộng vào tổng doanh thu.
+   * Doanh thu tách theo nguồn: Gói tập, Vé ngày, Bán hàng. Có thêm lượt vào theo giờ (24 khung) và **tỉ lệ gia hạn**: trong các gói tháng đã thanh toán hết hạn trong kỳ, bao nhiêu gói có đăng ký mới bắt đầu không quá 7 ngày sau ngày hết hạn.
+   * Xuất CSV: ô bắt đầu bằng `= + - @`, tab hoặc CR được thêm dấu `'` để Excel không chạy như công thức.
+4. **Xác nhận QR:** không còn trang Sổ thu riêng. QR của gói tập và vé ngày được xác nhận ngay trên trang chi tiết đăng ký (`/Registrations/Details/{id}`: mã QR, tick "đã thấy tiền về", nút xác nhận); tab "Chờ thanh toán" ở `/Registrations` liệt kê các khoản đang chờ. QR của đơn bán hàng xác nhận ở `/Sales/Details/{id}`. Lịch sử tiền: nhân viên xem ở Chốt ca, quản lý xem ở Báo cáo.
+5. **Chốt ca (`/Shifts`):** mỗi nhân viên chốt phần tiền mình thu từ lần chốt trước (hoặc từ 00:00 giờ Việt Nam). Nhập tiền mặt đếm được, hệ thống ghi chênh lệch. Không có bước "mở ca".
+6. **Nhật ký thao tác (`/AuditLog`, chỉ Quản lý):** ghi mỗi thao tác tiền và tài khoản (bán hàng, xác nhận/hủy, đăng ký, gia hạn, sửa giá, khuyến mãi, phiếu kho, tài khoản, đặt lại mật khẩu, chốt ca, bảo lưu).
+7. **Đổi mật khẩu bắt buộc:** khi Quản lý đặt lại mật khẩu, tài khoản bị đánh dấu `PhaiDoiMatKhau`; mọi trang chuyển về màn đổi mật khẩu đến khi đổi sang mật khẩu khác mật khẩu tạm.
    * Chuyển đổi múi giờ: Báo cáo hiển thị theo ngày dân dụng Việt Nam (UTC+7), trong khi DB lưu chuẩn UTC.
 
 ### 5.5. Check-in & Kiểm soát Lượt vào (Check-in Rules)
@@ -299,6 +309,9 @@ erDiagram
    * Gói tập phải đang có hiệu lực (`DANG_KY_GOI_TAP.TrangThai == "HieuLuc"`).
    * Gói tập đã được thanh toán thành công.
    * Ngày check-in phải nằm trong khoảng: `NgayBatDau <= Today <= NgayKetThuc`.
+   * Không đang trong thời gian bảo lưu đã duyệt; đăng ký vé ngày của "Khách vãng lai" không dùng để check-in theo hội viên.
+   * Vé ngày chỉ bán ở trang Check-in (không còn ở trang Bán hàng).
+   * Ô check-in duy nhất nhận số điện thoại, tên hoặc mã QR; nếu hội viên có nhiều gói thì chọn gói đầu tiên dùng được và không bị bảo lưu.
 2. **Check-in Thủ công tại Quầy (`ThuCong`):** Nhân viên chọn hội viên đủ điều kiện và bắt buộc phải chọn lý do hỗ trợ (ví dụ: quên thẻ, nhận diện khuôn mặt lỗi...).
 3. **Quy tắc Nhận diện Khuôn mặt & Khóa 3 lần (`KhuonMat`):**
    * Yêu cầu bắt buộc: Hội viên phải có bản ghi đồng ý sinh trắc học còn hiệu lực (`DONG_Y_SINH_TRAC_HOC.NgayRutLai IS NULL`) và có dữ liệu khuôn mặt đang hoạt động (`DU_LIEU_KHUON_MAT.DangHoatDong == 1`).
@@ -309,17 +322,22 @@ erDiagram
      * Bước 1 (`/access`): Đánh giá điều kiện, nếu hợp lệ cấp một vé điện tử mã hóa `EntryPermit` có thời hạn 2 phút (bằng `IDataProtectionProvider`).
      * Bước 2 (`/entry`): Thiết bị mở cửa giải mã `EntryPermit`, đối chiếu `RegistrationId` và ghi nhận lịch sử vào phòng kèm mã `EventId` duy nhất (chống mở cửa lặp lại).
 
+### 5.5b. Tổng quan (Dashboard, chỉ Quản lý)
+* Chọn **Tuần** (thứ 2 → chủ nhật) hoặc **Tháng** (tháng dương lịch), lùi/tiến từng kỳ bằng ‹ ›.
+* Biểu đồ đặt từng ngày kỳ này (màu nhấn) cạnh ngày tương ứng kỳ trước (xám), chuyển giữa **Lượt vào** và **Doanh thu** (gói, vé ngày và bán hàng).
+* Thẻ Lượt vào / Doanh thu / Đăng ký mới là tổng của kỳ, kèm % so với cùng số ngày đã qua của kỳ trước; thẻ "QR chờ xác nhận" là số hiện tại.
+* Các trang không còn dòng chú thích nhỏ dưới tiêu đề.
+
 ### 5.6. Quản lý Kho & Vật tư (Warehouse Rules)
 1. **Tính tồn kho động:** Không lưu cột tồn kho cứng trên bảng `HANG_HOA`. Tồn kho được tính toán thời gian thực theo công thức:  
    $$\text{Tồn kho} = \sum(\text{Số lượng Phiếu Nhập Đã xác nhận}) - \sum(\text{Số lượng Phiếu Xuất Đã xác nhận})$$
-2. **Quy trình Phiếu kho 3 trạng thái:**
-   * `Nhap` (Nháp): Nhân viên tạo phiếu, thêm/sửa/xóa dòng hàng thoải mái.
-   * `DangXacNhan` (Đang xử lý khóa tránh tranh chấp).
-   * `DaXacNhan` (Đã duyệt): Khi Quản lý hoặc Nhân viên có thẩm quyền bấm Xác nhận.
-3. **Chặn Xuất âm:** Khi xác nhận phiếu `Xuat`, hệ thống kiểm tra tồn kho từng mặt hàng trong giao dịch Serializable. Nếu tồn kho không đủ, phiếu lập tức bị hủy bỏ với thông báo lỗi rõ ràng.
+2. **Loại phiếu:** `Nhap` (nhập hàng), `Xuat` (xuất có lý do bắt buộc: hư hỏng, dùng nội bộ, kiểm kê...), `Ban` (đơn bán tại quầy). Tồn kho = nhập trừ mọi phiếu khác, chỉ tính phiếu `DaXacNhan`.
+3. **Bán hàng tại quầy (`/Sales`):** tiền mặt thì xác nhận và trừ kho ngay; QR thì đơn ở `ChoThanhToan`, chỉ trừ kho khi nhân viên tick "đã nhận tiền". Chỉ Quản lý được hủy đơn đang chờ (`DaHuy`).
+4. **Chặn Xuất âm & tranh chấp:** mọi ghi kho chạy trong giao dịch Serializable có khóa `sp_getapplock`; thiếu hàng thì từ chối với thông báo rõ ràng. Mã yêu cầu `MaYeuCau` chống bấm đúp; dùng lại mã với giỏ hàng khác bị từ chối.
 
 ### 5.7. Thiết bị & Bảo trì (Equipment Rules)
-* Thiết bị có 3 trạng thái: `HoatDong` (Đang dùng), `BaoTri` (Bảo trì), `Hong` (Hỏng).
+* Thiết bị có 3 trạng thái: `HoatDong` (Đang dùng), `DangBaoTri` (Bảo trì), `NgungSuDung` (Ngừng sử dụng).
+* **Báo hỏng:** nhân viên quầy bấm "Báo hỏng" ở trang chi tiết thiết bị đang hoạt động: hệ thống ghi một dòng bảo trì "Báo hỏng: …" chi phí 0 và chuyển thiết bị sang `DangBaoTri`. Quản lý ghi tiếp chi phí sửa và đổi trạng thái.
 * Ghi nhận lịch sử bảo trì yêu cầu: Ngày bảo trì không được ở tương lai (`<= Today`), chi phí `>= 0`, bắt buộc có mô tả lỗi/sửa chữa và nhân viên thực hiện.
 
 ### 5.8. Nền tảng Tập luyện & AI (Training & AI Rules)
@@ -354,12 +372,9 @@ erDiagram
   * Quản lý danh mục gói: Tên gói, số tháng hiệu lực, giá tiền VND, mô tả.
 * **`RegistrationsController`:**
   * Route: `/Registrations`, `/Registrations/Create`, `/Registrations/Details/{id}`, `/Registrations/Renew`
-  * Wizard đăng ký gói gồm các bước: Chọn hội viên -> Chọn gói tập -> Xác nhận điều khoản sinh trắc học -> Chọn hình thức thanh toán (Tiền mặt / QR).
+  * Đăng ký một trang: chọn hội viên cũ hoặc "Khách mới" (nhập họ tên, SĐT) -> gói tập -> đồng ý sinh trắc học -> thanh toán (Tiền mặt / QR).
   * Gia hạn gói nối tiếp thời hạn.
-* **`PaymentsController`:**
-  * Route: `/Payments`, `/Payments/Details/{id}`
-  * Tra cứu toàn bộ giao dịch thanh toán trong hệ thống. Bộ lọc theo ngày, trạng thái, phương thức.
-  * Nút "Xác nhận đã thanh toán" cho các giao dịch QR.
+  * `POST /Registrations/Confirm/{id}` xác nhận QR đã nhận tiền; `GET /Registrations/QrCode/{id}` trả mã QR (SVG) của khoản đang chờ. (Trang `/Payments` cũ đã bỏ.)
 * **`CheckInsController`:**
   * Route: `/CheckIns`
   * Chưa có cổng tự động nên đây là nơi lễ tân cho hội viên vào. Ba cách check-in:
@@ -473,7 +488,7 @@ erDiagram
 
 ### 7.3. Các Tính năng CHƯA TRIỂN KHAI (Future Backlog / Chưa làm)
 1. **Tự động gạch nợ thanh toán QR (Payment Gateway Webhook):**
-   - Chưa tích hợp webhook tự động từ ngân hàng / trung gian thanh toán (như VietQR, PayOS, MoMo, VNPay). Hiện tại nhân viên phải đối chiếu biến động số dư và bấm nút xác nhận bằng tay tại `/Payments`.
+   - Chưa tích hợp webhook tự động từ ngân hàng / trung gian thanh toán (như VietQR, PayOS, MoMo, VNPay). Hiện tại nhân viên phải đối chiếu biến động số dư và bấm nút xác nhận bằng tay trên trang chi tiết đăng ký.
 2. **Phần cứng Cửa từ & Camera AI nhận diện:**
    - Chưa viết service giao tiếp socket/MQTT với đầu đọc nhận diện khuôn mặt (ví dụ: Hikvision, ZKTeco).
    - Hệ thống chưa có quyền điều khiển khóa chốt điện tử.

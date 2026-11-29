@@ -18,7 +18,7 @@ public sealed class ReportService(FitGymDbContext db) : IReportService
                               join r in db.DangKyGoiTap.AsNoTracking() on p.MaDangKy equals r.MaDangKy
                               join package in db.GoiTap.AsNoTracking() on r.MaGoiTap equals package.MaGoiTap
                               where p.NgayThanhToan >= startUtc && p.NgayThanhToan < endUtc
-                              select new { p.MaThanhToan, p.NgayThanhToan, p.PhuongThuc, p.TrangThai, p.SoTien, package.TenGoi }).ToListAsync(cancellationToken);
+                              select new { p.MaThanhToan, p.NgayThanhToan, p.PhuongThuc, p.TrangThai, p.SoTien, package.TenGoi, package.ThoiHanThang }).ToListAsync(cancellationToken);
         var paid = payments.Where(x => x.TrangThai == PaymentStatuses.Succeeded).ToList();
         var transactions = paid.Select(x => new ReportTransaction(x.MaThanhToan, x.NgayThanhToan.AddHours(7), x.PhuongThuc, x.TenGoi, x.SoTien)).OrderBy(x => x.LocalDate).ThenBy(x => x.Id).ToList();
         var revenueBuckets = transactions.GroupBy(x => groupBy == "month" ? x.LocalDate.ToString("yyyy-MM") : x.LocalDate.ToString("yyyy-MM-dd"))
@@ -44,7 +44,21 @@ public sealed class ReportService(FitGymDbContext db) : IReportService
         var today = DateTime.UtcNow.AddHours(7).Date;
         var usable = registrations.Where(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, paidSet.Contains(x.MaDangKy), today) == RegistrationValidity.Usable).ToList();
         var expired = registrations.Count(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, paidSet.Contains(x.MaDangKy), today) == RegistrationValidity.Expired);
-        var periodRegistrations = registrations.Where(x => x.NgayBatDau.Date >= from.Date && x.NgayBatDau.Date <= to.Date).ToList();
+        // New/renewal counts are real sales only: not cancelled, and paid.
+        var periodRegistrations = registrations.Where(x => x.NgayBatDau.Date >= from.Date && x.NgayBatDau.Date <= to.Date
+            && x.TrangThai != RegistrationStatuses.Cancelled && paidSet.Contains(x.MaDangKy)).ToList();
+
+        // Renewal rate over month-based periods that ended in the window.
+        var monthPackages = (await db.GoiTap.AsNoTracking().Where(x => x.ThoiHanThang > 0).Select(x => x.MaGoiTap).ToListAsync(cancellationToken)).ToHashSet();
+        var sold = registrations.Where(x => x.TrangThai != RegistrationStatuses.Cancelled && paidSet.Contains(x.MaDangKy) && monthPackages.Contains(x.MaGoiTap)).ToList();
+        var endedInWindow = sold.Where(x => x.NgayKetThuc.Date >= from.Date && x.NgayKetThuc.Date <= to.Date).ToList();
+        var renewedSet = endedInWindow.Where(r => sold.Any(n => n.MaHoiVien == r.MaHoiVien && n.MaDangKy != r.MaDangKy
+            && n.NgayBatDau.Date > r.NgayBatDau.Date && n.NgayBatDau.Date <= r.NgayKetThuc.Date.AddDays(7))).ToHashSet();
+        var renewedCount = renewedSet.Count;
+        // A period still inside its 7-day grace has not been lost yet; count it only once it renewed.
+        endedInWindow = endedInWindow.Where(r => renewedSet.Contains(r) || r.NgayKetThuc.Date.AddDays(7) < today).ToList();
+
+        var checkInHours = Enumerable.Range(0, 24).Select(h => new ReportBucket(h.ToString("D2"), successful.Count(x => x.ThoiGianVao.Hour == h), 0)).ToList();
 
         var stockRows = await (from item in db.HangHoa.AsNoTracking().Where(x => x.TrangThai == GoodsStatuses.Active)
                                join line in db.ChiTietPhieuKho.AsNoTracking() on item.MaHangHoa equals line.MaHangHoa into lines
@@ -75,6 +89,13 @@ public sealed class ReportService(FitGymDbContext db) : IReportService
             periodRegistrations.Count(x => x.MaDangKyGoc == null), periodRegistrations.Count(x => x.MaDangKyGoc != null),
             usable.Count(x => x.NgayKetThuc.Date <= today.AddDays(7)), expired, lowStock,
             maintenanceEquipment, retiredEquipment, maintenanceCost, transactions,
-            goodsPayments.Sum(x => x.SoTien), goodsPayments.Count, topGoods);
+            goodsPayments.Sum(x => x.SoTien), goodsPayments.Count, topGoods,
+            [
+                new ReportBucket("Gói tập", paid.Count(x => x.ThoiHanThang > 0), paid.Where(x => x.ThoiHanThang > 0).Sum(x => x.SoTien)),
+                new ReportBucket("Vé ngày", paid.Count(x => x.ThoiHanThang == 0), paid.Where(x => x.ThoiHanThang == 0).Sum(x => x.SoTien)),
+                new ReportBucket("Bán hàng", goodsPayments.Count, goodsPayments.Sum(x => x.SoTien))
+            ],
+            checkInHours, endedInWindow.Count, renewedCount,
+            endedInWindow.Count == 0 ? null : Math.Round((decimal)renewedCount / endedInWindow.Count, 4));
     }
 }

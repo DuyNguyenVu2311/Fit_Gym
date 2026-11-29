@@ -473,23 +473,39 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 .chart-summary strong { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .chart-summary .peak strong { color: var(--accent-ink); }
 .hourly-chart { display: block; width: 100%; height: 260px; overflow: visible; }
-/* 30-day trend: CSS columns so the 7-day view simply hides older days and the rest re-flow. */
+/* Dashboard: this period next to the previous one, day by day. Accent = this period, neutral = previous. */
 .segmented button { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 14px; }
 .segmented button:hover { color: var(--text); }
 .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-[data-dashboard-host][data-range="7"] [data-trend-range="7"], [data-dashboard-host][data-range="30"] [data-trend-range="30"] { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(20,22,21,.08), inset 0 0 0 1px var(--line); }
-[data-dashboard-host][data-range="7"] [data-trend-recent="false"], [data-dashboard-host][data-range="7"] [data-trend-only="30"], [data-dashboard-host][data-range="30"] [data-trend-only="7"] { display: none; }
-[data-trend] .chart-summary { padding: 0 20px; }
-.trend-chart { display: flex; align-items: stretch; gap: 4px; height: 240px; padding: 12px 20px 16px; }
-.trend-col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 18px 1fr 18px; justify-items: center; gap: 4px; }
-.trend-bar { align-self: end; width: min(100%, 36px); height: var(--h); min-height: 0; border-radius: 4px 4px 2px 2px; background: var(--n-300); transition: background-color var(--t-fast) var(--ease); }
-.trend-col:hover .trend-bar { background: var(--n-500); }
-.trend-col.is-selected .trend-bar { background: var(--accent); }
-.trend-value { align-self: end; color: var(--text-3); font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; }
-[data-dashboard-host][data-range="30"] .trend-value { display: none; }
-[data-dashboard-host][data-range="7"] .trend-bar { height: var(--h7, var(--h)); }
+[data-dashboard-host][data-metric="entries"] [data-trend-metric="entries"], [data-dashboard-host][data-metric="revenue"] [data-trend-metric="revenue"] { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(20,22,21,.08), inset 0 0 0 1px var(--line); }
+.period-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.period-bar .segmented a { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 6px; color: var(--text-2); text-decoration: none; font-size: 14px; }
+.period-bar .segmented a.active { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(20,22,21,.08), inset 0 0 0 1px var(--line); }
+.period-step { display: flex; align-items: center; gap: 8px; }
+.period-name { min-width: 168px; text-align: center; font-variant-numeric: tabular-nums; }
+.icon-button.is-disabled { opacity: .35; pointer-events: none; }
+.icon-flip { transform: scaleX(-1); }
+.metric-context.tone-up { color: var(--ok); }
+.metric-context.tone-down { color: var(--bad); }
+.chart-legend { display: flex; gap: 16px; padding: 0 20px; color: var(--text-2); font-size: 13px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.swatch.is-current { background: var(--accent); }
+.swatch.is-previous { background: var(--n-300); }
+.compare-chart { display: flex; align-items: stretch; gap: 6px; height: 240px; padding: 12px 20px 16px; }
+.compare-chart.is-month { gap: 2px; }
+.compare-col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: 1fr 18px; justify-items: center; gap: 4px; }
+.compare-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: 100%; height: 100%; }
+.compare-bars span { width: min(44%, 18px); height: var(--e); min-height: 0; border-radius: 3px 3px 1px 1px; transition: height var(--t-fast) var(--ease); }
+[data-dashboard-host][data-metric="revenue"] .compare-bars span { height: var(--r); }
+.compare-bars .prev { background: var(--n-300); }
+.compare-bars .cur { background: var(--accent); }
+.compare-col.is-future .cur { background: transparent; }
+.compare-col:hover .prev { background: var(--n-500); }
 .trend-label { color: var(--text-3); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
-[data-dashboard-host][data-range="30"] .trend-col:not(:nth-last-child(7n+1)) .trend-label { visibility: hidden; }
+.compare-col.is-today .trend-label { color: var(--text); font-weight: 500; }
+.compare-chart.is-month .compare-col:not(:nth-child(5n+1)):not(:last-child) .trend-label { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .compare-bars span { transition: none; } }
 .hourly-chart text { font-family: var(--mono); font-size: 10px; fill: var(--text-3); }
 .hourly-chart .bar { fill: var(--n-200); transition: fill var(--t-fast) var(--ease); }
 .hourly-chart .bar.is-peak { fill: var(--accent); }
@@ -895,3 +911,5 @@ body.login-page { min-height: 100vh; background: var(--bg); }
 .day-pass-info span { color: var(--text-3); font-size: 13px; }
 .day-pass-actions { display: flex; gap: 8px; margin: 0; flex: none; }
 .summary-list .summary-promo dd { color: var(--ok); font-size: 13px; }
+.registration-qr { display: grid; grid-template-columns: 232px 1fr; gap: 20px; align-items: center; }
+@media (max-width: 640px) { .registration-qr { grid-template-columns: 1fr; } }

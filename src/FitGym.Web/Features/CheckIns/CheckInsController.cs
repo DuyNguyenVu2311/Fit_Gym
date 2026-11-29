@@ -1,3 +1,4 @@
+using FitGym.Infrastructure.Features.Members;
 using FitGym.Application.Features.CheckIns;
 using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Registrations;
@@ -13,7 +14,7 @@ namespace FitGym.Web.Features.CheckIns;
 // search by name/phone and record the entry, or scan the member's app code.
 [Authorize(Roles = FitGymRoles.AllCsv)]
 public sealed class CheckInsController(ICheckInService checkInService, ICheckInCodeService codes, FitGymDbContext db,
-    FitGym.Application.Features.Packages.IPackageService packages) : Controller
+    FitGym.Application.Features.Packages.IPackageService packages, FitGym.Application.Features.Registrations.IRegistrationService registrations) : Controller
 {
     private const int MaxCandidates = 12;
 
@@ -22,6 +23,7 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(DateTime? date, string? search, string? q, CancellationToken cancellationToken)
     {
+        await registrations.PurgeStaleDraftsAsync(cancellationToken);
         var selectedDate = date?.Date ?? DateTime.Today;
         var history = await checkInService.GetHistoryAsync(selectedDate, search, cancellationToken);
         var candidates = string.IsNullOrWhiteSpace(q) ? [] : await FindCandidatesAsync(q.Trim(), cancellationToken);
@@ -106,7 +108,7 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
         // Package validity follows the Vietnam calendar day, like plan bars and the member list.
         var today = FitGym.Web.Models.PlanBarModel.VietnamToday;
         var members = await db.HoiVien.AsNoTracking()
-            .Where(m => !m.LaHeThong && (m.HoTen.Contains(term) || m.SoDienThoai.Contains(term)))
+            .Where(m => !m.LaHeThong && (m.HoTen.Contains(term) || m.SoDienThoai.Contains(term))).Paid(db)
             .OrderBy(m => m.HoTen).Take(MaxCandidates + 1) // one extra tells the view the list was cut
             .Select(m => new { m.MaHoiVien, m.HoTen, m.SoDienThoai, m.TrangThai })
             .ToListAsync(cancellationToken);

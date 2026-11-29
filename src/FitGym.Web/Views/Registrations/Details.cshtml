@@ -32,7 +32,6 @@
     <div>
         <p class="eyebrow mono">DK-@Model.MaDangKy.ToString("D6")@if (Model.MaDangKyGoc.HasValue) { <span> · gia hạn từ <a class="work-code" asp-action="Details" asp-route-id="@Model.MaDangKyGoc.Value">DK-@Model.MaDangKyGoc.Value.ToString("D6")</a></span> }</p>
         <h1>@Model.HoTenHoiVien</h1>
-        <p>@Model.SoDienThoai · @Model.TenGoi</p>
     </div>
     <div class="d-flex">
         @if (!dayPass) { <a class="btn btn-outline-dark" asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien"><svg class="icon"><use href="#i-user" /></svg>Hồ sơ hội viên</a> }
@@ -76,7 +75,14 @@
                 </div>
                 @if (Model.PhuongThucThanhToan == PaymentMethods.Qr && Model.TrangThaiThanhToan == PaymentStatuses.Pending)
                 {
-                    <div class="alert alert-info mt-4 mb-0"><span>Yêu cầu đang chờ thanh toán, gói tập chưa có hiệu lực.</span>@if (Model.MaThanhToan.HasValue) { <a class="btn btn-sm btn-outline-dark" asp-controller="Payments" asp-action="Details" asp-route-id="@Model.MaThanhToan.Value">Xem và xác nhận</a> }</div>
+                    <div class="registration-qr mt-4" data-pending-qr>
+                        <div class="work-qr"><img src="@Url.Action("QrCode", new { id = Model.MaDangKy })" alt="Mã QR chuyển khoản @VndMoney.Format(Model.TongTien) cho DK-@Model.MaDangKy.ToString("D6")" width="200" height="200" /><span class="mono">@Model.MaYeuCauThanhToan</span></div>
+                        <form asp-action="Confirm" asp-route-id="@Model.MaDangKy" method="post" class="sale-confirm" data-submit-once>
+                            <p class="desk-hint mb-2">Gói tập chưa có hiệu lực cho tới khi xác nhận đã nhận tiền</p>
+                            <label class="form-check"><input class="form-check-input" type="checkbox" name="receiptVerified" value="true" required /> <span>Đã thấy @VndMoney.Format(Model.TongTien) về tài khoản</span></label>
+                            <button class="btn btn-fitgym" type="submit">Xác nhận đã nhận tiền</button>
+                        </form>
+                    </div>
                 }
                 @if (Model.DaDongYSinhTracHoc && !Model.CoDuLieuKhuonMat)
                 {
@@ -85,9 +91,9 @@
                 <div class="receipt-actions">
                     <button type="button" class="btn btn-outline-dark" data-print-registration><svg class="icon"><use href="#i-printer" /></svg>@(paid ? "In xác nhận thanh toán" : "In thông tin yêu cầu")</button>
                     <a class="btn btn-ghost" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký tiếp theo</a>
-                    @if (Model.TrangThai == RegistrationStatuses.PendingPayment && !paid && User.IsInRole("QuanLy"))
+                    @if (Model.TrangThai == RegistrationStatuses.PendingPayment && !paid && (User.IsInRole("QuanLy") || ViewData["DraftMember"] is true))
                     {
-                        <form asp-action="Cancel" asp-route-id="@Model.MaDangKy" method="post" class="ms-auto" onsubmit="return confirm('Hủy yêu cầu DK-@Model.MaDangKy.ToString("D6")? Mã QR sẽ hết hiệu lực và hội viên có thể đăng ký lại.');">
+                        <form asp-action="Cancel" asp-route-id="@Model.MaDangKy" method="post" class="ms-auto" onsubmit="return confirm('Hủy yêu cầu DK-@Model.MaDangKy.ToString("D6")? @(ViewData["DraftMember"] is true ? "Khách mới chưa trả tiền nên hồ sơ tạm cũng bị xóa." : "Mã QR sẽ hết hiệu lực và hội viên có thể đăng ký lại.")');">
                             <button class="btn btn-outline-danger" type="submit">Hủy yêu cầu chưa thanh toán</button>
                         </form>
                     }

@@ -89,7 +89,12 @@ public interface IRegistrationService
     Task<OperationResult<int>> RenewAsync(RenewalCreateRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult<OnlineRenewalResult>> RenewOnlineAsync(OnlineRenewalCreateRequest request, CancellationToken cancellationToken = default);
     /// <summary>Cancels a registration that was never paid (e.g. an abandoned QR request) so the member can renew again.</summary>
-    Task<OperationResult> CancelPendingAsync(int registrationId, CancellationToken cancellationToken = default);
+    /// <summary>Cancels an unpaid QR request; Value is true when the customer was new and the draft profile went with it.</summary>
+    Task<OperationResult<bool>> CancelPendingAsync(int registrationId, CancellationToken cancellationToken = default);
+    /// <summary>True while the member has never completed a package payment (a new customer waiting on QR).</summary>
+    Task<bool> IsDraftMemberAsync(int memberId, CancellationToken cancellationToken = default);
+    /// <summary>Deletes draft profiles whose QR request was made before today (Vietnam time). Returns how many went.</summary>
+    Task<int> PurgeStaleDraftsAsync(CancellationToken cancellationToken = default);
     /// <summary>Package price today after the best active promotion (the single pricing rule for every quote).</summary>
     Task<OperationResult<FitGym.Application.Features.Promotions.PromotionPrice>> QuotePriceAsync(int packageId, CancellationToken cancellationToken = default);
     /// <summary>

@@ -51,5 +51,7 @@ public sealed class ReportsController(IReportService reports, IConfiguration con
         return await reports.GetAsync(start, end, groupBy ?? "day", threshold, cancellationToken);
     }
 
-    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+    // A cell starting with = + - @ (or tab/CR) is run as a formula by Excel; prefix ' so it stays text.
+    private static string Quote(string value) =>
+        "\"" + (value.Length > 0 && "=+-@\t\r".Contains(value[0]) ? "'" + value : value).Replace("\"", "\"\"") + "\"";
 }

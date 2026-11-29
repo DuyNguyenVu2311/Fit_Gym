@@ -58,7 +58,6 @@ public static class DependencyInjection
         services.AddScoped<IPlanSuggestionService, PlanSuggestionService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
-        services.AddScoped<FitGym.Application.Features.Payments.IMembershipPaymentQuery, FitGym.Infrastructure.Features.Payments.MembershipPaymentQuery>();
         services.AddScoped<FitGym.Application.Features.Payments.IMembershipPaymentConfirmation, FitGym.Infrastructure.Features.Payments.MembershipPaymentConfirmation>();
         return services;
     }

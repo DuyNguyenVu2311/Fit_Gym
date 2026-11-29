@@ -7,7 +7,6 @@
 <div class="page-heading">
     <div>
         <h1>Gói tập</h1>
-        <p>@activeCount gói đang bán · @(Model.Packages.Count - activeCount) gói đã ngừng</p>
     </div>
     @if (User.IsInRole("QuanLy")) { <a class="btn btn-fitgym" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Tạo gói tập</a> }
 </div>

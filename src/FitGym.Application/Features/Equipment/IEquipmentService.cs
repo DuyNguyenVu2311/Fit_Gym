@@ -46,4 +46,6 @@ public interface IEquipmentService
     Task<OperationResult<int>> CreateAsync(EquipmentCreateRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult> UpdateAsync(EquipmentUpdateRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult<int>> AddMaintenanceAsync(MaintenanceCreateRequest request, CancellationToken cancellationToken = default);
+    /// <summary>Desk report of a broken machine: logs "Báo hỏng: …" (no cost) and marks an active machine under maintenance.</summary>
+    Task<OperationResult<int>> ReportBrokenAsync(int equipmentId, int employeeId, string description, CancellationToken cancellationToken = default);
 }

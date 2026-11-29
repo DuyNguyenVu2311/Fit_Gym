@@ -2,27 +2,36 @@ using FitGym.Application.Features.CheckIns;
 
 namespace FitGym.Web.Models;
 
-// Manager dashboard: today's figures plus a 30-day trend. Follow-up lists (expiring, absent) live in the member filters.
+// Manager dashboard: one period (week or month) compared day by day with the period before it.
 public sealed class OperationsDashboardViewModel
 {
+    public const string Week = "tuan";
+    public const string Month = "thang";
+
+    public string Period { get; init; } = Week;
+    /// <summary>Anchor day the page was opened for (any day inside the period).</summary>
     public DateTime Date { get; init; }
+    public DateTime From { get; init; }
+    public DateTime To { get; init; }
+    public DateTime PreviousFrom { get; init; }
+    /// <summary>True while the period contains today: figures keep refreshing and only elapsed days are compared.</summary>
     public bool TrackToday { get; init; }
+    public bool HasNext { get; init; }
     public bool EmployeeProfileMissing { get; init; }
     public int CurrentAccountId { get; init; }
-    public int Total { get; init; }
     public IReadOnlyList<CheckInHistoryItem> Recent { get; init; } = [];
 
-    /// <summary>Package revenue of the day; counter sales are in GoodsRevenueOnDate.</summary>
-    public decimal RevenueOnDate { get; init; }
-    public decimal GoodsRevenueOnDate { get; init; }
-    public int PaidOnDate { get; init; }
-    public int NewRegistrations { get; init; }
+    public PeriodTotals Current { get; init; } = new(0, 0, 0);
+    public PeriodTotals Previous { get; init; } = new(0, 0, 0);
     public int PendingQrCount { get; init; }
-    public int ActiveMemberships { get; init; }
     public IReadOnlyList<PendingQrPayment> PendingQr { get; init; } = [];
-    public IReadOnlyList<TrendDay> Trend { get; init; } = [];
+    public IReadOnlyList<CompareDay> Days { get; init; } = [];
 }
 
-public sealed record TrendDay(DateTime Day, int Entries, decimal Revenue);
+/// <summary>Entries and revenue (packages, day passes and counter sales) of one period, plus paid new registrations.</summary>
+public sealed record PeriodTotals(int Entries, decimal Revenue, int NewRegistrations);
 
-public sealed record PendingQrPayment(int PaymentId, string MemberName, string PackageName, decimal Amount, DateTime CreatedAtVietnam);
+/// <summary>Day i of this period next to day i of the previous one; Previous is null when the previous month is shorter.</summary>
+public sealed record CompareDay(DateTime Day, int Entries, decimal Revenue, DateTime? PreviousDay, int PreviousEntries, decimal PreviousRevenue, bool Future);
+
+public sealed record PendingQrPayment(int RegistrationId, string MemberName, string PackageName, decimal Amount, DateTime CreatedAtVietnam);

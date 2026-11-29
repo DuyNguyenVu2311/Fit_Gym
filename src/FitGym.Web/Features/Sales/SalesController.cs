@@ -27,8 +27,7 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
                 .OrderBy(x => x.TonKho <= 0).ThenBy(x => x.TenHang).ToList(),
             Today = await warehouse.ListSalesAsync(today, today, cancellationToken),
             Pending = await warehouse.ListPendingSalesAsync(cancellationToken),
-            RequestKey = Guid.NewGuid().ToString("N"),
-            DayPass = await DayPassOfferAsync(packages, cancellationToken)
+            RequestKey = Guid.NewGuid().ToString("N")
         });
     }
 
@@ -42,9 +41,8 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
 
     // Walk-in day pass, sold from the check-in desk or the sales page. Cash lets the guest in at once.
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> DayPass(string? phuongThuc, string? requestKey, string? returnTo, CancellationToken cancellationToken)
+    public async Task<IActionResult> DayPass(string? phuongThuc, string? requestKey, CancellationToken cancellationToken)
     {
-        var back = returnTo == "Sales" ? "Sales" : "CheckIns";
         var employeeId = await currentEmployee.GetEmployeeIdAsync(User, cancellationToken);
         var result = employeeId.HasValue
             ? await registrations.SellDayPassAsync(employeeId.Value, phuongThuc ?? "", requestKey ?? "", cancellationToken)
@@ -52,17 +50,17 @@ public sealed class SalesController(IWarehouseService warehouse, CurrentEmployee
         if (!result.Succeeded)
         {
             TempData["Error"] = result.Error;
-            return RedirectToAction("Index", back);
+            return RedirectToAction("Index", "CheckIns");
         }
         await AuditTrail.WriteAsync(auditDb, User, "Bán vé ngày", "Đăng ký", result.Value, phuongThuc, cancellationToken);
         var sold = await registrations.GetAsync(result.Value, cancellationToken);
         if (sold?.TrangThaiThanhToan == PaymentStatuses.Pending && sold.MaThanhToan.HasValue)
         {
             TempData["Success"] = "Đã tạo vé ngày. Cho khách quét QR, xác nhận khi tiền về thì lượt vào được ghi.";
-            return RedirectToAction("Details", "Payments", new { id = sold.MaThanhToan.Value });
+            return RedirectToAction("Details", "Registrations", new { id = sold.MaDangKy });
         }
         TempData["Success"] = $"Đã bán vé ngày {VndMoney.Format(sold?.TongTien ?? 0)} và ghi lượt vào lúc {DateTime.Now:HH:mm}.";
-        return RedirectToAction("Index", back);
+        return RedirectToAction("Index", "CheckIns");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -141,7 +139,6 @@ public sealed class SalesIndexViewModel
     public IReadOnlyList<GoodsSummary> Goods { get; init; } = [];
     public IReadOnlyList<SaleSummary> Today { get; init; } = [];
     public IReadOnlyList<SaleSummary> Pending { get; init; } = [];
-    public DayPassOffer? DayPass { get; init; }
     public string RequestKey { get; init; } = "";
 }
 

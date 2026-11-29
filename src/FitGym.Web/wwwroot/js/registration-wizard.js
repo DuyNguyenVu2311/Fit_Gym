@@ -14,6 +14,9 @@
     const quoteToken = form.querySelector('#QuoteToken');
     const quoteState = form.querySelector('[data-quote-state]');
     const submit = form.querySelector('[data-wizard-submit]');
+    const newCustomer = form.querySelector('[data-new-customer]');
+    const newName = form.querySelector('#HoTenMoi');
+    const newPhone = form.querySelector('#SoDienThoaiMoi');
     const error = form.querySelector('[data-wizard-error]');
     let quote = null;
     let quoteSequence = 0;
@@ -22,7 +25,8 @@
     const money = { format: amount => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(amount)} VND` };
     const formatDate = value => value.split('-').reverse().join('/');
     const write = (selector, value) => { form.querySelector(selector).textContent = value; };
-    const state = () => ({ memberId: member.value, packageId: packageInput.value, startDate: dateInput.value, quote, consent: consent.checked, method: method.value, cashReceived: cash.checked });
+    const isNew = () => member.value === '-1';
+    const state = () => ({ memberId: member.value, newName: newName?.value, newPhone: newPhone?.value, packageId: packageInput.value, startDate: dateInput.value, quote, consent: consent.checked, method: method.value, cashReceived: cash.checked });
     function showError(message) { error.textContent = message; error.hidden = false; }
     function hideError() { error.hidden = true; error.textContent = ''; }
     function render() {
@@ -30,7 +34,8 @@
         form.querySelector('[data-qr-information]').hidden = method.value !== 'QR';
         submit.textContent = method.value === 'QR' ? 'Tạo yêu cầu QR' : 'Xác nhận đã thu tiền';
         submit.disabled = loading || submitting;
-        write('[data-review-member]', member.value ? (member.selectedOptions[0]?.textContent || '—') : '—');
+        if (newCustomer) newCustomer.hidden = !isNew();
+        write('[data-review-member]', isNew() ? (newName.value.trim() ? `${newName.value.trim()} · khách mới` : 'Khách mới') : member.value ? (member.selectedOptions[0]?.textContent || '—') : '—');
         write('[data-review-package]', quote?.packageName || '—');
         write('[data-review-dates]', quote ? `${formatDate(quote.startDate)} → ${formatDate(quote.endDate)}` : '—');
         write('[data-review-total]', quote ? money.format(quote.total) : '—');
@@ -76,7 +81,7 @@
     // The first unmet requirement, in page order, so staff fix the top-most gap first.
     function missing() {
         const current = state();
-        if (!rules.canProceed(1, current)) return [member, 'Vui lòng chọn hội viên.'];
+        if (!rules.canProceed(1, current)) return isNew() ? [newName.value.trim() ? newPhone : newName, 'Vui lòng nhập họ tên và số điện thoại khách mới.'] : [member, 'Vui lòng chọn hội viên.'];
         if (!rules.canProceed(2, current)) return [packageInput, 'Cần chọn gói và ngày bắt đầu để có số tiền hợp lệ.'];
         if (!rules.canProceed(3, current)) return [consent, 'Cần ghi nhận sự đồng ý của hội viên.'];
         if (!rules.canProceed(4, current)) return [cash, 'Vui lòng xác nhận đã nhận đủ tiền mặt.'];
@@ -84,6 +89,8 @@
     }
     member.addEventListener('change', () => { cash.checked = false; consent.checked = false; hideError(); loadQuote(); });
     packageInput.addEventListener('change', loadQuote); dateInput.addEventListener('change', loadQuote);
+    if (newName) newName.addEventListener('input', render);
+    if (newPhone) newPhone.addEventListener('input', render);
     method.addEventListener('change', () => { cash.checked = false; hideError(); render(); });
     form.addEventListener('submit', event => {
         if (submitting) { event.preventDefault(); return; }

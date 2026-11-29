@@ -1,12 +1,11 @@
 @model FitGym.Web.Models.OperationsDashboardViewModel
 @{
     ViewData["Title"] = "Tổng quan";
-    string[] weekdays = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 }
 <div class="dashboard-heading">
     <div>
         <h1>Tổng quan</h1>
-        <p class="mb-0 mt-1 text-secondary">@weekdays[(int)Model.Date.DayOfWeek], @Model.Date.ToString("dd/MM/yyyy") · tự cập nhật mỗi phút <span class="small text-danger d-none" data-dashboard-status role="status"></span></p>
+        <span class="small text-danger d-none" data-dashboard-status role="status"></span>
     </div>
     <div class="dashboard-actions">
         <button class="btn btn-ghost" type="button" data-dashboard-refresh><svg class="icon"><use href="#i-refresh" /></svg>Làm mới</button>
@@ -14,5 +13,5 @@
         <a class="btn btn-fitgym" asp-controller="Registrations" asp-action="Create"><svg class="icon"><use href="#i-plus" /></svg>Đăng ký hội viên</a>
     </div>
 </div>
-<div data-dashboard-host data-range="7" data-url="@Url.Action("Snapshot")"><partial name="_OperationsSnapshot" model="Model" /></div>
+<div data-dashboard-host data-metric="entries" data-url="@Url.Action("Snapshot")"><partial name="_OperationsSnapshot" model="Model" /></div>
 @section Scripts { <script src="~/js/dashboard-refresh.js" asp-append-version="true"></script> }
