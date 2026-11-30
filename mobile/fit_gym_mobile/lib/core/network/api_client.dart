@@ -9,6 +9,7 @@ import '../../features/member/renewal_models.dart';
 import '../../features/member/training_models.dart';
 import '../../features/member/plan_models.dart';
 import '../../features/organization/organization_brand.dart';
+import '../../features/onboarding/onboarding_models.dart';
 import '../../features/workout/workout_models.dart';
 import 'token_store.dart';
 
@@ -195,6 +196,18 @@ class ApiClient {
     'note': note,
     'modelVersion': modelVersion,
   });
+
+  Future<OnboardingProfile> loadOnboarding() async =>
+      OnboardingProfile.fromJson(
+        await _get('/api/member/onboarding') as Map<String, dynamic>,
+      );
+
+  /// Sends only the given answers; the server keeps the rest.
+  Future<OnboardingProfile> saveOnboarding(
+    Map<String, dynamic> answers,
+  ) async => OnboardingProfile.fromJson(
+    await _put('/api/member/onboarding', answers) as Map<String, dynamic>,
+  );
 
   Future<ProgressSummary> loadProgressSummary({int weeks = 8}) async =>
       ProgressSummary.fromJson(

@@ -11,6 +11,8 @@ import '../member/notifications_page.dart';
 import '../member/plan_models.dart';
 import '../member/plan_preview_page.dart';
 import '../member/renewal_page.dart';
+import '../onboarding/onboarding_models.dart';
+import '../onboarding/onboarding_page.dart';
 import '../workout/workout_log_page.dart';
 import 'check_in_sheet.dart';
 
@@ -34,6 +36,8 @@ class _HomeTabState extends State<HomeTab> {
   List<MemberSession> _sessions = const [];
   String? _error;
   bool _loading = true;
+  OnboardingProfile? _onboarding;
+  bool _inviteClosed = false;
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
   DateTime get _weekStart =>
@@ -43,6 +47,15 @@ class _HomeTabState extends State<HomeTab> {
   void initState() {
     super.initState();
     _load();
+    _loadOnboarding();
+  }
+
+  // Optional: a failure only hides the invite card.
+  Future<void> _loadOnboarding() async {
+    try {
+      final profile = await widget.apiClient.loadOnboarding();
+      if (mounted) setState(() => _onboarding = profile);
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -132,6 +145,7 @@ class _HomeTabState extends State<HomeTab> {
           _header(today),
           const SizedBox(height: 16),
           _membershipCard(),
+          if (_invite case final card?) ...[const SizedBox(height: 12), card],
           const SizedBox(height: 16),
           _weekStrip(today),
           const SizedBox(height: 16),
@@ -155,6 +169,78 @@ class _HomeTabState extends State<HomeTab> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget? get _invite {
+    final p = _onboarding;
+    if (p == null || !p.hasProfile || p.missing.isEmpty || _inviteClosed) {
+      return null;
+    }
+    final steps = [
+      for (final s in allSteps)
+        if (p.missing.contains(s)) s,
+    ];
+    return FitCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: FitColors.raised,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              LucideIcons300.clipboardList,
+              size: 20,
+              color: FitColors.accent,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Bổ sung hồ sơ để kế hoạch sát hơn',
+                  style: FitText.section15,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Còn ${steps.length} câu: ${steps.map((s) => stepTitles[s]!.toLowerCase()).join(', ')}',
+                  style: FitText.caption13,
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () async {
+                        final saved = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => OnboardingPage(
+                              apiClient: widget.apiClient,
+                              initial: p,
+                              steps: steps,
+                            ),
+                          ),
+                        );
+                        if (saved == true) await _loadOnboarding();
+                      },
+                      child: const Text('Bổ sung'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => _inviteClosed = true),
+                      child: const Text('Để sau'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

@@ -9,7 +9,8 @@ import '../member/exercises_page.dart';
 import '../member/history_page.dart';
 import '../member/member_models.dart';
 import '../member/renewal_page.dart';
-import '../member/training_goals_page.dart';
+import '../onboarding/onboarding_page.dart';
+import '../onboarding/training_profile_page.dart';
 import '../member/schedule_page.dart';
 import 'home_tab.dart';
 import '../member/progress_page.dart';
@@ -165,7 +166,7 @@ class _AccountTab extends StatelessWidget {
         _group([
           _row(
             LucideIcons300.target,
-            'Mục tiêu tập luyện',
+            'Hồ sơ tập luyện',
             onOpenGoals,
             trainingProfile == null
                 ? 'Chưa thiết lập'
@@ -292,6 +293,27 @@ class _MemberHomePageState extends State<MemberHomePage> {
     _tab = widget.initialTab;
     _loadAccountDetails();
     _load();
+    _requireOnboarding();
+  }
+
+  // Members without a training profile must answer the questionnaire first.
+  Future<void> _requireOnboarding() async {
+    try {
+      final profile = await widget.apiClient.loadOnboarding();
+      if (profile.hasProfile || !mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<bool>(
+          builder: (_) =>
+              OnboardingPage(apiClient: widget.apiClient, firstRun: true),
+        ),
+      );
+      if (mounted) {
+        await _load();
+        await _loadAccountDetails();
+      }
+    } catch (_) {
+      /* Offline or older API: the member can still use the app. */
+    }
   }
 
   Future<void> _load() async {
@@ -373,7 +395,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
           noticeCount: _noticeCount,
           onOpenPackage: () => _open(RenewalPage(apiClient: widget.apiClient)),
           onOpenGoals: () =>
-              _open(TrainingGoalsPage(apiClient: widget.apiClient)),
+              _open(TrainingProfilePage(apiClient: widget.apiClient)),
           onOpenHistory: () => _open(HistoryPage(apiClient: widget.apiClient)),
           onOpenNotifications: () =>
               _open(NotificationsPage(apiClient: widget.apiClient)),

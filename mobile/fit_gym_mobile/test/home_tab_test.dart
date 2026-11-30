@@ -23,10 +23,12 @@ class _Fixture {
     this.completedToday = false,
     this.usablePackage = true,
     this.codeResponses = const [],
+    this.missing = const [],
   });
 
   final bool hasPlan, sessionToday, completedToday, usablePackage;
   final List<http.Response Function()> codeResponses;
+  final List<String> missing;
   int codeRequests = 0;
 
   DateTime get today => DateUtils.dateOnly(DateTime.now());
@@ -120,6 +122,16 @@ class _Fixture {
               'trangThai': 'DaLenLich',
             },
           ]);
+        case '/api/member/onboarding':
+          return _json({
+            'hasProfile': true,
+            'goal': 'Tăng cơ',
+            'level': 'Trung bình',
+            'daysPerWeek': 3,
+            'minutesPerSession': 60,
+            'focusGroups': [],
+            'missing': missing,
+          });
         case '/api/member/check-in-code':
           final index = codeRequests++;
           return codeResponses[index.clamp(0, codeResponses.length - 1)]();
@@ -269,6 +281,26 @@ void main() {
     expect(find.text('Bạn chưa có gói tập dùng được hôm nay.'), findsOneWidget);
     expect(find.byType(QrImageView), findsNothing);
     expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets('an incomplete profile shows an invite that closes', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture(missing: const ['height', 'weight']));
+    expect(find.text('Bổ sung hồ sơ để kế hoạch sát hơn'), findsOneWidget);
+    expect(
+      find.textContaining('Còn 2 câu: chiều cao, cân nặng'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Để sau'));
+    await tester.tap(find.text('Để sau'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bổ sung hồ sơ để kế hoạch sát hơn'), findsNothing);
+  });
+
+  testWidgets('a complete profile shows no invite', (tester) async {
+    await _pumpHome(tester, _Fixture());
+    expect(find.text('Bổ sung hồ sơ để kế hoạch sát hơn'), findsNothing);
   });
 
   testWidgets('home fits a 360 px window', (tester) async {

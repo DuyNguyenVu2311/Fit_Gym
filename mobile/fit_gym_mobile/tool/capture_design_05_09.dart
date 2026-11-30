@@ -10,7 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
-import 'package:fit_gym_mobile/features/member/training_goals_page.dart';
+import 'package:fit_gym_mobile/features/onboarding/training_profile_page.dart';
 import 'package:fit_gym_mobile/features/member/renewal_page.dart';
 import 'package:fit_gym_mobile/features/member/history_page.dart';
 
@@ -55,6 +55,23 @@ Future<http.Response> response509(http.Request request) async {
         'soNgayTuan': 3,
         'soPhutBuoi': 60,
         'dieuKienTap': '',
+      };
+    case '/api/member/onboarding':
+      body = {
+        'hasProfile': true,
+        'gender': 'Nam',
+        'birthYear': 1999,
+        'heightCm': 172,
+        'weightKg': 68,
+        'level': 'Trung bình',
+        'place': 'PhongGym',
+        'equipment': ['Dumbbell', 'Barbell', 'PullUpBar'],
+        'goal': 'Tăng cơ',
+        'focusGroups': ['Ngực', 'Đùi trước'],
+        'daysPerWeek': 3,
+        'minutesPerSession': 60,
+        'tdee': 2510,
+        'missing': <String>[],
       };
     case '/api/member/notifications':
       body = [
@@ -220,7 +237,7 @@ class _CaptureAppState extends State<CaptureApp> {
             initialTab: 4,
             onLogout: () {},
           ),
-          7 => TrainingGoalsPage(apiClient: widget.api),
+          7 => TrainingProfilePage(apiClient: widget.api),
           8 => RenewalPage(apiClient: widget.api),
           _ => HistoryPage(apiClient: widget.api),
         },

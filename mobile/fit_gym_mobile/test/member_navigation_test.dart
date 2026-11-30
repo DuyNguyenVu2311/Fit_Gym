@@ -53,6 +53,18 @@ void main() {
               );
             }
             return http.Response('', 204);
+          case '/api/member/onboarding':
+            if (request.method == 'PUT') {
+              savedGoal = jsonDecode(request.body) as Map<String, dynamic>;
+            }
+            return http.Response.bytes(
+              utf8.encode(
+                '{"hasProfile":true,"goal":"${savedGoal == null ? 'Duy trì thể lực' : 'Tăng cơ'}",'
+                '"level":"Mới bắt đầu","daysPerWeek":3,"minutesPerSession":60,'
+                '"focusGroups":[],"missing":["gender"]}',
+              ),
+              200,
+            );
           case '/api/member/payments':
           case '/api/member/check-ins':
           case '/api/member/subscriptions':
@@ -94,33 +106,17 @@ void main() {
     expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mục tiêu tập luyện'));
+    await tester.tap(find.text('Hồ sơ tập luyện'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mục tiêu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tăng cơ'));
-    await tester.scrollUntilVisible(
-      find.text('Lưu mục tiêu'),
-      200,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView).last,
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.text('Lưu mục tiêu'));
+    await tester.pump();
+    await tester.tap(find.text('Lưu'));
     await tester.pumpAndSettle();
-    expect(savedGoal?['mucTieu'], 'Tăng cơ');
-    expect(savedGoal?['soNgayTuan'], 3);
-    await tester.scrollUntilVisible(
-      find.byType(BackButton),
-      -200,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView).last,
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    expect(savedGoal, {'goal': 'Tăng cơ'});
+    await tester.tap(find.text('Để sau'));
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Đổi mật khẩu'));
