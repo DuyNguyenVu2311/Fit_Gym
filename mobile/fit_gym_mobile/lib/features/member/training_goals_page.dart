@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import 'training_models.dart';
 
 class TrainingGoalsPage extends StatefulWidget {
@@ -113,20 +113,17 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
     body: _loading
         ? const Center(child: CircularProgressIndicator())
         : _loadFailed
-        ? MemberState(
+        ? FitEmptyState(
             icon: Icons.cloud_off_outlined,
             message: _error!,
-            onRetry: _load,
+            onAction: _load,
           )
         : ListView(
             padding: const EdgeInsets.fromLTRB(20, 70, 20, 26),
             children: [
-              const DesignBack(),
+              const FitBackButton(),
               const SizedBox(height: 6),
-              Text(
-                'Mục tiêu tập luyện',
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
+              Text('Mục tiêu tập luyện', style: FitText.title28),
               const SizedBox(height: 20),
               _choiceSection(
                 'Mục tiêu',
@@ -163,7 +160,7 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
               const SizedBox(height: 18),
               const Text(
                 'Điều kiện tập luyện',
-                style: TextStyle(fontSize: 13, color: AppTheme.muted),
+                style: TextStyle(fontSize: 13, color: FitColors.t2),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -174,11 +171,14 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
                 ),
               ),
               if (_error != null)
-                Text(_error!, style: const TextStyle(color: AppTheme.negative)),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: FitColors.negative),
+                ),
               if (_notice != null)
                 Text(
                   _notice!,
-                  style: const TextStyle(color: AppTheme.positive),
+                  style: const TextStyle(color: FitColors.positive),
                 ),
               const SizedBox(height: 20),
               FilledButton(
@@ -189,7 +189,7 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
               const Text(
                 'Lưu xong, vào Lịch tập để đề xuất kế hoạch',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.faint, fontSize: 13),
+                style: TextStyle(color: FitColors.t3, fontSize: 13),
               ),
             ],
           ),
@@ -203,7 +203,7 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(title, style: const TextStyle(fontSize: 13, color: AppTheme.muted)),
+      Text(title, style: const TextStyle(fontSize: 13, color: FitColors.t2)),
       const SizedBox(height: 10),
       Wrap(
         spacing: 8,
@@ -222,19 +222,21 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: choice == selected ? AppTheme.raised : AppTheme.card,
+                    color: choice == selected
+                        ? FitColors.raised
+                        : FitColors.card,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: choice == selected
-                          ? AppTheme.accent
-                          : AppTheme.line,
+                          ? FitColors.accent
+                          : FitColors.line,
                     ),
                   ),
                   child: Text(
                     choice,
                     style: TextStyle(
                       fontSize: 15,
-                      color: choice == selected ? AppTheme.ink : AppTheme.muted,
+                      color: choice == selected ? FitColors.t1 : FitColors.t2,
                     ),
                   ),
                 ),

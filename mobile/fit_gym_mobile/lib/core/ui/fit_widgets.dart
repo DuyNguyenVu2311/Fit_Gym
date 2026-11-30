@@ -226,12 +226,12 @@ class FitEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(message, textAlign: TextAlign.center, style: FitText.body14),
-          if (actionLabel != null && onAction != null) ...[
+          if (onAction != null) ...[
             const SizedBox(height: 20),
             SizedBox(
               width: 240,
               child: FitButton(
-                label: actionLabel!,
+                label: actionLabel ?? 'Thử lại',
                 kind: FitButtonKind.dark,
                 onPressed: onAction,
               ),
@@ -333,3 +333,25 @@ String fitWeekdayLong(int weekday) => const [
   'Thứ Bảy',
   'Chủ nhật',
 ][weekday - 1];
+
+String fitDateTime(DateTime d) =>
+    '${fitDate(d)} · ${_two(d.hour)}:${_two(d.minute)}';
+
+/// Vietnamese money with dot thousands separators, e.g. 1.350.000 ₫.
+String fitMoney(num value) =>
+    '${value.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')} ₫';
+
+/// Back chevron with a 44×44 target for screens that draw their own header.
+class FitBackButton extends StatelessWidget {
+  const FitBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Align(
+    alignment: Alignment.centerLeft,
+    child: SizedBox(
+      width: 44,
+      height: 44,
+      child: BackButton(color: FitColors.t1),
+    ),
+  );
+}

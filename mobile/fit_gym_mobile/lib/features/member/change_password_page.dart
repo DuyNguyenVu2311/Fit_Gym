@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/ui/fit_tokens.dart';
 
 class ChangePasswordPage extends StatefulWidget {
   const ChangePasswordPage({
@@ -80,14 +80,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Đổi mật khẩu',
-              style: Theme.of(context).textTheme.headlineLarge,
-            ),
+            Text('Đổi mật khẩu', style: FitText.title28),
             const SizedBox(height: 12),
             const Text(
               'Cập nhật mật khẩu tài khoản hội viên',
-              style: TextStyle(color: AppTheme.muted),
+              style: TextStyle(color: FitColors.t2),
             ),
             const SizedBox(height: 32),
             _field('Mật khẩu hiện tại', _current),
@@ -103,11 +100,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             const SizedBox(height: 20),
             const Text(
               'Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt',
-              style: TextStyle(color: AppTheme.faint, fontSize: 13),
+              style: TextStyle(color: FitColors.t3, fontSize: 13),
             ),
             if (_error != null) ...[
               const SizedBox(height: 18),
-              Text(_error!, style: const TextStyle(color: AppTheme.negative)),
+              Text(_error!, style: const TextStyle(color: FitColors.negative)),
             ],
             const SizedBox(height: 36),
             FilledButton(
@@ -127,7 +124,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
+      Text(label, style: const TextStyle(color: FitColors.t2, fontSize: 13)),
       const SizedBox(height: 8),
       TextFormField(
         controller: controller,

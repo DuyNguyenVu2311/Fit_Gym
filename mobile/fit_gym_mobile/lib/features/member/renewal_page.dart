@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import 'history_page.dart';
 import 'renewal_models.dart';
 
@@ -158,14 +158,11 @@ class _RenewalPageState extends State<RenewalPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const DesignBack(),
+                        const FitBackButton(),
                         const SizedBox(height: 16),
-                        Text(
-                          'Gói tập',
-                          style: Theme.of(context).textTheme.headlineLarge,
-                        ),
+                        Text('Gói tập', style: FitText.title28),
                         const SizedBox(height: 24),
-                        MemberPanel(
+                        FitCard(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 20,
                             vertical: 16,
@@ -173,7 +170,7 @@ class _RenewalPageState extends State<RenewalPage> {
                           child: _source == null
                               ? const Text(
                                   'Chưa có gói tập đủ điều kiện gia hạn',
-                                  style: TextStyle(color: AppTheme.muted),
+                                  style: TextStyle(color: FitColors.t2),
                                 )
                               : Row(
                                   children: [
@@ -189,9 +186,9 @@ class _RenewalPageState extends State<RenewalPage> {
                                                 .titleMedium,
                                           ),
                                           Text(
-                                            'Đến hết ${memberDate(_source!.endDate)} · Còn ${DateUtils.dateOnly(_source!.endDate).difference(DateUtils.dateOnly(DateTime.now())).inDays.clamp(0, 9999)} ngày',
+                                            'Đến hết ${fitDate(_source!.endDate)} · Còn ${DateUtils.dateOnly(_source!.endDate).difference(DateUtils.dateOnly(DateTime.now())).inDays.clamp(0, 9999)} ngày',
                                             style: const TextStyle(
-                                              color: AppTheme.faint,
+                                              color: FitColors.t3,
                                               fontSize: 13,
                                             ),
                                           ),
@@ -203,8 +200,8 @@ class _RenewalPageState extends State<RenewalPage> {
                                       Icons.circle,
                                       size: 7,
                                       color: _source!.isUsable
-                                          ? AppTheme.positive
-                                          : AppTheme.faint,
+                                          ? FitColors.positive
+                                          : FitColors.t3,
                                     ),
                                     const SizedBox(width: 8),
                                     SizedBox(
@@ -214,7 +211,7 @@ class _RenewalPageState extends State<RenewalPage> {
                                             ? 'Còn hiệu lực'
                                             : 'Hết hạn',
                                         style: const TextStyle(
-                                          color: AppTheme.muted,
+                                          color: FitColors.t2,
                                           fontSize: 13,
                                         ),
                                       ),
@@ -223,14 +220,14 @@ class _RenewalPageState extends State<RenewalPage> {
                                 ),
                         ),
                         const SizedBox(height: 20),
-                        const MemberSectionTitle('Gia hạn'),
+                        const FitSectionTitle('Gia hạn'),
                         const SizedBox(height: 14),
                         if (_hasPending)
                           const Padding(
                             padding: EdgeInsets.only(bottom: 12),
                             child: Text(
                               'Bạn có yêu cầu gia hạn đang chờ xác nhận. Xem mã QR trong Lịch sử thanh toán.',
-                              style: TextStyle(color: AppTheme.muted),
+                              style: TextStyle(color: FitColors.t2),
                             ),
                           ),
                         if (_packages.isEmpty)
@@ -248,14 +245,14 @@ class _RenewalPageState extends State<RenewalPage> {
                               ),
                               decoration: BoxDecoration(
                                 color: _selected?.packageId == package.packageId
-                                    ? AppTheme.raised
-                                    : AppTheme.card,
+                                    ? FitColors.raised
+                                    : FitColors.card,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color:
                                       _selected?.packageId == package.packageId
-                                      ? AppTheme.accent
-                                      : AppTheme.line,
+                                      ? FitColors.accent
+                                      : FitColors.line,
                                 ),
                               ),
                               child: Row(
@@ -267,14 +264,14 @@ class _RenewalPageState extends State<RenewalPage> {
                                     ),
                                   ),
                                   Text(
-                                    designMoney(package.price),
+                                    fitMoney(package.price),
                                     style: TextStyle(
                                       fontSize: 15,
                                       color:
                                           _selected?.packageId ==
                                               package.packageId
-                                          ? AppTheme.ink
-                                          : AppTheme.muted,
+                                          ? FitColors.t1
+                                          : FitColors.t2,
                                     ),
                                   ),
                                 ],
@@ -285,22 +282,19 @@ class _RenewalPageState extends State<RenewalPage> {
                         ],
                         if (_quote != null) ...[
                           const SizedBox(height: 12),
-                          MemberPanel(
+                          FitCard(
                             child: Column(
                               children: [
                                 _quoteRow(
                                   'Bắt đầu',
-                                  memberDate(_quote!.startDate),
+                                  fitDate(_quote!.startDate),
                                 ),
                                 const SizedBox(height: 12),
-                                _quoteRow(
-                                  'Kết thúc',
-                                  memberDate(_quote!.endDate),
-                                ),
+                                _quoteRow('Kết thúc', fitDate(_quote!.endDate)),
                                 const Divider(height: 24),
                                 _quoteRow(
                                   'Tổng tiền',
-                                  designMoney(_quote!.totalAmount),
+                                  fitMoney(_quote!.totalAmount),
                                   total: true,
                                 ),
                               ],
@@ -313,7 +307,7 @@ class _RenewalPageState extends State<RenewalPage> {
                             padding: const EdgeInsets.only(top: 12),
                             child: Text(
                               _error!,
-                              style: const TextStyle(color: AppTheme.negative),
+                              style: const TextStyle(color: FitColors.negative),
                             ),
                           ),
                         const SizedBox(height: 46),
@@ -334,7 +328,7 @@ class _RenewalPageState extends State<RenewalPage> {
                         const Text(
                           'Gói được kích hoạt sau khi nhân viên xác nhận đã nhận tiền',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: AppTheme.faint, fontSize: 13),
+                          style: TextStyle(color: FitColors.t3, fontSize: 13),
                         ),
                       ],
                     ),
@@ -349,7 +343,7 @@ class _RenewalPageState extends State<RenewalPage> {
       Expanded(
         child: Text(
           label,
-          style: const TextStyle(fontSize: 15, color: AppTheme.muted),
+          style: const TextStyle(fontSize: 15, color: FitColors.t2),
         ),
       ),
       Text(
@@ -384,14 +378,11 @@ class PaymentQrPage extends StatelessWidget {
     body: ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
       children: [
-        Text(
-          'Thanh toán bằng QR',
-          style: Theme.of(context).textTheme.headlineLarge,
-        ),
+        Text('Thanh toán bằng QR', style: FitText.title28),
         const SizedBox(height: 12),
         const Text(
           'Quét mã để chuyển khoản theo yêu cầu gia hạn',
-          style: TextStyle(color: AppTheme.muted),
+          style: TextStyle(color: FitColors.t2),
         ),
         const SizedBox(height: 28),
         PaymentQrCard(
@@ -400,15 +391,15 @@ class PaymentQrPage extends StatelessWidget {
           requestCode: requestCode,
         ),
         const SizedBox(height: 18),
-        MemberPanel(
+        FitCard(
           child: Column(
             children: [
-              MemberValueRow(
+              FitValueRow(
                 label: 'Số tiền',
-                value: memberMoney(amount),
-                valueColor: AppTheme.accent,
+                value: fitMoney(amount),
+                valueColor: FitColors.accent,
               ),
-              const MemberValueRow(label: 'Trạng thái', value: 'Chờ xác nhận'),
+              const FitValueRow(label: 'Trạng thái', value: 'Chờ xác nhận'),
             ],
           ),
         ),
@@ -436,7 +427,7 @@ class PaymentQrPage extends StatelessWidget {
         const Text(
           'Nhân viên xác nhận thanh toán sau khi nhận tiền. Nút trên không xác nhận giao dịch.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppTheme.faint, fontSize: 13),
+          style: TextStyle(color: FitColors.t3, fontSize: 13),
         ),
       ],
     ),
@@ -462,7 +453,7 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
   late Future<List<int>> _qr = widget.apiClient.loadPaymentQr(widget.paymentId);
 
   @override
-  Widget build(BuildContext context) => MemberPanel(
+  Widget build(BuildContext context) => FitCard(
     child: Column(
       children: [
         const Text(
@@ -476,10 +467,10 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
             if (snapshot.hasError) {
               return SizedBox(
                 height: 210,
-                child: MemberState(
+                child: FitEmptyState(
                   icon: Icons.broken_image_outlined,
                   message: 'Không thể tải mã QR',
-                  onRetry: () => setState(
+                  onAction: () => setState(
                     () =>
                         _qr = widget.apiClient.loadPaymentQr(widget.paymentId),
                   ),
@@ -515,7 +506,7 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
         SelectableText(
           'Mã yêu cầu: ${widget.requestCode}',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppTheme.muted),
+          style: const TextStyle(color: FitColors.t2),
         ),
       ],
     ),

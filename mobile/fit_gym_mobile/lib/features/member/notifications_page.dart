@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import 'plan_models.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -43,10 +43,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     body: notices == null && error == null
         ? const Center(child: CircularProgressIndicator())
         : error != null
-        ? MemberState(
+        ? FitEmptyState(
             icon: Icons.cloud_off_outlined,
             message: error!,
-            onRetry: load,
+            onAction: load,
           )
         : RefreshIndicator(
             onRefresh: load,
@@ -54,35 +54,32 @@ class _NotificationsPageState extends State<NotificationsPage> {
               padding: const EdgeInsets.all(20),
               children: [
                 if (notices!.isEmpty)
-                  const MemberState(
+                  const FitEmptyState(
                     icon: Icons.notifications_none_outlined,
                     message: 'Chưa có thông báo.',
                   ),
                 for (final notice in notices!) ...[
-                  MemberPanel(
+                  FitCard(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const CircleAvatar(
                           radius: 4,
-                          backgroundColor: AppTheme.accent,
+                          backgroundColor: FitColors.accent,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                notice.title,
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
+                              Text(notice.title, style: FitText.title22),
                               const SizedBox(height: 5),
                               Text(notice.message),
                               const SizedBox(height: 7),
                               Text(
-                                memberDate(notice.date),
+                                fitDate(notice.date),
                                 style: const TextStyle(
-                                  color: AppTheme.muted,
+                                  color: FitColors.t2,
                                   fontSize: 12,
                                 ),
                               ),

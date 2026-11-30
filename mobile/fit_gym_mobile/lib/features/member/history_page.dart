@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import 'member_models.dart';
 import 'renewal_models.dart';
 import 'renewal_page.dart';
@@ -70,24 +70,21 @@ class _HistoryPageState extends State<HistoryPage> {
           _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-              ? MemberState(
+              ? FitEmptyState(
                   icon: Icons.cloud_off_outlined,
                   message: _error!,
-                  onRetry: _load,
+                  onAction: _load,
                 )
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 106, 20, 32),
                     children: [
-                      Text(
-                        'Lịch sử',
-                        style: Theme.of(context).textTheme.headlineLarge,
-                      ),
+                      Text('Lịch sử', style: FitText.title28),
                       const SizedBox(height: 24),
-                      const MemberSectionTitle('Thanh toán'),
+                      const FitSectionTitle('Thanh toán'),
                       const SizedBox(height: 14),
-                      MemberPanel(
+                      FitCard(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 20,
                           vertical: 16,
@@ -97,7 +94,7 @@ class _HistoryPageState extends State<HistoryPage> {
                             if (_payments.isEmpty)
                               const Text(
                                 'Chưa có giao dịch thanh toán',
-                                style: TextStyle(color: AppTheme.muted),
+                                style: TextStyle(color: FitColors.t2),
                               ),
                             for (var i = 0; i < _payments.length; i++) ...[
                               if (i > 0) const Divider(height: 12),
@@ -115,7 +112,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            '${_packageName(_payments[i].registrationId)} · ${designMoney(_payments[i].amount)}',
+                                            '${_packageName(_payments[i].registrationId)} · ${fitMoney(_payments[i].amount)}',
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .titleMedium
@@ -125,9 +122,9 @@ class _HistoryPageState extends State<HistoryPage> {
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            '${_payments[i].method == 'TienMat' ? 'Tiền mặt' : _payments[i].method} · ${memberDate(_payments[i].paymentDate)}',
+                                            '${_payments[i].method == 'TienMat' ? 'Tiền mặt' : _payments[i].method} · ${fitDate(_payments[i].paymentDate)}',
                                             style: const TextStyle(
-                                              color: AppTheme.faint,
+                                              color: FitColors.t3,
                                               fontSize: 13,
                                             ),
                                           ),
@@ -139,8 +136,8 @@ class _HistoryPageState extends State<HistoryPage> {
                                       Icons.circle,
                                       size: 7,
                                       color: _payments[i].status == 'ThanhCong'
-                                          ? AppTheme.positive
-                                          : AppTheme.accent,
+                                          ? FitColors.positive
+                                          : FitColors.accent,
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
@@ -151,7 +148,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                           ? 'Chờ xác nhận'
                                           : _payments[i].status,
                                       style: const TextStyle(
-                                        color: AppTheme.muted,
+                                        color: FitColors.t2,
                                         fontSize: 13,
                                       ),
                                     ),
@@ -163,15 +160,15 @@ class _HistoryPageState extends State<HistoryPage> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      const MemberSectionTitle('Lượt vào phòng'),
+                      const FitSectionTitle('Lượt vào phòng'),
                       const SizedBox(height: 14),
-                      MemberPanel(
+                      FitCard(
                         child: Column(
                           children: [
                             if (_checkIns.isEmpty)
                               const Text(
                                 'Chưa có lượt vào phòng trong 30 ngày',
-                                style: TextStyle(color: AppTheme.muted),
+                                style: TextStyle(color: FitColors.t2),
                               ),
                             for (var i = 0; i < _checkIns.length; i++) ...[
                               if (i > 0) const Divider(height: 12),
@@ -183,9 +180,8 @@ class _HistoryPageState extends State<HistoryPage> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          memberDateTime(
-                                            _checkIns[i].checkedInAt,
-                                          ).replaceAll(' · ', ', '),
+                                          fitDateTime(_checkIns[i].checkedInAt)
+                                              .replaceAll(' · ', ', '),
                                           style: Theme.of(context)
                                               .textTheme
                                               .titleMedium
@@ -199,7 +195,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                             _checkIns[i].registrationId,
                                           ),
                                           style: const TextStyle(
-                                            color: AppTheme.faint,
+                                            color: FitColors.t3,
                                             fontSize: 13,
                                           ),
                                         ),
@@ -213,7 +209,7 @@ class _HistoryPageState extends State<HistoryPage> {
                                         ? 'Thủ công'
                                         : _checkIns[i].method,
                                     style: const TextStyle(
-                                      color: AppTheme.faint,
+                                      color: FitColors.t3,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -226,7 +222,7 @@ class _HistoryPageState extends State<HistoryPage> {
                     ],
                   ),
                 ),
-          const Positioned(top: 59, left: 20, child: DesignBack()),
+          const Positioned(top: 59, left: 20, child: FitBackButton()),
         ],
       ),
     ),

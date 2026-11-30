@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
 import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import '../member/change_password_page.dart';
 import '../member/exercises_page.dart';
 import '../member/history_page.dart';
@@ -58,7 +57,7 @@ class _AccountTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
       children: [
-        Text('Tài khoản', style: Theme.of(context).textTheme.headlineLarge),
+        Text('Tài khoản', style: FitText.title28),
         const SizedBox(height: 20),
         Row(
           children: [
@@ -68,12 +67,12 @@ class _AccountTab extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppTheme.raised,
-                border: Border.all(color: AppTheme.line),
+                color: FitColors.raised,
+                border: Border.all(color: FitColors.line),
               ),
               child: Text(
                 initials,
-                style: const TextStyle(fontSize: 19, color: AppTheme.muted),
+                style: const TextStyle(fontSize: 19, color: FitColors.t2),
               ),
             ),
             const SizedBox(width: 16),
@@ -81,14 +80,11 @@ class _AccountTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    data.profile.fullName,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  Text(data.profile.fullName, style: FitText.title22),
                   const SizedBox(height: 4),
                   Text(
                     'HV-${data.profile.memberId.toString().padLeft(6, '0')} · ${data.profile.phoneNumber}',
-                    style: const TextStyle(color: AppTheme.faint, fontSize: 13),
+                    style: const TextStyle(color: FitColors.t3, fontSize: 13),
                   ),
                 ],
               ),
@@ -96,7 +92,7 @@ class _AccountTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        MemberPanel(
+        FitCard(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             children: [
@@ -121,7 +117,7 @@ class _AccountTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        MemberPanel(
+        FitCard(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             children: [
@@ -162,22 +158,19 @@ class _AccountTab extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 15,
-                      color: destructive ? AppTheme.negative : AppTheme.ink,
+                      color: destructive ? FitColors.negative : FitColors.t1,
                     ),
                   ),
                   if (subtitle != null)
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.faint,
-                      ),
+                      style: const TextStyle(fontSize: 13, color: FitColors.t3),
                     ),
                 ],
               ),
             ),
             if (!destructive)
-              const Icon(Icons.chevron_right, size: 20, color: AppTheme.faint),
+              const Icon(Icons.chevron_right, size: 20, color: FitColors.t3),
           ],
         ),
       ),
@@ -271,10 +264,10 @@ class _MemberHomePageState extends State<MemberHomePage> {
   Widget _buildBody() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
-      return MemberState(
+      return FitEmptyState(
         icon: Icons.cloud_off_outlined,
         message: _error!,
-        onRetry: _load,
+        onAction: _load,
       );
     }
     final data = _data!;

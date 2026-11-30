@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import 'plan_models.dart';
 
 class ProgressPage extends StatefulWidget {
@@ -57,10 +57,10 @@ class _ProgressPageState extends State<ProgressPage> {
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
     if (error != null) {
-      return MemberState(
+      return FitEmptyState(
         icon: Icons.cloud_off_outlined,
         message: error!,
-        onRetry: load,
+        onAction: load,
       );
     }
     final data = progress!;
@@ -77,15 +77,15 @@ class _ProgressPageState extends State<ProgressPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
         children: [
-          Text('Tiến độ', style: Theme.of(context).textTheme.headlineLarge),
+          Text('Tiến độ', style: FitText.title28),
           const SizedBox(height: 20),
           Container(
             height: 36,
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: AppTheme.card,
+              color: FitColors.card,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.line),
+              border: Border.all(color: FitColors.line),
             ),
             child: Row(
               children: [
@@ -101,7 +101,7 @@ class _ProgressPageState extends State<ProgressPage> {
                       child: Container(
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: period == option ? AppTheme.raised : null,
+                          color: period == option ? FitColors.raised : null,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -109,8 +109,8 @@ class _ProgressPageState extends State<ProgressPage> {
                           style: TextStyle(
                             fontSize: 15,
                             color: period == option
-                                ? AppTheme.ink
-                                : AppTheme.muted,
+                                ? FitColors.t1
+                                : FitColors.t2,
                           ),
                         ),
                       ),
@@ -120,7 +120,7 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
           ),
           const SizedBox(height: 20),
-          MemberPanel(
+          FitCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -129,12 +129,12 @@ class _ProgressPageState extends State<ProgressPage> {
                     Expanded(
                       child: Text(
                         'Số buổi tập hoàn thành',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: FitText.title22,
                       ),
                     ),
                     const Text(
                       '6 tuần gần nhất',
-                      style: TextStyle(color: AppTheme.faint, fontSize: 12),
+                      style: TextStyle(color: FitColors.t3, fontSize: 12),
                     ),
                   ],
                 ),
@@ -157,7 +157,7 @@ class _ProgressPageState extends State<ProgressPage> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: i == weeks.length - 1
-                                      ? AppTheme.accent
+                                      ? FitColors.accent
                                       : const Color(0xFF39393C),
                                   borderRadius: const BorderRadius.vertical(
                                     top: Radius.circular(6),
@@ -169,7 +169,7 @@ class _ProgressPageState extends State<ProgressPage> {
                                 '${weeks[i].start.day}/${weeks[i].start.month}',
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: AppTheme.faint,
+                                  color: FitColors.t3,
                                 ),
                               ),
                             ],
@@ -200,15 +200,15 @@ class _ProgressPageState extends State<ProgressPage> {
             ],
           ),
           const SizedBox(height: 20),
-          const MemberSectionTitle('Buổi tập gần đây'),
+          const FitSectionTitle('Buổi tập gần đây'),
           const SizedBox(height: 14),
-          MemberPanel(
+          FitCard(
             child: Column(
               children: [
                 if (done.isEmpty)
                   const Text(
                     'Chưa có buổi tập hoàn thành.',
-                    style: TextStyle(color: AppTheme.muted),
+                    style: TextStyle(color: FitColors.t2),
                   ),
                 for (var i = 0; i < done.take(3).length; i++) ...[
                   if (i > 0) const Divider(height: 12),
@@ -220,12 +220,12 @@ class _ProgressPageState extends State<ProgressPage> {
                           children: [
                             Text(
                               'Buổi tập #${done[i].id}',
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: FitText.section15,
                             ),
                             Text(
                               '${done[i].date.day}/${done[i].date.month} · ${done[i].minutes} phút',
                               style: const TextStyle(
-                                color: AppTheme.faint,
+                                color: FitColors.t3,
                                 fontSize: 13,
                               ),
                             ),
@@ -234,7 +234,7 @@ class _ProgressPageState extends State<ProgressPage> {
                       ),
                       const Text(
                         'Đã tập',
-                        style: TextStyle(color: AppTheme.faint, fontSize: 13),
+                        style: TextStyle(color: FitColors.t3, fontSize: 13),
                       ),
                     ],
                   ),
@@ -247,7 +247,7 @@ class _ProgressPageState extends State<ProgressPage> {
     );
   }
 
-  Widget _stat(String value, String label) => MemberPanel(
+  Widget _stat(String value, String label) => FitCard(
     padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,10 +260,7 @@ class _ProgressPageState extends State<ProgressPage> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        Text(
-          label,
-          style: const TextStyle(color: AppTheme.faint, fontSize: 13),
-        ),
+        Text(label, style: const TextStyle(color: FitColors.t3, fontSize: 13)),
       ],
     ),
   );
