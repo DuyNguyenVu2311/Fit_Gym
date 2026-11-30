@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit_Gym – bộ câu hỏi lần đầu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+:root{
+  --bg:#f7f5f0; --card:#ffffff; --raised:#efece5; --line:rgba(26,26,23,.08);
+  --t1:#1a1a17; --t2:#55524b; --t3:#78746b;
+  --accent:#d63b12; --on-accent:#ffffff;
+  /* bumper plate colours: data moments only */
+  --plate-red:#d63b12; --plate-blue:#2563eb; --plate-yellow:#f2b200; --plate-green:#16a34a; --plate-off:#e4e0d7;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9e6df;font-family:"Be Vietnam Pro",system-ui,sans-serif;color:var(--t1);padding:40px 32px 64px}
+.page-head{max-width:1300px;margin:0 auto 32px}
+.page-head h1{font-size:28px;font-weight:500}
+.page-head p{color:var(--t2);font-size:14px;margin-top:8px;max-width:760px;line-height:22px}
+.grid{display:flex;flex-wrap:wrap;gap:40px 32px;max-width:1300px;margin:0 auto}
+.shot{display:flex;flex-direction:column;gap:12px}
+.shot figcaption{font-size:13px;color:var(--t2)}
+.phone{width:393px;height:852px;background:var(--bg);border-radius:44px;overflow:hidden;position:relative;
+  box-shadow:0 8px 24px rgba(0,0,0,.08),0 0 0 1px rgba(26,26,23,.08);display:flex;flex-direction:column}
+.screen{flex:1;overflow:hidden;padding:56px 20px 0;display:flex;flex-direction:column}
+.num{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0}
+.muted{color:var(--t3)} .sec{color:var(--t2)}
+.icon{width:18px;height:18px;stroke-width:1.5}
+.btn{height:52px;border-radius:12px;border:0;font:500 16px "Be Vietnam Pro";display:flex;align-items:center;justify-content:center;gap:8px;width:100%;cursor:pointer;transition:transform .15s var(--ease),background-color .15s var(--ease)}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent);color:var(--on-accent)}
+.btn-dark{background:var(--t1);color:#fff}
+.btn-ghost{background:transparent;color:var(--t2);height:44px}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line)}
+.chip{height:32px;padding:0 12px;border-radius:8px;background:var(--raised);font-size:13px;display:inline-flex;align-items:center;color:var(--t2)}
+.tabs{height:84px;background:var(--card);border-top:1px solid var(--line);display:flex;padding:8px 8px 28px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--t3)}
+.tab.on{color:var(--t1);font-weight:500}
+.tab.on .icon{color:var(--accent)}
+.progress{display:flex;gap:4px;margin-bottom:28px}
+.progress i{flex:1;height:4px;border-radius:2px;background:var(--plate-off)}
+.progress i.done{background:var(--t1)}
+.ob-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--t2);font-size:13px}
+.q{font-size:26px;line-height:34px;font-weight:500;margin-bottom:8px}
+.q-sub{font-size:14px;line-height:20px;color:var(--t2);margin-bottom:24px}
+.opt{display:flex;align-items:center;gap:14px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
+.opt .ic{width:40px;height:40px;border-radius:10px;background:var(--raised);display:flex;align-items:center;justify-content:center;color:var(--t2)}
+.opt b{font-weight:500;font-size:15px;display:block}
+.opt span{font-size:13px;color:var(--t3)}
+.opt.sel{border:1.5px solid var(--t1)}
+.opt.sel .ic{background:var(--t1);color:#fff}
+.opt .tick{margin-left:auto;color:var(--t1)}
+.spacer{flex:1}
+.ob-foot{padding:16px 0 32px}
+.big-value{text-align:center;margin:48px 0 8px}
+.big-value .num{font-size:96px;line-height:1}
+.big-value small{font-size:20px;color:var(--t2);margin-left:4px}
+.unit-toggle{display:flex;gap:4px;background:var(--raised);border-radius:10px;padding:4px;width:120px;margin:0 auto 40px}
+.unit-toggle span{flex:1;text-align:center;font-size:13px;padding:6px 0;border-radius:7px;color:var(--t2)}
+.unit-toggle span.on{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ruler{position:relative;height:72px;display:flex;align-items:flex-end;justify-content:center;gap:7px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}
+.ruler i{width:2px;background:#c9c4b8;border-radius:1px;height:24px;flex:none}
+.ruler i.m{height:40px;background:#a49e91}
+.ruler .needle{position:absolute;left:50%;bottom:0;width:3px;height:64px;margin-left:-1.5px;background:var(--accent);border-radius:2px}
+.ruler-labels{display:flex;justify-content:center;gap:52px;font-size:12px;color:var(--t3);margin-top:8px}
+.plates{display:flex;gap:4px;align-items:center}
+.plate{width:12px;height:22px;border-radius:4px;background:var(--plate-off)}
+.plate.done{background:var(--t1)}
+.plate.sm{width:8px;height:16px;border-radius:3px}
+.ready-h{font-size:28px;line-height:36px;font-weight:500;margin:12px 0 8px}
+.plan-card{padding:20px;margin-top:20px}
+.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 16px}
+.plan-stats div{background:var(--raised);border-radius:10px;padding:12px}
+.plan-stats .num{font-size:30px;line-height:1;display:block}
+.plan-stats span{font-size:12px;color:var(--t2)}
+.week-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.week-row .day{width:56px;color:var(--t2)}
+.week-row .what{flex:1}
+.week-row .what small{display:block;font-size:12px;color:var(--t3);margin-top:2px}
+.home-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px}
+.home-head h2{font-size:28px;font-weight:500;line-height:34px}
+.home-head p{font-size:13px;color:var(--t2);margin-top:2px}
+.icon-btn{width:40px;height:40px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--t2);position:relative}
+.icon-btn .dot{position:absolute;top:9px;right:10px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--card)}
+.week{display:flex;gap:4px;margin-bottom:20px}
+.week .d{flex:1;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--t3)}
+.week .d .num{font-size:22px;color:var(--t1);line-height:1}
+.week .d.today{background:var(--t1);color:#bdb8ad}
+.week .d.today .num{color:#fff}
+.week .d .mk{width:8px;height:12px;border-radius:2px;background:transparent}
+.week .d .mk.plan{background:var(--plate-off)}
+.week .d.today .mk.plan{background:var(--accent)}
+.today-card{padding:20px;background:var(--t1);color:#fff;border-radius:20px;border:0}
+.today-card .lbl{font-size:13px;color:#bdb8ad;display:flex;justify-content:space-between}
+.today-card h3{font-size:24px;line-height:30px;font-weight:500;margin:8px 0 12px}
+.ex{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)}
+.ex .n{width:22px;font-size:13px;color:#8f8a7f}
+.ex .nm{flex:1;font-size:15px}
+.ex .nm small{display:block;font-size:12px;color:#8f8a7f;margin-top:2px}
+.ex .plate{background:rgba(255,255,255,.18)}
+.today-card .btn{margin-top:16px}
+.mini-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mini{padding:14px 16px}
+.mini span{font-size:12px;color:var(--t2)}
+.mini .num{font-size:30px;line-height:1.1;display:block;margin-top:6px}
+.mini small{font-size:12px;color:var(--t3)}
+.seg{display:flex;background:var(--raised);border-radius:10px;padding:4px;margin:4px 0 16px}
+.seg span{flex:1;text-align:center;font-size:13px;padding:7px 0;border-radius:7px;color:var(--t2)}
+.seg span.on{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.body-card{padding:16px 12px 12px}
+.bodies{display:flex;justify-content:space-around}
+.bodies figure{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--t3)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px 8px 0;border-top:1px solid var(--line);margin-top:8px;font-size:12px;color:var(--t2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.mg{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.mg:first-child{border-top:0}
+.mg .nm{width:84px}
+.mg .bar{flex:1;height:6px;border-radius:3px;background:var(--raised);overflow:hidden}
+.mg .bar i{display:block;height:100%;border-radius:3px}
+.mg .v{width:64px;text-align:right;font-size:13px;color:var(--t2);font-variant-numeric:tabular-nums}
+.nav-top{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:var(--t2);font-size:14px}
+.trial{font-size:12px;color:var(--t2);background:var(--raised);border-radius:6px;padding:4px 8px;align-self:flex-start}
+.result-hero{display:flex;gap:16px;align-items:stretch;margin:12px 0 16px}
+.result-hero .count{flex:1}
+.result-hero .count .num{font-size:88px;line-height:.9;display:block}
+.result-hero .count span{font-size:14px;color:var(--t2)}
+.skel{width:150px;height:170px;border-radius:16px;background:#1a1a17;position:relative;overflow:hidden;flex:none}
+.skel .play{position:absolute;left:10px;bottom:10px;height:28px;padding:0 10px;border-radius:7px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;display:flex;align-items:center;gap:6px}
+.fix{padding:16px;margin-bottom:10px}
+.fix .top{display:flex;justify-content:space-between;align-items:baseline}
+.fix b{font-weight:500;font-size:15px}
+.fix .meas{font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums}
+.fix p{font-size:14px;line-height:20px;color:var(--t2);margin:6px 0 10px}
+.fix .reps{display:flex;gap:4px}
+.good{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:20px;color:var(--t2);padding:4px 2px 12px}
+.good .icon{color:var(--plate-green);flex:none;margin-top:1px}
+.h-sec{font-size:15px;font-weight:500;margin:4px 0 10px}
+.today2{padding:20px;background:var(--t1);color:#fff;border-radius:20px;border:0}
+.t2-main{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.t2-text{flex:1}
+.t2-lbl{font-size:13px;color:#bdb8ad}
+.today2 h3{font-size:30px;line-height:34px;font-weight:500;margin:6px 0 14px}
+.t2-facts{display:flex;gap:16px;font-size:13px;color:#bdb8ad}
+.t2-facts b{font-size:26px;color:#fff;margin-right:3px;font-weight:600}
+.t2-first{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:15px}
+.t2-first span{display:block;font-size:12px;color:#8f8a7f;margin-bottom:2px}
+.wk-progress{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.wk-progress span{display:block;font-size:12px}
+.wk-progress b{font-weight:500;font-size:15px}
+.plates.big .plate{width:14px;height:30px;border-radius:5px}
+.up{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.up:first-child{border-top:0}
+.up-d{width:32px;text-align:center;font-size:11px;color:var(--t3);line-height:14px}
+.up-d b{font-size:20px;color:var(--t1)}
+.up-w{flex:1;font-size:15px}
+.up-w small{display:block;font-size:12px;color:var(--t3);margin-top:2px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.pick{height:44px;padding:0 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--t1)}
+.pick.sel{background:var(--t1);color:#fff;border-color:var(--t1)}
+.hint{font-size:12px;color:var(--t3);margin-top:12px}
+.area{min-height:120px;border-radius:14px;background:var(--card);border:1px solid var(--line);padding:14px;font-size:15px;color:var(--t3);line-height:22px}
+.tdee{padding:16px 18px;margin-top:12px;display:flex;align-items:center;gap:14px}
+.tdee .num{font-size:34px;line-height:1}
+.tdee small{display:block;font-size:12px;color:var(--t3);margin-top:4px;line-height:16px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid var(--line);font-size:15px}
+.row:first-child{border-top:0}
+.row .k{flex:1;color:var(--t2);font-size:14px}
+.row .v{font-weight:500;text-align:right}
+.row .v.empty{color:var(--accent);font-weight:400}
+.invite{padding:16px 18px;display:flex;gap:14px;align-items:flex-start;margin-top:14px}
+.invite .ic{width:40px;height:40px;border-radius:10px;background:var(--raised);display:flex;align-items:center;justify-content:center;color:var(--accent);flex:none}
+.invite b{font-weight:500;font-size:15px;display:block;margin-bottom:4px}
+.invite p{font-size:13px;color:var(--t2);line-height:19px}
+.invite .act{display:flex;gap:16px;margin-top:10px;font-size:14px}
+.invite .act a{color:var(--accent);font-weight:500}
+.invite .act span{color:var(--t3)}
+.scrim{position:absolute;inset:0;background:rgba(26,26,23,.35)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:24px 24px 0 0;padding:24px 20px 36px}
+.sheet h4{font-size:20px;font-weight:500;margin-bottom:8px}
+.sheet p{font-size:14px;color:var(--t2);line-height:21px;margin-bottom:20px}
+.mini-body{display:flex;justify-content:center;margin:4px 0 20px;gap:28px}
+</style>
+</head>
+<body>
+<header class="page-head"><h1>Fit_Gym: bộ câu hỏi lần đầu (đợt 2E)</h1><p>Bổ sung cho màn mẫu 1–3 trong <code>redesign-mockups.html</code> (câu chọn nơi tập, thước nhập chiều cao, màn kế hoạch sẵn sàng). Thứ tự 12 câu: giới tính, năm sinh, chiều cao, cân nặng, kinh nghiệm, nơi tập, dụng cụ, mục tiêu, nhóm cơ, số ngày và thời lượng, lưu ý sức khỏe (tùy chọn), cân nặng mục tiêu (tùy chọn). Hội viên chưa có hồ sơ phải làm sau khi đăng nhập. Mọi tên và con số là dữ liệu mẫu.</p></header>
+<div class="grid">
+<figure class="shot"><div class="phone"><div class="screen"><div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Bước 1/12</span><span class="muted"></span></div><div class="progress"><i class="done"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="q">Giới tính của bạn?</div><div class="q-sub">Dùng trong công thức ước tính năng lượng tiêu hao</div><div class="opt sel"><div class="ic"><i data-lucide="user-round" class="icon"></i></div><div><b>Nam</b><span></span></div><i data-lucide=check class='icon tick'></i></div><div class="opt"><div class="ic"><i data-lucide="user-round" class="icon"></i></div><div><b>Nữ</b><span></span></div></div><div class="spacer"></div><div class="ob-foot"><button class="btn btn-dark">Tiếp</button></div></div></div><figcaption>1. Câu chọn một: chọn xong mới bật nút Tiếp</figcaption></figure>
+<figure class="shot"><div class="phone"><div class="screen"><div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Bước 7/12</span><span class="muted"></span></div><div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i><i></i><i></i><i></i></div><div class="q">Bạn có dụng cụ nào?</div><div class="q-sub">Chọn tất cả dụng cụ dùng được. Kế hoạch chỉ xếp bài phù hợp</div><div class="chips"><span class="pick sel">Tạ đơn</span><span class="pick sel">Tạ đòn</span><span class="pick sel">Máy tập</span><span class="pick">Cáp kéo</span><span class="pick sel">Xà đơn</span></div><div style="margin-top:16px"><span class="pick">Không có dụng cụ, chỉ tập tay không</span></div><div class="hint">Chọn "Không có dụng cụ" sẽ bỏ các lựa chọn khác</div><div class="spacer"></div><div class="ob-foot"><button class="btn btn-dark">Tiếp</button></div></div></div><figcaption>2. Chọn nhiều: dụng cụ (lưu mã Dumbbell, Barbell, Machine, Cable, PullUpBar)</figcaption></figure>
+<figure class="shot"><div class="phone"><div class="screen"><div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Bước 9/12</span><span class="muted">Bỏ qua</span></div><div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i><i></i></div><div class="q">Muốn cải thiện nhóm cơ nào?</div><div class="q-sub">Chọn tối đa 3 nhóm. Kế hoạch ưu tiên các nhóm này</div><div class="mini-body"><canvas width="1" height="1" style="display:none"></canvas><svg width="90" height="180" viewBox="0 0 90 180"><circle cx="45" cy="16" r="12" fill="#d9d4c9"/><rect x="25" y="32" width="40" height="62" rx="14" fill="#d9d4c9"/><rect x="29" y="40" width="32" height="20" rx="6" fill="var(--plate-red)"/><rect x="27" y="96" width="15" height="70" rx="7" fill="#d9d4c9"/><rect x="48" y="96" width="15" height="70" rx="7" fill="#d9d4c9"/><rect x="28" y="100" width="13" height="34" rx="6" fill="var(--plate-red)"/><rect x="49" y="100" width="13" height="34" rx="6" fill="var(--plate-red)"/><rect x="9" y="36" width="12" height="56" rx="6" fill="#d9d4c9"/><rect x="69" y="36" width="12" height="56" rx="6" fill="#d9d4c9"/></svg><svg width="90" height="180" viewBox="0 0 90 180"><circle cx="45" cy="16" r="12" fill="#d9d4c9"/><rect x="25" y="32" width="40" height="62" rx="14" fill="#d9d4c9"/><rect x="27" y="96" width="15" height="70" rx="7" fill="#d9d4c9"/><rect x="48" y="96" width="15" height="70" rx="7" fill="#d9d4c9"/><rect x="9" y="36" width="12" height="56" rx="6" fill="#d9d4c9"/><rect x="69" y="36" width="12" height="56" rx="6" fill="#d9d4c9"/></svg></div><div class="chips"><span class="pick sel">Ngực</span><span class="pick">Lưng</span><span class="pick">Vai</span><span class="pick">Tay trước</span><span class="pick">Tay sau</span><span class="pick">Bụng</span><span class="pick">Mông</span><span class="pick sel">Đùi trước</span><span class="pick">Đùi sau</span><span class="pick">Bắp chân</span></div><div class="spacer"></div><div class="ob-foot"><button class="btn btn-dark">Tiếp</button></div></div></div><figcaption>3. Nhóm cơ ưu tiên: sơ đồ sáng theo chip đã chọn (hình thật dùng BodyFigure của app)</figcaption></figure>
+<figure class="shot"><div class="phone"><div class="screen"><div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Bước 11/12</span><span class="muted">Bỏ qua</span></div><div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i></div><div class="q">Có điều gì cần lưu ý khi tập?</div><div class="q-sub">Ví dụ chấn thương cũ, đau khớp. App không tự đổi bài, chỉ nhắc bạn hỏi nhân viên</div><div class="area">Đau gối trái khi xuống sâu</div><div class="hint">Không bắt buộc. Nhân viên phòng gym xem được nội dung này</div><div class="spacer"></div><div class="ob-foot"><button class="btn btn-dark">Tiếp</button></div></div></div><figcaption>4. Câu tùy chọn mới: điều kiện sức khỏe (DieuKienTap), có "Bỏ qua"</figcaption></figure>
+<figure class="shot"><div class="phone"><div class="screen"><div class="ob-top"><span></span><span>Hoàn tất</span><span></span></div><div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i></div><div class="ready-h">Kế hoạch 4 tuần đã sẵn sàng</div><div class="q-sub" style="margin-bottom:0">Tăng cơ · Trung bình · Phòng gym</div><div class="card tdee"><i data-lucide="flame" class="icon" style="color:var(--accent);width:22px;height:22px"></i><div><span class="num">2.450</span> <span class="sec">kcal/ngày</span><small>Năng lượng tiêu hao ước tính (Mifflin-St Jeor × 1,55). Chỉ để tham khảo, không phải tư vấn dinh dưỡng</small></div></div><div class="card plan-card" style="margin-top:12px"><div class="plan-stats"><div><span class="num">3</span><span>buổi/tuần</span></div><div><span class="num">60</span><span>phút/buổi</span></div><div><span class="num">3×10</span><span>hiệp × lần</span></div></div><div class="week-row"><span class="day">Thứ 2</span><span class="what">Đùi trước, Ngực<small>Squat, Dumbbell Bench Press, Romanian Deadlift…</small></span></div><div class="week-row"><span class="day">Thứ 4</span><span class="what">Lưng, Vai<small>Pull-up, One-arm Dumbbell Row, Shoulder Press…</small></span></div><div class="week-row"><span class="day">Thứ 6</span><span class="what">Đùi trước, Ngực<small>Squat, Push-up, Lunge…</small></span></div></div><div class="spacer"></div><div class="ob-foot"><button class="btn btn-primary">Bắt đầu với kế hoạch này</button><button class="btn btn-ghost">Xem lại câu trả lời</button></div></div></div><figcaption>5. Màn cuối: TDEE ước tính + xem trước kế hoạch, áp dụng một chạm</figcaption></figure>
+<figure class="shot"><div class="phone"><div class="screen"><div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Hồ sơ tập luyện</span><span></span></div><div class="card" style="overflow:hidden"><div class="row"><span class="k">Giới tính</span><span class="v">Nam</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Năm sinh</span><span class="v">1998</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Chiều cao</span><span class="v">170 cm</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Cân nặng</span><span class="v">68 kg</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Kinh nghiệm</span><span class="v">Trung bình</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Nơi tập</span><span class="v">Phòng gym</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Dụng cụ</span><span class="v">Tạ đơn, Tạ đòn, Máy tập, Xà đơn</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Mục tiêu</span><span class="v">Tăng cơ</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Nhóm cơ ưu tiên</span><span class="v">Ngực, Đùi trước</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Lịch tập</span><span class="v">3 buổi × 60 phút</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Lưu ý sức khỏe</span><span class="v">Đau gối trái</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Cân nặng mục tiêu</span><span class="v empty">Thêm</span><i data-lucide="chevron-right" class="icon muted"></i></div></div><div class="hint">Bấm một dòng để sửa đúng câu đó</div></div></div><figcaption>6. Tài khoản → Hồ sơ tập luyện: mỗi câu một dòng, câu chưa trả lời ghi "Thêm"</figcaption></figure>
+<figure class="shot"><div class="phone"><div class="screen"><div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Hồ sơ tập luyện</span><span></span></div><div class="card" style="overflow:hidden"><div class="row"><span class="k">Giới tính</span><span class="v">Nam</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Năm sinh</span><span class="v">1998</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Chiều cao</span><span class="v">170 cm</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Cân nặng</span><span class="v">68 kg</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Kinh nghiệm</span><span class="v">Trung bình</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Nơi tập</span><span class="v">Phòng gym</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Dụng cụ</span><span class="v">Tạ đơn, Tạ đòn, Máy tập, Xà đơn</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Mục tiêu</span><span class="v">Tăng cơ</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Nhóm cơ ưu tiên</span><span class="v">Ngực, Đùi trước</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Lịch tập</span><span class="v">3 buổi × 60 phút</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Lưu ý sức khỏe</span><span class="v">Đau gối trái</span><i data-lucide="chevron-right" class="icon muted"></i></div><div class="row"><span class="k">Cân nặng mục tiêu</span><span class="v empty">Thêm</span><i data-lucide="chevron-right" class="icon muted"></i></div></div></div><div class="scrim"></div><div class="sheet"><h4>Đề xuất kế hoạch mới?</h4><p>Bạn vừa đổi mục tiêu. Kế hoạch đang dùng vẫn giữ nguyên nếu bạn chọn "Để sau".</p><button class="btn btn-primary">Xem kế hoạch mới</button><button class="btn btn-ghost">Để sau</button></div></div><figcaption>7. Đổi mục tiêu, dụng cụ, nhóm cơ hoặc lịch tập: hỏi có đề xuất kế hoạch mới không</figcaption></figure>
+<figure class="shot"><div class="phone"><div class="screen"><div class="home-head"><div><h2>Chào Duy</h2><p>Thứ Hai, 01/12</p></div><div class="icon-btn"><i data-lucide="bell" class="icon"></i></div></div><div class="card" style="padding:16px 18px"><span class="sec" style="font-size:13px">Gói 3 tháng · còn 80 ngày</span><button class="btn btn-dark" style="margin-top:12px"><i data-lucide="qr-code" class="icon"></i>Mã vào cửa</button></div><div class="card invite"><div class="ic"><i data-lucide="clipboard-list" class="icon"></i></div><div><b>Bổ sung hồ sơ để kế hoạch sát hơn</b><p>Còn 4 câu: chiều cao, cân nặng, dụng cụ, nhóm cơ ưu tiên. Câu đã trả lời được điền sẵn</p><div class="act"><a>Bổ sung</a><span>Để sau</span></div></div></div></div></div><figcaption>8. Hội viên cũ đã có hồ sơ: không bị chặn, thấy thẻ mời ở Trang chủ, đóng được</figcaption></figure>
+</div>
+<script>lucide.createIcons();</script>
+</body>
+</html>
