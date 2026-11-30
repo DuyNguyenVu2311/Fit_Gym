@@ -12,9 +12,15 @@
                 <input asp-for="MaBaiTap" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
                 <div class="mb-3"><label asp-for="TenBaiTap" class="form-label"></label><input asp-for="TenBaiTap" class="form-control" /><span asp-validation-for="TenBaiTap" class="text-danger"></span></div>
-                <div class="mb-3"><label asp-for="NhomCoChinh" class="form-label"></label><input asp-for="NhomCoChinh" class="form-control" /><span asp-validation-for="NhomCoChinh" class="text-danger"></span></div>
+                <div class="mb-3"><label asp-for="NhomCoChinh" class="form-label"></label><select asp-for="NhomCoChinh" class="form-select"><option value="">Chọn nhóm cơ</option>@foreach (var group in FitGym.Application.Features.Training.MuscleGroups.All){<option value="@group">@group</option>}</select><span asp-validation-for="NhomCoChinh" class="text-danger"></span></div>
                 <div class="mb-3"><label asp-for="MoTa" class="form-label"></label><textarea asp-for="MoTa" class="form-control" rows="5"></textarea><span asp-validation-for="MoTa" class="text-danger"></span></div>
                 <div class="mb-3"><label asp-for="LinkVideo" class="form-label"></label><input asp-for="LinkVideo" class="form-control" /><span asp-validation-for="LinkVideo" class="text-danger"></span></div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6"><label asp-for="LoaiDoLuong" class="form-label"></label><select asp-for="LoaiDoLuong" class="form-select"><option value="SoLan">Số lần mỗi hiệp</option><option value="ThoiGian">Thời gian giữ (giây)</option></select></div>
+                    <div class="col-sm-6"><label asp-for="DungCu" class="form-label"></label><select asp-for="DungCu" class="form-select"><option value="">Không cần dụng cụ</option><option value="Dumbbell">Tạ đơn</option><option value="Barbell">Tạ đòn</option><option value="Machine">Máy tập</option><option value="Cable">Cáp</option><option value="PullUpBar">Xà đơn</option></select></div>
+                </div>
+                <div class="form-check"><input asp-for="CoTa" class="form-check-input" /><label asp-for="CoTa" class="form-check-label"></label></div>
+                <div class="form-check"><input asp-for="LaBaiChinh" class="form-check-input" /><label asp-for="LaBaiChinh" class="form-check-label"></label></div>
                 <div class="form-check"><input asp-for="HoTroAI" class="form-check-input" /><label asp-for="HoTroAI" class="form-check-label"></label></div>
             </div>
             <div class="card-footer bg-white p-3 text-end"><button class="btn btn-fitgym" type="submit">Lưu bài tập</button></div>

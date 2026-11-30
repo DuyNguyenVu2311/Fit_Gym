@@ -39,10 +39,10 @@ try
     Ensure(!invalidVideo.Succeeded, "Invalid exercise video URL must be rejected.");
 
     var exercise = await service.CreateExerciseAsync(new ExerciseRequest(
-        0, marker + " SQUAT", "Chân", "Mô tả kiểm thử", "https://example.test/squat", false));
+        0, marker + " SQUAT", "Đùi trước", "Mô tả kiểm thử", "https://example.test/squat", false));
     Ensure(exercise.Succeeded, "A valid exercise must be created.");
     var duplicate = await service.CreateExerciseAsync(new ExerciseRequest(
-        0, marker + " SQUAT", "Chân", null, null, false));
+        0, marker + " SQUAT", "Đùi trước", null, null, false));
     Ensure(!duplicate.Succeeded, "Duplicate exercise names must be rejected.");
 
     var profileEntity = await db.HoSoTapLuyen.SingleAsync(x => x.MaHoiVien == member.MaHoiVien);
@@ -85,6 +85,25 @@ try
         "Switching plans must keep the completed session and drop the old plan's unstarted sessions.");
     Ensure((await plans.GetCurrentAsync(member.MaHoiVien, monday))?.Id == replacement.Value, "The newly applied plan must be current.");
 
+    var legacyGroup = await service.CreateExerciseAsync(new ExerciseRequest(
+        0, marker + " LEGACY", "Chân", null, null, false));
+    Ensure(!legacyGroup.Succeeded, "Muscle groups outside the fixed list must be rejected.");
+    var plank = await service.CreateExerciseAsync(new ExerciseRequest(
+        0, marker + " PLANK", "Bụng", null, null, false, LoaiDoLuong: "ThoiGian", CoTa: false));
+    Ensure(plank.Succeeded, "A timed bodyweight exercise must be created.");
+    Ensure(await db.BaiTap.AnyAsync(x => x.MaBaiTap == plank.Value && x.LoaiDoLuong == "ThoiGian" && !x.CoTa),
+        "Measure type and weight flag must be stored.");
+
+    var loggedSession = switched.First(x => x.Status != SessionStatuses.Completed).Id;
+    db.ChiTietBuoiTap.Add(new ChiTietBuoiTap { MaBuoiTap = loggedSession, MaBaiTap = exercise.Value!, HiepSo = 1, SoLan = 10, ThoiGianGiay = 30, KhoiLuongKg = 40, ThoiDiem = DateTime.UtcNow });
+    Ensure(await Throws(() => db.SaveChangesAsync()), "A set must not store both reps and seconds.");
+    db.ChangeTracker.Clear();
+    db.ChiTietBuoiTap.Add(new ChiTietBuoiTap { MaBuoiTap = loggedSession, MaBaiTap = exercise.Value!, HiepSo = 1, SoLan = 10, KhoiLuongKg = 40, ThoiDiem = DateTime.UtcNow });
+    await db.SaveChangesAsync();
+    db.ChiTietBuoiTap.Add(new ChiTietBuoiTap { MaBuoiTap = loggedSession, MaBaiTap = exercise.Value!, HiepSo = 1, SoLan = 8, KhoiLuongKg = 40, ThoiDiem = DateTime.UtcNow });
+    Ensure(await Throws(() => db.SaveChangesAsync()), "The same set number must not be stored twice.");
+    db.ChangeTracker.Clear();
+
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally
@@ -96,6 +115,9 @@ async Task CleanupAsync()
 {
     var memberIds = await db.HoiVien.Where(x => x.HoTen.StartsWith(marker)).Select(x => x.MaHoiVien).ToListAsync();
     var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
+    var sessionIds = await db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap).ToListAsync();
+    db.ChiTietBuoiTap.RemoveRange(db.ChiTietBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)));
+    await db.SaveChangesAsync();
     db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
     db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));
     db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));
@@ -109,4 +131,10 @@ async Task CleanupAsync()
 static void Ensure(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
+}
+
+static async Task<bool> Throws(Func<Task> action)
+{
+    try { await action(); return false; }
+    catch (DbUpdateException) { return true; }
 }

@@ -51,7 +51,11 @@ public sealed class TrainingController(ITrainingFoundationService service) : Con
             NhomCoChinh = exercise.NhomCoChinh,
             MoTa = exercise.MoTa,
             LinkVideo = exercise.LinkVideo,
-            HoTroAI = exercise.HoTroAI
+            HoTroAI = exercise.HoTroAI,
+            LoaiDoLuong = exercise.LoaiDoLuong,
+            CoTa = exercise.CoTa,
+            DungCu = exercise.DungCu,
+            LaBaiChinh = exercise.LaBaiChinh
         });
     }
 
@@ -77,5 +81,9 @@ public sealed class TrainingController(ITrainingFoundationService service) : Con
         model.NhomCoChinh,
         model.MoTa,
         model.LinkVideo,
-        model.HoTroAI);
+        model.HoTroAI,
+        model.LoaiDoLuong,
+        model.CoTa,
+        model.DungCu,
+        model.LaBaiChinh);
 }

@@ -30,12 +30,31 @@ namespace FitGym.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MaBaiTap"));
 
+                    b.Property<bool>("CoTa")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("DungCu")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<bool>("HoTroAI")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LaBaiChinh")
                         .HasColumnType("bit");
 
                     b.Property<string>("LinkVideo")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("LoaiDoLuong")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("SoLan");
 
                     b.Property<string>("MoTa")
                         .HasMaxLength(2000)
@@ -53,7 +72,10 @@ namespace FitGym.Infrastructure.Persistence.Migrations
 
                     b.HasKey("MaBaiTap");
 
-                    b.ToTable("BAI_TAP", (string)null);
+                    b.ToTable("BAI_TAP", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BAI_TAP_LoaiDoLuong", "[LoaiDoLuong] IN ('SoLan', 'ThoiGian')");
+                        });
                 });
 
             modelBuilder.Entity("FitGym.Application.Models.BaoLuu", b =>
@@ -187,6 +209,88 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.ToTable("CA_LAM", (string)null);
                 });
 
+            modelBuilder.Entity("FitGym.Application.Models.ChiSoCoThe", b =>
+                {
+                    b.Property<int>("MaChiSo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MaChiSo"));
+
+                    b.Property<decimal>("CanNangKg")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ChieuCaoCm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("MaHoiVien")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NgayDo")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("MaChiSo");
+
+                    b.HasIndex("MaHoiVien", "NgayDo")
+                        .IsUnique();
+
+                    b.ToTable("CHI_SO_CO_THE", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CHI_SO_CO_THE_CanNang", "[CanNangKg] BETWEEN 20 AND 300");
+
+                            t.HasCheckConstraint("CK_CHI_SO_CO_THE_ChieuCao", "[ChieuCaoCm] BETWEEN 50 AND 250");
+                        });
+                });
+
+            modelBuilder.Entity("FitGym.Application.Models.ChiTietBuoiTap", b =>
+                {
+                    b.Property<int>("MaChiTietBuoiTap")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MaChiTietBuoiTap"));
+
+                    b.Property<int>("HiepSo")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("KhoiLuongKg")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<int>("MaBaiTap")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaBuoiTap")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SoLan")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiDiem")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ThoiGianGiay")
+                        .HasColumnType("int");
+
+                    b.HasKey("MaChiTietBuoiTap");
+
+                    b.HasIndex("MaBaiTap");
+
+                    b.HasIndex("MaBuoiTap", "MaBaiTap", "HiepSo")
+                        .IsUnique();
+
+                    b.ToTable("CHI_TIET_BUOI_TAP", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_DoLuong", "([SoLan] IS NULL AND [ThoiGianGiay] IS NOT NULL) OR ([SoLan] IS NOT NULL AND [ThoiGianGiay] IS NULL)");
+
+                            t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_HiepSo", "[HiepSo] > 0");
+
+                            t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_KhongAm", "ISNULL([SoLan], 0) >= 0 AND ISNULL([ThoiGianGiay], 0) >= 0 AND ISNULL([KhoiLuongKg], 0) >= 0");
+                        });
+                });
+
             modelBuilder.Entity("FitGym.Application.Models.ChiTietKeHoach", b =>
                 {
                     b.Property<int>("MaChiTietKeHoach")
@@ -208,6 +312,9 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                         .HasColumnType("int");
 
                     b.Property<int>("SoLan")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ThoiGianGiay")
                         .HasColumnType("int");
 
                     b.Property<int>("ThuTrongTuan")
@@ -539,9 +646,17 @@ namespace FitGym.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MaHoSo"));
 
+                    b.Property<decimal?>("CanNangMucTieuKg")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
                     b.Property<string>("DieuKienTap")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("DungCu")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("MaHoiVien")
                         .HasColumnType("int");
@@ -550,6 +665,14 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("NhomCoUuTien")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NoiTap")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("SoNgayTuan")
                         .HasColumnType("int");
@@ -1297,6 +1420,30 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.HasOne("FitGym.Application.Models.NhanVien", null)
                         .WithMany()
                         .HasForeignKey("MaNhanVien")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FitGym.Application.Models.ChiSoCoThe", b =>
+                {
+                    b.HasOne("FitGym.Application.Models.HoiVien", null)
+                        .WithMany()
+                        .HasForeignKey("MaHoiVien")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FitGym.Application.Models.ChiTietBuoiTap", b =>
+                {
+                    b.HasOne("FitGym.Application.Models.BaiTap", null)
+                        .WithMany()
+                        .HasForeignKey("MaBaiTap")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitGym.Application.Models.BuoiTap", null)
+                        .WithMany()
+                        .HasForeignKey("MaBuoiTap")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

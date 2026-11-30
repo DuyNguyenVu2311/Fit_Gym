@@ -27,7 +27,11 @@ public sealed record ExerciseSummary(
     string NhomCoChinh,
     string? MoTa,
     string? LinkVideo,
-    bool HoTroAI);
+    bool HoTroAI,
+    string LoaiDoLuong,
+    bool CoTa,
+    string? DungCu,
+    bool LaBaiChinh);
 
 public sealed record ExerciseRequest(
     int MaBaiTap,
@@ -35,7 +39,11 @@ public sealed record ExerciseRequest(
     string NhomCoChinh,
     string? MoTa,
     string? LinkVideo,
-    bool HoTroAI);
+    bool HoTroAI,
+    string LoaiDoLuong = "SoLan",
+    bool CoTa = true,
+    string? DungCu = null,
+    bool LaBaiChinh = false);
 
 public interface ITrainingFoundationService
 {

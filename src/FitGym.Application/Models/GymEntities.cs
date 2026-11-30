@@ -130,6 +130,27 @@ public sealed class PhieuNhapXuatKho
     public string? GhiChu { get; set; }
 }
 
+public sealed class ChiTietBuoiTap
+{
+    public int MaChiTietBuoiTap { get; set; }
+    public int MaBuoiTap { get; set; }
+    public int MaBaiTap { get; set; }
+    public int HiepSo { get; set; }
+    public int? SoLan { get; set; }
+    public int? ThoiGianGiay { get; set; }
+    public decimal? KhoiLuongKg { get; set; }
+    public DateTime ThoiDiem { get; set; }
+}
+
+public sealed class ChiSoCoThe
+{
+    public int MaChiSo { get; set; }
+    public int MaHoiVien { get; set; }
+    public DateTime NgayDo { get; set; }
+    public decimal ChieuCaoCm { get; set; }
+    public decimal CanNangKg { get; set; }
+}
+
 public sealed class ChiTietPhieuKho
 {
     public int MaChiTiet { get; set; }
@@ -167,6 +188,10 @@ public sealed class HoSoTapLuyen
     public int SoNgayTuan { get; set; }
     public int SoPhutBuoi { get; set; }
     public string? DieuKienTap { get; set; }
+    public string? NoiTap { get; set; }
+    public string? DungCu { get; set; }
+    public string? NhomCoUuTien { get; set; }
+    public decimal? CanNangMucTieuKg { get; set; }
 }
 
 public sealed class BaiTap
@@ -177,6 +202,10 @@ public sealed class BaiTap
     public string? MoTa { get; set; }
     public string? LinkVideo { get; set; }
     public bool HoTroAI { get; set; }
+    public string LoaiDoLuong { get; set; } = "SoLan";
+    public bool CoTa { get; set; } = true;
+    public string? DungCu { get; set; }
+    public bool LaBaiChinh { get; set; }
 }
 
 public sealed class KeHoachTapLuyen
@@ -200,6 +229,7 @@ public sealed class ChiTietKeHoach
     public int SoHiep { get; set; }
     public int SoLan { get; set; }
     public int NghiGiay { get; set; }
+    public int? ThoiGianGiay { get; set; }
 }
 
 public sealed class BuoiTap

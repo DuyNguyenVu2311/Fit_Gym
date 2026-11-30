@@ -110,7 +110,7 @@ public sealed class TrainingFoundationService(FitGymDbContext dbContext) : ITrai
             .OrderBy(x => x.NhomCoChinh)
             .ThenBy(x => x.TenBaiTap)
             .Select(x => new ExerciseSummary(
-                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI))
+                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu, x.LaBaiChinh))
             .ToListAsync(cancellationToken);
     }
 
@@ -118,7 +118,7 @@ public sealed class TrainingFoundationService(FitGymDbContext dbContext) : ITrai
         await dbContext.BaiTap.AsNoTracking()
             .Where(x => x.MaBaiTap == id)
             .Select(x => new ExerciseSummary(
-                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI))
+                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu, x.LaBaiChinh))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<OperationResult<int>> CreateExerciseAsync(
@@ -161,6 +161,8 @@ public sealed class TrainingFoundationService(FitGymDbContext dbContext) : ITrai
     {
         if (string.IsNullOrWhiteSpace(request.TenBaiTap)) return "Vui lòng nhập tên bài tập.";
         if (string.IsNullOrWhiteSpace(request.NhomCoChinh)) return "Vui lòng nhập nhóm cơ chính.";
+        if (!MuscleGroups.IsValid(request.NhomCoChinh)) return "Nhóm cơ không hợp lệ.";
+        if (request.LoaiDoLuong is not ("SoLan" or "ThoiGian")) return "Cách đo bài tập không hợp lệ.";
         if (!string.IsNullOrWhiteSpace(request.LinkVideo) &&
             (!Uri.TryCreate(request.LinkVideo.Trim(), UriKind.Absolute, out var uri) ||
              (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)))
@@ -175,6 +177,10 @@ public sealed class TrainingFoundationService(FitGymDbContext dbContext) : ITrai
         exercise.MoTa = NormalizeOptional(request.MoTa);
         exercise.LinkVideo = NormalizeOptional(request.LinkVideo);
         exercise.HoTroAI = request.HoTroAI;
+        exercise.LoaiDoLuong = request.LoaiDoLuong;
+        exercise.CoTa = request.CoTa;
+        exercise.DungCu = NormalizeOptional(request.DungCu);
+        exercise.LaBaiChinh = request.LaBaiChinh;
     }
 
     private static string? NormalizeOptional(string? value) =>

@@ -39,6 +39,8 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<KeHoachTapLuyen> KeHoachTapLuyen => Set<KeHoachTapLuyen>();
     public DbSet<ChiTietKeHoach> ChiTietKeHoach => Set<ChiTietKeHoach>();
     public DbSet<BuoiTap> BuoiTap => Set<BuoiTap>();
+    public DbSet<ChiTietBuoiTap> ChiTietBuoiTap => Set<ChiTietBuoiTap>();
+    public DbSet<ChiSoCoThe> ChiSoCoThe => Set<ChiSoCoThe>();
     public DbSet<KetQuaPhanTichAI> KetQuaPhanTichAI => Set<KetQuaPhanTichAI>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -223,11 +225,18 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             });
             e.HasKey(x => x.MaHoSo);
             e.HasOne<HoiVien>().WithOne().HasForeignKey<HoSoTapLuyen>(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.NoiTap).HasMaxLength(20);
+            e.Property(x => x.DungCu).HasMaxLength(200);
+            e.Property(x => x.NhomCoUuTien).HasMaxLength(200);
+            e.Property(x => x.CanNangMucTieuKg).HasPrecision(5, 1);
         });
         modelBuilder.Entity<BaiTap>(e =>
         {
-            e.ToTable("BAI_TAP");
+            e.ToTable("BAI_TAP", t => t.HasCheckConstraint("CK_BAI_TAP_LoaiDoLuong", "[LoaiDoLuong] IN ('SoLan', 'ThoiGian')"));
             e.HasKey(x => x.MaBaiTap);
+            e.Property(x => x.LoaiDoLuong).HasMaxLength(10).HasDefaultValue("SoLan");
+            e.Property(x => x.CoTa).HasDefaultValue(true);
+            e.Property(x => x.DungCu).HasMaxLength(30);
         });
         modelBuilder.Entity<KeHoachTapLuyen>(e =>
         {
@@ -253,6 +262,33 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.ToTable("BUOI_TAP", t => t.HasCheckConstraint("CK_BUOI_TAP_ThoiLuong", "[ThoiLuongPhut] >= 0"));
             e.HasKey(x => x.MaBuoiTap);
             e.HasOne<KeHoachTapLuyen>().WithMany().HasForeignKey(x => x.MaKeHoach).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ChiTietBuoiTap>(e =>
+        {
+            e.ToTable("CHI_TIET_BUOI_TAP", t =>
+            {
+                t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_HiepSo", "[HiepSo] > 0");
+                t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_DoLuong", "([SoLan] IS NULL AND [ThoiGianGiay] IS NOT NULL) OR ([SoLan] IS NOT NULL AND [ThoiGianGiay] IS NULL)");
+                t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_KhongAm", "ISNULL([SoLan], 0) >= 0 AND ISNULL([ThoiGianGiay], 0) >= 0 AND ISNULL([KhoiLuongKg], 0) >= 0");
+            });
+            e.HasKey(x => x.MaChiTietBuoiTap);
+            e.Property(x => x.KhoiLuongKg).HasPrecision(6, 2);
+            e.HasIndex(x => new { x.MaBuoiTap, x.MaBaiTap, x.HiepSo }).IsUnique();
+            e.HasOne<BuoiTap>().WithMany().HasForeignKey(x => x.MaBuoiTap).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ChiSoCoThe>(e =>
+        {
+            e.ToTable("CHI_SO_CO_THE", t =>
+            {
+                t.HasCheckConstraint("CK_CHI_SO_CO_THE_ChieuCao", "[ChieuCaoCm] BETWEEN 50 AND 250");
+                t.HasCheckConstraint("CK_CHI_SO_CO_THE_CanNang", "[CanNangKg] BETWEEN 20 AND 300");
+            });
+            e.HasKey(x => x.MaChiSo);
+            e.Property(x => x.ChieuCaoCm).HasPrecision(5, 1);
+            e.Property(x => x.CanNangKg).HasPrecision(5, 1);
+            e.HasIndex(x => new { x.MaHoiVien, x.NgayDo }).IsUnique();
+            e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<KetQuaPhanTichAI>(e =>
         {
