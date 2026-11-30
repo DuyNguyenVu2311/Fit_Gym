@@ -205,17 +205,22 @@ erDiagram
 16. **`LICH_SU_BAO_TRI`**: Lịch sử sửa chữa, bảo dưỡng thiết bị.
     * Cột: `MaBaoTri` (PK, int), `MaThietBi` (FK), `MaNhanVien` (FK), `NgayBaoTri`, `MoTa`, `ChiPhi` (>= 0).
 17. **`HO_SO_TAP_LUYEN`**: Hồ sơ thể trạng, mục tiêu của hội viên.
-    * Cột: `MaHoSo` (PK, int), `MaHoiVien` (FK, Unique 1-1), `MucTieu`, `TrinhDo`, `SoNgayTuan` (1-7), `SoPhutBuoi` (> 0), `DieuKienTap`.
+    * Cột: `MaHoSo` (PK, int), `MaHoiVien` (FK, Unique 1-1), `MucTieu`, `TrinhDo`, `SoNgayTuan` (1-7), `SoPhutBuoi` (> 0), `DieuKienTap`, `NoiTap`, `DungCu` (mã dụng cụ cách nhau dấu phẩy; chuỗi rỗng = chỉ tập tay không; null = không lọc), `NhomCoUuTien` (nhóm cơ cách nhau dấu phẩy), `CanNangMucTieuKg` (decimal 5,1).
 18. **`BAI_TAP`**: Thư viện bài tập gym.
-    * Cột: `MaBaiTap` (PK, int), `TenBaiTap`, `NhomCoChinh`, `MoTa`, `LinkVideo`, `HoTroAI` (bit).
+    * Cột: `MaBaiTap` (PK, int), `TenBaiTap`, `NhomCoChinh` (1 trong 10 nhóm cố định `MuscleGroups.All`), `MoTa`, `LinkVideo`, `HoTroAI` (bit), `LoaiDoLuong` (`SoLan` | `ThoiGian`, CHECK), `CoTa` (bit), `DungCu` (mã: Dumbbell, Barbell, Machine, Cable, PullUpBar; null = tay không), `LaBaiChinh` (bit, bài nhiều khớp xếp trước).
 19. **`KE_HOACH_TAP_LUYEN`**: Giáo án tập luyện theo giai đoạn.
     * Cột: `MaKeHoach` (PK, int), `MaHoiVien` (FK), `TenKeHoach`, `NgayBatDau`, `NgayKetThuc`, `TrangThai`.
 20. **`CHI_TIET_KE_HOACH`**: Lịch tập từng ngày trong tuần.
-    * Cột: `MaChiTietKeHoach` (PK, int), `MaKeHoach` (FK), `MaBaiTap` (FK), `ThuTrongTuan` (1-7), `ThuTu`, `SoHiep`, `SoLan`, `NghiGiay`.
+    * Cột: `MaChiTietKeHoach` (PK, int), `MaKeHoach` (FK), `MaBaiTap` (FK), `ThuTrongTuan` (1-7), `ThuTu`, `SoHiep`, `SoLan`, `NghiGiay`, `ThoiGianGiay` (null; bài tính giờ giữ `SoLan = 1` và ghi số giây ở đây).
 21. **`BUOI_TAP`**: Lịch sử thực hiện buổi tập.
     * Cột: `MaBuoiTap` (PK, int), `MaKeHoach` (FK), `NgayTap`, `ThoiLuongPhut`, `TrangThai`, `GhiChu`.
 22. **`KET_QUA_PHAN_TICH_AI`**: Dữ liệu chấm điểm động tác tập bằng AI.
     * Cột: `MaPhanTich` (PK, int), `MaBuoiTap` (FK), `MaBaiTap` (FK), `SoLanDemDuoc` (>= 0), `NhanXet`, `DoTinCay` (decimal 5,4 từ 0 đến 1), `NgayPhanTich`, `PhienBanMoHinh`.
+23. **`CHI_TIET_BUOI_TAP`** (migration `OverhaulWorkoutLogging`): Từng hiệp hội viên ghi trong buổi tập.
+    * Cột: `MaChiTietBuoiTap` (PK), `MaBuoiTap` (FK), `MaBaiTap` (FK), `HiepSo` (> 0), `SoLan` (null), `ThoiGianGiay` (null), `KhoiLuongKg` (decimal 6,2, null), `ThoiDiem` (UTC).
+    * CHECK: đúng một trong `SoLan`, `ThoiGianGiay` có giá trị; các số không âm. UNIQUE (`MaBuoiTap`, `MaBaiTap`, `HiepSo`).
+24. **`CHI_SO_CO_THE`** (migration `OverhaulWorkoutLogging`, chưa có màn hình): Chiều cao, cân nặng theo ngày đo.
+    * Cột: `MaChiSo` (PK), `MaHoiVien` (FK), `NgayDo`, `ChieuCaoCm` (50–250), `CanNangKg` (20–300). UNIQUE (`MaHoiVien`, `NgayDo`).
 
 ---
 
@@ -342,6 +347,8 @@ erDiagram
 ### 5.8. Nền tảng Tập luyện & AI (Training & AI Rules)
 * **Hồ sơ thể lực:** Mỗi hội viên có tối đa 1 hồ sơ thể lực (`HO_SO_TAP_LUYEN`). Số ngày tập mỗi tuần từ 1 đến 7 ngày, thời lượng mỗi buổi `> 0` phút.
 * **Thư viện bài tập:** Tên bài tập duy nhất, nhóm cơ chính, cờ đánh dấu `HoTroAI` (bài tập có thể chấm điểm tư thế qua camera), link video chuẩn định dạng HTTP/HTTPS.
+* **Đề xuất kế hoạch (`PlanSuggestionRules.Build`, giá trị trong `PlanRuleSettings`, chưa được huấn luyện viên xác nhận):** số bài mỗi buổi 30 phút → 3, 45 → 4, 60 → 5, 90 → 6; tối đa 2 bài một nhóm cơ mỗi buổi; bài chính (`LaBaiChinh`) xếp trước; nhóm cơ ưu tiên được chọn trước; lọc theo dụng cụ trong hồ sơ. Hiệp × lần / nghỉ theo mục tiêu: Tăng cơ 3 × 10 / 90 giây, Giảm mỡ 3 × 12 / 45, Tăng sức bền 2 × 15 / 30, mục tiêu khác 3 × 10 / 60. "Mới bắt đầu" bớt 1 hiệp (tối thiểu 1). Bài tính giờ: 30 giây (mới bắt đầu), 45 giây (còn lại).
+* **Ghi buổi tập (`WorkoutLogService`):** hội viên chỉ ghi vào buổi của kế hoạch mình đang áp dụng hoặc đã kết thúc (không mở lại kế hoạch). Ghi lại cùng hiệp thì cập nhật, không tạo dòng mới. Bài `ThoiGian` phải ghi số giây, bài `SoLan` phải ghi số lần, ghi sai → 400. Bài không dùng tạ bỏ qua kg. Kết thúc buổi khi chưa ghi hiệp nào → 400 "Chưa ghi hiệp nào."; nếu có thì buổi thành `HoanThanh`, `ThoiLuongPhut` = thời gian từ lúc mở màn ghi (1–300 phút). Tổng khối lượng = Σ kg × lần. Kỷ lục mới: mức tốt nhất của buổi (kg nếu có tạ, số lần nếu tay không, số giây nếu tính giờ) vượt mọi hiệp trước đó của bài; lần đầu tập bài không tính kỷ lục. "Lần trước" = các hiệp của bài trong buổi gần nhất khác buổi hiện tại.
 * **Giáo án, Buổi tập & AI:** Đã định nghĩa đầy đủ Entity và bảng DB cho kế hoạch tuần (`CHI_TIET_KE_HOACH`), buổi tập thực tế (`BUOI_TAP`) và bảng điểm chấm động tác AI (`KET_QUA_PHAN_TICH_AI` với độ tin cậy từ 0.0000 đến 1.0000).
 
 ---
@@ -410,6 +417,10 @@ erDiagram
   * `GET /api/member/payments/{paymentId}/qr`: Trả về ảnh PNG mã QR thanh toán của giao dịch.
   * `GET /api/member/check-ins`: Lịch sử các lần check-in vào phòng tập.
   * `GET /api/member/check-in-code`: Cấp mã check-in `{ code, expiresAtUtc, registrationId }` cho gói dùng được hôm nay (hạn 60 giây, dùng một lần). App tự vẽ QR từ `code`. Web và API phải dùng chung key ring Data Protection (cùng máy và `ApplicationName` khi dev; `PersistKeysToFileSystem` chung thư mục khi triển khai tách máy).
+  * `GET /api/member/training-sessions/{id}/log`: Bài của buổi (theo thứ trong kế hoạch, cộng bài đã ghi), số hiệp/lần/giây dự kiến, các hiệp đã ghi và hiệp lần trước.
+  * `PUT /api/member/training-sessions/{id}/sets`: Ghi hoặc sửa một hiệp `{ exerciseId, setNumber, reps, seconds, weightKg }` → 204.
+  * `DELETE /api/member/training-sessions/{id}/sets/{exerciseId}/{setNumber}`: Xóa hiệp → 204.
+  * `POST /api/member/training-sessions/{id}/finish`: `{ startedAtUtc }` → `{ sets, volumeKg, minutes, newRecords }`. Buổi của hội viên khác → 404.
 * **Gate Endpoints (Kiểm soát mở cửa & nhận diện):**
   * `POST /api/gate/access`: Kiểm tra điều kiện vào phòng và sinh vé mở cửa `entryPermit`.
   * `POST /api/gate/entry`: Ghi nhận hoàn tất mở cửa và lưu lượt check-in.
@@ -482,7 +493,7 @@ erDiagram
    - *Hiện trạng:* Chưa kết nối với bộ điều khiển relay phần cứng cửa từ (chưa có driver đóng mở cửa relay qua TCP/IP hoặc COM port).
 3. **Nền tảng Tập luyện (Training Foundation):**
    - Đã hoàn thành bảng DB và màn hình Web quản lý: Hồ sơ thể lực (`HO_SO_TAP_LUYEN`) và Danh mục bài tập (`BAI_TAP`).
-   - *Hiện trạng:* Các bảng Kế hoạch tuần (`KE_HOACH_TAP_LUYEN`), Lịch chi tiết (`CHI_TIET_KE_HOACH`), Buổi tập (`BUOI_TAP`) đã có schema trong DB nhưng chưa dựng giao diện xếp lịch tập trên Web và chưa đưa lên màn hình Flutter cho hội viên.
+   - *Hiện trạng (30/11/2026):* Hội viên tự đề xuất và áp dụng kế hoạch trong app, ghi từng hiệp (kg, lần hoặc giây) ở `WorkoutLogPage` và xem tổng kết ở `WorkoutSummaryPage`. Nút "Đánh dấu hoàn thành" đã bỏ; buổi chỉ hoàn thành khi có ít nhất một hiệp. Chưa có: màn Tiến bộ theo bài, chỉ số cơ thể, bộ câu hỏi mở đầu (đợt 2D–2E).
 
 ---
 
