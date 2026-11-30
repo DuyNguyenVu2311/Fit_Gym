@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
+import '../../core/ui/body_figure.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
+import '../../core/ui/muscle_groups.dart';
 import 'training_models.dart';
 
 class ExercisesPage extends StatefulWidget {
@@ -20,29 +23,15 @@ class _ExercisesPageState extends State<ExercisesPage> {
   final _search = TextEditingController();
   Timer? _debounce;
   List<ExerciseSummary> _rows = const [];
-  String? _group;
+  MuscleGroup? _group;
   String? _error;
   bool _loading = true;
-  Map<String, dynamic>? _analysis;
-  String? _analysisError;
   int _request = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _loadAnalysis();
-  }
-
-  Future<void> _loadAnalysis() async {
-    try {
-      final result = await widget.apiClient.loadLatestAnalysis();
-      if (mounted) setState(() => _analysis = result);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _analysisError = 'Không thể tải kết quả phân tích');
-      }
-    }
   }
 
   @override
@@ -63,7 +52,10 @@ class _ExercisesPageState extends State<ExercisesPage> {
       if (mounted && request == _request) {
         setState(() {
           _rows = rows;
-          if (_group != null && !rows.any((row) => row.muscleGroup == _group)) {
+          if (_group != null &&
+              !rows.any(
+                (r) => muscleGroupsFor(r.muscleGroup).contains(_group),
+              )) {
             _group = null;
           }
         });
@@ -74,7 +66,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
       }
     } catch (_) {
       if (mounted && request == _request) {
-        setState(() => _error = 'Không thể tải bài tập.');
+        setState(() => _error = 'Không tải được bài tập, hãy thử lại');
       }
     } finally {
       if (mounted && request == _request) setState(() => _loading = false);
@@ -83,208 +75,81 @@ class _ExercisesPageState extends State<ExercisesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final groups = _rows.map((row) => row.muscleGroup).toSet().toList()..sort();
+    final present = {for (final r in _rows) ...muscleGroupsFor(r.muscleGroup)};
+    final groups = MuscleGroup.values.where(present.contains).toList();
     final rows = _group == null
         ? _rows
-        : _rows.where((row) => row.muscleGroup == _group).toList();
+        : _rows
+              .where((r) => muscleGroupsFor(r.muscleGroup).contains(_group))
+              .toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
-          Text('Bài tập', style: Theme.of(context).textTheme.headlineLarge),
-          const SizedBox(height: 20),
+          Text('Bài tập', style: FitText.title28),
+          const SizedBox(height: 16),
           TextField(
             controller: _search,
             decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search, size: 20),
-              isDense: true,
-              contentPadding: EdgeInsets.zero,
-              constraints: BoxConstraints(maxHeight: 22),
               hintText: 'Tìm bài tập',
+              prefixIcon: Icon(
+                LucideIcons300.search,
+                size: 18,
+                color: FitColors.t3,
+              ),
             ),
             onChanged: (_) {
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 300), _load);
             },
           ),
-          if (groups.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 18,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  _chip(
-                    'Tất cả',
-                    _group == null,
-                    () => setState(() => _group = null),
-                  ),
-                  for (final group in groups)
-                    _chip(
-                      group,
-                      _group == group,
-                      () => setState(() => _group = group),
-                    ),
-                ],
-              ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _chip(
+                  'Tất cả',
+                  _group == null,
+                  () => setState(() => _group = null),
+                ),
+                for (final g in groups)
+                  _chip(g.label, _group == g, () => setState(() => _group = g)),
+              ],
             ),
-          ],
-          const SizedBox(height: 20),
-          if (_loading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: CircularProgressIndicator(),
-              ),
+          ),
+          const SizedBox(height: 16),
+          if (_loading && _rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
             )
           else if (_error != null)
-            MemberState(
-              icon: Icons.cloud_off_outlined,
+            FitEmptyState(
+              icon: LucideIcons300.cloudOff,
               message: _error!,
-              onRetry: _load,
+              actionLabel: 'Thử lại',
+              onAction: _load,
             )
           else if (rows.isEmpty)
-            const MemberState(
-              icon: Icons.fitness_center,
+            const FitEmptyState(
+              icon: LucideIcons300.dumbbell,
               message: 'Không tìm thấy bài tập phù hợp',
             )
           else
-            MemberPanel(
+            FitCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: [
-                  for (var i = 0; i < rows.length; i++) ...[
-                    if (i > 0) const Divider(height: 24),
-                    InkWell(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ExerciseDetailPage(
-                            apiClient: widget.apiClient,
-                            id: rows[i].id,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  rows[i].name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  rows[i].muscleGroup,
-                                  style: const TextStyle(
-                                    color: AppTheme.faint,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (rows[i].supportsAi) const _AiLabel(),
-                        ],
-                      ),
-                    ),
+                  for (final (i, row) in rows.indexed) ...[
+                    if (i > 0) const Divider(),
+                    _row(row),
                   ],
                 ],
               ),
             ),
-          const SizedBox(height: 20),
-          const MemberSectionTitle(
-            'Ph\u00e2n t\u00edch g\u1ea7n nh\u1ea5t',
-            trailing: Text(
-              'Th\u1eed nghi\u1ec7m',
-              style: TextStyle(color: AppTheme.faint, fontSize: 13),
-            ),
-          ),
-          const SizedBox(height: 14),
-          MemberPanel(
-            child: _analysis == null
-                ? Text(
-                    _analysisError ?? 'Chưa có kết quả phân tích',
-                    style: const TextStyle(color: AppTheme.muted),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _rows
-                                .where((x) => x.id == _analysis!['maBaiTap'])
-                                .firstOrNull
-                                ?.name ??
-                            'Bài tập',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 115,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${_analysis!['soLanDemDuoc']}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium,
-                                ),
-                                const Text(
-                                  'lần đếm được',
-                                  style: TextStyle(
-                                    color: AppTheme.faint,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  (_analysis!['doTinCay'] as num)
-                                      .toStringAsFixed(2)
-                                      .replaceAll('.', ','),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium,
-                                ),
-                                const Text(
-                                  'độ tin cậy',
-                                  style: TextStyle(
-                                    color: AppTheme.faint,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        _analysis!['nhanXet'] as String? ?? '',
-                        style: const TextStyle(
-                          color: AppTheme.muted,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const Divider(height: 36),
-                      const Text(
-                        'Kết quả thử nghiệm, chỉ để tham khảo.',
-                        style: TextStyle(color: AppTheme.faint, fontSize: 13),
-                      ),
-                    ],
-                  ),
-          ),
         ],
       ),
     );
@@ -292,42 +157,81 @@ class _ExercisesPageState extends State<ExercisesPage> {
 
   Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
     padding: const EdgeInsets.only(right: 8),
-    child: InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.raised : null,
-          border: const Border(
-            left: BorderSide(color: AppTheme.line),
-            right: BorderSide(color: AppTheme.line),
-          ),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              color: selected ? AppTheme.ink : AppTheme.muted,
-            ),
-          ),
-        ),
+    child: ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      labelStyle: FitText.caption13.copyWith(
+        color: selected ? Colors.white : FitColors.t2,
+      ),
+      selectedColor: FitColors.t1,
+      backgroundColor: FitColors.raised,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(FitRadius.chip),
       ),
     ),
   );
-}
 
-class _AiLabel extends StatelessWidget {
-  const _AiLabel();
-  @override
-  Widget build(BuildContext context) => const Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(Icons.circle, size: 6, color: AppTheme.accent),
-      SizedBox(width: 8),
-      Text('Hỗ trợ AI', style: TextStyle(fontSize: 12, color: AppTheme.muted)),
-    ],
-  );
+  Widget _row(ExerciseSummary row) {
+    final groups = muscleGroupsFor(row.muscleGroup);
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ExerciseDetailPage(apiClient: widget.apiClient, id: row.id),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 60,
+              decoration: BoxDecoration(
+                color: FitColors.raised,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+              ),
+              alignment: Alignment.center,
+              child: BodyFigure(
+                fills: highlight(groups, FitColors.plateRed),
+                side: preferredSide(groups),
+                height: 54,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(row.name, style: FitText.body15),
+                  const SizedBox(height: 2),
+                  Text(row.muscleGroup, style: FitText.label12),
+                ],
+              ),
+            ),
+            if (row.supportsAi)
+              const Padding(
+                padding: EdgeInsets.only(left: 8),
+                child: Icon(
+                  LucideIcons300.scanLine,
+                  size: 18,
+                  color: FitColors.t3,
+                ),
+              ),
+            const SizedBox(width: 4),
+            const Icon(
+              LucideIcons300.chevronRight,
+              size: 18,
+              color: FitColors.t3,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class ExerciseDetailPage extends StatefulWidget {
@@ -362,103 +266,107 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     try {
       final exercise = await widget.apiClient.loadExercise(widget.id);
       if (mounted) setState(() => _exercise = exercise);
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Không thể tải chi tiết bài tập.');
+      if (mounted) {
+        setState(() => _error = 'Không tải được bài tập, hãy thử lại');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final exercise = _exercise;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Chi tiết bài tập')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? MemberState(
-              icon: Icons.cloud_off_outlined,
-              message: _error!,
-              onRetry: _load,
-            )
-          : exercise == null
-          ? const MemberState(
-              icon: Icons.fitness_center,
-              message: 'Không tìm thấy bài tập',
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
-              children: [
-                Text(
-                  exercise.name,
-                  style: Theme.of(context).textTheme.headlineLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  exercise.muscleGroup,
-                  style: const TextStyle(color: AppTheme.accent),
-                ),
-                const SizedBox(height: 20),
-                MemberPanel(
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.play_circle_outline,
-                        size: 54,
-                        color: AppTheme.faint,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        exercise.videoUrl == null
-                            ? 'Chưa có video hướng dẫn'
-                            : 'Video hướng dẫn',
-                        style: const TextStyle(color: AppTheme.muted),
-                      ),
-                      if (exercise.videoUrl != null) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            await Clipboard.setData(
-                              ClipboardData(text: exercise.videoUrl!),
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Đã sao chép liên kết video'),
-                                ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.copy_outlined),
-                          label: const Text('Sao chép liên kết video'),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const MemberSectionTitle('Cách thực hiện'),
-                const SizedBox(height: 12),
-                MemberPanel(
-                  child: Text(
-                    exercise.description?.trim().isNotEmpty == true
-                        ? exercise.description!
-                        : 'Chưa có hướng dẫn cho bài tập này',
-                    style: const TextStyle(height: 1.55),
-                  ),
-                ),
-                if (exercise.supportsAi) ...[
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Bài tập hỗ trợ phân tích động tác. Tính năng này sẽ có sau khi hoàn thành phần thử nghiệm.',
-                    style: TextStyle(color: AppTheme.muted),
-                  ),
-                ],
-              ],
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          const FitBackHeader('Chi tiết bài tập'),
+          Expanded(child: _body()),
+        ],
+      ),
+    ),
+  );
+
+  Widget _body() {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null || _exercise == null) {
+      return FitEmptyState(
+        icon: LucideIcons300.cloudOff,
+        message: _error ?? 'Không tìm thấy bài tập',
+        actionLabel: 'Thử lại',
+        onAction: _load,
+      );
+    }
+    final exercise = _exercise!;
+    final groups = muscleGroupsFor(exercise.muscleGroup);
+    final fills = highlight(groups, FitColors.plateRed);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+      children: [
+        Text(exercise.name, style: FitText.title28),
+        const SizedBox(height: 4),
+        Text(exercise.muscleGroup, style: FitText.caption13),
+        if (exercise.supportsAi) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: FitColors.raised,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text('Hỗ trợ kiểm tra tư thế', style: FitText.label12),
             ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FitCard(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _figure(fills, BodySide.front, 'Mặt trước'),
+              _figure(fills, BodySide.back, 'Mặt sau'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const FitSectionTitle('Cách thực hiện'),
+        Text(
+          exercise.description?.trim().isNotEmpty == true
+              ? exercise.description!
+              : 'Chưa có hướng dẫn cho bài tập này',
+          style: FitText.body15,
+        ),
+        const SizedBox(height: 20),
+        if (exercise.videoUrl != null)
+          FitButton(
+            label: 'Sao chép liên kết video',
+            icon: LucideIcons300.copy,
+            kind: FitButtonKind.dark,
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: exercise.videoUrl!));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Đã sao chép liên kết video')),
+                );
+              }
+            },
+          )
+        else
+          Text('Chưa có video hướng dẫn', style: FitText.body14),
+      ],
     );
   }
+
+  Widget _figure(Map<MuscleGroup, Color> fills, BodySide side, String label) =>
+      Column(
+        children: [
+          BodyFigure(fills: fills, side: side, height: 200),
+          const SizedBox(height: 6),
+          Text(label, style: FitText.label12),
+        ],
+      );
 }
