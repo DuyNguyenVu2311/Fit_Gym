@@ -139,6 +139,10 @@ class ApiClient {
         : MemberPlan.fromJson(row as Map<String, dynamic>);
   }
 
+  Future<CheckInCode> loadCheckInCode() async => CheckInCode.fromJson(
+    await _get('/api/member/check-in-code') as Map<String, dynamic>,
+  );
+
   Future<MemberPlan> suggestPlan() async => MemberPlan.fromJson(
     await _post('/api/member/training-plans/suggest', {})
         as Map<String, dynamic>,

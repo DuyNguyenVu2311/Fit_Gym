@@ -132,3 +132,17 @@ class MemberDashboardData {
       subscriptions.any((item) => item.canRenew) &&
       !subscriptions.any((item) => item.paymentStatus == 'ChoThanhToan');
 }
+
+class CheckInCode {
+  const CheckInCode(this.code, this.expiresAtUtc, this.registrationId);
+
+  factory CheckInCode.fromJson(Map<String, dynamic> json) => CheckInCode(
+    json['code'] as String,
+    DateTime.parse(json['expiresAtUtc'] as String).toUtc(),
+    json['registrationId'] as int,
+  );
+
+  final String code;
+  final DateTime expiresAtUtc;
+  final int registrationId;
+}
