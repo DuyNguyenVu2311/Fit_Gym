@@ -57,6 +57,40 @@ try
     Ensure(suggestion.GroupBy(x => x.Weekday).All(x => x.Count() * 12 <= 60), "Suggested session must fit 60 minutes.");
     Ensure(suggestion.SequenceEqual(PlanSuggestionRules.Build(profileEntity, library)), "Rules must be deterministic.");
 
+    var catalog = new[]
+    {
+        new BaiTap { MaBaiTap = 201, TenBaiTap = "Squat", NhomCoChinh = "Đùi trước", DungCu = "Barbell", LaBaiChinh = true },
+        new BaiTap { MaBaiTap = 202, TenBaiTap = "Bench Press", NhomCoChinh = "Ngực", DungCu = "Dumbbell", LaBaiChinh = true },
+        new BaiTap { MaBaiTap = 203, TenBaiTap = "Row", NhomCoChinh = "Lưng", DungCu = "Dumbbell", LaBaiChinh = true },
+        new BaiTap { MaBaiTap = 204, TenBaiTap = "Lunge", NhomCoChinh = "Mông", DungCu = "Dumbbell" },
+        new BaiTap { MaBaiTap = 205, TenBaiTap = "Push-up", NhomCoChinh = "Ngực", CoTa = false },
+        new BaiTap { MaBaiTap = 206, TenBaiTap = "Pull-up", NhomCoChinh = "Lưng", DungCu = "PullUpBar", CoTa = false, LaBaiChinh = true },
+        new BaiTap { MaBaiTap = 207, TenBaiTap = "Plank", NhomCoChinh = "Bụng", LoaiDoLuong = "ThoiGian", CoTa = false },
+        new BaiTap { MaBaiTap = 208, TenBaiTap = "Curl", NhomCoChinh = "Tay trước", DungCu = "Dumbbell" },
+        new BaiTap { MaBaiTap = 209, TenBaiTap = "Glute Bridge", NhomCoChinh = "Mông", CoTa = false },
+        new BaiTap { MaBaiTap = 210, TenBaiTap = "Fly", NhomCoChinh = "Ngực", DungCu = "Dumbbell" }
+    };
+    var byId = catalog.ToDictionary(x => x.MaBaiTap);
+    var hypertrophy = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 3, SoPhutBuoi = 60 }, catalog);
+    Ensure(hypertrophy.GroupBy(x => x.Weekday).Count() == 3 && hypertrophy.GroupBy(x => x.Weekday).All(x => x.Count() == 5),
+        "A 60-minute session must hold five exercises.");
+    Ensure(hypertrophy.GroupBy(x => x.Weekday).All(day => day.Where(x => byId[x.ExerciseId].LaBaiChinh).Select(x => x.Order).DefaultIfEmpty(0).Max()
+        < day.Where(x => !byId[x.ExerciseId].LaBaiChinh).Select(x => x.Order).DefaultIfEmpty(99).Min()), "Main lifts must come before accessories.");
+    Ensure(hypertrophy.GroupBy(x => x.Weekday).All(day => day.GroupBy(x => byId[x.ExerciseId].NhomCoChinh).All(g => g.Count() <= 2)),
+        "A session must hold at most two exercises per muscle group.");
+    Ensure(hypertrophy.Where(x => byId[x.ExerciseId].LoaiDoLuong == "SoLan").All(x => x is { Sets: 3, Reps: 10, RestSeconds: 90, Seconds: null }),
+        "Muscle gain must use 3 x 10 with 90 s rest.");
+    Ensure(hypertrophy.Where(x => x.ExerciseId == 207).All(x => x.Seconds == 45), "Timed exercises for non-beginners must hold 45 s.");
+    Ensure(hypertrophy.SequenceEqual(PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 3, SoPhutBuoi = 60 }, catalog)),
+        "New rules must stay deterministic.");
+    var bodyweight = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Giảm mỡ", TrinhDo = "Mới bắt đầu", SoNgayTuan = 2, SoPhutBuoi = 30, DungCu = "" }, catalog);
+    Ensure(bodyweight.GroupBy(x => x.Weekday).All(x => x.Count() == 3) && bodyweight.All(x => byId[x.ExerciseId].DungCu is null),
+        "A 30-minute bodyweight plan must hold three exercises without equipment.");
+    Ensure(bodyweight.Where(x => x.ExerciseId == 207).All(x => x is { Seconds: 30, Sets: 2, RestSeconds: 45 }) && bodyweight.Any(x => x.ExerciseId == 207),
+        "A beginner Plank must hold 30 s for one set fewer.");
+    var preferred = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Duy trì thể lực", TrinhDo = "Nâng cao", SoNgayTuan = 1, SoPhutBuoi = 45, NhomCoUuTien = "Tay trước" }, catalog);
+    Ensure(preferred.Count == 4 && preferred.Any(x => x.ExerciseId == 208), "Preferred muscle groups must be included.");
+
     var plans = new PlanSuggestionService(db);
     var monday = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
     var proposed = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));

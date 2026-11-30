@@ -24,7 +24,7 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested };
         db.KeHoachTapLuyen.Add(plan);
         await db.SaveChangesAsync(cancellationToken);
-        db.ChiTietKeHoach.AddRange(details.Select(x => new ChiTietKeHoach { MaKeHoach = plan.MaKeHoach, MaBaiTap = x.ExerciseId, ThuTrongTuan = x.Weekday, ThuTu = x.Order, SoHiep = x.Sets, SoLan = x.Reps, NghiGiay = x.RestSeconds }));
+        db.ChiTietKeHoach.AddRange(details.Select(x => new ChiTietKeHoach { MaKeHoach = plan.MaKeHoach, MaBaiTap = x.ExerciseId, ThuTrongTuan = x.Weekday, ThuTu = x.Order, SoHiep = x.Sets, SoLan = x.Reps, NghiGiay = x.RestSeconds, ThoiGianGiay = x.Seconds }));
         await db.SaveChangesAsync(cancellationToken);
         return OperationResult<int>.Success(plan.MaKeHoach);
     }
