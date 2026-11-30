@@ -1,0 +1,61 @@
+{
+  "version": "luat-1.0",
+  "note": "Giá trị khởi đầu theo docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận.",
+  "minVisibility": 0.5,
+  "smoothWindow": 3,
+  "missingSeconds": 1.0,
+  "standAboveDeg": 160,
+  "downBelowDeg": 110,
+  "rules": [
+    {
+      "code": "SQ-DEPTH",
+      "name": "Xuống chưa đủ sâu",
+      "metric": "minKneeDeg",
+      "unit": "°",
+      "pass": { "max": 100 },
+      "severity": 2,
+      "advice": "Ngồi hông ra sau, xuống đến khi đùi gần song song với sàn.",
+      "good": "Độ sâu đạt ở mọi lần."
+    },
+    {
+      "code": "SQ-TORSO",
+      "name": "Thân người đổ về trước",
+      "metric": "torsoAtBottomDeg",
+      "unit": "°",
+      "pass": { "max": 50 },
+      "severity": 2,
+      "advice": "Ưỡn ngực, nhìn thẳng phía trước, siết bụng trước khi xuống.",
+      "good": "Thân người giữ thẳng tốt."
+    },
+    {
+      "code": "SQ-HEEL",
+      "name": "Gót chân nhấc lên",
+      "metric": "heelRiseRatio",
+      "unit": "",
+      "pass": { "max": 0.015 },
+      "severity": 1,
+      "advice": "Dồn lực qua gót chân, giữ cả bàn chân chạm sàn.",
+      "good": "Gót chân giữ chạm sàn."
+    },
+    {
+      "code": "SQ-TEMPO",
+      "name": "Xuống quá nhanh",
+      "metric": "descentSeconds",
+      "unit": " giây",
+      "pass": { "min": 0.8 },
+      "severity": 1,
+      "advice": "Xuống chậm hơn, kiểm soát nhịp trong khoảng 2 giây.",
+      "good": "Nhịp xuống có kiểm soát."
+    },
+    {
+      "code": "SQ-FATIGUE",
+      "name": "Độ sâu giảm dần",
+      "metric": "depthLossDeg",
+      "unit": "°",
+      "pass": { "max": 15 },
+      "severity": 1,
+      "advice": "Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.",
+      "good": "Độ sâu đều trong cả hiệp."
+    }
+  ]
+}

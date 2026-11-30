@@ -79,6 +79,7 @@ flutter:
           weight: 600
   assets:
     - assets/mediapipe/
+    - assets/ai/
 
 hooks:
   user_defines:
