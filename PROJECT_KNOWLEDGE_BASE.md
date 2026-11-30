@@ -349,6 +349,7 @@ erDiagram
 * **Thư viện bài tập:** Tên bài tập duy nhất, nhóm cơ chính, cờ đánh dấu `HoTroAI` (bài tập có thể chấm điểm tư thế qua camera), link video chuẩn định dạng HTTP/HTTPS.
 * **Đề xuất kế hoạch (`PlanSuggestionRules.Build`, giá trị trong `PlanRuleSettings`, chưa được huấn luyện viên xác nhận):** số bài mỗi buổi 30 phút → 3, 45 → 4, 60 → 5, 90 → 6; tối đa 2 bài một nhóm cơ mỗi buổi; bài chính (`LaBaiChinh`) xếp trước; nhóm cơ ưu tiên được chọn trước; lọc theo dụng cụ trong hồ sơ. Hiệp × lần / nghỉ theo mục tiêu: Tăng cơ 3 × 10 / 90 giây, Giảm mỡ 3 × 12 / 45, Tăng sức bền 2 × 15 / 30, mục tiêu khác 3 × 10 / 60. "Mới bắt đầu" bớt 1 hiệp (tối thiểu 1). Bài tính giờ: 30 giây (mới bắt đầu), 45 giây (còn lại).
 * **Ghi buổi tập (`WorkoutLogService`):** hội viên chỉ ghi vào buổi của kế hoạch mình đang áp dụng hoặc đã kết thúc (không mở lại kế hoạch). Ghi lại cùng hiệp thì cập nhật, không tạo dòng mới. Bài `ThoiGian` phải ghi số giây, bài `SoLan` phải ghi số lần, ghi sai → 400. Bài không dùng tạ bỏ qua kg. Kết thúc buổi khi chưa ghi hiệp nào → 400 "Chưa ghi hiệp nào."; nếu có thì buổi thành `HoanThanh`, `ThoiLuongPhut` = thời gian từ lúc mở màn ghi (1–300 phút). Tổng khối lượng = Σ kg × lần. Kỷ lục mới: mức tốt nhất của buổi (kg nếu có tạ, số lần nếu tay không, số giây nếu tính giờ) vượt mọi hiệp trước đó của bài; lần đầu tập bài không tính kỷ lục. "Lần trước" = các hiệp của bài trong buổi gần nhất khác buổi hiện tại.
+* **AI Squat (thử nghiệm, chạy trên máy hội viên):** đếm lần bằng ngưỡng trễ 160°/110°, 5 luật SQ-DEPTH, SQ-TORSO, SQ-HEEL, SQ-TEMPO, SQ-FATIGUE với ngưỡng trong `assets/ai/squat_rules.json` (chưa được huấn luyện viên xác nhận). Không gửi hình; máy chủ chỉ nhận bản tóm tắt. Đồng ý dùng camera chỉ lưu trên máy. Chi tiết: `docs/AI_FORM_CHECK.md`.
 * **Giáo án, Buổi tập & AI:** Đã định nghĩa đầy đủ Entity và bảng DB cho kế hoạch tuần (`CHI_TIET_KE_HOACH`), buổi tập thực tế (`BUOI_TAP`) và bảng điểm chấm động tác AI (`KET_QUA_PHAN_TICH_AI` với độ tin cậy từ 0.0000 đến 1.0000).
 
 ---
@@ -421,6 +422,7 @@ erDiagram
   * `PUT /api/member/training-sessions/{id}/sets`: Ghi hoặc sửa một hiệp `{ exerciseId, setNumber, reps, seconds, weightKg }` → 204.
   * `DELETE /api/member/training-sessions/{id}/sets/{exerciseId}/{setNumber}`: Xóa hiệp → 204.
   * `POST /api/member/training-sessions/{id}/finish`: `{ startedAtUtc }` → `{ sets, volumeKg, minutes, newRecords }`. Buổi của hội viên khác → 404.
+  * `POST /api/member/training-sessions/{id}/analyses`: `{ exerciseId, reps, confidence, note, modelVersion }` → 201, ghi `KET_QUA_PHAN_TICH_AI`. Bài phải thuộc buổi (theo kế hoạch hoặc đã ghi hiệp) và có `HoTroAI`; `confidence` trong [0, 1]; buổi người khác → 404.
 * **Gate Endpoints (Kiểm soát mở cửa & nhận diện):**
   * `POST /api/gate/access`: Kiểm tra điều kiện vào phòng và sinh vé mở cửa `entryPermit`.
   * `POST /api/gate/entry`: Ghi nhận hoàn tất mở cửa và lưu lượt check-in.

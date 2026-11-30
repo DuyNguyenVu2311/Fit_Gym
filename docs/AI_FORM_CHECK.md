@@ -19,7 +19,7 @@
 - Xử lý TRÊN ĐIỆN THOẠI. Không ghi video, không chụp ảnh, không gửi hình lên máy chủ. Chỉ giữ tọa độ khớp (landmark).
 - Clip xem lại được VẼ LẠI từ tọa độ khớp, nên không bao giờ chứa hình người. Đây cũng là cách đáp ứng yêu cầu số 2.
 - Tọa độ khớp lưu trong bộ nhớ riêng của app trên điện thoại, có nút xóa. Máy chủ chỉ nhận bản tóm tắt (mục 7).
-- Lưu thời điểm đồng ý trên điện thoại. Quyết định cần chủ dự án chốt: có ghi bản đồng ý lên máy chủ không. Nếu có, dùng bảng riêng, KHÔNG dùng lại bảng đồng ý sinh trắc học khuôn mặt (`DongYSinhTracHoc`), vì tọa độ khớp không dùng để nhận dạng người.
+- Lưu thời điểm đồng ý trên máy (khóa `fitgym.ai.cameraConsentAt` trong `flutter_secure_storage`). **Đã chốt 30/11/2026: KHÔNG ghi bản đồng ý lên máy chủ**, vì không có hình ảnh nào rời máy; không thêm bảng. Nút "Xóa dữ liệu khớp trên máy" xóa cả thời điểm đồng ý (thu hồi).
 - Từ chối quyền camera: hiển thị hướng dẫn mở Cài đặt, các chức năng khác vẫn dùng bình thường.
 
 ## 4. Hướng dẫn sửa lỗi dựa trên gì
@@ -95,6 +95,14 @@ Khuôn một luật trong cấu hình:
 - Có thể điều độ đậm theo giai đoạn chuyển động (ví dụ đùi trước đậm dần khi gối gập sâu hơn). Nếu làm, ghi rõ trong giao diện: màu thể hiện cơ làm việc theo bài tập, KHÔNG đo từ điện cơ.
 - Đánh dấu lỗi trên clip: thanh đánh dấu đỏ trên thanh thời gian ở các lần có lỗi; khi phát đến lần đó, vòng đỏ quanh khớp liên quan và nét đứt thể hiện mức cần đạt (ví dụ mức hông cần xuống tới).
 - Điều khiển: phát/dừng, kéo thời gian, tốc độ 0,5× và 1×, chuyển "Cơ bắp / Khung xương".
+
+## 8b. Đã code (30/11/2026, nhánh `ai-squat`)
+- Lõi: `lib/features/ai/squat_analyzer.dart` (góc, đếm lần, 5 luật), ngưỡng trong `assets/ai/squat_rules.json`. Gót: độ nhấc so với chiều cao vai–gót lúc đứng. Nhịp xuống: từ lúc góc gối < 160° đến đáy.
+- Camera: `pose_source.dart` (webcam Windows, MediaPipe Pose Landmarker Lite, CPU). Lưu cả tọa độ ảnh và tọa độ thế giới (3D).
+- Mở từ màn ghi buổi tập: nút quét ở bài có `HoTroAI`. Lưu kết quả → `POST /api/member/training-sessions/{id}/analyses` (201), điền số lần vào hiệp chưa ✓.
+- Xem lại: khung xương 3D xoay bằng kéo tay, lớp cơ (chính 90%, phụ 40%), 0,5×/1×, vạch đỏ ở đáy các lần lỗi, vòng đỏ quanh gối khi phát đến lần lỗi. Chưa vẽ nét đứt mức cần đạt.
+- Đánh giá: mỗi lần lưu ghi một dòng vào `ai_eval.csv` (thư mục hỗ trợ của app): thời điểm, số lần app đếm, số lần tự đếm, số lần bắt từng mã lỗi, độ tin cậy, FPS, tên máy. Số liệu báo cáo chỉ lấy từ file này.
+- Chưa thử trên webcam thật tại thời điểm ghi.
 
 ## 9. Màn hình (đã thiết kế)
 1. **Đồng ý dùng camera** (từ Chi tiết bài tập): ba cam kết (chỉ bật khi bấm; không lưu hình; thu hồi quyền được) và cách đặt máy (ngang hông, cách 2 đến 3 mét, đứng nghiêng, thấy toàn thân, đủ sáng). Nút "Cho phép và bắt đầu", "Để sau". Khoảng cách 2 đến 3 mét là gợi ý, cần thử trên thiết bị thật.
