@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
+import 'package:fit_gym_mobile/features/home/member_home_page.dart';
 import 'package:fit_gym_mobile/features/member/change_password_page.dart';
 import 'package:fit_gym_mobile/features/member/history_page.dart';
 import 'package:fit_gym_mobile/features/member/notifications_page.dart';
@@ -21,6 +22,7 @@ Future<ApiClient> _api(Map<String, Object> routes) async {
         return http.Response('{"accessToken":"t"}', 200);
       }
       final body = routes[request.url.path];
+      if (body is http.Response) return body;
       return body == null
           ? http.Response('not found', 404)
           : http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
@@ -133,5 +135,52 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.text('850.000 ₫'), findsWidgets);
     expect(find.text('Xem mã QR'), findsOneWidget);
+  });
+
+  testWidgets('logout asks for confirmation', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    var loggedOut = 0;
+    final api = await _api({
+      '/api/member/me': {
+        'memberId': 12,
+        'fullName': 'Hội viên A',
+        'phoneNumber': '0900000000',
+        'joinedDate': '2026-11-01T00:00:00',
+        'status': 'HoatDong',
+        'hasActiveBiometricConsent': false,
+        'hasActiveFaceData': false,
+      },
+      '/api/member/payments': [],
+      '/api/member/check-ins': [],
+      '/api/member/subscriptions': [],
+      '/api/member/notifications': [],
+      '/api/member/subscriptions/current': http.Response('', 204),
+      '/api/member/training-profile': http.Response('', 204),
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: MemberHomePage(
+          apiClient: api,
+          onLogout: () => loggedOut++,
+          initialTab: 4,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('HV-000012 · 0900000000'), findsOneWidget);
+    await tester.ensureVisible(find.text('Đăng xuất'));
+    await tester.tap(find.text('Đăng xuất'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đăng xuất khỏi tài khoản?'), findsOneWidget);
+    expect(loggedOut, 0);
+    await tester.tap(find.widgetWithText(TextButton, 'Đăng xuất'));
+    await tester.pumpAndSettle();
+    expect(loggedOut, 1);
   });
 }

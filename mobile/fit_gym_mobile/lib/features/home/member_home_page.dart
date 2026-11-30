@@ -37,6 +37,29 @@ class _AccountTab extends StatelessWidget {
       onOpenNotifications,
       onOpenPassword,
       onLogout;
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Đăng xuất khỏi tài khoản?'),
+        content: const Text('Bạn cần đăng nhập lại để mở mã vào cửa'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Ở lại'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: FitColors.negative),
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) onLogout();
+  }
+
   @override
   Widget build(BuildContext context) {
     final names = data.profile.fullName
@@ -46,7 +69,13 @@ class _AccountTab extends StatelessWidget {
         .toList();
     final initials = names.isEmpty
         ? '?'
-        : names.reversed.take(2).map((x) => x[0]).join().toUpperCase();
+        : names.reversed
+              .take(2)
+              .toList()
+              .reversed
+              .map((x) => x[0])
+              .join()
+              .toUpperCase();
     final sub = data.subscription;
     final remaining = sub == null
         ? 0
@@ -55,7 +84,7 @@ class _AccountTab extends StatelessWidget {
               .inDays
               .clamp(0, 9999);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       children: [
         Text('Tài khoản', style: FitText.title28),
         const SizedBox(height: 20),
@@ -65,26 +94,25 @@ class _AccountTab extends StatelessWidget {
               width: 56,
               height: 56,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                color: FitColors.raised,
-                border: Border.all(color: FitColors.line),
+                color: FitColors.t1,
               ),
               child: Text(
                 initials,
-                style: const TextStyle(fontSize: 19, color: FitColors.t2),
+                style: FitText.number(22, color: Colors.white),
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(data.profile.fullName, style: FitText.title22),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     'HV-${data.profile.memberId.toString().padLeft(6, '0')} · ${data.profile.phoneNumber}',
-                    style: const TextStyle(color: FitColors.t3, fontSize: 13),
+                    style: FitText.caption13,
                   ),
                 ],
               ),
@@ -92,90 +120,145 @@ class _AccountTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        FitCard(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              _row(
-                'Gói tập và gia hạn',
-                onOpenPackage,
-                subtitle: sub == null
-                    ? null
-                    : '${sub.packageName} · còn $remaining ngày',
-              ),
-              const Divider(height: 1),
-              _row(
-                'Mục tiêu tập luyện',
-                onOpenGoals,
-                subtitle: trainingProfile == null
-                    ? null
-                    : '${trainingProfile!.goal} · ${trainingProfile!.daysPerWeek} buổi mỗi tuần · ${trainingProfile!.minutesPerSession} phút',
-              ),
-              const Divider(height: 1),
-              _row('Lịch sử check-in và thanh toán', onOpenHistory),
-            ],
+        InkWell(
+          onTap: onOpenPackage,
+          borderRadius: BorderRadius.circular(FitRadius.card),
+          child: FitCard(
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: sub == null ? FitColors.t3 : FitColors.positive,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        sub?.packageName ?? 'Chưa có gói tập dùng được',
+                        style: FitText.section15,
+                      ),
+                      Text(
+                        sub == null
+                            ? 'Gia hạn để tiếp tục tập'
+                            : 'Còn $remaining ngày · đến ${fitDate(sub.endDate)}',
+                        style: FitText.caption13,
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  'Gia hạn',
+                  style: FitText.caption13.copyWith(color: FitColors.accent),
+                ),
+              ],
+            ),
           ),
         ),
+        const SizedBox(height: 24),
+        const FitSectionTitle('Tập luyện'),
+        _group([
+          _row(
+            LucideIcons300.target,
+            'Mục tiêu tập luyện',
+            onOpenGoals,
+            trainingProfile == null
+                ? 'Chưa thiết lập'
+                : '${trainingProfile!.goal} · ${trainingProfile!.daysPerWeek} buổi/tuần',
+          ),
+          _row(
+            LucideIcons300.history,
+            'Lịch sử check-in và thanh toán',
+            onOpenHistory,
+            null,
+          ),
+        ]),
+        const SizedBox(height: 20),
+        const FitSectionTitle('Tài khoản'),
+        _group([
+          _row(
+            LucideIcons300.bell,
+            'Thông báo',
+            onOpenNotifications,
+            noticeCount == null || noticeCount == 0 ? null : '$noticeCount',
+          ),
+          _row(LucideIcons300.keyRound, 'Đổi mật khẩu', onOpenPassword, null),
+        ]),
         const SizedBox(height: 20),
         FitCard(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              _row(
-                'Thông báo',
-                onOpenNotifications,
-                subtitle: noticeCount == null ? null : '$noticeCount thông báo',
+          padding: EdgeInsets.zero,
+          child: InkWell(
+            onTap: () => _confirmLogout(context),
+            borderRadius: BorderRadius.circular(FitRadius.card),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  const Icon(
+                    LucideIcons300.logOut,
+                    size: 18,
+                    color: FitColors.negative,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Đăng xuất',
+                    style: FitText.body15.copyWith(color: FitColors.negative),
+                  ),
+                ],
               ),
-              const Divider(height: 1),
-              _row('Đổi mật khẩu', onOpenPassword),
-              const Divider(height: 1),
-              _row('Đăng xuất', onLogout, destructive: true),
-            ],
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _row(
-    String label,
-    VoidCallback onTap, {
-    String? subtitle,
-    bool destructive = false,
-  }) => InkWell(
-    onTap: onTap,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 55),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: destructive ? FitColors.negative : FitColors.t1,
-                    ),
-                  ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle,
-                      style: const TextStyle(fontSize: 13, color: FitColors.t3),
-                    ),
-                ],
-              ),
-            ),
-            if (!destructive)
-              const Icon(Icons.chevron_right, size: 20, color: FitColors.t3),
-          ],
-        ),
-      ),
+  Widget _group(List<Widget> rows) => FitCard(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Column(
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) const Divider(),
+          row,
+        ],
+      ],
     ),
   );
+
+  Widget _row(IconData icon, String label, VoidCallback onTap, String? value) =>
+      InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: FitColors.t2),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: FitText.body15)),
+              if (value != null)
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: FitText.caption13,
+                  ),
+                ),
+              const SizedBox(width: 6),
+              const Icon(
+                LucideIcons300.chevronRight,
+                size: 18,
+                color: FitColors.t3,
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class MemberHomePage extends StatefulWidget {
