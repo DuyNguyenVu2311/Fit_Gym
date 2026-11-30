@@ -422,6 +422,9 @@ erDiagram
   * `PUT /api/member/training-sessions/{id}/sets`: Ghi hoặc sửa một hiệp `{ exerciseId, setNumber, reps, seconds, weightKg }` → 204.
   * `DELETE /api/member/training-sessions/{id}/sets/{exerciseId}/{setNumber}`: Xóa hiệp → 204.
   * `POST /api/member/training-sessions/{id}/finish`: `{ startedAtUtc }` → `{ sets, volumeKg, minutes, newRecords }`. Buổi của hội viên khác → 404.
+  * `GET /api/member/progress/summary?weeks=8` (1–52): khối lượng (Σ kg × lần) và số buổi hoàn thành theo tuần (tuần cuối là tuần hiện tại, giờ UTC+7), kỷ lục mọi thời điểm theo bài (kg nặng nhất; bài tay không: số lần nhiều nhất; bài tính giờ: số giây dài nhất).
+  * `GET /api/member/exercises/{id}/history`: mỗi buổi đã ghi bài này: số hiệp, mức tốt nhất, khối lượng. Bài không tồn tại → 404; chỉ thấy dữ liệu của chính mình.
+  * `GET /api/member/muscle-activity?days=7` (1–90): 10 nhóm cơ, số hiệp trong N ngày, lần tập gần nhất, trạng thái `VuaTap` (< 48 giờ), `DangHoiPhuc` (48–96 giờ), `SanSang`. Chỉ tính theo thời gian, không đo độ mỏi.
   * `POST /api/member/training-sessions/{id}/analyses`: `{ exerciseId, reps, confidence, note, modelVersion }` → 201, ghi `KET_QUA_PHAN_TICH_AI`. Bài phải thuộc buổi (theo kế hoạch hoặc đã ghi hiệp) và có `HoTroAI`; `confidence` trong [0, 1]; buổi người khác → 404.
 * **Gate Endpoints (Kiểm soát mở cửa & nhận diện):**
   * `POST /api/gate/access`: Kiểm tra điều kiện vào phòng và sinh vé mở cửa `entryPermit`.
