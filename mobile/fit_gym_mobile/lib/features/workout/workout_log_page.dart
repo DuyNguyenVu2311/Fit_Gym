@@ -1,0 +1,458 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+
+import '../../core/network/api_client.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
+import 'workout_models.dart';
+import 'workout_summary_page.dart';
+
+/// Vietnamese kg text: 40 → "40", 42.5 → "42,5".
+String fitKg(double v) => v == v.roundToDouble()
+    ? v.toInt().toString()
+    : v.toString().replaceAll('.', ',');
+
+class _SetRow {
+  _SetRow({String kg = '', String value = '', this.done = false})
+    : kg = TextEditingController(text: kg),
+      value = TextEditingController(text: value);
+
+  final TextEditingController kg, value;
+  bool done, saving = false;
+
+  void dispose() {
+    kg.dispose();
+    value.dispose();
+  }
+}
+
+class WorkoutLogPage extends StatefulWidget {
+  const WorkoutLogPage({
+    super.key,
+    required this.apiClient,
+    required this.sessionId,
+  });
+
+  final ApiClient apiClient;
+  final int sessionId;
+
+  @override
+  State<WorkoutLogPage> createState() => _WorkoutLogPageState();
+}
+
+class _WorkoutLogPageState extends State<WorkoutLogPage> {
+  final DateTime _startedAt = DateTime.now();
+  final Map<int, List<_SetRow>> _rows = {};
+  SessionLog? _log;
+  String? _error;
+  bool _finishing = false;
+  Timer? _ticker, _restTimer;
+  int _restLeft = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _ticker = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => mounted ? setState(() {}) : null,
+    );
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _restTimer?.cancel();
+    for (final rows in _rows.values) {
+      for (final row in rows) {
+        row.dispose();
+      }
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final log = await widget.apiClient.loadSessionLog(widget.sessionId);
+      if (!mounted) return;
+      setState(() {
+        _log = log;
+        for (final x in log.exercises) {
+          _rows[x.exerciseId] = _buildRows(x);
+        }
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Không tải được buổi tập');
+    }
+  }
+
+  // Logged sets keep their values; others start from last time, else the plan.
+  List<_SetRow> _buildRows(ExerciseLog x) {
+    final count = [
+      x.plannedSets,
+      ...x.sets.map((s) => s.setNumber),
+    ].reduce((a, b) => a > b ? a : b);
+    return [for (var n = 1; n <= count; n++) _rowFor(x, n)];
+  }
+
+  _SetRow _rowFor(ExerciseLog x, int n) {
+    final logged = x.sets.where((s) => s.setNumber == n).firstOrNull;
+    final source =
+        logged ??
+        (x.previous.isEmpty
+            ? null
+            : x.previous[(n - 1).clamp(0, x.previous.length - 1)]);
+    final value = x.timed
+        ? (source?.seconds ?? x.plannedSeconds)
+        : (source?.reps ?? x.plannedReps);
+    return _SetRow(
+      kg: source?.weightKg == null ? '' : fitKg(source!.weightKg!),
+      value: value?.toString() ?? '',
+      done: logged != null,
+    );
+  }
+
+  Future<void> _toggle(ExerciseLog x, int index) async {
+    final row = _rows[x.exerciseId]![index];
+    if (row.saving) return;
+    final setNumber = index + 1;
+    setState(() => row.saving = true);
+    try {
+      if (row.done) {
+        await widget.apiClient.deleteSet(
+          widget.sessionId,
+          x.exerciseId,
+          setNumber,
+        );
+        if (mounted) setState(() => row.done = false);
+        return;
+      }
+      final value = int.tryParse(row.value.text.trim());
+      if (value == null) {
+        _snack(x.timed ? 'Nhập số giây của hiệp' : 'Nhập số lần của hiệp');
+        return;
+      }
+      final kg = double.tryParse(row.kg.text.trim().replaceAll(',', '.'));
+      await widget.apiClient.saveSet(
+        widget.sessionId,
+        LoggedSet(
+          exerciseId: x.exerciseId,
+          setNumber: setNumber,
+          reps: x.timed ? null : value,
+          seconds: x.timed ? value : null,
+          weightKg: x.usesWeight ? kg : null,
+        ),
+      );
+      if (!mounted) return;
+      setState(() => row.done = true);
+      _startRest(x.restSeconds);
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('Không lưu được hiệp, hãy thử lại');
+    } finally {
+      if (mounted) setState(() => row.saving = false);
+    }
+  }
+
+  void _startRest(int seconds) {
+    _restTimer?.cancel();
+    setState(() => _restLeft = seconds);
+    _restTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      setState(() => _restLeft--);
+      if (_restLeft <= 0) t.cancel();
+    });
+  }
+
+  void _skipRest() {
+    _restTimer?.cancel();
+    setState(() => _restLeft = 0);
+  }
+
+  void _addSet(ExerciseLog x) {
+    final rows = _rows[x.exerciseId]!;
+    final last = rows.last;
+    setState(() => rows.add(_SetRow(kg: last.kg.text, value: last.value.text)));
+  }
+
+  Future<void> _removeSet(ExerciseLog x) async {
+    final rows = _rows[x.exerciseId]!;
+    if (rows.length <= 1) return;
+    final last = rows.last;
+    try {
+      if (last.done) {
+        await widget.apiClient.deleteSet(
+          widget.sessionId,
+          x.exerciseId,
+          rows.length,
+        );
+      }
+      if (!mounted) return;
+      setState(() => rows.removeLast());
+      last.dispose();
+    } on ApiException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _finish() async {
+    setState(() => _finishing = true);
+    try {
+      final summary = await widget.apiClient.finishSession(
+        widget.sessionId,
+        _startedAt,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => WorkoutSummaryPage(summary: summary),
+        ),
+      );
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('Không kết thúc được buổi tập, hãy thử lại');
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _clock(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final log = _log;
+    final elapsed = DateTime.now().difference(_startedAt).inSeconds;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            FitBackHeader(
+              'Buổi tập',
+              trailing: Text(
+                _clock(elapsed),
+                style: FitText.number(22, color: FitColors.t2),
+              ),
+            ),
+            Expanded(
+              child: _error != null
+                  ? FitEmptyState(
+                      icon: LucideIcons300.cloudOff,
+                      message: _error!,
+                      onAction: _load,
+                    )
+                  : log == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                      children: [
+                        Text(
+                          '${fitWeekdayLong(log.date.weekday)}, ${fitShortDate(log.date)}',
+                          style: FitText.caption13,
+                        ),
+                        const SizedBox(height: 16),
+                        if (log.exercises.isEmpty)
+                          Text(
+                            'Ngày này không có bài trong kế hoạch',
+                            style: FitText.body14,
+                          ),
+                        for (final x in log.exercises) ...[
+                          _exerciseCard(x),
+                          const SizedBox(height: 12),
+                        ],
+                        const SizedBox(height: 8),
+                        FitButton(
+                          label: 'Kết thúc buổi tập',
+                          busy: _finishing,
+                          onPressed: _finish,
+                        ),
+                      ],
+                    ),
+            ),
+            if (_restLeft > 0) _restBar(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _exerciseCard(ExerciseLog x) {
+    final rows = _rows[x.exerciseId]!;
+    final header = FitText.label12.copyWith(color: FitColors.t3);
+    return FitCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(x.name, style: FitText.section15.copyWith(fontSize: 17)),
+          const SizedBox(height: 2),
+          Text(
+            '${x.muscleGroup} · nghỉ ${x.restSeconds} giây',
+            style: FitText.label12,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox(width: 32, child: Text('Hiệp', style: header)),
+              Expanded(child: Text('Lần trước', style: header)),
+              if (x.usesWeight)
+                SizedBox(
+                  width: 64,
+                  child: Text('kg', style: header, textAlign: TextAlign.center),
+                ),
+              SizedBox(
+                width: 60,
+                child: Text(
+                  x.timed ? 'Giây' : 'Lần',
+                  style: header,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(width: 48),
+            ],
+          ),
+          for (final (i, row) in rows.indexed) _setRow(x, i, row),
+          Wrap(
+            children: [
+              TextButton.icon(
+                onPressed: () => _addSet(x),
+                icon: const Icon(LucideIcons300.plus, size: 16),
+                label: const Text('Thêm hiệp'),
+              ),
+              if (rows.length > 1)
+                TextButton.icon(
+                  onPressed: () => _removeSet(x),
+                  icon: const Icon(LucideIcons300.minus, size: 16),
+                  label: const Text('Bớt hiệp'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _setRow(ExerciseLog x, int i, _SetRow row) {
+    final n = i + 1;
+    final prev = x.previous.where((s) => s.setNumber == n).firstOrNull;
+    final prevText = prev == null
+        ? '—'
+        : x.timed
+        ? '${prev.seconds} giây'
+        : prev.weightKg == null
+        ? '${prev.reps} lần'
+        : '${fitKg(prev.weightKg!)} kg × ${prev.reps}';
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        color: row.done ? FitColors.accent.withValues(alpha: 0.08) : null,
+        borderRadius: BorderRadius.circular(FitRadius.control),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 32,
+            child: Text('$n', style: FitText.number(20, color: FitColors.t2)),
+          ),
+          Expanded(child: Text(prevText, style: FitText.caption13)),
+          if (x.usesWeight)
+            SizedBox(
+              width: 64,
+              child: _field('kg-${x.exerciseId}-$n', row.kg, row.done, true),
+            ),
+          SizedBox(
+            width: 60,
+            child: _field(
+              'reps-${x.exerciseId}-$n',
+              row.value,
+              row.done,
+              false,
+            ),
+          ),
+          SizedBox(
+            width: 48,
+            child: IconButton(
+              key: ValueKey('done-${x.exerciseId}-$n'),
+              tooltip: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
+              onPressed: () => _toggle(x, i),
+              icon: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: row.done ? FitColors.accent : FitColors.raised,
+                  borderRadius: BorderRadius.circular(FitRadius.chip),
+                ),
+                child: Icon(
+                  LucideIcons300.check,
+                  size: 18,
+                  color: row.done ? Colors.white : FitColors.t3,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _field(String key, TextEditingController c, bool done, bool decimal) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: TextField(
+          key: ValueKey(key),
+          controller: c,
+          readOnly: done,
+          textAlign: TextAlign.center,
+          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+              decimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
+            ),
+          ],
+          style: FitText.number(20),
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(vertical: 8),
+          ),
+        ),
+      );
+
+  Widget _restBar() => Container(
+    color: FitColors.t1,
+    padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+    child: Row(
+      children: [
+        Text(
+          'Nghỉ',
+          style: FitText.body15.copyWith(color: FitColors.onDarkMuted),
+        ),
+        const SizedBox(width: 12),
+        Text(_clock(_restLeft), style: FitText.number(32, color: Colors.white)),
+        const Spacer(),
+        TextButton(
+          onPressed: _skipRest,
+          child: Text(
+            'Bỏ qua',
+            style: FitText.body15.copyWith(color: Colors.white),
+          ),
+        ),
+      ],
+    ),
+  );
+}

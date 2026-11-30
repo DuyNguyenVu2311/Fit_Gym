@@ -11,7 +11,7 @@ import '../member/notifications_page.dart';
 import '../member/plan_models.dart';
 import '../member/plan_preview_page.dart';
 import '../member/renewal_page.dart';
-import '../member/schedule_page.dart';
+import '../workout/workout_log_page.dart';
 import 'check_in_sheet.dart';
 
 class HomeTab extends StatefulWidget {
@@ -421,10 +421,9 @@ class _HomeTabState extends State<HomeTab> {
               label: 'Bắt đầu buổi tập',
               icon: LucideIcons300.play,
               onPressed: () => _push(
-                SessionPage(
+                WorkoutLogPage(
                   apiClient: widget.apiClient,
-                  session: session,
-                  exercises: exercises,
+                  sessionId: session.id,
                 ),
               ),
             ),

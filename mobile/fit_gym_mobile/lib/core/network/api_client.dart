@@ -9,6 +9,7 @@ import '../../features/member/renewal_models.dart';
 import '../../features/member/training_models.dart';
 import '../../features/member/plan_models.dart';
 import '../../features/organization/organization_brand.dart';
+import '../../features/workout/workout_models.dart';
 import 'token_store.dart';
 
 class ApiException implements Exception {
@@ -164,9 +165,29 @@ class ApiClient {
         .toList();
   }
 
-  Future<MemberSession> completeSession(int id) async => MemberSession.fromJson(
-    await _post('/api/member/training-sessions/$id/complete', {})
+  Future<SessionLog> loadSessionLog(int sessionId) async => SessionLog.fromJson(
+    await _get('/api/member/training-sessions/$sessionId/log')
         as Map<String, dynamic>,
+  );
+
+  Future<void> saveSet(int sessionId, LoggedSet set) => _put(
+    '/api/member/training-sessions/$sessionId/sets',
+    set.toJson(),
+    allowNoContent: true,
+  );
+
+  Future<void> deleteSet(int sessionId, int exerciseId, int setNumber) =>
+      _delete(
+        '/api/member/training-sessions/$sessionId/sets/$exerciseId/$setNumber',
+      );
+
+  Future<SessionSummary> finishSession(
+    int sessionId,
+    DateTime startedAt,
+  ) async => SessionSummary.fromJson(
+    await _post('/api/member/training-sessions/$sessionId/finish', {
+      'startedAtUtc': startedAt.toUtc().toIso8601String(),
+    }) as Map<String, dynamic>,
   );
 
   Future<MemberProgress> loadProgress(String period) async =>
@@ -358,7 +379,11 @@ class ApiClient {
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
-  Future<dynamic> _put(String path, Map<String, dynamic> body) async {
+  Future<dynamic> _put(
+    String path,
+    Map<String, dynamic> body, {
+    bool allowNoContent = false,
+  }) async {
     final response = await _client
         .put(
           Uri.parse('$baseUrl$path'),
@@ -370,7 +395,15 @@ class ApiClient {
         )
         .timeout(const Duration(seconds: 12));
     _ensureSuccess(response);
+    if (allowNoContent && response.statusCode == 204) return null;
     return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  Future<void> _delete(String path) async {
+    final response = await _client
+        .delete(Uri.parse('$baseUrl$path'), headers: _authorizedHeaders())
+        .timeout(const Duration(seconds: 12));
+    _ensureSuccess(response);
   }
 
   Map<String, String> _authorizedHeaders() {

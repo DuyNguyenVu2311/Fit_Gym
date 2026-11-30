@@ -24,8 +24,7 @@ void main() {
     final now = DateTime.now();
     String day(DateTime x) =>
         '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
-    var completed = false;
-    var posts = 0;
+    var logLoads = 0;
     final api = ApiClient(
       client: MockClient((request) async {
         if (request.url.path == '/api/auth/login') {
@@ -58,19 +57,17 @@ void main() {
               'maKeHoach': 1,
               'ngayTap': day(now),
               'thoiLuongPhut': 60,
-              'trangThai': completed ? 'HoanThanh' : 'DaLenLich',
+              'trangThai': 'DaLenLich',
             },
           ]);
         }
-        if (request.url.path == '/api/member/training-sessions/3/complete') {
-          posts++;
-          completed = true;
+        if (request.url.path == '/api/member/training-sessions/3/log') {
+          logLoads++;
           return jsonResponse({
-            'maBuoiTap': 3,
-            'maKeHoach': 1,
-            'ngayTap': day(now),
-            'thoiLuongPhut': 60,
-            'trangThai': 'HoanThanh',
+            'sessionId': 3,
+            'date': '${day(now)}T00:00:00',
+            'status': 'DaLenLich',
+            'exercises': [],
           });
         }
         return http.Response('not found', 404);
@@ -84,10 +81,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Squat'), findsOneWidget);
-    await tester.tap(find.text('\u0110\u00e1nh d\u1ea5u ho\u00e0n th\u00e0nh'));
-    await tester.pumpAndSettle();
-    expect(posts, 1);
-    expect(find.text('Đã hoàn thành'), findsOneWidget);
+    expect(find.text('Đánh dấu hoàn thành'), findsNothing);
+    await tester.tap(find.text('Bắt đầu buổi tập'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(logLoads, 1);
+    expect(find.text('Kết thúc buổi tập'), findsOneWidget);
   });
 
   testWidgets('member suggests, previews and applies a plan', (tester) async {
@@ -172,7 +171,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(applies, 1);
     expect(find.text('Kế hoạch Tăng cơ'), findsOneWidget);
-    expect(find.text('Đánh dấu hoàn thành'), findsOneWidget);
+    expect(find.text('Đánh dấu hoàn thành'), findsNothing);
+    expect(find.text('Bắt đầu buổi tập'), findsOneWidget);
   });
 
   testWidgets('rest day opens on the next session and counts only its week', (

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -11,6 +9,7 @@ import '../../core/ui/muscle_groups.dart';
 import 'exercises_page.dart';
 import 'plan_models.dart';
 import 'plan_preview_page.dart';
+import '../workout/workout_log_page.dart';
 
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key, required this.apiClient});
@@ -183,26 +182,26 @@ class _SchedulePageState extends State<SchedulePage> {
                     ],
                   ),
           ),
-          if (daySession != null) ...[
+          if (daySession != null && exercises.isNotEmpty) ...[
             const SizedBox(height: 12),
             FitButton(
               label: daySession.completed
-                  ? 'Đã hoàn thành'
-                  : 'Đánh dấu hoàn thành',
+                  ? 'Xem lại buổi tập'
+                  : 'Bắt đầu buổi tập',
+              icon: daySession.completed ? null : LucideIcons300.play,
               kind: FitButtonKind.dark,
-              onPressed: daySession.completed
-                  ? null
-                  : () async {
-                      try {
-                        await widget.apiClient.completeSession(daySession.id);
-                        await load();
-                      } on ApiException catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(SnackBar(content: Text(e.message)));
-                        }
-                      }
-                    },
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => WorkoutLogPage(
+                      apiClient: widget.apiClient,
+                      sessionId: daySession.id,
+                    ),
+                  ),
+                );
+                await load();
+              },
             ),
           ],
           const SizedBox(height: 8),
@@ -331,175 +330,6 @@ class _SchedulePageState extends State<SchedulePage> {
               ),
             ),
             PlateRow(total: x.sets, done: completed ? x.sets : 0),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class SessionPage extends StatefulWidget {
-  const SessionPage({
-    super.key,
-    required this.apiClient,
-    required this.session,
-    required this.exercises,
-  });
-  final ApiClient apiClient;
-  final MemberSession session;
-  final List<PlanExercise> exercises;
-  @override
-  State<SessionPage> createState() => _SessionPageState();
-}
-
-class _SessionPageState extends State<SessionPage> {
-  final Map<int, int> done = {};
-  Timer? timer;
-  int remaining = 0;
-  bool saving = false;
-  String? error;
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
-
-  void finishSet(PlanExercise exercise) {
-    setState(() {
-      done[exercise.order] = (done[exercise.order] ?? 0) + 1;
-      remaining = exercise.restSeconds;
-    });
-    timer?.cancel();
-    timer = Timer.periodic(const Duration(seconds: 1), (value) {
-      if (!mounted) return;
-      if (remaining <= 1) {
-        value.cancel();
-        setState(() => remaining = 0);
-      } else {
-        setState(() => remaining--);
-      }
-    });
-  }
-
-  Future<void> finish() async {
-    setState(() {
-      saving = true;
-      error = null;
-    });
-    try {
-      await widget.apiClient.completeSession(widget.session.id);
-      if (mounted) Navigator.pop(context);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final current = widget.exercises
-        .where((x) => (done[x.order] ?? 0) < x.sets)
-        .firstOrNull;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const FitBackHeader('Buổi tập'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-                children: [
-                  Text(
-                    '${fitWeekdayLong(widget.session.date.weekday)}, ${fitShortDate(widget.session.date)}',
-                    style: FitText.caption13,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    current?.name ?? 'Đã xong các hiệp',
-                    style: FitText.title28,
-                  ),
-                  if (current != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Hiệp ${(done[current.order] ?? 0) + 1}/${current.sets} · ${current.reps} lần · nghỉ ${current.restSeconds} giây',
-                      style: FitText.body14,
-                    ),
-                    const SizedBox(height: 16),
-                    PlateRow(
-                      total: current.sets,
-                      done: done[current.order] ?? 0,
-                      size: PlateSize.large,
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  FitCard(
-                    child: Column(
-                      children: [
-                        Text('Nghỉ giữa hiệp', style: FitText.caption13),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}',
-                          style: FitText.number(
-                            72,
-                            color: remaining > 0
-                                ? FitColors.accent
-                                : FitColors.plateOff,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (current != null)
-                    FitButton(
-                      label: 'Hoàn thành hiệp',
-                      kind: FitButtonKind.dark,
-                      onPressed: () => finishSet(current),
-                    ),
-                  const SizedBox(height: 24),
-                  const FitSectionTitle('Các bài trong buổi'),
-                  FitCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        for (final (i, x) in widget.exercises.indexed) ...[
-                          if (i > 0) const Divider(),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(x.name, style: FitText.body15),
-                                ),
-                                PlateRow(
-                                  total: x.sets,
-                                  done: done[x.order] ?? 0,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      error!,
-                      style: FitText.body14.copyWith(color: FitColors.negative),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  FitButton(
-                    label: 'Kết thúc buổi tập',
-                    busy: saving,
-                    onPressed: finish,
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),

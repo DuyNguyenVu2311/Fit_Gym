@@ -330,8 +330,12 @@ String fitDateTime(DateTime d) =>
     '${fitDate(d)} · ${_two(d.hour)}:${_two(d.minute)}';
 
 /// Vietnamese money with dot thousands separators, e.g. 1.350.000 ₫.
-String fitMoney(num value) =>
-    '${value.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')} ₫';
+/// Whole number with dot thousands separators, e.g. 1.350.000.
+String fitNumber(num value) => value
+    .toStringAsFixed(0)
+    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+
+String fitMoney(num value) => '${fitNumber(value)} ₫';
 
 /// Back chevron with a 44×44 target for screens that draw their own header.
 class FitBackButton extends StatelessWidget {
