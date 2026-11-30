@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit_Gym – màn mẫu thiết kế mới</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+:root{
+  --bg:#f7f5f0; --card:#ffffff; --raised:#efece5; --line:rgba(26,26,23,.08);
+  --t1:#1a1a17; --t2:#55524b; --t3:#78746b;
+  --accent:#d63b12; --on-accent:#ffffff;
+  /* bumper plate colours: data moments only */
+  --plate-red:#d63b12; --plate-blue:#2563eb; --plate-yellow:#f2b200; --plate-green:#16a34a; --plate-off:#e4e0d7;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9e6df;font-family:"Be Vietnam Pro",system-ui,sans-serif;color:var(--t1);padding:40px 32px 64px}
+.page-head{max-width:1300px;margin:0 auto 32px}
+.page-head h1{font-size:28px;font-weight:500}
+.page-head p{color:var(--t2);font-size:14px;margin-top:8px;max-width:760px;line-height:22px}
+.grid{display:flex;flex-wrap:wrap;gap:40px 32px;max-width:1300px;margin:0 auto}
+.shot{display:flex;flex-direction:column;gap:12px}
+.shot figcaption{font-size:13px;color:var(--t2)}
+.phone{width:393px;height:852px;background:var(--bg);border-radius:44px;overflow:hidden;position:relative;
+  box-shadow:0 8px 24px rgba(0,0,0,.08),0 0 0 1px rgba(26,26,23,.08);display:flex;flex-direction:column}
+.screen{flex:1;overflow:hidden;padding:56px 20px 0;display:flex;flex-direction:column}
+.num{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0}
+.muted{color:var(--t3)} .sec{color:var(--t2)}
+.icon{width:18px;height:18px;stroke-width:1.5}
+.btn{height:52px;border-radius:12px;border:0;font:500 16px "Be Vietnam Pro";display:flex;align-items:center;justify-content:center;gap:8px;width:100%;cursor:pointer;transition:transform .15s var(--ease),background-color .15s var(--ease)}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent);color:var(--on-accent)}
+.btn-dark{background:var(--t1);color:#fff}
+.btn-ghost{background:transparent;color:var(--t2);height:44px}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line)}
+.chip{height:32px;padding:0 12px;border-radius:8px;background:var(--raised);font-size:13px;display:inline-flex;align-items:center;color:var(--t2)}
+.tabs{height:84px;background:var(--card);border-top:1px solid var(--line);display:flex;padding:8px 8px 28px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--t3)}
+.tab.on{color:var(--t1);font-weight:500}
+.tab.on .icon{color:var(--accent)}
+.progress{display:flex;gap:4px;margin-bottom:28px}
+.progress i{flex:1;height:4px;border-radius:2px;background:var(--plate-off)}
+.progress i.done{background:var(--t1)}
+.ob-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--t2);font-size:13px}
+.q{font-size:26px;line-height:34px;font-weight:500;margin-bottom:8px}
+.q-sub{font-size:14px;line-height:20px;color:var(--t2);margin-bottom:24px}
+.opt{display:flex;align-items:center;gap:14px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
+.opt .ic{width:40px;height:40px;border-radius:10px;background:var(--raised);display:flex;align-items:center;justify-content:center;color:var(--t2)}
+.opt b{font-weight:500;font-size:15px;display:block}
+.opt span{font-size:13px;color:var(--t3)}
+.opt.sel{border:1.5px solid var(--t1)}
+.opt.sel .ic{background:var(--t1);color:#fff}
+.opt .tick{margin-left:auto;color:var(--t1)}
+.spacer{flex:1}
+.ob-foot{padding:16px 0 32px}
+.big-value{text-align:center;margin:48px 0 8px}
+.big-value .num{font-size:96px;line-height:1}
+.big-value small{font-size:20px;color:var(--t2);margin-left:4px}
+.unit-toggle{display:flex;gap:4px;background:var(--raised);border-radius:10px;padding:4px;width:120px;margin:0 auto 40px}
+.unit-toggle span{flex:1;text-align:center;font-size:13px;padding:6px 0;border-radius:7px;color:var(--t2)}
+.unit-toggle span.on{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ruler{position:relative;height:72px;display:flex;align-items:flex-end;justify-content:center;gap:7px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}
+.ruler i{width:2px;background:#c9c4b8;border-radius:1px;height:24px;flex:none}
+.ruler i.m{height:40px;background:#a49e91}
+.ruler .needle{position:absolute;left:50%;bottom:0;width:3px;height:64px;margin-left:-1.5px;background:var(--accent);border-radius:2px}
+.ruler-labels{display:flex;justify-content:center;gap:52px;font-size:12px;color:var(--t3);margin-top:8px}
+.plates{display:flex;gap:4px;align-items:center}
+.plate{width:12px;height:22px;border-radius:4px;background:var(--plate-off)}
+.plate.done{background:var(--t1)}
+.plate.sm{width:8px;height:16px;border-radius:3px}
+.ready-h{font-size:28px;line-height:36px;font-weight:500;margin:12px 0 8px}
+.plan-card{padding:20px;margin-top:20px}
+.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 16px}
+.plan-stats div{background:var(--raised);border-radius:10px;padding:12px}
+.plan-stats .num{font-size:30px;line-height:1;display:block}
+.plan-stats span{font-size:12px;color:var(--t2)}
+.week-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.week-row .day{width:56px;color:var(--t2)}
+.week-row .what{flex:1}
+.week-row .what small{display:block;font-size:12px;color:var(--t3);margin-top:2px}
+.home-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px}
+.home-head h2{font-size:28px;font-weight:500;line-height:34px}
+.home-head p{font-size:13px;color:var(--t2);margin-top:2px}
+.icon-btn{width:40px;height:40px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--t2);position:relative}
+.icon-btn .dot{position:absolute;top:9px;right:10px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--card)}
+.week{display:flex;gap:4px;margin-bottom:20px}
+.week .d{flex:1;height:72px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--t3)}
+.week .d .num{font-size:22px;color:var(--t1);line-height:1}
+.week .d.today{background:var(--t1);color:#bdb8ad}
+.week .d.today .num{color:#fff}
+.week .d .mk{width:8px;height:12px;border-radius:2px;background:transparent}
+.week .d .mk.plan{background:var(--plate-off)}
+.week .d.today .mk.plan{background:var(--accent)}
+.today-card{padding:20px;background:var(--t1);color:#fff;border-radius:20px;border:0}
+.today-card .lbl{font-size:13px;color:#bdb8ad;display:flex;justify-content:space-between}
+.today-card h3{font-size:24px;line-height:30px;font-weight:500;margin:8px 0 12px}
+.ex{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)}
+.ex .n{width:22px;font-size:13px;color:#8f8a7f}
+.ex .nm{flex:1;font-size:15px}
+.ex .nm small{display:block;font-size:12px;color:#8f8a7f;margin-top:2px}
+.ex .plate{background:rgba(255,255,255,.18)}
+.today-card .btn{margin-top:16px}
+.mini-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mini{padding:14px 16px}
+.mini span{font-size:12px;color:var(--t2)}
+.mini .num{font-size:30px;line-height:1.1;display:block;margin-top:6px}
+.mini small{font-size:12px;color:var(--t3)}
+.seg{display:flex;background:var(--raised);border-radius:10px;padding:4px;margin:4px 0 16px}
+.seg span{flex:1;text-align:center;font-size:13px;padding:7px 0;border-radius:7px;color:var(--t2)}
+.seg span.on{background:var(--card);color:var(--t1);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.body-card{padding:16px 12px 12px}
+.bodies{display:flex;justify-content:space-around}
+.bodies figure{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--t3)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px 8px 0;border-top:1px solid var(--line);margin-top:8px;font-size:12px;color:var(--t2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.mg{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.mg:first-child{border-top:0}
+.mg .nm{width:84px}
+.mg .bar{flex:1;height:6px;border-radius:3px;background:var(--raised);overflow:hidden}
+.mg .bar i{display:block;height:100%;border-radius:3px}
+.mg .v{width:64px;text-align:right;font-size:13px;color:var(--t2);font-variant-numeric:tabular-nums}
+.nav-top{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:var(--t2);font-size:14px}
+.trial{font-size:12px;color:var(--t2);background:var(--raised);border-radius:6px;padding:4px 8px;align-self:flex-start}
+.result-hero{display:flex;gap:16px;align-items:stretch;margin:12px 0 16px}
+.result-hero .count{flex:1}
+.result-hero .count .num{font-size:88px;line-height:.9;display:block}
+.result-hero .count span{font-size:14px;color:var(--t2)}
+.skel{width:150px;height:170px;border-radius:16px;background:#1a1a17;position:relative;overflow:hidden;flex:none}
+.skel .play{position:absolute;left:10px;bottom:10px;height:28px;padding:0 10px;border-radius:7px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;display:flex;align-items:center;gap:6px}
+.fix{padding:16px;margin-bottom:10px}
+.fix .top{display:flex;justify-content:space-between;align-items:baseline}
+.fix b{font-weight:500;font-size:15px}
+.fix .meas{font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums}
+.fix p{font-size:14px;line-height:20px;color:var(--t2);margin:6px 0 10px}
+.fix .reps{display:flex;gap:4px}
+.good{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:20px;color:var(--t2);padding:4px 2px 12px}
+.good .icon{color:var(--plate-green);flex:none;margin-top:1px}
+.h-sec{font-size:15px;font-weight:500;margin:4px 0 10px}
+.today2{padding:20px;background:var(--t1);color:#fff;border-radius:20px;border:0}
+.t2-main{display:flex;gap:12px;align-items:center;margin-bottom:16px}
+.t2-text{flex:1}
+.t2-lbl{font-size:13px;color:#bdb8ad}
+.today2 h3{font-size:30px;line-height:34px;font-weight:500;margin:6px 0 14px}
+.t2-facts{display:flex;gap:16px;font-size:13px;color:#bdb8ad}
+.t2-facts b{font-size:26px;color:#fff;margin-right:3px;font-weight:600}
+.t2-first{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:15px}
+.t2-first span{display:block;font-size:12px;color:#8f8a7f;margin-bottom:2px}
+.wk-progress{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.wk-progress span{display:block;font-size:12px}
+.wk-progress b{font-weight:500;font-size:15px}
+.plates.big .plate{width:14px;height:30px;border-radius:5px}
+.up{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.up:first-child{border-top:0}
+.up-d{width:32px;text-align:center;font-size:11px;color:var(--t3);line-height:14px}
+.up-d b{font-size:20px;color:var(--t1)}
+.up-w{flex:1;font-size:15px}
+.up-w small{display:block;font-size:12px;color:var(--t3);margin-top:2px}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <h1>Fit_Gym: màn mẫu thiết kế mới</h1>
+  <p>Nền màu phấn, một màu nhấn đỏ cam cho nút và mục chọn, bốn màu bánh tạ chỉ dùng trong dữ liệu (sơ đồ cơ, biểu đồ). Dấu hiệu riêng là hàng bánh tạ nhỏ thể hiện số hiệp. Mọi tên, con số trong các màn là dữ liệu mẫu.</p>
+</header>
+
+<div class="grid">
+
+<figure class="shot"><div class="phone"><div class="screen">
+  <div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Bước 6/11</span><span class="muted">Bỏ qua</span></div>
+  <div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="q">Bạn thường tập ở đâu?</div>
+  <div class="q-sub">Kế hoạch chỉ chọn bài phù hợp với dụng cụ ở nơi bạn tập</div>
+  <div class="opt sel"><div class="ic"><i data-lucide="dumbbell" class="icon"></i></div><div><b>Tại phòng gym</b><span>Máy tập, tạ đơn, tạ đòn, cáp</span></div><i data-lucide="check" class="icon tick"></i></div>
+  <div class="opt"><div class="ic"><i data-lucide="house" class="icon"></i></div><div><b>Tại nhà, có ít dụng cụ</b><span>Tạ đơn, dây kháng lực</span></div></div>
+  <div class="opt"><div class="ic"><i data-lucide="person-standing" class="icon"></i></div><div><b>Không dụng cụ</b><span>Chỉ dùng trọng lượng cơ thể</span></div></div>
+  <div class="spacer"></div>
+  <div class="ob-foot"><button class="btn btn-dark">Tiếp</button></div>
+</div></div><figcaption>1. Bộ câu hỏi lần đầu: một câu một màn</figcaption></figure>
+
+<figure class="shot"><div class="phone"><div class="screen">
+  <div class="ob-top"><i data-lucide="chevron-left" class="icon"></i><span>Bước 3/11</span><span class="muted">Bỏ qua</span></div>
+  <div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="q">Bạn cao bao nhiêu?</div>
+  <div class="q-sub">Dùng để ước tính năng lượng tiêu hao mỗi ngày</div>
+  <div class="big-value"><span class="num">170</span><small>cm</small></div>
+  <div class="unit-toggle"><span class="on">cm</span><span>ft</span></div>
+  <div class="ruler" id="ruler"><span class="needle"></span></div>
+  <div class="ruler-labels"><span>160</span><span>165</span><span>170</span><span>175</span><span>180</span></div>
+  <div class="spacer"></div>
+  <div class="ob-foot"><button class="btn btn-dark">Tiếp</button></div>
+</div></div><figcaption>2. Nhập số bằng thước kéo ngang</figcaption></figure>
+
+<figure class="shot"><div class="phone"><div class="screen">
+  <div class="ob-top"><span></span><span>Hoàn tất</span><span></span></div>
+  <div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i></div>
+  <div class="ready-h">Kế hoạch 4 tuần của Duy đã sẵn sàng</div>
+  <div class="q-sub" style="margin-bottom:0">Tăng cơ · Mới bắt đầu · Tập tại phòng gym</div>
+  <div class="card plan-card">
+    <div class="plan-stats">
+      <div><span class="num">3</span><span>buổi/tuần</span></div>
+      <div><span class="num">60</span><span>phút/buổi</span></div>
+      <div><span class="num">2×12</span><span>hiệp × lần</span></div>
+    </div>
+    <div class="week-row"><span class="day">Thứ 2</span><span class="what">Chân, Mông<small>Squat, Lunge, Romanian deadlift</small></span><div class="plates"><i class="plate sm"></i><i class="plate sm"></i></div></div>
+    <div class="week-row"><span class="day">Thứ 4</span><span class="what">Ngực, Vai<small>Đẩy ngực tạ đơn, Đẩy vai, Hít đất</small></span><div class="plates"><i class="plate sm"></i><i class="plate sm"></i></div></div>
+    <div class="week-row"><span class="day">Thứ 6</span><span class="what">Lưng, Tay<small>Chèo tạ đơn, Kéo xà, Cuốn tạ</small></span><div class="plates"><i class="plate sm"></i><i class="plate sm"></i></div></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="ob-foot"><button class="btn btn-primary">Bắt đầu với kế hoạch này</button><button class="btn btn-ghost">Đổi lựa chọn</button></div>
+</div></div><figcaption>3. Kết thúc bộ câu hỏi: xem trước rồi áp dụng</figcaption></figure>
+
+<figure class="shot"><div class="phone"><div class="screen">
+  <div class="home-head"><div><h2>Thứ Hai, 30/11</h2><p>Gói 3 tháng · còn 80 ngày</p></div><div class="icon-btn"><i data-lucide="bell" class="icon"></i><i class="dot"></i></div></div>
+  <div class="week">
+    <div class="d today"><span>T2</span><span class="num">30</span><i class="mk plan"></i></div>
+    <div class="d"><span>T3</span><span class="num">1</span><i class="mk"></i></div>
+    <div class="d"><span>T4</span><span class="num">2</span><i class="mk plan"></i></div>
+    <div class="d"><span>T5</span><span class="num">3</span><i class="mk"></i></div>
+    <div class="d"><span>T6</span><span class="num">4</span><i class="mk plan"></i></div>
+    <div class="d"><span>T7</span><span class="num">5</span><i class="mk"></i></div>
+    <div class="d"><span>CN</span><span class="num">6</span><i class="mk"></i></div>
+  </div>
+  <div class="card today2">
+    <div class="t2-main">
+      <div class="t2-text">
+        <span class="t2-lbl">Buổi hôm nay</span>
+        <h3>Chân và mông</h3>
+        <div class="t2-facts"><span><b class="num">3</b> bài</span><span><b class="num">6</b> hiệp</span><span><b class="num">60</b> phút</span></div>
+        <div class="t2-first"><span>Bài đầu tiên</span>Squat · 2 × 12</div>
+      </div>
+      <svg id="todayBody" width="96" height="184" viewBox="0 0 130 250" aria-label="Nhóm cơ của buổi hôm nay: đùi trước, mông"></svg>
+    </div>
+    <button class="btn btn-primary"><i data-lucide="play" class="icon"></i>Bắt đầu buổi tập</button>
+  </div>
+  <div class="wk-progress">
+    <div><span class="sec">Tuần này</span><b>0 trên 3 buổi</b></div>
+    <div class="plates big"><i class="plate"></i><i class="plate"></i><i class="plate"></i></div>
+  </div>
+  <div class="h-sec" style="margin-top:20px">Sắp tới</div>
+  <div class="card" style="padding:0 16px">
+    <div class="up"><span class="up-d">T4<br><b class="num">2</b></span><span class="up-w">Ngực và vai<small>3 bài · 60 phút</small></span><i data-lucide="chevron-right" class="icon muted"></i></div>
+    <div class="up"><span class="up-d">T6<br><b class="num">4</b></span><span class="up-w">Lưng và tay<small>3 bài · 60 phút</small></span><i data-lucide="chevron-right" class="icon muted"></i></div>
+  </div>
+</div>
+<nav class="tabs">
+  <div class="tab on"><i data-lucide="house" class="icon"></i>Trang chủ</div>
+  <div class="tab"><i data-lucide="calendar-days" class="icon"></i>Lịch tập</div>
+  <div class="tab"><i data-lucide="activity" class="icon"></i>Phân tích</div>
+  <div class="tab"><i data-lucide="dumbbell" class="icon"></i>Bài tập</div>
+  <div class="tab"><i data-lucide="user-round" class="icon"></i>Tài khoản</div>
+</nav></div><figcaption>4. Trang chủ (bản mới): thẻ hôm nay có sơ đồ cơ, tiến độ tuần bằng bánh tạ</figcaption></figure>
+
+<figure class="shot"><div class="phone"><div class="screen">
+  <div class="home-head" style="margin-bottom:8px"><div><h2>Phân tích</h2><p>23/11 – 29/11 · 3 buổi đã tập</p></div></div>
+  <div class="seg"><span class="on">Hồi phục</span><span>Số hiệp</span><span>Cân nặng</span></div>
+  <div class="card body-card">
+    <div class="bodies">
+      <figure><svg id="front" width="130" height="250" viewBox="0 0 130 250"></svg>Mặt trước</figure>
+      <figure><svg id="back" width="130" height="250" viewBox="0 0 130 250"></svg>Mặt sau</figure>
+    </div>
+    <div class="legend"><span><i style="background:var(--plate-red)"></i>Vừa tập, dưới 48 giờ</span><span><i style="background:var(--plate-yellow)"></i>Đang hồi phục</span><span><i style="background:var(--plate-green)"></i>Sẵn sàng</span><span><i style="background:var(--plate-off)"></i>Chưa tập</span></div>
+  </div>
+  <div style="margin-top:16px">
+    <div class="h-sec">Số hiệp tuần này</div>
+    <div class="card" style="padding:4px 16px">
+      <div class="mg"><span class="nm">Chân</span><span class="bar"><i style="width:80%;background:var(--plate-red)"></i></span><span class="v">8/10 hiệp</span></div>
+      <div class="mg"><span class="nm">Ngực</span><span class="bar"><i style="width:60%;background:var(--plate-yellow)"></i></span><span class="v">6/10 hiệp</span></div>
+      <div class="mg"><span class="nm">Lưng</span><span class="bar"><i style="width:40%;background:var(--plate-green)"></i></span><span class="v">4/10 hiệp</span></div>
+    </div>
+  </div>
+</div>
+<nav class="tabs">
+  <div class="tab"><i data-lucide="house" class="icon"></i>Trang chủ</div>
+  <div class="tab"><i data-lucide="calendar-days" class="icon"></i>Lịch tập</div>
+  <div class="tab on"><i data-lucide="activity" class="icon"></i>Phân tích</div>
+  <div class="tab"><i data-lucide="dumbbell" class="icon"></i>Bài tập</div>
+  <div class="tab"><i data-lucide="user-round" class="icon"></i>Tài khoản</div>
+</nav></div><figcaption>5. Phân tích: sơ đồ cơ thể theo mức hồi phục</figcaption></figure>
+
+<figure class="shot"><div class="phone"><div class="screen">
+  <div class="nav-top"><i data-lucide="chevron-left" class="icon"></i>Squat · Hiệp 2</div>
+  <span class="trial">Kết quả thử nghiệm, chỉ để tham khảo</span>
+  <div class="result-hero">
+    <div class="count"><span class="num">12</span><span>lần squat được đếm</span>
+      <div class="plates" style="margin-top:14px;flex-wrap:wrap" id="reps"></div>
+    </div>
+    <div class="skel"><svg id="skel" width="150" height="170" viewBox="0 0 150 170"></svg><span class="play"><i data-lucide="play" class="icon" style="width:14px;height:14px"></i>Xem lại</span></div>
+  </div>
+  <div class="h-sec">Cần sửa</div>
+  <div class="card fix"><div class="top"><b>Xuống chưa đủ sâu</b><span class="meas">112° · cần ≤ 100°</span></div>
+    <p>Ngồi hông ra sau, xuống đến khi đùi gần song song với sàn</p>
+    <div class="reps"><span class="chip">Lần 8</span><span class="chip">Lần 9</span></div></div>
+  <div class="card fix"><div class="top"><b>Thân người đổ về trước</b><span class="meas">58° · cần ≤ 50°</span></div>
+    <p>Ưỡn ngực, nhìn thẳng phía trước, siết bụng trước khi xuống</p>
+    <div class="reps"><span class="chip">Lần 9</span></div></div>
+  <div class="good"><i data-lucide="circle-check" class="icon"></i>Gót chân giữ chạm sàn ở cả 12 lần</div>
+  <div class="spacer"></div>
+  <div class="ob-foot" style="padding-bottom:28px"><button class="btn btn-dark">Lưu vào buổi tập</button></div>
+</div></div><figcaption>6. Kết quả AI squat: con số lớn, tối đa 2 lỗi</figcaption></figure>
+
+</div>
+
+<script>
+const r=document.getElementById('ruler');
+for(let v=150;v<=190;v++){const t=document.createElement('i');if(v%5===0)t.className='m';r.appendChild(t)}
+const reps=document.getElementById('reps');
+for(let i=1;i<=12;i++){const p=document.createElement('i');p.className='plate sm done';if(i===8||i===9)p.style.background='var(--plate-red)';reps.appendChild(p)}
+
+// Body map: self-drawn schematic shapes, no third-party artwork.
+const C={red:'#d63b12',yellow:'#f2b200',green:'#16a34a',off:'#e4e0d7',skin:'#d9d4c9'};
+const ns='http://www.w3.org/2000/svg';
+function el(svg,tag,a){const e=document.createElementNS(ns,tag);for(const k in a)e.setAttribute(k,a[k]);svg.appendChild(e);return e}
+const E=(svg,{cx,cy,rx,ry,fill,rot=0})=>el(svg,'ellipse',{cx,cy,rx,ry,fill,transform:`rotate(${rot} ${cx} ${cy})`});
+const pair=(svg,a)=>{E(svg,a);E(svg,Object.assign({},a,{cx:130-a.cx,rot:-(a.rot||0)}))};
+function base(svg){
+  el(svg,'circle',{cx:65,cy:18,r:13,fill:C.skin});
+  el(svg,'rect',{x:58,y:30,width:14,height:10,rx:4,fill:C.skin});
+  el(svg,'rect',{x:38,y:38,width:54,height:84,rx:20,fill:C.skin});
+  [[30,40,9,34,12],[100,40,9,34,-12]].forEach(([x,y,w,h,r])=>el(svg,'rect',{x:x-w/2,y,width:w,height:h,rx:5,fill:C.skin,transform:`rotate(${r} ${x} ${y})`}));
+  [[22,74,8,36,8],[108,74,8,36,-8]].forEach(([x,y,w,h,r])=>el(svg,'rect',{x:x-w/2,y,width:w,height:h,rx:4,fill:C.skin,transform:`rotate(${r} ${x} ${y})`}));
+  [[52,116],[78,116]].forEach(([x,y])=>{el(svg,'rect',{x:x-11,y,width:22,height:68,rx:10,fill:C.skin});el(svg,'rect',{x:x-8,y:184,width:16,height:56,rx:7,fill:C.skin})});
+}
+const f=document.getElementById('front');base(f);
+pair(f,{cx:44,cy:46,rx:9,ry:8,fill:C.yellow});
+pair(f,{cx:55,cy:62,rx:12,ry:10,fill:C.yellow});
+pair(f,{cx:28,cy:60,rx:5,ry:11,fill:C.off,rot:12});
+[78,92,106].forEach(y=>{E(f,{cx:59,cy:y,rx:5,ry:6,fill:C.green});E(f,{cx:71,cy:y,rx:5,ry:6,fill:C.green})});
+pair(f,{cx:52,cy:150,rx:10,ry:28,fill:C.red});
+pair(f,{cx:52,cy:208,rx:6,ry:16,fill:C.green});
+const b=document.getElementById('back');base(b);
+E(b,{cx:65,cy:46,rx:18,ry:9,fill:C.off});
+pair(b,{cx:49,cy:72,rx:10,ry:20,fill:C.green,rot:-8});
+E(b,{cx:65,cy:104,rx:9,ry:10,fill:C.yellow});
+pair(b,{cx:28,cy:60,rx:5,ry:11,fill:C.off,rot:12});
+pair(b,{cx:54,cy:126,rx:12,ry:11,fill:C.red});
+pair(b,{cx:52,cy:162,rx:9,ry:20,fill:C.yellow});
+pair(b,{cx:52,cy:206,rx:7,ry:15,fill:C.green});
+
+// Squat side view redrawn from joint positions only.
+const s=document.getElementById('skel');
+const J={head:[88,34],sh:[82,52],hip:[58,98],knee:[96,108],ank:[78,146],toe:[100,148],el:[96,76],wr:[112,62]};
+const L=(a,b2,w,c)=>el(s,'line',{x1:J[a][0],y1:J[a][1],x2:J[b2][0],y2:J[b2][1],stroke:c,'stroke-width':w,'stroke-linecap':'round'});
+el(s,'line',{x1:20,y1:150,x2:132,y2:150,stroke:'rgba(255,255,255,.15)','stroke-width':1});
+el(s,'line',{x1:20,y1:108,x2:132,y2:108,stroke:'rgba(255,255,255,.35)','stroke-width':1,'stroke-dasharray':'4 4'});
+L('sh','hip',10,'#5c5850');L('hip','knee',12,C.red);L('knee','ank',9,'#8f8a7f');L('ank','toe',6,'#8f8a7f');L('sh','el',7,'#8f8a7f');L('el','wr',6,'#8f8a7f');
+el(s,'circle',{cx:J.head[0],cy:J.head[1],r:10,fill:'#8f8a7f'});
+Object.keys(J).forEach(k=>{if(k!=='head')el(s,'circle',{cx:J[k][0],cy:J[k][1],r:3,fill:'#fff'})});
+el(s,'circle',{cx:J.hip[0],cy:J.hip[1],r:9,fill:'none',stroke:C.red,'stroke-width':2});
+
+// today card: muscles of today's session on a small front figure
+const tb=document.getElementById('todayBody');
+const dark={skin:'#3a3833'};
+(function(){const o=C.skin;C.skin=dark.skin;base(tb);C.skin=o})();
+pair(tb,{cx:52,cy:150,rx:10,ry:28,fill:C.red});
+pair(tb,{cx:54,cy:118,rx:11,ry:7,fill:'#e8735a'});
+
+lucide.createIcons();
+</script>
+</body>
+</html>
