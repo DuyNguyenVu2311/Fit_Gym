@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/fit_tokens.dart';
@@ -101,7 +102,7 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Không thể lưu mục tiêu. Vui lòng thử lại.');
+        setState(() => _error = 'Không lưu được mục tiêu, hãy thử lại');
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -110,140 +111,159 @@ class _TrainingGoalsPageState extends State<TrainingGoalsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _loadFailed
-        ? FitEmptyState(
-            icon: Icons.cloud_off_outlined,
-            message: _error!,
-            onAction: _load,
-          )
-        : ListView(
-            padding: const EdgeInsets.fromLTRB(20, 70, 20, 26),
-            children: [
-              const FitBackButton(),
-              const SizedBox(height: 6),
-              Text('Mục tiêu tập luyện', style: FitText.title28),
-              const SizedBox(height: 20),
-              _choiceSection(
-                'Mục tiêu',
-                [..._goals, if (!_goals.contains(_goal)) _goal],
-                _goal,
-                (value) => setState(() => _goal = value),
-              ),
-              const SizedBox(height: 18),
-              _choiceSection(
-                'Trình độ',
-                [..._levels, if (!_levels.contains(_level)) _level],
-                _level,
-                (value) => setState(() => _level = value),
-              ),
-              const SizedBox(height: 18),
-              _choiceSection(
-                'Số ngày tập mỗi tuần',
-                [for (var day = 1; day <= 7; day++) '$day'],
-                '$_days',
-                (value) => setState(() => _days = int.parse(value)),
-              ),
-              const SizedBox(height: 18),
-              _choiceSection(
-                'Thời lượng mỗi buổi',
-                [
-                  ..._minutes.map((value) => '$value phút'),
-                  if (!_minutes.contains(_duration)) '$_duration phút',
-                ],
-                '$_duration phút',
-                (value) => setState(
-                  () => _duration = int.parse(value.split(' ').first),
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Điều kiện tập luyện',
-                style: TextStyle(fontSize: 13, color: FitColors.t2),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _conditions,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  hintText: 'Ví dụ: đau vai trái, tránh bài tạ nặng',
-                ),
-              ),
-              if (_error != null)
-                Text(
-                  _error!,
-                  style: const TextStyle(color: FitColors.negative),
-                ),
-              if (_notice != null)
-                Text(
-                  _notice!,
-                  style: const TextStyle(color: FitColors.positive),
-                ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Đang lưu...' : 'Lưu mục tiêu'),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Lưu xong, vào Lịch tập để đề xuất kế hoạch',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: FitColors.t3, fontSize: 13),
-              ),
-            ],
+    body: SafeArea(
+      child: Column(
+        children: [
+          const FitBackHeader('Mục tiêu tập luyện'),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _loadFailed
+                ? FitEmptyState(
+                    icon: LucideIcons300.cloudOff,
+                    message: _error!,
+                    onAction: _load,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                    children: [
+                      Text(
+                        'Kế hoạch tập được đề xuất theo các lựa chọn này',
+                        style: FitText.body14,
+                      ),
+                      const SizedBox(height: 20),
+                      _choiceSection(
+                        'Mục tiêu',
+                        [..._goals, if (!_goals.contains(_goal)) _goal],
+                        _goal,
+                        (value) => setState(() => _goal = value),
+                      ),
+                      _choiceSection(
+                        'Trình độ',
+                        [..._levels, if (!_levels.contains(_level)) _level],
+                        _level,
+                        (value) => setState(() => _level = value),
+                      ),
+                      _choiceSection(
+                        'Số ngày tập mỗi tuần',
+                        [for (var day = 1; day <= 7; day++) '$day'],
+                        '$_days',
+                        (value) => setState(() => _days = int.parse(value)),
+                        equal: true,
+                      ),
+                      _choiceSection(
+                        'Thời lượng mỗi buổi',
+                        [
+                          ..._minutes.map((value) => '$value phút'),
+                          if (!_minutes.contains(_duration)) '$_duration phút',
+                        ],
+                        '$_duration phút',
+                        (value) => setState(
+                          () => _duration = int.parse(value.split(' ').first),
+                        ),
+                      ),
+                      Text('Điều kiện tập luyện', style: FitText.caption13),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _conditions,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          hintText: 'Ví dụ: đau vai trái, tránh bài tạ nặng',
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: FitText.body14.copyWith(
+                            color: FitColors.negative,
+                          ),
+                        ),
+                      ],
+                      if (_notice != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _notice!,
+                          style: FitText.body14.copyWith(
+                            color: FitColors.positive,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      FitButton(
+                        label: 'Lưu mục tiêu',
+                        busy: _saving,
+                        onPressed: _save,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Lưu xong, vào Lịch tập để đề xuất kế hoạch',
+                        textAlign: TextAlign.center,
+                        style: FitText.label12,
+                      ),
+                    ],
+                  ),
           ),
+        ],
+      ),
+    ),
   );
 
   Widget _choiceSection(
     String title,
     List<String> choices,
     String selected,
-    ValueChanged<String> onChanged,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(title, style: const TextStyle(fontSize: 13, color: FitColors.t2)),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: choices
-            .map(
-              (choice) => InkWell(
-                onTap: () => onChanged(choice),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  constraints: BoxConstraints(
-                    minHeight: title == 'Số ngày tập mỗi tuần' ? 44 : 40,
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: title == 'Số ngày tập mỗi tuần' ? 16 : 15,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: choice == selected
-                        ? FitColors.raised
-                        : FitColors.card,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: choice == selected
-                          ? FitColors.accent
-                          : FitColors.line,
-                    ),
-                  ),
-                  child: Text(
-                    choice,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: choice == selected ? FitColors.t1 : FitColors.t2,
-                    ),
-                  ),
-                ),
-              ),
+    ValueChanged<String> onChanged, {
+    bool equal = false,
+  }) {
+    Widget chip(String choice) {
+      final on = choice == selected;
+      return InkWell(
+        onTap: () => onChanged(choice),
+        borderRadius: BorderRadius.circular(FitRadius.control),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: equal ? 0 : 14),
+          decoration: BoxDecoration(
+            color: on ? FitColors.t1 : FitColors.card,
+            borderRadius: BorderRadius.circular(FitRadius.control),
+            border: Border.all(color: on ? FitColors.t1 : FitColors.line),
+          ),
+          child: Text(
+            choice,
+            style: (equal ? FitText.number(20) : FitText.body15).copyWith(
+              color: on ? Colors.white : FitColors.t1,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: FitText.caption13),
+          const SizedBox(height: 8),
+          if (equal)
+            Row(
+              children: [
+                for (final (i, c) in choices.indexed) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(child: chip(c)),
+                ],
+              ],
             )
-            .toList(),
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [for (final c in choices) chip(c)],
+            ),
+        ],
       ),
-    ],
-  );
+    );
+  }
 }
