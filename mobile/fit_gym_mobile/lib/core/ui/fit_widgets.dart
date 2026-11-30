@@ -1,0 +1,335 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+
+import 'fit_tokens.dart';
+
+enum FitButtonKind { primary, dark, ghost }
+
+class FitButton extends StatefulWidget {
+  const FitButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.kind = FitButtonKind.primary,
+    this.icon,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final FitButtonKind kind;
+  final IconData? icon;
+  final bool busy;
+
+  @override
+  State<FitButton> createState() => _FitButtonState();
+}
+
+class _FitButtonState extends State<FitButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null && !widget.busy;
+    final (bg, fg) = switch (widget.kind) {
+      FitButtonKind.primary => (FitColors.accent, FitColors.onAccent),
+      FitButtonKind.dark => (FitColors.t1, Colors.white),
+      FitButtonKind.ghost => (Colors.transparent, FitColors.t2),
+    };
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
+        onTap: enabled ? widget.onPressed : null,
+        child: AnimatedScale(
+          scale: _down ? 0.98 : 1,
+          duration: FitMotion.press,
+          curve: FitMotion.curve,
+          child: AnimatedOpacity(
+            opacity: enabled || widget.busy ? 1 : 0.4,
+            duration: FitMotion.press,
+            child: Container(
+              height: widget.kind == FitButtonKind.ghost ? 44 : 52,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(FitRadius.button),
+              ),
+              alignment: Alignment.center,
+              child: widget.busy
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: fg,
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.icon != null) ...[
+                          Icon(widget.icon, size: 18, color: fg),
+                          const SizedBox(width: 8),
+                        ],
+                        Flexible(
+                          child: Text(
+                            widget.label,
+                            overflow: TextOverflow.ellipsis,
+                            style: FitText.section15.copyWith(
+                              fontSize: 16,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class FitCard extends StatelessWidget {
+  const FitCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.color,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: padding,
+    decoration: BoxDecoration(
+      color: color ?? FitColors.card,
+      borderRadius: BorderRadius.circular(FitRadius.card),
+      border: color == null ? Border.all(color: FitColors.line) : null,
+    ),
+    child: child,
+  );
+}
+
+enum PlateSize { small, large }
+
+/// The app's signature: one plate per set or session. Solid = done,
+/// pale = not yet, red = flagged (1-based positions).
+class PlateRow extends StatelessWidget {
+  const PlateRow({
+    super.key,
+    required this.total,
+    this.done = 0,
+    this.flagged = const {},
+    this.size = PlateSize.small,
+    this.doneColor,
+    this.pendingColor,
+  });
+
+  final int total;
+  final int done;
+  final Set<int> flagged;
+  final PlateSize size;
+  final Color? doneColor;
+  final Color? pendingColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final (w, h, r) = size == PlateSize.small
+        ? (8.0, 16.0, 3.0)
+        : (14.0, 30.0, 5.0);
+    return Semantics(
+      label: '$done trên $total',
+      excludeSemantics: true,
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (var i = 1; i <= total; i++)
+            Container(
+              key: ValueKey('plate-$i'),
+              width: w,
+              height: h,
+              decoration: BoxDecoration(
+                color: flagged.contains(i)
+                    ? FitColors.plateRed
+                    : i <= done
+                    ? (doneColor ?? FitColors.t1)
+                    : (pendingColor ?? FitColors.plateOff),
+                borderRadius: BorderRadius.circular(r),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class FitSectionTitle extends StatelessWidget {
+  const FitSectionTitle(this.title, {super.key, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      children: [
+        Expanded(child: Text(title, style: FitText.section15)),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+class FitEmptyState extends StatelessWidget {
+  const FitEmptyState({
+    super.key,
+    required this.icon,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: FitColors.raised,
+              borderRadius: BorderRadius.circular(FitRadius.card),
+            ),
+            child: Icon(icon, size: 24, color: FitColors.t2),
+          ),
+          const SizedBox(height: 16),
+          Text(message, textAlign: TextAlign.center, style: FitText.body14),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 20),
+            SizedBox(
+              width: 240,
+              child: FitButton(
+                label: actionLabel!,
+                kind: FitButtonKind.dark,
+                onPressed: onAction,
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class FitValueRow extends StatelessWidget {
+  const FitValueRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(FitRadius.control),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: FitText.body14)),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: FitText.body15.copyWith(
+                fontWeight: FontWeight.w500,
+                color: valueColor ?? FitColors.t1,
+              ),
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 8),
+            const Icon(
+              LucideIcons300.chevronRight,
+              size: 18,
+              color: FitColors.t3,
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// Title row for sub-screens: back chevron (44×44) and the screen name.
+class FitBackHeader extends StatelessWidget {
+  const FitBackHeader(this.title, {super.key, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Quay lại',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(
+            LucideIcons300.chevronLeft,
+            size: 22,
+            color: FitColors.t1,
+          ),
+        ),
+        Expanded(
+          child: Text(title, style: FitText.section15.copyWith(fontSize: 17)),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+String _two(int v) => v.toString().padLeft(2, '0');
+String fitDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
+String fitShortDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}';
+String fitWeekdayShort(int weekday) => weekday == 7 ? 'CN' : 'T${weekday + 1}';
+String fitWeekdayLong(int weekday) => const [
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+  'Chủ nhật',
+][weekday - 1];
