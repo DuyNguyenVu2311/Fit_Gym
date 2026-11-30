@@ -12,9 +12,9 @@ import '../member/member_models.dart';
 import '../member/renewal_page.dart';
 import '../member/training_goals_page.dart';
 import '../member/schedule_page.dart';
+import 'home_tab.dart';
 import '../member/progress_page.dart';
 import '../member/notifications_page.dart';
-import '../member/plan_models.dart';
 import '../member/training_models.dart';
 
 class _AccountTab extends StatelessWidget {
@@ -204,8 +204,6 @@ class MemberHomePage extends StatefulWidget {
 
 class _MemberHomePageState extends State<MemberHomePage> {
   MemberDashboardData? _data;
-  MemberPlan? _plan;
-  MemberSession? _todaySession;
   String? _error;
   bool _loading = true;
   int _tab = 0;
@@ -226,20 +224,8 @@ class _MemberHomePageState extends State<MemberHomePage> {
       _error = null;
     });
     try {
-      final today = DateTime.now();
-      final results = await Future.wait<dynamic>([
-        widget.apiClient.loadDashboard(),
-        widget.apiClient.loadCurrentPlan(),
-        widget.apiClient.loadSessions(today, today),
-      ]);
-      if (mounted) {
-        setState(() {
-          _data = results[0] as MemberDashboardData;
-          _plan = results[1] as MemberPlan?;
-          final sessions = results[2] as List<MemberSession>;
-          _todaySession = sessions.isEmpty ? null : sessions.first;
-        });
-      }
+      final data = await widget.apiClient.loadDashboard();
+      if (mounted) setState(() => _data = data);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
@@ -294,27 +280,9 @@ class _MemberHomePageState extends State<MemberHomePage> {
     final data = _data!;
     switch (_tab) {
       case 0:
-        return _HomeTab(
-          data: data,
-          organizationName: widget.organizationName,
-          onOpenPackage: () => _open(RenewalPage(apiClient: widget.apiClient)),
+        return HomeTab(
+          apiClient: widget.apiClient,
           onOpenSchedule: () => setState(() => _tab = 1),
-          onRefresh: _load,
-          plan: _plan,
-          todaySession: _todaySession,
-          onOpenSession: _todaySession == null
-              ? null
-              : () => _open(
-                  SessionPage(
-                    apiClient: widget.apiClient,
-                    session: _todaySession!,
-                    exercises:
-                        _plan?.exercises
-                            .where((x) => x.weekday == DateTime.now().weekday)
-                            .toList() ??
-                        [],
-                  ),
-                ),
         );
       case 1:
         return SchedulePage(apiClient: widget.apiClient);
@@ -344,250 +312,6 @@ class _MemberHomePageState extends State<MemberHomePage> {
           onLogout: widget.onLogout,
         );
     }
-  }
-}
-
-class _HomeTab extends StatelessWidget {
-  const _HomeTab({
-    required this.data,
-    required this.organizationName,
-    required this.onOpenPackage,
-    required this.onOpenSchedule,
-    required this.onRefresh,
-    required this.plan,
-    required this.todaySession,
-    required this.onOpenSession,
-  });
-  final MemberDashboardData data;
-  final String organizationName;
-  final VoidCallback onOpenPackage, onOpenSchedule;
-  final Future<void> Function() onRefresh;
-  final MemberPlan? plan;
-  final MemberSession? todaySession;
-  final VoidCallback? onOpenSession;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateUtils.dateOnly(DateTime.now());
-    final sub = data.subscription;
-    final days = sub == null
-        ? 0
-        : DateUtils.dateOnly(sub.endDate).difference(now).inDays.clamp(0, 9999);
-    final duration = sub == null
-        ? 1
-        : sub.endDate.difference(sub.startDate).inDays;
-    final exercises =
-        plan?.exercises.where((x) => x.weekday == now.weekday).toList() ??
-        <PlanExercise>[];
-    final visits = data.checkIns.toList()
-      ..sort((a, b) => b.checkedInAt.compareTo(a.checkedInAt));
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
-        children: [
-          Text('Hôm nay', style: Theme.of(context).textTheme.headlineLarge),
-          const SizedBox(height: 6),
-          Text(
-            '${now.weekday == 7 ? 'Chủ nhật' : ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][now.weekday - 1]}, ${memberDate(now)}',
-            style: const TextStyle(color: AppTheme.faint, fontSize: 13),
-          ),
-          const SizedBox(height: 18),
-          InkWell(
-            onTap: onOpenPackage,
-            borderRadius: BorderRadius.circular(16),
-            child: MemberPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          sub?.packageName ?? 'Chưa có gói tập',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      const Icon(
-                        Icons.circle,
-                        size: 8,
-                        color: AppTheme.positive,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        sub == null
-                            ? 'Chưa có gói'
-                            : days > 0
-                            ? 'Còn hiệu lực'
-                            : 'Hết hạn',
-                        style: const TextStyle(
-                          color: AppTheme.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        '$days',
-                        style: const TextStyle(
-                          fontSize: 48,
-                          height: 1.15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'ngày còn lại',
-                        style: TextStyle(fontSize: 15, color: AppTheme.muted),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(
-                      minHeight: 4,
-                      value: (days / (duration <= 0 ? 1 : duration)).clamp(
-                        0,
-                        1,
-                      ),
-                      backgroundColor: AppTheme.raised,
-                      color: AppTheme.accent,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        sub == null ? '' : memberDate(sub.startDate),
-                        style: const TextStyle(
-                          color: AppTheme.faint,
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        sub == null ? '' : memberDate(sub.endDate),
-                        style: const TextStyle(
-                          color: AppTheme.faint,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 38),
-                  Row(
-                    children: [
-                      Text(
-                        'HV-${data.profile.memberId.toString().padLeft(6, '0')}',
-                        style: const TextStyle(
-                          color: AppTheme.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          visits.isEmpty
-                              ? 'Chưa có lượt vào'
-                              : 'Lần vào gần nhất ${'${visits.first.checkedInAt.day}/${visits.first.checkedInAt.month}, ${visits.first.checkedInAt.hour.toString().padLeft(2, '0')}:${visits.first.checkedInAt.minute.toString().padLeft(2, '0')}'}',
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            color: AppTheme.muted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          MemberSectionTitle(
-            'Buổi tập hôm nay',
-            trailing: GestureDetector(
-              onTap: onOpenSchedule,
-              child: const Text(
-                'Xem lịch',
-                style: TextStyle(color: AppTheme.accent, fontSize: 15),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          MemberPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        todaySession == null
-                            ? 'Chưa có buổi tập hôm nay'
-                            : plan?.title ?? 'Buổi tập',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    if (todaySession != null)
-                      Text(
-                        '${todaySession!.minutes} phút',
-                        style: const TextStyle(
-                          color: AppTheme.faint,
-                          fontSize: 13,
-                        ),
-                      ),
-                  ],
-                ),
-                if (todaySession == null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Text(
-                      'Buổi tập sẽ xuất hiện sau khi bạn áp dụng kế hoạch',
-                      style: TextStyle(color: AppTheme.muted),
-                    ),
-                  ),
-                for (final exercise in exercises) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          exercise.name,
-                          style: const TextStyle(
-                            color: AppTheme.muted,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                      SetDots(
-                        count: exercise.sets,
-                        completed: todaySession?.completed == true
-                            ? exercise.sets
-                            : 0,
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (todaySession != null && !todaySession!.completed) ...[
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: onOpenSession,
-              child: const Text('Bắt đầu buổi tập'),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 }
 
