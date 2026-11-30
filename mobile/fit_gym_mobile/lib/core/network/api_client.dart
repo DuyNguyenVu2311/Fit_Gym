@@ -196,6 +196,26 @@ class ApiClient {
     'modelVersion': modelVersion,
   });
 
+  Future<ProgressSummary> loadProgressSummary({int weeks = 8}) async =>
+      ProgressSummary.fromJson(
+        await _get('/api/member/progress/summary?weeks=$weeks')
+            as Map<String, dynamic>,
+      );
+
+  Future<List<HistoryPoint>> loadExerciseHistory(int exerciseId) async => [
+    for (final x in await _get(
+      '/api/member/exercises/$exerciseId/history',
+    ) as List<dynamic>)
+      HistoryPoint.fromJson(x as Map<String, dynamic>),
+  ];
+
+  Future<List<MuscleActivity>> loadMuscleActivity({int days = 7}) async => [
+    for (final x in await _get(
+      '/api/member/muscle-activity?days=$days',
+    ) as List<dynamic>)
+      MuscleActivity.fromJson(x as Map<String, dynamic>),
+  ];
+
   Future<SessionSummary> finishSession(
     int sessionId,
     DateTime startedAt,

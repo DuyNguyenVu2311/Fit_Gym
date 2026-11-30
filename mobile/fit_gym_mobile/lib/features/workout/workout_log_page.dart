@@ -11,11 +11,6 @@ import 'workout_models.dart';
 import 'workout_summary_page.dart';
 import '../ai/squat_check.dart';
 
-/// Vietnamese kg text: 40 → "40", 42.5 → "42,5".
-String fitKg(double v) => v == v.roundToDouble()
-    ? v.toInt().toString()
-    : v.toString().replaceAll('.', ',');
-
 class _SetRow {
   _SetRow({String kg = '', String value = '', this.done = false})
     : kg = TextEditingController(text: kg),

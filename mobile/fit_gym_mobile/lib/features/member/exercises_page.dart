@@ -9,6 +9,7 @@ import '../../core/ui/body_figure.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
+import '../workout/workout_models.dart';
 import 'training_models.dart';
 
 class ExercisesPage extends StatefulWidget {
@@ -249,6 +250,7 @@ class ExerciseDetailPage extends StatefulWidget {
 
 class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   ExerciseDetail? _exercise;
+  List<HistoryPoint>? _history;
   String? _error;
   bool _loading = true;
 
@@ -258,11 +260,20 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     _load();
   }
 
+  // History is optional: a failure only hides the section.
+  Future<void> _loadHistory() async {
+    try {
+      final rows = await widget.apiClient.loadExerciseHistory(widget.id);
+      if (mounted) setState(() => _history = rows);
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
+    _loadHistory();
     try {
       final exercise = await widget.apiClient.loadExercise(widget.id);
       if (mounted) setState(() => _exercise = exercise);
@@ -357,8 +368,52 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
           )
         else
           Text('Chưa có video hướng dẫn', style: FitText.body14),
+        if (_history != null) ..._historySection(exercise, _history!),
       ],
     );
+  }
+
+  List<Widget> _historySection(
+    ExerciseDetail exercise,
+    List<HistoryPoint> rows,
+  ) {
+    String best(HistoryPoint x) => exercise.timed
+        ? '${x.bestSeconds ?? 0} giây'
+        : x.bestWeightKg != null && x.bestWeightKg! > 0
+        ? '${fitKg(x.bestWeightKg!)} kg'
+        : '${x.bestReps ?? 0} lần';
+    double value(HistoryPoint x) => exercise.timed
+        ? (x.bestSeconds ?? 0).toDouble()
+        : x.bestWeightKg != null && x.bestWeightKg! > 0
+        ? x.bestWeightKg!
+        : (x.bestReps ?? 0).toDouble();
+    return [
+      const SizedBox(height: 24),
+      const FitSectionTitle('Lịch sử của bạn'),
+      if (rows.isEmpty)
+        Text('Bạn chưa ghi hiệp nào với bài này', style: FitText.body14)
+      else ...[
+        if (rows.length >= 2)
+          FitCard(
+            child: SizedBox(
+              height: 110,
+              child: CustomPaint(
+                painter: _TrendPainter([for (final x in rows) value(x)]),
+                size: Size.infinite,
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        for (final x in rows.reversed.take(5))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              '${fitShortDate(x.date)} · ${x.sets} hiệp · tốt nhất ${best(x)}',
+              style: FitText.body14,
+            ),
+          ),
+      ],
+    ];
   }
 
   Widget _figure(Map<MuscleGroup, Color> fills, BodySide side, String label) =>
@@ -369,4 +424,38 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
           Text(label, style: FitText.label12),
         ],
       );
+}
+
+/// Best value per session, oldest to newest.
+class _TrendPainter extends CustomPainter {
+  _TrendPainter(this.values);
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lo = values.reduce((a, b) => a < b ? a : b);
+    final hi = values.reduce((a, b) => a > b ? a : b);
+    final range = hi - lo == 0 ? 1 : hi - lo;
+    Offset at(int i) => Offset(
+      size.width * i / (values.length - 1),
+      size.height - 8 - (size.height - 16) * (values[i] - lo) / range,
+    );
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = FitColors.accent
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke,
+    );
+    for (var i = 0; i < values.length; i++) {
+      canvas.drawCircle(at(i), 3.5, Paint()..color = FitColors.accent);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrendPainter old) => old.values != values;
 }

@@ -114,3 +114,92 @@ class SessionSummary {
   final double volumeKg;
   final List<String> newRecords;
 }
+
+class WeekVolume {
+  const WeekVolume(this.weekStart, this.sessions, this.volumeKg);
+  factory WeekVolume.fromJson(Map<String, dynamic> json) => WeekVolume(
+    DateTime.parse(json['weekStart'] as String),
+    json['sessions'] as int,
+    (json['volumeKg'] as num).toDouble(),
+  );
+  final DateTime weekStart;
+  final int sessions;
+  final double volumeKg;
+}
+
+class ExerciseRecord {
+  const ExerciseRecord({
+    required this.exerciseId,
+    required this.name,
+    required this.date,
+    this.bestWeightKg,
+    this.bestReps,
+    this.bestSeconds,
+  });
+  factory ExerciseRecord.fromJson(Map<String, dynamic> json) => ExerciseRecord(
+    exerciseId: json['exerciseId'] as int,
+    name: json['name'] as String,
+    date: DateTime.parse(json['date'] as String),
+    bestWeightKg: (json['bestWeightKg'] as num?)?.toDouble(),
+    bestReps: json['bestReps'] as int?,
+    bestSeconds: json['bestSeconds'] as int?,
+  );
+  final int exerciseId;
+  final String name;
+  final DateTime date;
+  final double? bestWeightKg;
+  final int? bestReps, bestSeconds;
+}
+
+class ProgressSummary {
+  const ProgressSummary(this.weeks, this.records);
+  factory ProgressSummary.fromJson(Map<String, dynamic> json) =>
+      ProgressSummary(
+        [
+          for (final x in json['weeks'] as List<dynamic>)
+            WeekVolume.fromJson(x as Map<String, dynamic>),
+        ],
+        [
+          for (final x in json['records'] as List<dynamic>)
+            ExerciseRecord.fromJson(x as Map<String, dynamic>),
+        ],
+      );
+  final List<WeekVolume> weeks;
+  final List<ExerciseRecord> records;
+}
+
+class HistoryPoint {
+  const HistoryPoint({
+    required this.date,
+    required this.sets,
+    required this.volumeKg,
+    this.bestWeightKg,
+    this.bestReps,
+    this.bestSeconds,
+  });
+  factory HistoryPoint.fromJson(Map<String, dynamic> json) => HistoryPoint(
+    date: DateTime.parse(json['date'] as String),
+    sets: json['sets'] as int,
+    volumeKg: (json['volumeKg'] as num).toDouble(),
+    bestWeightKg: (json['bestWeightKg'] as num?)?.toDouble(),
+    bestReps: json['bestReps'] as int?,
+    bestSeconds: json['bestSeconds'] as int?,
+  );
+  final DateTime date;
+  final int sets;
+  final double volumeKg;
+  final double? bestWeightKg;
+  final int? bestReps, bestSeconds;
+}
+
+/// state: VuaTap (< 48 h), DangHoiPhuc (48–96 h), SanSang.
+class MuscleActivity {
+  const MuscleActivity(this.group, this.sets, this.state);
+  factory MuscleActivity.fromJson(Map<String, dynamic> json) => MuscleActivity(
+    json['group'] as String,
+    json['sets'] as int,
+    json['state'] as String,
+  );
+  final String group, state;
+  final int sets;
+}

@@ -301,6 +301,12 @@ void main() {
         if (request.url.path == '/api/member/training-sessions') {
           return http.Response('[]', 200);
         }
+        if (request.url.path == '/api/member/progress/summary') {
+          return http.Response('{"weeks":[],"records":[]}', 200);
+        }
+        if (request.url.path == '/api/member/muscle-activity') {
+          return http.Response('[]', 200);
+        }
         if (request.url.path == '/api/member/notifications') {
           return jsonResponse([
             {

@@ -335,6 +335,11 @@ String fitNumber(num value) => value
     .toStringAsFixed(0)
     .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
 
+/// Vietnamese kg text: 40 → "40", 42.5 → "42,5".
+String fitKg(double v) => v == v.roundToDouble()
+    ? v.toInt().toString()
+    : v.toString().replaceAll('.', ',');
+
 String fitMoney(num value) => '${fitNumber(value)} ₫';
 
 /// Back chevron with a 44×44 target for screens that draw their own header.

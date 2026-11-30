@@ -1,9 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/body_figure.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
+import '../../core/ui/muscle_groups.dart';
+import '../workout/workout_models.dart';
+import 'exercises_page.dart';
 import 'plan_models.dart';
+
+const _states = [
+  ('VuaTap', 'Vừa tập', FitColors.plateRed),
+  ('DangHoiPhuc', 'Đang hồi phục', FitColors.plateYellow),
+  ('SanSang', 'Sẵn sàng', FitColors.plateGreen),
+];
 
 class ProgressPage extends StatefulWidget {
   const ProgressPage({super.key, required this.apiClient});
@@ -13,254 +24,251 @@ class ProgressPage extends StatefulWidget {
 }
 
 class _ProgressPageState extends State<ProgressPage> {
-  String period = 'week';
-  MemberProgress? progress;
-  List<MemberSession> recent = [];
-  String? error;
-  bool loading = true;
+  MemberProgress? _week;
+  ProgressSummary? _summary;
+  List<MuscleActivity> _muscles = [];
+  String? _error;
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
-    load();
+    _load();
   }
 
-  Future<void> load() async {
+  Future<void> _load() async {
     setState(() {
-      loading = true;
-      error = null;
+      _loading = true;
+      _error = null;
     });
     try {
-      final today = DateTime.now();
       final results = await Future.wait<dynamic>([
-        widget.apiClient.loadProgress(period),
-        widget.apiClient.loadSessions(
-          today.subtract(const Duration(days: 41)),
-          today,
-        ),
+        widget.apiClient.loadProgress('week'),
+        widget.apiClient.loadProgressSummary(weeks: 8),
+        widget.apiClient.loadMuscleActivity(days: 7),
       ]);
       if (mounted) {
         setState(() {
-          progress = results[0] as MemberProgress;
-          recent = results[1] as List<MemberSession>;
+          _week = results[0] as MemberProgress;
+          _summary = results[1] as ProgressSummary;
+          _muscles = results[2] as List<MuscleActivity>;
         });
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => error = 'Không thể tải tiến độ.');
+      if (mounted) {
+        setState(() => _error = 'Không tải được tiến bộ, hãy thử lại');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
-    if (error != null) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
       return FitEmptyState(
-        icon: Icons.cloud_off_outlined,
-        message: error!,
-        onAction: load,
+        icon: LucideIcons300.cloudOff,
+        message: _error!,
+        onAction: _load,
       );
     }
-    final data = progress!;
-    final weeks = data.weeks.toList()
-      ..sort((a, b) => a.start.compareTo(b.start));
-    final max = weeks.fold<int>(
-      1,
-      (value, x) => x.completed > value ? x.completed : value,
-    );
-    final done = recent.where((x) => x.completed).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final summary = _summary!;
+    final total = summary.weeks.fold<double>(0, (v, x) => v + x.volumeKg);
+    final fills = <MuscleGroup, Color>{
+      for (final m in _muscles)
+        for (final g in muscleGroupsFor(m.group))
+          g: _states.firstWhere((s) => s.$1 == m.state).$3,
+    };
     return RefreshIndicator(
-      onRefresh: load,
+      onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 59, 20, 32),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
           Text('Phân tích', style: FitText.title28),
-          const SizedBox(height: 20),
-          Container(
-            height: 36,
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: FitColors.card,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: FitColors.line),
-            ),
-            child: Row(
-              children: [
-                for (final option in ['week', 'month'])
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        if (period != option) {
-                          period = option;
-                          load();
-                        }
-                      },
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: period == option ? FitColors.raised : null,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          option == 'week' ? 'Tuần' : 'Tháng',
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: period == option
-                                ? FitColors.t1
-                                : FitColors.t2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          FitCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Số buổi tập hoàn thành',
-                        style: FitText.title22,
-                      ),
-                    ),
-                    const Text(
-                      '6 tuần gần nhất',
-                      style: TextStyle(color: FitColors.t3, fontSize: 12),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 28),
-                SizedBox(
-                  height: 134,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < weeks.length; i++)
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Container(
-                                width: 32,
-                                height: (96 * weeks[i].completed / max).clamp(
-                                  4,
-                                  96,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: i == weeks.length - 1
-                                      ? FitColors.accent
-                                      : const Color(0xFF39393C),
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(6),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${weeks[i].start.day}/${weeks[i].start.month}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: FitColors.t3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: _stat(
-                  '${weeks.fold<int>(0, (v, x) => v + x.completed)}',
-                  'buổi trong 6 tuần',
+                  '${_week!.completed}/${_week!.target}',
+                  'buổi tuần này',
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _stat(
-                  '${data.completed}/${data.target}',
-                  period == 'week' ? 'buổi tuần này' : 'buổi tháng này',
-                ),
+                child: _stat('${fitNumber(total)} kg', 'khối lượng 8 tuần'),
               ),
             ],
           ),
           const SizedBox(height: 20),
-          const FitSectionTitle('Buổi tập gần đây'),
-          const SizedBox(height: 14),
+          const FitSectionTitle('Khối lượng theo tuần'),
+          FitCard(child: _bars(summary.weeks)),
+          const SizedBox(height: 20),
+          const FitSectionTitle('Hồi phục nhóm cơ'),
           FitCard(
             child: Column(
               children: [
-                if (done.isEmpty)
-                  const Text(
-                    'Chưa có buổi tập hoàn thành.',
-                    style: TextStyle(color: FitColors.t2),
-                  ),
-                for (var i = 0; i < done.take(3).length; i++) ...[
-                  if (i > 0) const Divider(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Buổi tập #${done[i].id}',
-                              style: FitText.section15,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    BodyFigure(fills: fills, side: BodySide.front, height: 180),
+                    BodyFigure(fills: fills, side: BodySide.back, height: 180),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: [
+                    for (final (_, label, color) in _states)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: color,
+                              borderRadius: BorderRadius.circular(2),
                             ),
-                            Text(
-                              '${done[i].date.day}/${done[i].date.month} · ${done[i].minutes} phút',
-                              style: const TextStyle(
-                                color: FitColors.t3,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(label, style: FitText.label12),
+                        ],
                       ),
-                      const Text(
-                        'Đã tập',
-                        style: TextStyle(color: FitColors.t3, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Tính theo thời gian từ hiệp gần nhất (dưới 48 giờ, 48 đến 96 giờ, trên 96 giờ), không đo độ mỏi thật.',
+                  style: FitText.caption13,
+                ),
               ],
             ),
+          ),
+          const SizedBox(height: 20),
+          const FitSectionTitle('Kỷ lục cá nhân'),
+          FitCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: summary.records.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'Ghi hiệp trong buổi tập để thấy kỷ lục ở đây',
+                      style: FitText.body14,
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (final (i, r) in summary.records.indexed) ...[
+                        if (i > 0) const Divider(),
+                        _record(r),
+                      ],
+                    ],
+                  ),
           ),
         ],
       ),
     );
   }
 
+  Widget _bars(List<WeekVolume> weeks) {
+    final top = weeks.fold<double>(
+      0,
+      (v, x) => x.volumeKg > v ? x.volumeKg : v,
+    );
+    if (top == 0) {
+      return Text(
+        'Chưa có hiệp nào dùng tạ trong 8 tuần',
+        style: FitText.body14,
+      );
+    }
+    return SizedBox(
+      height: 130,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (i, w) in weeks.indexed)
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Container(
+                    height: (96 * w.volumeKg / top).clamp(3, 96).toDouble(),
+                    margin: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(
+                      color: i == weeks.length - 1
+                          ? FitColors.accent
+                          : FitColors.t1,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      fitShortDate(w.weekStart),
+                      style: FitText.label12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _record(ExerciseRecord r) => InkWell(
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ExerciseDetailPage(apiClient: widget.apiClient, id: r.exerciseId),
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(r.name, style: FitText.body15),
+                Text(fitDate(r.date), style: FitText.label12),
+              ],
+            ),
+          ),
+          Text(
+            r.bestSeconds != null
+                ? '${r.bestSeconds} giây'
+                : r.bestWeightKg != null
+                ? '${fitKg(r.bestWeightKg!)} kg'
+                : '${r.bestReps ?? 0} lần',
+            style: FitText.number(22),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _stat(String value, String label) => FitCard(
     padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 28,
-            height: 1.2,
-            fontWeight: FontWeight.w600,
-          ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, maxLines: 1, style: FitText.number(30)),
         ),
-        Text(label, style: const TextStyle(color: FitColors.t3, fontSize: 13)),
+        Text(label, style: FitText.caption13),
       ],
     ),
   );
