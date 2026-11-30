@@ -71,7 +71,17 @@ void main() {
     await tester.tap(find.text('Đăng nhập'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    const tabs = ['Trang chủ', 'Lịch tập', 'Phân tích', 'Bài tập', 'Tài khoản'];
+    for (var i = 0; i < tabs.length; i++) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey('tab-$i')),
+          matching: find.text(tabs[i]),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.text('Tiến độ'), findsNothing);
     await tester.tap(find.text('Bài tập').last);
     await tester.pumpAndSettle();
     expect(find.text('Không tìm thấy bài tập phù hợp'), findsOneWidget);

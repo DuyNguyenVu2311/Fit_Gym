@@ -1,5 +1,6 @@
 import 'package:fit_gym_mobile/app.dart';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -37,7 +38,7 @@ void main() {
     expect(find.text('Đăng nhập bằng tài khoản phòng tập cấp cho bạn'), findsOneWidget);
     expect(find.text('Tên đăng nhập hoặc email'), findsOneWidget);
     expect(find.text('Mật khẩu'), findsOneWidget);
-    expect(find.text('Đăng nhập'), findsOneWidget);
+    expect(find.widgetWithText(FitButton, 'Đăng nhập'), findsOneWidget);
   });
 
   testWidgets('shows the configured customer name without a tenant selector', (

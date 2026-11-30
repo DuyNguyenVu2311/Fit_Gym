@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import 'core/network/api_client.dart';
 import 'core/network/token_store.dart';
-import 'core/theme/app_theme.dart';
+import 'core/ui/fit_theme.dart';
 import 'features/auth/login_page.dart';
 import 'features/home/member_home_page.dart';
 import 'features/organization/organization_brand.dart';
@@ -65,7 +65,7 @@ class _FitGymAppState extends State<FitGymApp> {
       navigatorKey: _navigatorKey,
       title: _brand.displayName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
+      theme: buildFitTheme(),
       home: _checkingSession
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : _authenticated

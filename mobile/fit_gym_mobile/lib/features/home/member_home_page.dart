@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/member_ui.dart';
+import '../../core/ui/fit_tokens.dart';
 import '../member/change_password_page.dart';
 import '../member/exercises_page.dart';
 import '../member/history_page.dart';
@@ -275,49 +276,9 @@ class _MemberHomePageState extends State<MemberHomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: _buildBody()),
-    bottomNavigationBar: Container(
-      decoration: const BoxDecoration(
-        color: AppTheme.rail,
-        border: Border(top: BorderSide(color: AppTheme.line)),
-      ),
-      padding: const EdgeInsets.only(bottom: 34),
-      child: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(CupertinoIcons.house),
-            selectedIcon: const Icon(CupertinoIcons.house),
-            label: 'Trang chủ',
-          ),
-          NavigationDestination(
-            icon: const Icon(CupertinoIcons.calendar),
-            selectedIcon: const Icon(CupertinoIcons.calendar),
-            label: 'Lịch tập',
-          ),
-          NavigationDestination(
-            icon: Transform.rotate(
-              angle: -0.785398,
-              child: const Icon(Icons.fitness_center_outlined),
-            ),
-            selectedIcon: Transform.rotate(
-              angle: -0.785398,
-              child: const Icon(Icons.fitness_center_outlined),
-            ),
-            label: 'Bài tập',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.show_chart),
-            selectedIcon: const Icon(Icons.show_chart),
-            label: 'Tiến độ',
-          ),
-          NavigationDestination(
-            icon: const Icon(CupertinoIcons.person),
-            selectedIcon: const Icon(CupertinoIcons.person),
-            label: 'Tài khoản',
-          ),
-        ],
-      ),
+    bottomNavigationBar: _FitTabBar(
+      selected: _tab,
+      onSelected: (index) => setState(() => _tab = index),
     ),
   );
 
@@ -358,9 +319,9 @@ class _MemberHomePageState extends State<MemberHomePage> {
       case 1:
         return SchedulePage(apiClient: widget.apiClient);
       case 2:
-        return ExercisesPage(apiClient: widget.apiClient);
-      case 3:
         return ProgressPage(apiClient: widget.apiClient);
+      case 3:
+        return ExercisesPage(apiClient: widget.apiClient);
       default:
         return _AccountTab(
           data: data,
@@ -628,4 +589,73 @@ class _HomeTab extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FitTabBar extends StatelessWidget {
+  const _FitTabBar({required this.selected, required this.onSelected});
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  static const _items = [
+    (LucideIcons300.house, 'Trang chủ'),
+    (LucideIcons300.calendarDays, 'Lịch tập'),
+    (LucideIcons300.activity, 'Phân tích'),
+    (LucideIcons300.dumbbell, 'Bài tập'),
+    (LucideIcons300.userRound, 'Tài khoản'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(
+      color: FitColors.card,
+      border: Border(top: BorderSide(color: FitColors.line)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: SizedBox(
+        height: 60,
+        child: Row(
+          children: [
+            for (var i = 0; i < _items.length; i++)
+              Expanded(
+                child: Semantics(
+                  selected: i == selected,
+                  button: true,
+                  child: InkWell(
+                    key: ValueKey('tab-$i'),
+                    onTap: () => onSelected(i),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _items[i].$1,
+                          size: 22,
+                          color: i == selected
+                              ? FitColors.accent
+                              : FitColors.t3,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _items[i].$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FitText.label12.copyWith(
+                            fontSize: 11,
+                            color: i == selected ? FitColors.t1 : FitColors.t3,
+                            fontWeight: i == selected
+                                ? FontWeight.w500
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

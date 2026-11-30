@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import '../pose/pose_camera_test_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -27,6 +29,7 @@ class _LoginPageState extends State<LoginPage> {
   final _account = TextEditingController();
   final _password = TextEditingController();
   bool _submitting = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -37,7 +40,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -49,18 +52,23 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Không thể kết nối máy chủ. Vui lòng thử lại.');
+        setState(() => _error = 'Không kết nối được máy chủ, hãy thử lại');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
+  Widget _label(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: FitText.caption13),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     floatingActionButton: PopupMenuButton<String>(
       tooltip: 'Công cụ thử nghiệm',
-      icon: const Icon(Icons.more_horiz, color: AppTheme.faint, size: 18),
+      icon: const Icon(LucideIcons300.ellipsis, color: FitColors.t3, size: 18),
       onSelected: (_) => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const PoseCameraTestPage()),
       ),
@@ -78,97 +86,97 @@ class _LoginPageState extends State<LoginPage> {
                 minHeight: constraints.maxHeight,
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 155, 20, 50),
+                padding: const EdgeInsets.fromLTRB(20, 64, 20, 32),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (widget.logoUrl != null) ...[
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Image.network(
-                            widget.logoUrl!,
-                            height: 44,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      Row(
+                        children: [
+                          if (widget.logoUrl != null)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 12),
+                              child: Image.network(
+                                widget.logoUrl!,
+                                height: 40,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                          const PlateRow(
+                            total: 3,
+                            done: 3,
+                            size: PlateSize.large,
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
+                        ],
+                      ),
+                      const SizedBox(height: 32),
+                      Text(widget.organizationName, style: FitText.number(48)),
+                      const SizedBox(height: 8),
                       Text(
-                        widget.organizationName,
-                        style: Theme.of(context).textTheme.headlineLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
                         'Đăng nhập bằng tài khoản phòng tập cấp cho bạn',
-                        style: TextStyle(
-                          color: AppTheme.muted,
-                          fontSize: 15,
-                          letterSpacing: -0.45,
-                        ),
+                        style: FitText.body15.copyWith(color: FitColors.t2),
                       ),
-                      const SizedBox(height: 52),
-                      const Text(
-                        'Tên đăng nhập hoặc email',
-                        style: TextStyle(color: AppTheme.muted, fontSize: 13),
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 40),
+                      _label('Tên đăng nhập hoặc email'),
                       TextFormField(
                         controller: _account,
                         autofillHints: const [AutofillHints.username],
                         textInputAction: TextInputAction.next,
                         validator: (value) =>
                             value == null || value.trim().isEmpty
-                            ? 'Vui lòng nhập tài khoản'
+                            ? 'Nhập tên đăng nhập hoặc email'
                             : null,
                       ),
                       const SizedBox(height: 20),
-                      const Text(
-                        'Mật khẩu',
-                        style: TextStyle(color: AppTheme.muted, fontSize: 13),
-                      ),
-                      const SizedBox(height: 8),
+                      _label('Mật khẩu'),
                       TextFormField(
                         controller: _password,
-                        obscureText: true,
+                        obscureText: !_showPassword,
                         autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) {
-                          if (!_submitting) _submit();
-                        },
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          suffixIcon: IconButton(
+                            tooltip: _showPassword
+                                ? 'Ẩn mật khẩu'
+                                : 'Hiện mật khẩu',
+                            onPressed: () =>
+                                setState(() => _showPassword = !_showPassword),
+                            icon: Icon(
+                              _showPassword
+                                  ? LucideIcons300.eyeOff
+                                  : LucideIcons300.eye,
+                              size: 18,
+                              color: FitColors.t3,
+                            ),
+                          ),
+                        ),
                         validator: (value) => value == null || value.isEmpty
-                            ? 'Vui lòng nhập mật khẩu'
+                            ? 'Nhập mật khẩu'
                             : null,
                       ),
+                      const SizedBox(height: 32),
+                      FitButton(
+                        label: 'Đăng nhập',
+                        busy: _submitting,
+                        onPressed: _submit,
+                      ),
                       if (_error != null) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         Text(
                           _error!,
-                          style: const TextStyle(color: AppTheme.negative),
+                          style: FitText.body14.copyWith(
+                            color: FitColors.negative,
+                          ),
                         ),
                       ],
-                      SizedBox(
-                        height: constraints.maxHeight > 720
-                            ? constraints.maxHeight - 599
-                            : 32,
-                      ),
-                      FilledButton(
-                        onPressed: _submitting ? null : _submit,
-                        child: _submitting
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Đăng nhập'),
-                      ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Chưa có tài khoản? Liên hệ nhân viên tại quầy để được cấp',
+                      const SizedBox(height: 24),
+                      Text(
+                        'Chưa có tài khoản? Nhân viên tại quầy sẽ cấp cho bạn',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppTheme.faint, fontSize: 13),
+                        style: FitText.caption13.copyWith(color: FitColors.t3),
                       ),
                     ],
                   ),
