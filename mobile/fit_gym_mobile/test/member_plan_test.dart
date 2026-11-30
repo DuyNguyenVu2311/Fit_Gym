@@ -165,7 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Đề xuất kế hoạch'));
     await tester.pumpAndSettle();
-    expect(find.text('Squat'), findsOneWidget);
+    expect(find.textContaining('Squat'), findsOneWidget);
     expect(find.textContaining('Đau gối'), findsOneWidget);
     expect(applies, 0);
     await tester.tap(find.text('Áp dụng kế hoạch'));
@@ -235,6 +235,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Squat'), findsOneWidget);
     expect(find.textContaining('Đã tập 0/1 buổi'), findsOneWidget);
+  });
+
+  testWidgets('week chevrons move one week', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final api = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return http.Response('{"accessToken":"test"}', 200);
+          case '/api/member/training-plans/current':
+            return jsonResponse({
+              'maKeHoach': 1,
+              'tenKeHoach': 'Kế hoạch Tăng cơ',
+              'ngayBatDau': '2026-11-30',
+              'ngayKetThuc': '2026-12-27',
+              'baiTap': [],
+            });
+          case '/api/member/training-sessions':
+            return jsonResponse([]);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    await api.login('member', 'password');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SchedulePage(apiClient: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final today = DateUtils.dateOnly(DateTime.now());
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final next = monday.add(const Duration(days: 7));
+    expect(
+      find.textContaining('Tuần ${two(monday.day)}/${two(monday.month)}'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Tuần sau'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Tuần ${two(next.day)}/${two(next.month)}'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('progress and notifications show server data', (tester) async {

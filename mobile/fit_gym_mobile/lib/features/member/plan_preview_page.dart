@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/member_ui.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import 'plan_models.dart';
-import 'schedule_page.dart' show shortDate;
 
 /// Member asks the server for a rule-based plan, previews it, then applies it.
 /// Pops `true` once applied so the caller reloads the schedule.
@@ -38,7 +38,9 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
     } on ApiException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
-      if (mounted) setState(() => error = 'Không thể đề xuất kế hoạch.');
+      if (mounted) {
+        setState(() => error = 'Không đề xuất được kế hoạch, hãy thử lại');
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -60,78 +62,159 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Đề xuất kế hoạch')),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : error != null
-          ? MemberState(
-              icon: Icons.event_busy_outlined,
-              message: error!,
-              onRetry: suggest,
-            )
-          : _preview(context, plan!),
-    );
-  }
-
-  Widget _preview(BuildContext context, MemberPlan plan) {
-    final weekdays = plan.exercises.map((x) => x.weekday).toSet().toList()
-      ..sort();
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        Text(plan.title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 6),
-        Text(
-          '${shortDate(plan.start)} - ${shortDate(plan.end)} · ${weekdays.length} buổi/tuần',
-          style: const TextStyle(color: AppTheme.faint, fontSize: 13),
-        ),
-        if (plan.conditions?.trim().isNotEmpty ?? false) ...[
-          const SizedBox(height: 16),
-          MemberPanel(
-            child: Text(
-              'Bạn đã ghi điều kiện tập: "${plan.conditions!.trim()}". '
-              'Kế hoạch không tự bỏ bài theo điều kiện này, hãy hỏi huấn luyện viên trước khi tập bài bạn thấy không phù hợp.',
-              style: const TextStyle(color: AppTheme.muted),
-            ),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          const FitBackHeader('Đề xuất kế hoạch'),
+          Expanded(
+            child: loading
+                ? const Center(child: CircularProgressIndicator())
+                : error != null
+                ? FitEmptyState(
+                    icon: LucideIcons300.calendarX,
+                    message: error!,
+                    actionLabel: 'Thử lại',
+                    onAction: suggest,
+                  )
+                : _preview(plan!),
           ),
         ],
-        for (final weekday in weekdays) ...[
-          const SizedBox(height: 18),
-          MemberSectionTitle(weekday == 7 ? 'Chủ nhật' : 'Thứ ${weekday + 1}'),
-          MemberPanel(
-            child: Column(
+      ),
+    ),
+  );
+
+  Widget _preview(MemberPlan plan) {
+    final weekdays = plan.exercises.map((x) => x.weekday).toSet().toList()
+      ..sort();
+    final first = plan.exercises.firstOrNull;
+    final perDay = weekdays.isEmpty
+        ? 0
+        : (plan.exercises.length / weekdays.length).round();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+      children: [
+        Text(plan.title, style: FitText.title28),
+        const SizedBox(height: 4),
+        Text(
+          '${fitShortDate(plan.start)} – ${fitShortDate(plan.end)}',
+          style: FitText.caption13,
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            _stat('${weekdays.length}', 'buổi/tuần'),
+            const SizedBox(width: 8),
+            _stat('$perDay', 'bài/buổi'),
+            const SizedBox(width: 8),
+            _stat(
+              first == null ? '–' : '${first.sets}×${first.reps}',
+              'hiệp × lần',
+            ),
+          ],
+        ),
+        if (plan.conditions?.trim().isNotEmpty ?? false) ...[
+          const SizedBox(height: 12),
+          FitCard(
+            color: FitColors.raised,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final (i, x)
-                    in plan.exercises
-                        .where((x) => x.weekday == weekday)
-                        .indexed) ...[
-                  if (i > 0) const Divider(height: 24),
-                  Text(x.name, style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${x.sets} hiệp × ${x.reps} lần · nghỉ ${x.restSeconds} giây',
-                    style: const TextStyle(color: AppTheme.faint, fontSize: 13),
+                const Icon(LucideIcons300.info, size: 18, color: FitColors.t2),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Bạn đã ghi điều kiện tập: "${plan.conditions!.trim()}". '
+                    'Kế hoạch không tự bỏ bài theo điều kiện này, hãy hỏi huấn luyện viên trước khi tập bài bạn thấy không phù hợp.',
+                    style: FitText.body14,
                   ),
-                ],
+                ),
               ],
             ),
           ),
         ],
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: applying ? null : apply,
-          child: Text(applying ? 'Đang áp dụng...' : 'Áp dụng kế hoạch'),
+        const SizedBox(height: 20),
+        FitCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              for (final (i, weekday) in weekdays.indexed) ...[
+                if (i > 0) const Divider(),
+                _dayRow(
+                  weekday,
+                  plan.exercises.where((x) => x.weekday == weekday).toList(),
+                ),
+              ],
+            ],
+          ),
         ),
+        const SizedBox(height: 24),
+        FitButton(label: 'Áp dụng kế hoạch', busy: applying, onPressed: apply),
         const SizedBox(height: 10),
-        const Text(
-          'Áp dụng sẽ thay các buổi chưa tập của kế hoạch cũ, tính từ hôm nay.',
+        Text(
+          'Áp dụng sẽ thay các buổi chưa tập của kế hoạch cũ, tính từ hôm nay',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppTheme.faint, fontSize: 13),
+          style: FitText.label12,
         ),
       ],
+    );
+  }
+
+  Widget _stat(String value, String label) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: FitColors.raised,
+        borderRadius: BorderRadius.circular(FitRadius.control),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, maxLines: 1, style: FitText.number(30)),
+          ),
+          const SizedBox(height: 4),
+          Text(label, style: FitText.label12.copyWith(color: FitColors.t2)),
+        ],
+      ),
+    ),
+  );
+
+  Widget _dayRow(int weekday, List<PlanExercise> exercises) {
+    final groups = <String>[];
+    for (final x in exercises) {
+      if (!groups.contains(x.group)) groups.add(x.group);
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 64,
+            child: Text(fitWeekdayLong(weekday), style: FitText.caption13),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(groups.join(', '), style: FitText.section15),
+                const SizedBox(height: 4),
+                for (final x in exercises)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '${x.name} · ${x.sets} × ${x.reps}',
+                      style: FitText.label12.copyWith(color: FitColors.t2),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          PlateRow(total: exercises.first.sets),
+        ],
+      ),
     );
   }
 }
