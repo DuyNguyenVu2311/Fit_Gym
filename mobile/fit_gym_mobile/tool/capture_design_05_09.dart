@@ -9,7 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
-import 'package:fit_gym_mobile/core/theme/app_theme.dart';
+import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/member/training_goals_page.dart';
 import 'package:fit_gym_mobile/features/member/renewal_page.dart';
 import 'package:fit_gym_mobile/features/member/history_page.dart';
@@ -206,7 +206,7 @@ class _CaptureAppState extends State<CaptureApp> {
     child: IgnorePointer(
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark,
+        theme: buildFitTheme(),
         home: switch (screen) {
           5 => MemberHomePage(
             key: const ValueKey(5),

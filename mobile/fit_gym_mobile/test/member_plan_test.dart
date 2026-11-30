@@ -323,6 +323,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('Phân tích'), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(home: NotificationsPage(apiClient: api)),
     );
