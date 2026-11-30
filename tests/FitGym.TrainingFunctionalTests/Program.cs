@@ -104,6 +104,37 @@ try
     Ensure(await Throws(() => db.SaveChangesAsync()), "The same set number must not be stored twice.");
     db.ChangeTracker.Clear();
 
+    var log = new WorkoutLogService(db);
+    var fresh = switched.Where(x => x.PlanId == replacement.Value && x.Id != loggedSession).OrderBy(x => x.Date).Select(x => x.Id).ToList();
+    var (sessionA, sessionB, sessionC) = (fresh[0], fresh[1], fresh[2]);
+    Ensure(await log.GetLogAsync(member.MaHoiVien + 999999, sessionA) is null, "Another member must not read this session log.");
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien + 999999, sessionA, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Succeeded,
+        "Another member must not log into this session.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Succeeded, "A valid set must be saved.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Succeeded, "Re-sending a set must succeed.");
+    Ensure(await db.ChiTietBuoiTap.CountAsync(x => x.MaBuoiTap == sessionA) == 1, "Re-sending a set must not duplicate it.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 2, 8, null, 40))).Succeeded, "Second set must be saved.");
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(plank.Value!, 1, 10, null, null))).Succeeded, "A timed exercise must reject reps.");
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 3, null, 30, 40))).Succeeded, "A reps exercise must reject seconds.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(plank.Value!, 1, null, 45, null))).Succeeded, "A timed set must be saved.");
+    var emptyFinish = await log.FinishAsync(member.MaHoiVien, sessionB, DateTime.UtcNow.AddMinutes(-20));
+    Ensure(!emptyFinish.Succeeded && emptyFinish.Error == "Chưa ghi hiệp nào.", "Finishing without sets must be rejected.");
+    var summary = await log.FinishAsync(member.MaHoiVien, sessionA, DateTime.UtcNow.AddMinutes(-30));
+    Ensure(summary.Succeeded && summary.Value!.Sets == 3 && summary.Value.VolumeKg == 720 && summary.Value.Minutes == 30 && summary.Value.NewRecords.Count == 0,
+        "Summary must count sets, volume 720 kg, 30 minutes and no record at an equal weight.");
+    Ensure(await db.BuoiTap.AnyAsync(x => x.MaBuoiTap == sessionA && x.TrangThai == SessionStatuses.Completed && x.ThoiLuongPhut == 30), "Finishing must complete the session.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionC, new LoggedSet(exercise.Value!, 1, 5, null, 50))).Succeeded, "Heavier set must be saved.");
+    var record = await log.FinishAsync(member.MaHoiVien, sessionC, DateTime.UtcNow.AddMinutes(-10));
+    Ensure(record.Succeeded && record.Value!.NewRecords.Contains(marker + " SQUAT"), "A heavier set must be reported as a new record.");
+    var sessionLog = await log.GetLogAsync(member.MaHoiVien, sessionC);
+    var squatLog = sessionLog!.Exercises.Single(x => x.ExerciseId == exercise.Value);
+    Ensure(squatLog.Sets.Count == 1 && squatLog.Previous.Count == 2 && squatLog.Previous[0].WeightKg == 40,
+        "The log must show this session's sets and the most recent earlier session's sets.");
+    var endedPlanSession = sessions[0].Id;
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, endedPlanSession, new LoggedSet(exercise.Value!, 2, 6, null, 30))).Succeeded,
+        "A session of an ended plan may still be logged by its owner.");
+    Ensure(await db.KeHoachTapLuyen.AnyAsync(x => x.MaKeHoach == proposed.Value && x.TrangThai == PlanStatuses.Ended), "Logging must not reopen an ended plan.");
+
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally

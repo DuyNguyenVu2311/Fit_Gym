@@ -250,6 +250,21 @@ try
         (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).EnsureSuccessStatusCode();
         Ensure((int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/analyses")).StatusCode == 200,
             "Member must be able to read an empty analysis list for own session.");
+        int loggedExercise;
+        using (var sessionLog = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions/{sessionId}/log")))
+        {
+            var first = sessionLog.RootElement.GetProperty("exercises")[0];
+            loggedExercise = first.GetProperty("exerciseId").GetInt32();
+            var timed = first.GetProperty("measure").GetString() == "ThoiGian";
+            Ensure((int)(await http.PutAsJsonAsync($"/api/member/training-sessions/{sessionId}/sets", new
+            {
+                exerciseId = loggedExercise, setNumber = 1, reps = timed ? (int?)null : 10, seconds = timed ? 30 : (int?)null, weightKg = 20m
+            })).StatusCode == 204, "Member must log a set in own session.");
+        }
+        using (var summary = JsonDocument.Parse(await (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish",
+                   new { startedAtUtc = DateTime.UtcNow.AddMinutes(-20) })).Content.ReadAsStringAsync()))
+            Ensure(summary.RootElement.GetProperty("sets").GetInt32() == 1 && summary.RootElement.GetProperty("minutes").GetInt32() == 20,
+                "Finishing must summarise the logged sets and duration.");
         var otherLogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "fitgym_api_other_member_test", password = memberPassword });
         otherLogin.EnsureSuccessStatusCode();
         using (var otherLoginPayload = JsonDocument.Parse(await otherLogin.Content.ReadAsStringAsync()))
@@ -259,6 +274,11 @@ try
         Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).StatusCode == 404 &&
                (int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/analyses")).StatusCode == 404,
             "Another member must not access or complete this session.");
+        Ensure((int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/log")).StatusCode == 404 &&
+               (int)(await http.PutAsJsonAsync($"/api/member/training-sessions/{sessionId}/sets", new { exerciseId = loggedExercise, setNumber = 2, reps = 5 })).StatusCode == 404 &&
+               (int)(await http.DeleteAsync($"/api/member/training-sessions/{sessionId}/sets/{loggedExercise}/1")).StatusCode == 404 &&
+               (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish", new { startedAtUtc = DateTime.UtcNow })).StatusCode == 404,
+            "Another member must not read or log this session.");
         http.DefaultRequestHeaders.Authorization = new("Bearer", token);
     }
     Ensure((int)(await http.PostAsJsonAsync("/api/member/training-sessions/2147483647/complete", new { })).StatusCode == 404,
@@ -553,6 +573,7 @@ static async Task CleanupAsync(FitGymDbContext db)
 
     var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
     db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => db.BuoiTap.Any(s => s.MaBuoiTap == x.MaBuoiTap && planIds.Contains(s.MaKeHoach))));
+    db.ChiTietBuoiTap.RemoveRange(db.ChiTietBuoiTap.Where(x => db.BuoiTap.Any(s => s.MaBuoiTap == x.MaBuoiTap && planIds.Contains(s.MaKeHoach))));
     db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
     db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));
     db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));

@@ -35,6 +35,7 @@ public static class MemberEndpoints
         memberApi.MapGet("/api/member/check-in-code", GetCheckInCodeAsync);
         memberApi.MapMemberTrainingEndpoints();
         memberApi.MapMemberPlanEndpoints();
+        memberApi.MapMemberWorkoutEndpoints();
         return endpoints;
     }
 

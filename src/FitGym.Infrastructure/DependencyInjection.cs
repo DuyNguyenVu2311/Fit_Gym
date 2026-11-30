@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<IEquipmentService, EquipmentService>();
         services.AddScoped<ITrainingFoundationService, TrainingFoundationService>();
         services.AddScoped<IPlanSuggestionService, PlanSuggestionService>();
+        services.AddScoped<IWorkoutLogService, WorkoutLogService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<FitGym.Application.Features.Payments.IMembershipPaymentConfirmation, FitGym.Infrastructure.Features.Payments.MembershipPaymentConfirmation>();
