@@ -9,6 +9,7 @@ import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'workout_models.dart';
 import 'workout_summary_page.dart';
+import '../ai/squat_check.dart';
 
 /// Vietnamese kg text: 40 → "40", 42.5 → "42,5".
 String fitKg(double v) => v == v.roundToDouble()
@@ -34,10 +35,15 @@ class WorkoutLogPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.sessionId,
+    this.squatCheck,
   });
 
   final ApiClient apiClient;
   final int sessionId;
+
+  /// Opens the AI form check and returns counted reps; tests inject a fake.
+  final Future<int?> Function(BuildContext context, ExerciseLog exercise)?
+  squatCheck;
 
   @override
   State<WorkoutLogPage> createState() => _WorkoutLogPageState();
@@ -224,6 +230,26 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     }
   }
 
+  Future<void> _checkForm(ExerciseLog x) async {
+    final reps =
+        await (widget.squatCheck ??
+            (context, x) => openSquatCheck(
+              context,
+              api: widget.apiClient,
+              sessionId: widget.sessionId,
+              exercise: x,
+            ))(context, x);
+    if (reps == null || !mounted) return;
+    final rows = _rows[x.exerciseId]!;
+    var index = rows.indexWhere((r) => !r.done);
+    if (index < 0) {
+      _addSet(x);
+      index = rows.length - 1;
+    }
+    setState(() => rows[index].value.text = '$reps');
+    _snack('Đã điền $reps lần vào hiệp ${index + 1}. Bấm ✓ để lưu hiệp.');
+  }
+
   void _snack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -299,7 +325,26 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(x.name, style: FitText.section15.copyWith(fontSize: 17)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  x.name,
+                  style: FitText.section15.copyWith(fontSize: 17),
+                ),
+              ),
+              if (x.supportsAi)
+                IconButton(
+                  tooltip: 'Kiểm tra tư thế bằng AI',
+                  onPressed: () => _checkForm(x),
+                  icon: const Icon(
+                    LucideIcons300.scanLine,
+                    size: 20,
+                    color: FitColors.accent,
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: 2),
           Text(
             '${x.muscleGroup} · nghỉ ${x.restSeconds} giây',

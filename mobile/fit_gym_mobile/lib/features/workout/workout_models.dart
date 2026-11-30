@@ -41,6 +41,7 @@ class ExerciseLog {
     required this.restSeconds,
     required this.sets,
     required this.previous,
+    this.supportsAi = false,
   });
 
   factory ExerciseLog.fromJson(Map<String, dynamic> json) {
@@ -59,12 +60,13 @@ class ExerciseLog {
       restSeconds: json['restSeconds'] as int,
       sets: sets('sets'),
       previous: sets('previous'),
+      supportsAi: json['supportsAi'] as bool? ?? false,
     );
   }
 
   final int exerciseId;
   final String name, muscleGroup;
-  final bool timed, usesWeight;
+  final bool timed, usesWeight, supportsAi;
   final int plannedSets, restSeconds;
   final int? plannedReps, plannedSeconds;
   final List<LoggedSet> sets, previous;

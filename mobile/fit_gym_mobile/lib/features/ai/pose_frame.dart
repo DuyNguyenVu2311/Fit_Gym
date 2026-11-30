@@ -17,21 +17,31 @@ class Joint {
 
 /// The 33 MediaPipe pose landmarks of one camera frame.
 class PoseFrame {
-  const PoseFrame(this.ms, this.joints);
+  const PoseFrame(this.ms, this.joints, [this.world = const []]);
 
   final int ms;
   final List<Joint> joints;
 
+  /// MediaPipe world landmarks in metres around the hips (empty if absent).
+  final List<Joint> world;
+
   Map<String, dynamic> toJson() => {
     'ms': ms,
     'j': [for (final j in joints) j.toJson()],
+    if (world.isNotEmpty) 'w': [for (final j in world) j.toJson()],
   };
 
-  factory PoseFrame.fromJson(Map<String, dynamic> json) =>
-      PoseFrame(json['ms'] as int, [
-        for (final j in json['j'] as List<dynamic>)
-          Joint.fromJson(j as Map<String, dynamic>),
-      ]);
+  factory PoseFrame.fromJson(Map<String, dynamic> json) => PoseFrame(
+    json['ms'] as int,
+    [
+      for (final j in json['j'] as List<dynamic>)
+        Joint.fromJson(j as Map<String, dynamic>),
+    ],
+    [
+      for (final j in json['w'] as List<dynamic>? ?? [])
+        Joint.fromJson(j as Map<String, dynamic>),
+    ],
+  );
 }
 
 /// MediaPipe landmark indices used by the squat check (left, right).
@@ -42,3 +52,11 @@ abstract final class PoseIds {
   static const ankle = (27, 28);
   static const heel = (29, 30);
 }
+
+/// Body bones (no face) as landmark index pairs.
+const poseBones = [
+  (11, 12), (11, 13), (13, 15), (12, 14), (14, 16), //
+  (11, 23), (12, 24), (23, 24), //
+  (23, 25), (25, 27), (27, 29), (29, 31), (27, 31), //
+  (24, 26), (26, 28), (28, 30), (30, 32), (28, 32),
+];

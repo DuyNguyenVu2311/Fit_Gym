@@ -181,6 +181,21 @@ class ApiClient {
         '/api/member/training-sessions/$sessionId/sets/$exerciseId/$setNumber',
       );
 
+  Future<void> saveAnalysis(
+    int sessionId, {
+    required int exerciseId,
+    required int reps,
+    required double confidence,
+    required String note,
+    required String modelVersion,
+  }) => _post('/api/member/training-sessions/$sessionId/analyses', {
+    'exerciseId': exerciseId,
+    'reps': reps,
+    'confidence': double.parse(confidence.toStringAsFixed(4)),
+    'note': note,
+    'modelVersion': modelVersion,
+  });
+
   Future<SessionSummary> finishSession(
     int sessionId,
     DateTime startedAt,
