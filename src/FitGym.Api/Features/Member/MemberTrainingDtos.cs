@@ -37,3 +37,15 @@ public sealed record MemberChangePasswordRequest(
     string? CurrentPassword,
     string? NewPassword,
     string? ConfirmPassword);
+
+public sealed record MemberOnboardingDto(bool HasProfile, string? Gender, int? BirthYear, decimal? HeightCm, decimal? WeightKg,
+    string? Level, string? Place, IReadOnlyList<string>? Equipment, string? Goal, IReadOnlyList<string> FocusGroups, int? DaysPerWeek,
+    int? MinutesPerSession, string? Conditions, decimal? TargetWeightKg, int? Tdee, IReadOnlyList<string> Missing);
+
+public sealed record MemberOnboardingRequest(string? Gender, int? BirthYear, decimal? HeightCm, decimal? WeightKg, string? Level,
+    string? Place, IReadOnlyList<string>? Equipment, string? Goal, IReadOnlyList<string>? FocusGroups, int? DaysPerWeek,
+    int? MinutesPerSession, string? Conditions, decimal? TargetWeightKg);
+
+public sealed record MemberBodyMetricDto(DateTime Date, decimal HeightCm, decimal WeightKg);
+
+public sealed record MemberBodyMetricRequest(decimal HeightCm, decimal WeightKg);

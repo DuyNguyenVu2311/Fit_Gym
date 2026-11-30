@@ -210,6 +210,25 @@ try
     Ensure(await db.HoSoTapLuyen.AsNoTracking().AnyAsync(x => x.MaHoiVien == member.MaHoiVien && x.SoNgayTuan == 3) &&
            await db.HoSoTapLuyen.AsNoTracking().AnyAsync(x => x.MaHoiVien == otherMember.MaHoiVien && x.SoNgayTuan == 2),
         "A supplied member ID must not redirect a profile update to another member.");
+    using (var onboardingBefore = JsonDocument.Parse(await http.GetStringAsync("/api/member/onboarding")))
+        Ensure(onboardingBefore.RootElement.GetProperty("hasProfile").GetBoolean() &&
+               onboardingBefore.RootElement.GetProperty("missing").EnumerateArray().Any(x => x.GetString() == "gender"),
+            "An existing profile without the new answers must list them as missing.");
+    var onboardingSaved = await http.PutAsJsonAsync("/api/member/onboarding", new
+    {
+        gender = "Nam", birthYear = DateTime.Today.Year - 30, heightCm = 170m, weightKg = 70m, place = "PhongGym", equipment = new[] { "Dumbbell" }
+    });
+    Ensure((int)onboardingSaved.StatusCode == 200, "The member must save onboarding answers.");
+    using (var onboardingAfter = JsonDocument.Parse(await onboardingSaved.Content.ReadAsStringAsync()))
+        Ensure(onboardingAfter.RootElement.GetProperty("tdee").ValueKind == JsonValueKind.Number &&
+               onboardingAfter.RootElement.GetProperty("goal").GetString() == "Tăng cơ",
+            "Saved onboarding must keep the old goal and return a TDEE estimate.");
+    Ensure((int)(await http.PutAsJsonAsync("/api/member/onboarding", new { gender = "X" })).StatusCode == 400, "An unknown gender must be rejected.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/body-metrics", new { heightCm = 170m, weightKg = 400m })).StatusCode == 400,
+        "An impossible weight must be rejected.");
+    using (var metrics = JsonDocument.Parse(await http.GetStringAsync("/api/member/body-metrics")))
+        Ensure(metrics.RootElement.GetArrayLength() == 1 && metrics.RootElement[0].GetProperty("weightKg").GetDecimal() == 70m,
+            "Body metrics must list today's measurement once.");
     using (var exercises = JsonDocument.Parse(await http.GetStringAsync("/api/member/exercises?search=SQUAT")))
         Ensure(exercises.RootElement.EnumerateArray().Any(x => x.GetProperty("maBaiTap").GetInt32() == exercise.MaBaiTap &&
                x.GetProperty("hoTroAI").GetBoolean()), "Exercise search must expose matching AI capability.");
@@ -610,6 +629,7 @@ static async Task CleanupAsync(FitGymDbContext db)
     db.ThanhToan.RemoveRange(db.ThanhToan.Where(x => x.MaDangKy != null && registrationIds.Contains(x.MaDangKy.Value)));
     db.DuLieuKhuonMat.RemoveRange(db.DuLieuKhuonMat.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.DongYSinhTracHoc.RemoveRange(db.DongYSinhTracHoc.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(testMarker)));
     db.DangKyGoiTap.RemoveRange(db.DangKyGoiTap.Where(x => registrationIds.Contains(x.MaDangKy)));

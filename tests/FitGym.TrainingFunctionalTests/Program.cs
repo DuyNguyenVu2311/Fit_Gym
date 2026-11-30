@@ -210,6 +210,49 @@ try
            (await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(100), 7)).Single(x => x.Group == "Đùi trước").State == "SanSang",
         "Recovery must move from 48-96 hours to ready after 96 hours.");
 
+    // Onboarding (wave 2E).
+    Ensure(Tdee.Estimate("Nam", 28, 170, 68, 3) == 2492 && Tdee.Estimate("Nữ", 28, 170, 68, 3) == 2234 &&
+           Tdee.Estimate("Nam", 28, 170, 68, 7) == 2773 && Tdee.Estimate("Khác", 28, 170, 68, 3) is null &&
+           Tdee.Estimate("Nam", null, 170, 68, 3) is null, "TDEE must follow Mifflin-St Jeor times the activity factor.");
+    var newbie = new HoiVien { HoTen = marker + " NEWBIE", SoDienThoai = "0900000003", NgayThamGia = DateTime.Today, TrangThai = "HoatDong" };
+    db.HoiVien.Add(newbie);
+    await db.SaveChangesAsync();
+    var onboarding = new OnboardingService(db, service);
+    var today = DateTime.Today;
+    var blank = await onboarding.GetAsync(newbie.MaHoiVien, today);
+    Ensure(blank is { HasProfile: false, Tdee: null } && blank.Missing.Contains("goal") && blank.Missing.Contains("height"),
+        "A member without a profile must see every required answer as missing.");
+    var partial = await onboarding.SaveAsync(newbie.MaHoiVien, new OnboardingUpdate(Gender: "Nam"), today);
+    Ensure(!partial.Succeeded && partial.Error == "Cần trả lời mục tiêu, kinh nghiệm và lịch tập.", "A first save must include the core plan answers.");
+    var full = new OnboardingUpdate("Nam", today.Year - 28, 170, 68, "Trung bình", "PhongGym", ["Dumbbell", "Barbell"], "Tăng cơ",
+        ["Ngực", "Đùi trước"], 3, 60, "Đau gối", 72);
+    Ensure((await onboarding.SaveAsync(newbie.MaHoiVien, full, today)).Succeeded, "A complete questionnaire must be saved.");
+    var saved = await onboarding.GetAsync(newbie.MaHoiVien, today);
+    Ensure(saved is { HasProfile: true, Gender: "Nam", HeightCm: 170, WeightKg: 68, Place: "PhongGym", Goal: "Tăng cơ", DaysPerWeek: 3, TargetWeightKg: 72, Tdee: 2492 } &&
+           saved.BirthYear == today.Year - 28 && saved.Missing.Count == 0 && saved.Equipment!.SequenceEqual(["Dumbbell", "Barbell"]) &&
+           saved.FocusGroups.SequenceEqual(["Ngực", "Đùi trước"]) && saved.Conditions == "Đau gối", "Saved answers must be returned exactly.");
+    Ensure(await db.HoiVien.AnyAsync(x => x.MaHoiVien == newbie.MaHoiVien && x.GioiTinh == "Nam" && x.NgaySinh!.Value.Year == today.Year - 28),
+        "Gender and birth year must be stored on the member.");
+    Ensure((await onboarding.SaveAsync(newbie.MaHoiVien, new OnboardingUpdate(WeightKg: 70, Equipment: [], Conditions: ""), today)).Succeeded,
+        "A partial edit must be accepted once the profile exists.");
+    var edited = await onboarding.GetAsync(newbie.MaHoiVien, today);
+    Ensure(edited is { WeightKg: 70, HeightCm: 170, Goal: "Tăng cơ", Conditions: null } && edited.Equipment!.Count == 0 &&
+           await db.ChiSoCoThe.CountAsync(x => x.MaHoiVien == newbie.MaHoiVien) == 1 &&
+           await db.HoSoTapLuyen.AnyAsync(x => x.MaHoiVien == newbie.MaHoiVien && x.DungCu == ""),
+        "A partial edit must keep other answers, update today's body metric and store bodyweight-only as an empty list.");
+    foreach (var bad in new[]
+    {
+        new OnboardingUpdate(Gender: "X"), new OnboardingUpdate(BirthYear: today.Year - 10), new OnboardingUpdate(HeightCm: 300),
+        new OnboardingUpdate(Place: "Cafe"), new OnboardingUpdate(Equipment: ["Rope"]), new OnboardingUpdate(FocusGroups: ["Chân"]),
+        new OnboardingUpdate(FocusGroups: ["Ngực", "Lưng", "Vai", "Bụng"]), new OnboardingUpdate(Goal: "Tăng sức mạnh"),
+        new OnboardingUpdate(Level: "Chuyên gia"), new OnboardingUpdate(TargetWeightKg: 10)
+    })
+        Ensure(!(await onboarding.SaveAsync(newbie.MaHoiVien, bad, today)).Succeeded, $"Invalid onboarding answer must be rejected: {bad}.");
+    Ensure((await onboarding.AddMetricAsync(newbie.MaHoiVien, 170, 69, today.AddDays(1))).Succeeded &&
+           !(await onboarding.AddMetricAsync(newbie.MaHoiVien, 170, 400, today)).Succeeded, "Body metrics must be validated and stored per day.");
+    var metrics = await onboarding.ListMetricsAsync(newbie.MaHoiVien);
+    Ensure(metrics.Count == 2 && metrics[0].WeightKg == 70 && metrics[1].WeightKg == 69, "Body metrics must be listed oldest first.");
+
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally
@@ -229,6 +272,7 @@ async Task CleanupAsync()
     db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));
     db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));
     await db.SaveChangesAsync();
+    db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoiVien.RemoveRange(db.HoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(marker)));

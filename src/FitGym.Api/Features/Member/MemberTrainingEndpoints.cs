@@ -11,6 +11,10 @@ public static class MemberTrainingEndpoints
     {
         group.MapGet("/api/member/training-profile", GetTrainingProfileAsync);
         group.MapPut("/api/member/training-profile", PutTrainingProfileAsync);
+        group.MapGet("/api/member/onboarding", GetOnboardingAsync);
+        group.MapPut("/api/member/onboarding", PutOnboardingAsync);
+        group.MapGet("/api/member/body-metrics", GetBodyMetricsAsync);
+        group.MapPost("/api/member/body-metrics", PostBodyMetricAsync);
         group.MapGet("/api/member/exercises", GetExercisesAsync);
         group.MapGet("/api/member/exercises/{id:int}", GetExerciseAsync);
         group.MapPost("/api/auth/change-password", ChangePasswordAsync);
@@ -48,6 +52,47 @@ public static class MemberTrainingEndpoints
         var profile = await training.GetProfileAsync(member.MaHoiVien, cancellationToken);
         return Results.Ok(new MemberTrainingProfileDto(profile!.MaHoSo!.Value, profile.MucTieu!, profile.TrinhDo!,
             profile.SoNgayTuan!.Value, profile.SoPhutBuoi!.Value, profile.DieuKienTap));
+    }
+
+    private static DateTime LocalToday() => DateTime.UtcNow.AddHours(7).Date;
+    private static IResult MissingMember() => Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
+
+    private static MemberOnboardingDto ToDto(OnboardingProfile x) => new(x.HasProfile, x.Gender, x.BirthYear, x.HeightCm, x.WeightKg,
+        x.Level, x.Place, x.Equipment, x.Goal, x.FocusGroups, x.DaysPerWeek, x.MinutesPerSession, x.Conditions, x.TargetWeightKg, x.Tdee, x.Missing);
+
+    private static async Task<IResult> GetOnboardingAsync(ClaimsPrincipal principal, FitGymDbContext db, IOnboardingService onboarding, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        return Results.Ok(ToDto(await onboarding.GetAsync(member.MaHoiVien, LocalToday(), ct)));
+    }
+
+    private static async Task<IResult> PutOnboardingAsync(ClaimsPrincipal principal, FitGymDbContext db, IOnboardingService onboarding,
+        MemberOnboardingRequest r, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var result = await onboarding.SaveAsync(member.MaHoiVien, new OnboardingUpdate(r.Gender, r.BirthYear, r.HeightCm, r.WeightKg, r.Level,
+            r.Place, r.Equipment, r.Goal, r.FocusGroups, r.DaysPerWeek, r.MinutesPerSession, r.Conditions, r.TargetWeightKg), LocalToday(), ct);
+        if (!result.Succeeded) return Results.BadRequest(new { message = result.Error });
+        return Results.Ok(ToDto(await onboarding.GetAsync(member.MaHoiVien, LocalToday(), ct)));
+    }
+
+    private static async Task<IResult> GetBodyMetricsAsync(ClaimsPrincipal principal, FitGymDbContext db, IOnboardingService onboarding, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var rows = await onboarding.ListMetricsAsync(member.MaHoiVien, ct);
+        return Results.Ok(rows.Select(x => new MemberBodyMetricDto(x.Date, x.HeightCm, x.WeightKg)));
+    }
+
+    private static async Task<IResult> PostBodyMetricAsync(ClaimsPrincipal principal, FitGymDbContext db, IOnboardingService onboarding,
+        MemberBodyMetricRequest r, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var result = await onboarding.AddMetricAsync(member.MaHoiVien, r.HeightCm, r.WeightKg, LocalToday(), ct);
+        return result.Succeeded ? Results.Created("/api/member/body-metrics", null) : Results.BadRequest(new { message = result.Error });
     }
 
     private static async Task<IResult> GetExercisesAsync(
