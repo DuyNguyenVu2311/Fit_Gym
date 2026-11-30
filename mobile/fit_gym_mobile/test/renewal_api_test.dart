@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
 import 'package:fit_gym_mobile/features/member/renewal_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -205,8 +206,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: RenewalPage(apiClient: client)));
     await tester.pumpAndSettle();
     expect(find.textContaining('đang chờ xác nhận'), findsWidgets);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Gia hạn bằng mã QR'),
+    final button = tester.widget<FitButton>(
+      find.widgetWithText(FitButton, 'Gia hạn bằng mã QR'),
     );
     expect(button.onPressed, isNull);
     expect(created, 0);
