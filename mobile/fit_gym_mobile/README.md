@@ -24,3 +24,11 @@ flutter run -d chrome
 Thư mục `ios/` đã có trong dự án. Cần Mac và Xcode để chạy trên iOS Simulator hoặc tạo bản iOS. `flutter build web` dùng được trên Windows.
 
 Tab Lịch tập dùng API kế hoạch và buổi tập: hội viên bấm "Đề xuất kế hoạch", xem trước rồi "Áp dụng kế hoạch". Chưa có kế hoạch thì Lịch tập và Tiến độ hiển thị trạng thái trống.
+
+## Giao diện và tài nguyên
+
+- Hệ màu, chữ và widget dùng chung: `lib/core/ui/`. Chỉ có nền sáng.
+- Phông chữ trong `assets/fonts/`: Be Vietnam Pro và Barlow Condensed, giấy phép SIL Open Font License (`OFL-BeVietnamPro.txt`, `OFL-BarlowCondensed.txt`).
+- Icon: `lucide_icons_flutter` (MIT). Mã QR: `qr_flutter` (BSD-3-Clause).
+- Hình cơ thể và nhóm cơ (`lib/core/ui/body_figure.dart`) do dự án tự vẽ, không dùng hình bên ngoài.
+

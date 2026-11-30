@@ -465,6 +465,7 @@ erDiagram
 9. **Quản lý Thiết bị & Bảo trì (Equipment):**
    - Danh mục máy móc, phân loại, ghi nhận lịch sử bảo trì và chi phí.
 10. **Ứng dụng Hội viên Mobile (Flutter):**
+   - *Giao diện (30/11/2026, đợt 1):* nền sáng; token, theme, widget dùng chung và hình cơ thể tự vẽ ở `mobile/fit_gym_mobile/lib/core/ui/`; Trang chủ có thẻ buổi hôm nay và nút "Mã vào cửa" (QR từ `GET /api/member/check-in-code`, đổi mỗi 60 giây). Thiết kế: `docs/superpowers/specs/2026-11-30-app-redesign-design.md`.
     - Đăng nhập, xem gói tập đang dùng, xem lịch sử thanh toán, xem mã QR thanh toán, xem lịch sử vào phòng, giao diện gia hạn gói trực tuyến.
 11. **Hệ thống Kiểm thử:**
     - 15 script PowerShell kiểm thử hợp đồng tự động và các suite xUnit/Functional test hoàn chỉnh.
