@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/fit_tokens.dart';
@@ -49,7 +50,9 @@ class _HistoryPageState extends State<HistoryPage> {
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Không thể tải lịch sử.');
+      if (mounted) {
+        setState(() => _error = 'Không tải được lịch sử, hãy thử lại');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -65,166 +68,193 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
-      child: Stack(
+      child: Column(
         children: [
-          _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-              ? FitEmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  message: _error!,
-                  onAction: _load,
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 106, 20, 32),
-                    children: [
-                      Text('Lịch sử', style: FitText.title28),
-                      const SizedBox(height: 24),
-                      const FitSectionTitle('Thanh toán'),
-                      const SizedBox(height: 14),
-                      FitCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
-                        ),
-                        child: Column(
-                          children: [
-                            if (_payments.isEmpty)
-                              const Text(
-                                'Chưa có giao dịch thanh toán',
-                                style: TextStyle(color: FitColors.t2),
-                              ),
-                            for (var i = 0; i < _payments.length; i++) ...[
-                              if (i > 0) const Divider(height: 12),
-                              InkWell(
-                                onTap:
-                                    _payments[i].status == 'ChoThanhToan' &&
-                                        _payments[i].method == 'QR'
-                                    ? () => _openQr(_payments[i])
-                                    : null,
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '${_packageName(_payments[i].registrationId)} · ${fitMoney(_payments[i].amount)}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${_payments[i].method == 'TienMat' ? 'Tiền mặt' : _payments[i].method} · ${fitDate(_payments[i].paymentDate)}',
-                                            style: const TextStyle(
-                                              color: FitColors.t3,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Icon(
-                                      Icons.circle,
-                                      size: 7,
-                                      color: _payments[i].status == 'ThanhCong'
-                                          ? FitColors.positive
-                                          : FitColors.accent,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      _payments[i].status == 'ThanhCong'
-                                          ? 'Thành công'
-                                          : _payments[i].status ==
-                                                'ChoThanhToan'
-                                          ? 'Chờ xác nhận'
-                                          : _payments[i].status,
-                                      style: const TextStyle(
-                                        color: FitColors.t2,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      const FitSectionTitle('Lượt vào phòng'),
-                      const SizedBox(height: 14),
-                      FitCard(
-                        child: Column(
-                          children: [
-                            if (_checkIns.isEmpty)
-                              const Text(
-                                'Chưa có lượt vào phòng trong 30 ngày',
-                                style: TextStyle(color: FitColors.t2),
-                              ),
-                            for (var i = 0; i < _checkIns.length; i++) ...[
-                              if (i > 0) const Divider(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          fitDateTime(_checkIns[i].checkedInAt)
-                                              .replaceAll(' · ', ', '),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          _packageName(
-                                            _checkIns[i].registrationId,
-                                          ),
-                                          style: const TextStyle(
-                                            color: FitColors.t3,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    _checkIns[i].method == 'KhuonMat'
-                                        ? 'Khuôn mặt'
-                                        : _checkIns[i].method == 'ThuCong'
-                                        ? 'Thủ công'
-                                        : _checkIns[i].method,
-                                    style: const TextStyle(
-                                      color: FitColors.t3,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-          const Positioned(top: 59, left: 20, child: FitBackButton()),
+          const FitBackHeader('Lịch sử'),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? FitEmptyState(
+                    icon: LucideIcons300.cloudOff,
+                    message: _error!,
+                    onAction: _load,
+                  )
+                : RefreshIndicator(onRefresh: _load, child: _content()),
+          ),
         ],
       ),
+    ),
+  );
+
+  Widget _content() {
+    final visits = _checkIns.where((c) => c.status == 'ThanhCong').length;
+    final paid = _payments
+        .where((p) => p.status == 'ThanhCong')
+        .fold<double>(0, (sum, p) => sum + p.amount);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+      children: [
+        Row(
+          children: [
+            _stat('Lượt vào 30 ngày', '$visits'),
+            const SizedBox(width: 10),
+            _stat('Đã thanh toán', fitMoney(paid)),
+          ],
+        ),
+        const SizedBox(height: 24),
+        const FitSectionTitle('Thanh toán'),
+        FitCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _payments.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Chưa có giao dịch thanh toán',
+                    style: FitText.body14,
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final (i, p) in _payments.indexed) ...[
+                      if (i > 0) const Divider(),
+                      _paymentRow(p),
+                    ],
+                  ],
+                ),
+        ),
+        const SizedBox(height: 24),
+        const FitSectionTitle('Lượt vào phòng'),
+        FitCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: _checkIns.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Chưa có lượt vào phòng trong 30 ngày',
+                    style: FitText.body14,
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final (i, c) in _checkIns.indexed) ...[
+                      if (i > 0) const Divider(),
+                      _checkInRow(c),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stat(String label, String value) => Expanded(
+    child: FitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: FitText.label12),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, maxLines: 1, style: FitText.number(28)),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _paymentRow(MemberPayment p) {
+    final pendingQr = p.status == 'ChoThanhToan' && p.method == 'QR';
+    final (label, color) = switch (p.status) {
+      'ThanhCong' => ('Thành công', FitColors.positive),
+      'ChoThanhToan' => ('Chờ xác nhận', FitColors.accent),
+      _ => ('Không thành công', FitColors.t3),
+    };
+    return InkWell(
+      onTap: pendingQr ? () => _openQr(p) : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              p.method == 'QR'
+                  ? LucideIcons300.qrCode
+                  : LucideIcons300.banknote,
+              size: 20,
+              color: FitColors.t2,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_packageName(p.registrationId), style: FitText.body15),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${p.method == 'TienMat' ? 'Tiền mặt' : p.method} · ${fitDate(p.paymentDate)}',
+                    style: FitText.label12,
+                  ),
+                  if (pendingQr)
+                    Text(
+                      'Xem mã QR',
+                      style: FitText.label12.copyWith(color: FitColors.accent),
+                    ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(fitMoney(p.amount), style: FitText.number(20)),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(label, style: FitText.label12),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _checkInRow(MemberCheckIn c) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      children: [
+        const Icon(LucideIcons300.logIn, size: 20, color: FitColors.t2),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(fitDateTime(c.checkedInAt), style: FitText.body15),
+              const SizedBox(height: 2),
+              Text(_packageName(c.registrationId), style: FitText.label12),
+            ],
+          ),
+        ),
+        Text(switch (c.method) {
+          'KhuonMat' => 'Khuôn mặt',
+          'ThuCong' => 'Tại quầy',
+          'MaQR' || 'QR' => 'Mã QR',
+          _ => c.method,
+        }, style: FitText.label12),
+      ],
     ),
   );
 

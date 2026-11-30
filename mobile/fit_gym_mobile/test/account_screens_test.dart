@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/member/change_password_page.dart';
+import 'package:fit_gym_mobile/features/member/history_page.dart';
 import 'package:fit_gym_mobile/features/member/notifications_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:flutter/material.dart';
@@ -81,5 +82,56 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'New@12345');
     await tester.pump();
     expect(find.byIcon(LucideIcons300.circleCheck), findsNWidgets(5));
+  });
+
+  testWidgets('history summarises visits and paid total', (tester) async {
+    final api = await _api({
+      '/api/member/payments': [
+        {
+          'paymentId': 1,
+          'registrationId': 5,
+          'amount': 850000,
+          'paymentDate': '2026-11-19T10:00:00',
+          'method': 'TienMat',
+          'status': 'ThanhCong',
+          'requestCode': 'A',
+        },
+        {
+          'paymentId': 2,
+          'registrationId': 6,
+          'amount': 300000,
+          'paymentDate': '2026-11-28T10:00:00',
+          'method': 'QR',
+          'status': 'ChoThanhToan',
+          'requestCode': 'B',
+        },
+      ],
+      '/api/member/check-ins': [
+        {
+          'registrationId': 5,
+          'checkedInAt': '2026-11-28T07:00:00',
+          'method': 'ThuCong',
+          'status': 'ThanhCong',
+        },
+        {
+          'registrationId': 5,
+          'checkedInAt': '2026-11-29T07:00:00',
+          'method': 'ThuCong',
+          'status': 'ThanhCong',
+        },
+      ],
+      '/api/member/subscriptions': [],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: HistoryPage(apiClient: api),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Lượt vào 30 ngày'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('850.000 ₫'), findsWidgets);
+    expect(find.text('Xem mã QR'), findsOneWidget);
   });
 }

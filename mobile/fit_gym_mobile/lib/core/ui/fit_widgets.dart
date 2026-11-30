@@ -302,15 +302,7 @@ class FitBackHeader extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
     child: Row(
       children: [
-        IconButton(
-          tooltip: 'Quay lại',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(
-            LucideIcons300.chevronLeft,
-            size: 22,
-            color: FitColors.t1,
-          ),
-        ),
+        const BackButton(color: FitColors.t1),
         Expanded(
           child: Text(title, style: FitText.section15.copyWith(fontSize: 17)),
         ),
