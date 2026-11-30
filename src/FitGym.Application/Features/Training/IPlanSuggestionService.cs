@@ -16,7 +16,7 @@ public static class SessionStatuses
     public const string Completed = "HoanThanh";
 }
 
-public sealed record PlanExercise(int Id, int ExerciseId, string Name, string MuscleGroup, int Weekday, int Order, int Sets, int Reps, int RestSeconds);
+public sealed record PlanExercise(int Id, int ExerciseId, string Name, string MuscleGroup, int Weekday, int Order, int Sets, int Reps, int RestSeconds, int? Seconds);
 public sealed record TrainingPlan(int Id, int MemberId, string MemberName, string Title, DateTime Start, DateTime End, string Status, string? Conditions, IReadOnlyList<PlanExercise> Exercises);
 public sealed record TrainingSession(int Id, int PlanId, DateTime Date, int DurationMinutes, string Status, string? Note);
 public sealed record PlanExerciseEdit(int Id, int ExerciseId, int Weekday, int Order, int Sets, int Reps, int RestSeconds);

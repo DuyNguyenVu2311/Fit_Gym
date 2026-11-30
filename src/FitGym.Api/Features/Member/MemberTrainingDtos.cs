@@ -19,7 +19,9 @@ public sealed record MemberExerciseDto(
     int MaBaiTap,
     string TenBaiTap,
     string NhomCoChinh,
-    bool HoTroAI);
+    bool HoTroAI,
+    string LoaiDoLuong,
+    bool CoTa);
 
 public sealed record MemberExerciseDetailDto(
     int MaBaiTap,
@@ -27,7 +29,9 @@ public sealed record MemberExerciseDetailDto(
     string NhomCoChinh,
     string? MoTa,
     string? LinkVideo,
-    bool HoTroAI);
+    bool HoTroAI,
+    string LoaiDoLuong,
+    bool CoTa);
 
 public sealed record MemberChangePasswordRequest(
     string? CurrentPassword,

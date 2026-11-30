@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Api.Features.Member;
 
-public sealed record MemberPlanExerciseDto(int MaBaiTap, string TenBaiTap, string NhomCoChinh, int ThuTrongTuan, int ThuTu, int SoHiep, int SoLan, int NghiGiay);
+public sealed record MemberPlanExerciseDto(int MaBaiTap, string TenBaiTap, string NhomCoChinh, int ThuTrongTuan, int ThuTu, int SoHiep, int SoLan, int NghiGiay, int? ThoiGianGiay);
 public sealed record MemberTrainingPlanDto(int MaKeHoach, string TenKeHoach, DateTime NgayBatDau, DateTime NgayKetThuc, IReadOnlyList<MemberPlanExerciseDto> BaiTap, string TrangThai, string? DieuKienTap);
 public sealed record MemberTrainingSessionDto(int MaBuoiTap, int MaKeHoach, DateTime NgayTap, int ThoiLuongPhut, string TrangThai, string? GhiChu);
 public sealed record MemberAnalysisDto(int MaPhanTich, int MaBaiTap, int SoLanDemDuoc, string? NhanXet, decimal DoTinCay, DateTime NgayPhanTich, string PhienBanMoHinh);
@@ -135,7 +135,7 @@ public static class MemberPlanEndpoints
     }
 
     private static MemberTrainingPlanDto ToDto(TrainingPlan plan) => new(plan.Id, plan.Title, plan.Start, plan.End,
-        plan.Exercises.Select(x => new MemberPlanExerciseDto(x.ExerciseId, x.Name, x.MuscleGroup, x.Weekday, x.Order, x.Sets, x.Reps, x.RestSeconds)).ToList(),
+        plan.Exercises.Select(x => new MemberPlanExerciseDto(x.ExerciseId, x.Name, x.MuscleGroup, x.Weekday, x.Order, x.Sets, x.Reps, x.RestSeconds, x.Seconds)).ToList(),
         plan.Status, plan.Conditions);
     private static MemberTrainingSessionDto ToDto(TrainingSession session) => new(session.Id, session.PlanId, session.Date, session.DurationMinutes, session.Status, session.Note);
     private static IResult MissingMember() => Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });

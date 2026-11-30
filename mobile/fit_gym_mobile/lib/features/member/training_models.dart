@@ -56,6 +56,8 @@ class ExerciseSummary {
     required this.name,
     required this.muscleGroup,
     required this.supportsAi,
+    this.timed = false,
+    this.usesWeight = true,
   });
 
   factory ExerciseSummary.fromJson(Map<String, dynamic> json) =>
@@ -64,12 +66,18 @@ class ExerciseSummary {
         name: json['tenBaiTap'] as String,
         muscleGroup: json['nhomCoChinh'] as String,
         supportsAi: json['hoTroAI'] as bool,
+        timed: json['loaiDoLuong'] == 'ThoiGian',
+        usesWeight: json['coTa'] as bool? ?? true,
       );
 
   final int id;
   final String name;
   final String muscleGroup;
   final bool supportsAi;
+
+  /// Measured in seconds held (e.g. Plank) instead of reps.
+  final bool timed;
+  final bool usesWeight;
 }
 
 class ExerciseDetail extends ExerciseSummary {
@@ -78,6 +86,8 @@ class ExerciseDetail extends ExerciseSummary {
     required super.name,
     required super.muscleGroup,
     required super.supportsAi,
+    super.timed,
+    super.usesWeight,
     this.description,
     this.videoUrl,
   });
@@ -87,6 +97,8 @@ class ExerciseDetail extends ExerciseSummary {
     name: json['tenBaiTap'] as String,
     muscleGroup: json['nhomCoChinh'] as String,
     supportsAi: json['hoTroAI'] as bool,
+    timed: json['loaiDoLuong'] == 'ThoiGian',
+    usesWeight: json['coTa'] as bool? ?? true,
     description: json['moTa'] as String?,
     videoUrl: json['linkVideo'] as String?,
   );

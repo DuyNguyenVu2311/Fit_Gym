@@ -7,8 +7,9 @@ class PlanExercise {
     this.order,
     this.sets,
     this.reps,
-    this.restSeconds,
-  );
+    this.restSeconds, {
+    this.seconds,
+  });
   factory PlanExercise.fromJson(Map<String, dynamic> json) => PlanExercise(
     json['maBaiTap'] as int,
     json['tenBaiTap'] as String,
@@ -18,8 +19,12 @@ class PlanExercise {
     json['soHiep'] as int,
     json['soLan'] as int,
     json['nghiGiay'] as int,
+    seconds: json['thoiGianGiay'] as int?,
   );
   final int id, weekday, order, sets, reps, restSeconds;
+
+  /// Seconds per set for timed exercises; null means reps.
+  final int? seconds;
   final String name, group;
 }
 

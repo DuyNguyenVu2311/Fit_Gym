@@ -61,7 +61,7 @@ public static class MemberTrainingEndpoints
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
         var exercises = await training.ListExercisesAsync(search, cancellationToken);
         return Results.Ok(exercises.Select(x => new MemberExerciseDto(
-            x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.HoTroAI)));
+            x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.HoTroAI, x.LoaiDoLuong, x.CoTa)));
     }
 
     private static async Task<IResult> GetExerciseAsync(
@@ -77,7 +77,7 @@ public static class MemberTrainingEndpoints
         return exercise is null
             ? Results.NotFound(new { message = "Không tìm thấy bài tập." })
             : Results.Ok(new MemberExerciseDetailDto(exercise.MaBaiTap, exercise.TenBaiTap,
-                exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI));
+                exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI, exercise.LoaiDoLuong, exercise.CoTa));
     }
 
     private static async Task<IResult> ChangePasswordAsync(

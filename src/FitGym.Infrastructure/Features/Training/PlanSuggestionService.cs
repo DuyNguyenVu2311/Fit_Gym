@@ -42,7 +42,7 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
                              join exercise in db.BaiTap.AsNoTracking() on d.MaBaiTap equals exercise.MaBaiTap
                              where d.MaKeHoach == id
                              orderby d.ThuTrongTuan, d.ThuTu
-                             select new PlanExercise(d.MaChiTietKeHoach, d.MaBaiTap, exercise.TenBaiTap, exercise.NhomCoChinh, d.ThuTrongTuan, d.ThuTu, d.SoHiep, d.SoLan, d.NghiGiay)).ToListAsync(cancellationToken);
+                             select new PlanExercise(d.MaChiTietKeHoach, d.MaBaiTap, exercise.TenBaiTap, exercise.NhomCoChinh, d.ThuTrongTuan, d.ThuTu, d.SoHiep, d.SoLan, d.NghiGiay, d.ThoiGianGiay)).ToListAsync(cancellationToken);
         return new TrainingPlan(id, row.Plan.MaHoiVien, row.HoTen, row.Plan.TenKeHoach, row.Plan.NgayBatDau, row.Plan.NgayKetThuc, row.Plan.TrangThai, row.Conditions, details);
     }
 
