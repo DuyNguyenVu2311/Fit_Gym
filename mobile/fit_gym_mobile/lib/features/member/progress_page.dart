@@ -6,6 +6,8 @@ import '../../core/ui/body_figure.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
+import '../onboarding/onboarding_models.dart';
+import '../onboarding/onboarding_page.dart';
 import '../workout/workout_models.dart';
 import 'exercises_page.dart';
 import 'plan_models.dart';
@@ -29,11 +31,47 @@ class _ProgressPageState extends State<ProgressPage> {
   List<MuscleActivity> _muscles = [];
   String? _error;
   bool _loading = true;
+  List<BodyMetric> _weights = [];
+  OnboardingProfile? _profile;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadBody();
+  }
+
+  // Optional: a failure only hides the weight card.
+  Future<void> _loadBody() async {
+    try {
+      final results = await Future.wait<dynamic>([
+        widget.apiClient.loadBodyMetrics(),
+        widget.apiClient.loadOnboarding(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _weights = results[0] as List<BodyMetric>;
+          _profile = results[1] as OnboardingProfile;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _logWeight() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OnboardingPage(
+          apiClient: widget.apiClient,
+          initial: _profile,
+          // Height is needed once before a weight can be stored.
+          steps: _weights.isEmpty
+              ? const ['height', 'weight']
+              : const ['weight'],
+        ),
+      ),
+    );
+    if (saved == true) await _loadBody();
   }
 
   Future<void> _load() async {
@@ -106,6 +144,11 @@ class _ProgressPageState extends State<ProgressPage> {
           const SizedBox(height: 20),
           const FitSectionTitle('Khối lượng theo tuần'),
           FitCard(child: _bars(summary.weeks)),
+          if (_profile != null) ...[
+            const SizedBox(height: 20),
+            const FitSectionTitle('Cân nặng'),
+            _weightCard(),
+          ],
           const SizedBox(height: 20),
           const FitSectionTitle('Hồi phục nhóm cơ'),
           FitCard(
@@ -169,6 +212,50 @@ class _ProgressPageState extends State<ProgressPage> {
                       ],
                     ],
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _weightCard() {
+    final latest = _weights.lastOrNull;
+    final first = _weights.firstOrNull;
+    final change = latest == null || _weights.length < 2
+        ? null
+        : latest.weightKg - first!.weightKg;
+    final target = _profile?.answers['targetWeightKg'] as num?;
+    return FitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (latest == null)
+            Text('Chưa ghi cân nặng', style: FitText.body14)
+          else ...[
+            Text('${fitKg(latest.weightKg)} kg', style: FitText.number(34)),
+            Text(
+              [
+                'Đo ${fitShortDate(latest.date)}',
+                if (change != null)
+                  '${change > 0
+                      ? '+'
+                      : change < 0
+                      ? '−'
+                      : ''}${fitKg(change.abs())} kg so với ${fitShortDate(first!.date)}',
+                if (target != null) 'Mục tiêu ${fitKg(target.toDouble())} kg',
+              ].join(' · '),
+              style: FitText.caption13,
+            ),
+          ],
+          if (_weights.length >= 2) ...[
+            const SizedBox(height: 12),
+            FitTrendLine([for (final w in _weights) w.weightKg]),
+          ],
+          const SizedBox(height: 8),
+          FitButton(
+            label: 'Ghi cân nặng hôm nay',
+            kind: FitButtonKind.ghost,
+            onPressed: _logWeight,
           ),
         ],
       ),

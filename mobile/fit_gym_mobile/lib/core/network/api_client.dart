@@ -209,6 +209,11 @@ class ApiClient {
     await _put('/api/member/onboarding', answers) as Map<String, dynamic>,
   );
 
+  Future<List<BodyMetric>> loadBodyMetrics() async => [
+    for (final x in await _get('/api/member/body-metrics') as List<dynamic>)
+      BodyMetric.fromJson(x as Map<String, dynamic>),
+  ];
+
   Future<ProgressSummary> loadProgressSummary({int weeks = 8}) async =>
       ProgressSummary.fromJson(
         await _get('/api/member/progress/summary?weeks=$weeks')

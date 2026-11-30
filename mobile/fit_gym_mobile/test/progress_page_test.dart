@@ -65,6 +65,20 @@ Future<ApiClient> _api({bool emptyHistory = false}) async {
             {'group': 'Lưng', 'sets': 2, 'state': 'DangHoiPhuc'},
             {'group': 'Ngực', 'sets': 0, 'state': 'SanSang'},
           ]);
+        case '/api/member/body-metrics':
+          return _json([
+            {'date': '2026-11-01T00:00:00', 'heightCm': 170, 'weightKg': 69.5},
+            {'date': '2026-12-01T00:00:00', 'heightCm': 170, 'weightKg': 68},
+          ]);
+        case '/api/member/onboarding':
+          return _json({
+            'hasProfile': true,
+            'heightCm': 170,
+            'weightKg': 68,
+            'targetWeightKg': 72,
+            'focusGroups': [],
+            'missing': [],
+          });
         case '/api/member/exercises/1':
           return _json({
             'maBaiTap': 1,
@@ -126,9 +140,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2/3'), findsOneWidget);
     expect(find.text('1.320 kg'), findsOneWidget);
-    expect(find.text('50 kg'), findsOneWidget);
-    expect(find.text('45 giây'), findsOneWidget);
-    expect(find.text('12 lần'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Vừa tập'), 200);
     final fills = tester
         .widgetList<BodyFigure>(find.byType(BodyFigure))
         .map((x) => x.fills)
@@ -136,7 +148,21 @@ void main() {
     expect(fills[MuscleGroup.quads], FitColors.plateRed);
     expect(fills[MuscleGroup.back], FitColors.plateYellow);
     expect(fills[MuscleGroup.chest], FitColors.plateGreen);
-    expect(find.text('Vừa tập'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('12 lần'), 200);
+    expect(find.text('50 kg'), findsOneWidget);
+    expect(find.text('45 giây'), findsOneWidget);
+  });
+
+  testWidgets('progress shows weight over time and logs today', (tester) async {
+    await _pump(tester, ProgressPage(apiClient: await _api()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Ghi cân nặng hôm nay'), 200);
+    expect(find.text('68 kg'), findsOneWidget);
+    expect(find.textContaining('−1,5 kg so với 01/11'), findsOneWidget);
+    expect(find.textContaining('Mục tiêu 72 kg'), findsOneWidget);
+    await tester.tap(find.text('Ghi cân nặng hôm nay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cân nặng hiện tại?'), findsOneWidget);
   });
 
   testWidgets('progress fits a 360 px window', (tester) async {

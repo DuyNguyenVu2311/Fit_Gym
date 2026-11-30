@@ -21,7 +21,8 @@ public sealed record MemberExerciseDto(
     string NhomCoChinh,
     bool HoTroAI,
     string LoaiDoLuong,
-    bool CoTa);
+    bool CoTa,
+    string? DungCu);
 
 public sealed record MemberExerciseDetailDto(
     int MaBaiTap,

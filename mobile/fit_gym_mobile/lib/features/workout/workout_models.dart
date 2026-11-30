@@ -203,3 +203,14 @@ class MuscleActivity {
   final String group, state;
   final int sets;
 }
+
+class BodyMetric {
+  const BodyMetric(this.date, this.heightCm, this.weightKg);
+  factory BodyMetric.fromJson(Map<String, dynamic> json) => BodyMetric(
+    DateTime.parse(json['date'] as String),
+    (json['heightCm'] as num).toDouble(),
+    (json['weightKg'] as num).toDouble(),
+  );
+  final DateTime date;
+  final double heightCm, weightKg;
+}

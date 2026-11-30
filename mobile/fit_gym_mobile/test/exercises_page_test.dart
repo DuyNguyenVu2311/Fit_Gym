@@ -8,6 +8,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+/// Chip rows scroll sideways and build lazily: scroll to the chip, then tap.
+Future<void> _tapChip(WidgetTester tester, String label, String row) async {
+  final chip = find.widgetWithText(ChoiceChip, label);
+  await tester.scrollUntilVisible(
+    chip,
+    80,
+    scrollable: find.descendant(
+      of: find.byKey(ValueKey(row)),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.ensureVisible(chip);
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('exercise search opens the server detail and video link', (
     tester,
@@ -80,8 +97,9 @@ void main() {
         if (request.url.path == '/api/member/exercises') {
           return http.Response.bytes(
             utf8.encode(
-              '[{"maBaiTap":7,"tenBaiTap":"Squat","nhomCoChinh":"Chân","hoTroAI":true},'
-              '{"maBaiTap":8,"tenBaiTap":"Đẩy ngực với tạ đơn trên ghế phẳng","nhomCoChinh":"Ngực","hoTroAI":false}]',
+              '[{"maBaiTap":7,"tenBaiTap":"Squat","nhomCoChinh":"Chân","hoTroAI":true,"dungCu":"Barbell"},'
+              '{"maBaiTap":8,"tenBaiTap":"Đẩy ngực với tạ đơn trên ghế phẳng","nhomCoChinh":"Ngực","hoTroAI":false,"dungCu":"Dumbbell"},'
+              '{"maBaiTap":9,"tenBaiTap":"Plank","nhomCoChinh":"Bụng","hoTroAI":false,"dungCu":null}]',
             ),
             200,
           );
@@ -101,16 +119,23 @@ void main() {
 
   testWidgets('group chip filters the list', (tester) async {
     await pumpList(tester, const Size(393, 852));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Ngực'));
-    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Ngực', 'group-chips');
     expect(find.text('Squat'), findsNothing);
     expect(find.text('Đẩy ngực với tạ đơn trên ghế phẳng'), findsOneWidget);
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Đùi trước'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Đùi trước'));
-    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Đùi trước', 'group-chips');
     expect(find.text('Squat'), findsOneWidget);
     expect(find.text('Đẩy ngực với tạ đơn trên ghế phẳng'), findsNothing);
+  });
+
+  testWidgets('equipment chip filters the list', (tester) async {
+    await pumpList(tester, const Size(393, 852));
+    expect(find.widgetWithText(ChoiceChip, 'Máy tập'), findsNothing);
+    await _tapChip(tester, 'Tạ đòn', 'tool-chips');
+    expect(find.text('Squat'), findsOneWidget);
+    expect(find.text('Plank'), findsNothing);
+    await _tapChip(tester, 'Tay không', 'tool-chips');
+    expect(find.text('Plank'), findsOneWidget);
+    expect(find.text('Squat'), findsNothing);
   });
 
   testWidgets('exercise list fits 360 px', (tester) async {

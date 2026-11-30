@@ -356,3 +356,49 @@ class FitBackButton extends StatelessWidget {
     ),
   );
 }
+
+/// Line of values, oldest to newest (needs at least two points).
+class FitTrendLine extends StatelessWidget {
+  const FitTrendLine(this.values, {super.key, this.height = 110});
+  final List<double> values;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: CustomPaint(painter: _TrendPainter(values), size: Size.infinite),
+  );
+}
+
+class _TrendPainter extends CustomPainter {
+  _TrendPainter(this.values);
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lo = values.reduce((a, b) => a < b ? a : b);
+    final hi = values.reduce((a, b) => a > b ? a : b);
+    final range = hi - lo == 0 ? 1 : hi - lo;
+    Offset at(int i) => Offset(
+      size.width * i / (values.length - 1),
+      size.height - 8 - (size.height - 16) * (values[i] - lo) / range,
+    );
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = FitColors.accent
+        ..strokeWidth = 2.5
+        ..style = PaintingStyle.stroke,
+    );
+    for (var i = 0; i < values.length; i++) {
+      canvas.drawCircle(at(i), 3.5, Paint()..color = FitColors.accent);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrendPainter old) => old.values != values;
+}

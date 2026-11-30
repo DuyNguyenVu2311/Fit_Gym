@@ -58,6 +58,7 @@ class ExerciseSummary {
     required this.supportsAi,
     this.timed = false,
     this.usesWeight = true,
+    this.equipment,
   });
 
   factory ExerciseSummary.fromJson(Map<String, dynamic> json) =>
@@ -68,8 +69,11 @@ class ExerciseSummary {
         supportsAi: json['hoTroAI'] as bool,
         timed: json['loaiDoLuong'] == 'ThoiGian',
         usesWeight: json['coTa'] as bool? ?? true,
+        equipment: json['dungCu'] as String?,
       );
 
+  /// Equipment code (Dumbbell, Barbell, ...), null for bodyweight.
+  final String? equipment;
   final int id;
   final String name;
   final String muscleGroup;

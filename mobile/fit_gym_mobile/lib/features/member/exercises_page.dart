@@ -9,6 +9,7 @@ import '../../core/ui/body_figure.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
+import '../onboarding/onboarding_models.dart';
 import '../workout/workout_models.dart';
 import 'training_models.dart';
 
@@ -25,6 +26,8 @@ class _ExercisesPageState extends State<ExercisesPage> {
   Timer? _debounce;
   List<ExerciseSummary> _rows = const [];
   MuscleGroup? _group;
+  // null = all, '' = bodyweight, otherwise an equipment code.
+  String? _equipment;
   String? _error;
   bool _loading = true;
   int _request = 0;
@@ -78,11 +81,19 @@ class _ExercisesPageState extends State<ExercisesPage> {
   Widget build(BuildContext context) {
     final present = {for (final r in _rows) ...muscleGroupsFor(r.muscleGroup)};
     final groups = MuscleGroup.values.where(present.contains).toList();
-    final rows = _group == null
-        ? _rows
-        : _rows
-              .where((r) => muscleGroupsFor(r.muscleGroup).contains(_group))
-              .toList();
+    final tools = [
+      for (final code in equipmentLabels.keys)
+        if (_rows.any((r) => r.equipment == code)) code,
+      if (_rows.any((r) => r.equipment == null)) '',
+    ];
+    final rows = _rows
+        .where(
+          (r) =>
+              (_group == null ||
+                  muscleGroupsFor(r.muscleGroup).contains(_group)) &&
+              (_equipment == null || (r.equipment ?? '') == _equipment),
+        )
+        .toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -109,6 +120,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
           SizedBox(
             height: 40,
             child: ListView(
+              key: const ValueKey('group-chips'),
               scrollDirection: Axis.horizontal,
               children: [
                 _chip(
@@ -121,6 +133,29 @@ class _ExercisesPageState extends State<ExercisesPage> {
               ],
             ),
           ),
+          if (tools.length > 1) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 40,
+              child: ListView(
+                key: const ValueKey('tool-chips'),
+                scrollDirection: Axis.horizontal,
+                children: [
+                  _chip(
+                    'Mọi dụng cụ',
+                    _equipment == null,
+                    () => setState(() => _equipment = null),
+                  ),
+                  for (final t in tools)
+                    _chip(
+                      t.isEmpty ? 'Tay không' : equipmentLabels[t]!,
+                      _equipment == t,
+                      () => setState(() => _equipment = t),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           if (_loading && _rows.isEmpty)
             const Padding(
@@ -394,15 +429,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         Text('Bạn chưa ghi hiệp nào với bài này', style: FitText.body14)
       else ...[
         if (rows.length >= 2)
-          FitCard(
-            child: SizedBox(
-              height: 110,
-              child: CustomPaint(
-                painter: _TrendPainter([for (final x in rows) value(x)]),
-                size: Size.infinite,
-              ),
-            ),
-          ),
+          FitCard(child: FitTrendLine([for (final x in rows) value(x)])),
         const SizedBox(height: 8),
         for (final x in rows.reversed.take(5))
           Padding(
@@ -424,38 +451,4 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
           Text(label, style: FitText.label12),
         ],
       );
-}
-
-/// Best value per session, oldest to newest.
-class _TrendPainter extends CustomPainter {
-  _TrendPainter(this.values);
-  final List<double> values;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final lo = values.reduce((a, b) => a < b ? a : b);
-    final hi = values.reduce((a, b) => a > b ? a : b);
-    final range = hi - lo == 0 ? 1 : hi - lo;
-    Offset at(int i) => Offset(
-      size.width * i / (values.length - 1),
-      size.height - 8 - (size.height - 16) * (values[i] - lo) / range,
-    );
-    final path = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var i = 1; i < values.length; i++) {
-      path.lineTo(at(i).dx, at(i).dy);
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = FitColors.accent
-        ..strokeWidth = 2.5
-        ..style = PaintingStyle.stroke,
-    );
-    for (var i = 0; i < values.length; i++) {
-      canvas.drawCircle(at(i), 3.5, Paint()..color = FitColors.accent);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TrendPainter old) => old.values != values;
 }

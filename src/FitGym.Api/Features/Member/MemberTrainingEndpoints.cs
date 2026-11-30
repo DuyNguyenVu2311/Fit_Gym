@@ -106,7 +106,7 @@ public static class MemberTrainingEndpoints
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
         var exercises = await training.ListExercisesAsync(search, cancellationToken);
         return Results.Ok(exercises.Select(x => new MemberExerciseDto(
-            x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.HoTroAI, x.LoaiDoLuong, x.CoTa)));
+            x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu)));
     }
 
     private static async Task<IResult> GetExerciseAsync(
