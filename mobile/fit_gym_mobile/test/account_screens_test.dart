@@ -1,0 +1,85 @@
+import 'dart:convert';
+
+import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
+import 'package:fit_gym_mobile/features/member/change_password_page.dart';
+import 'package:fit_gym_mobile/features/member/notifications_page.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+String _day(DateTime x) =>
+    '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+
+Future<ApiClient> _api(Map<String, Object> routes) async {
+  final api = ApiClient(
+    client: MockClient((request) async {
+      if (request.url.path == '/api/auth/login') {
+        return http.Response('{"accessToken":"t"}', 200);
+      }
+      final body = routes[request.url.path];
+      return body == null
+          ? http.Response('not found', 404)
+          : http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
+    }),
+  );
+  await api.login('m', 'p');
+  return api;
+}
+
+void main() {
+  testWidgets('notifications split into recent and earlier', (tester) async {
+    final today = DateTime.now();
+    final api = await _api({
+      '/api/member/notifications': [
+        {
+          'id': 'payment-1',
+          'title': 'Thanh toán',
+          'message': 'Thanh toán đã được xác nhận.',
+          'type': 'payment',
+          'date': _day(today),
+        },
+        {
+          'id': 'registration-1',
+          'title': 'Gói tập',
+          'message': 'Gói tập đã hết hạn.',
+          'type': 'subscription',
+          'date': _day(today.subtract(const Duration(days: 20))),
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: NotificationsPage(apiClient: api),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mới'), findsOneWidget);
+    expect(find.text('Trước đó'), findsOneWidget);
+    final recent = tester
+        .getTopLeft(find.text('Thanh toán đã được xác nhận.'))
+        .dy;
+    final earlier = tester.getTopLeft(find.text('Gói tập đã hết hạn.')).dy;
+    final divider = tester.getTopLeft(find.text('Trước đó')).dy;
+    expect(recent < divider && divider < earlier, isTrue);
+  });
+
+  testWidgets('password rules tick as the member types', (tester) async {
+    final api = await _api({});
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: ChangePasswordPage(apiClient: api, onPasswordChanged: () {}),
+      ),
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'abc');
+    await tester.pump();
+    expect(find.byIcon(LucideIcons300.circleCheck), findsNWidgets(1));
+    await tester.enterText(find.byType(TextFormField).at(1), 'New@12345');
+    await tester.pump();
+    expect(find.byIcon(LucideIcons300.circleCheck), findsNWidgets(5));
+  });
+}
