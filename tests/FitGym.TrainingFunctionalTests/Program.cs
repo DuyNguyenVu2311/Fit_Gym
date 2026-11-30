@@ -169,6 +169,26 @@ try
         "A session of an ended plan may still be logged by its owner.");
     Ensure(await db.KeHoachTapLuyen.AnyAsync(x => x.MaKeHoach == proposed.Value && x.TrangThai == PlanStatuses.Ended), "Logging must not reopen an ended plan.");
 
+    var analysis = new AnalysisInput(exercise.Value!, 5, 0.86m, "Xuống chưa đủ sâu ở lần 4.", "mediapipe-pose-lite + luat-1.0");
+    var notAi = await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis);
+    Ensure(!notAi.Succeeded && notAi.Error == "Bài này chưa hỗ trợ phân tích AI.", "An exercise without AI support must be rejected.");
+    await db.BaiTap.Where(x => x.MaBaiTap == exercise.Value).ExecuteUpdateAsync(x => x.SetProperty(b => b.HoTroAI, true));
+    Ensure((await log.GetLogAsync(member.MaHoiVien, sessionC))!.Exercises.Single(x => x.ExerciseId == exercise.Value).SupportsAi,
+        "The session log must mark exercises with AI support.");
+    var stored = await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis);
+    Ensure(stored.Succeeded && await db.KetQuaPhanTichAI.AnyAsync(x => x.MaPhanTich == stored.Value && x.MaBuoiTap == sessionC
+        && x.SoLanDemDuoc == 5 && x.DoTinCay == 0.86m && x.PhienBanMoHinh == "mediapipe-pose-lite + luat-1.0"), "A valid analysis must be stored.");
+    Ensure((await log.SaveAnalysisAsync(member.MaHoiVien + 999999, sessionC, analysis)).Error == "Không tìm thấy buổi tập.",
+        "Another member must not store an analysis on this session.");
+    Ensure(!(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis with { Confidence = 1.2m })).Succeeded &&
+           !(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis with { Reps = -1 })).Succeeded &&
+           !(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis with { ModelVersion = " " })).Succeeded,
+        "Confidence outside 0..1, negative reps or a missing model version must be rejected.");
+    var inSession = (await log.GetLogAsync(member.MaHoiVien, sessionC))!.Exercises.Select(x => x.ExerciseId).ToList();
+    var outside = await db.BaiTap.Where(x => !inSession.Contains(x.MaBaiTap)).Select(x => x.MaBaiTap).FirstAsync();
+    Ensure((await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis with { ExerciseId = outside })).Error == "Bài tập không thuộc buổi tập này.",
+        "An exercise outside the session must be rejected.");
+
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally
@@ -182,6 +202,7 @@ async Task CleanupAsync()
     var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
     var sessionIds = await db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap).ToListAsync();
     db.ChiTietBuoiTap.RemoveRange(db.ChiTietBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)));
+    db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => sessionIds.Contains(x.MaBuoiTap)));
     await db.SaveChangesAsync();
     db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
     db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));

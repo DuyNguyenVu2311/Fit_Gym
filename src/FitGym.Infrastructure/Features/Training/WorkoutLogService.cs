@@ -41,7 +41,8 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
                 timed ? plan?.ThoiGianGiay ?? 30 : null,
                 plan?.NghiGiay ?? 60,
                 logged.Where(x => x.MaBaiTap == id).OrderBy(x => x.HiepSo).Select(ToSet).ToList(),
-                await PreviousAsync(memberId, sessionId, id, cancellationToken)));
+                await PreviousAsync(memberId, sessionId, id, cancellationToken),
+                exercise.HoTroAI));
         }
         return new SessionLog(session.MaBuoiTap, session.NgayTap, session.TrangThai, rows);
     }
@@ -126,6 +127,32 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             records.Add(await db.BaiTap.Where(x => x.MaBaiTap == group.Key).Select(x => x.TenBaiTap).FirstAsync(cancellationToken));
         }
         return OperationResult<SessionSummary>.Success(new SessionSummary(sessionId, sets.Count, volume, minutes, records));
+    }
+
+    public async Task<OperationResult<int>> SaveAnalysisAsync(int memberId, int sessionId, AnalysisInput input, CancellationToken cancellationToken = default)
+    {
+        var log = await GetLogAsync(memberId, sessionId, cancellationToken);
+        if (log is null) return OperationResult<int>.Failure(NotFound);
+        var exercise = log.Exercises.FirstOrDefault(x => x.ExerciseId == input.ExerciseId);
+        if (exercise is null) return OperationResult<int>.Failure("Bài tập không thuộc buổi tập này.");
+        if (!exercise.SupportsAi) return OperationResult<int>.Failure("Bài này chưa hỗ trợ phân tích AI.");
+        if (input.Reps is < 0 or > 500 || input.Confidence is < 0 or > 1)
+            return OperationResult<int>.Failure("Số lần hoặc độ tin cậy không hợp lệ.");
+        if (string.IsNullOrWhiteSpace(input.ModelVersion) || input.ModelVersion.Length > 100 || input.Note?.Length > 2000)
+            return OperationResult<int>.Failure("Phiên bản mô hình hoặc nhận xét không hợp lệ.");
+        var row = new KetQuaPhanTichAI
+        {
+            MaBuoiTap = sessionId,
+            MaBaiTap = input.ExerciseId,
+            SoLanDemDuoc = input.Reps,
+            DoTinCay = Math.Round(input.Confidence, 4),
+            NhanXet = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
+            PhienBanMoHinh = input.ModelVersion.Trim(),
+            NgayPhanTich = DateTime.UtcNow
+        };
+        db.KetQuaPhanTichAI.Add(row);
+        await db.SaveChangesAsync(cancellationToken);
+        return OperationResult<int>.Success(row.MaPhanTich);
     }
 
     // Weighted sets compare kg, bodyweight sets compare reps, timed sets compare seconds.

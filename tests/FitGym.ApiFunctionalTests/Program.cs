@@ -261,9 +261,21 @@ try
                 exerciseId = loggedExercise, setNumber = 1, reps = timed ? (int?)null : 10, seconds = timed ? 30 : (int?)null, weightKg = 20m
             })).StatusCode == 204, "Member must log a set in own session.");
         }
+        Ensure((int)(await http.PutAsJsonAsync($"/api/member/training-sessions/{sessionId}/sets", new
+        {
+            exerciseId = exercise.MaBaiTap, setNumber = 1, reps = 8, weightKg = 30m
+        })).StatusCode == 204, "Member must log the AI exercise.");
+        var aiBody = new { exerciseId = exercise.MaBaiTap, reps = 8, confidence = 0.9m, note = "Độ sâu đạt ở mọi lần.", modelVersion = "mediapipe-pose-lite + luat-1.0" };
+        Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/analyses", aiBody)).StatusCode == 201,
+            "Member must store an AI analysis on own session.");
+        Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/analyses", aiBody with { confidence = 1.5m })).StatusCode == 400,
+            "Confidence above 1 must be rejected.");
+        using (var analyses = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions/{sessionId}/analyses")))
+            Ensure(analyses.RootElement.GetArrayLength() == 1 && analyses.RootElement[0].GetProperty("soLanDemDuoc").GetInt32() == 8,
+                "The stored analysis must be listed for the session.");
         using (var summary = JsonDocument.Parse(await (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish",
                    new { startedAtUtc = DateTime.UtcNow.AddMinutes(-20) })).Content.ReadAsStringAsync()))
-            Ensure(summary.RootElement.GetProperty("sets").GetInt32() == 1 && summary.RootElement.GetProperty("minutes").GetInt32() == 20,
+            Ensure(summary.RootElement.GetProperty("sets").GetInt32() == (loggedExercise == exercise.MaBaiTap ? 1 : 2) && summary.RootElement.GetProperty("minutes").GetInt32() == 20,
                 "Finishing must summarise the logged sets and duration.");
         var otherLogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "fitgym_api_other_member_test", password = memberPassword });
         otherLogin.EnsureSuccessStatusCode();
@@ -277,7 +289,8 @@ try
         Ensure((int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/log")).StatusCode == 404 &&
                (int)(await http.PutAsJsonAsync($"/api/member/training-sessions/{sessionId}/sets", new { exerciseId = loggedExercise, setNumber = 2, reps = 5 })).StatusCode == 404 &&
                (int)(await http.DeleteAsync($"/api/member/training-sessions/{sessionId}/sets/{loggedExercise}/1")).StatusCode == 404 &&
-               (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish", new { startedAtUtc = DateTime.UtcNow })).StatusCode == 404,
+               (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish", new { startedAtUtc = DateTime.UtcNow })).StatusCode == 404 &&
+               (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/analyses", new { exerciseId = exercise.MaBaiTap, reps = 1, confidence = 0.5m, modelVersion = "x" })).StatusCode == 404,
             "Another member must not read or log this session.");
         http.DefaultRequestHeaders.Authorization = new("Bearer", token);
     }

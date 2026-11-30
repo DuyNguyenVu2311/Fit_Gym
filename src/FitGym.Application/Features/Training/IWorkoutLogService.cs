@@ -16,11 +16,15 @@ public sealed record ExerciseLog(
     int? PlannedSeconds,
     int RestSeconds,
     IReadOnlyList<LoggedSet> Sets,
-    IReadOnlyList<LoggedSet> Previous);
+    IReadOnlyList<LoggedSet> Previous,
+    bool SupportsAi = false);
 
 public sealed record SessionLog(int SessionId, DateTime Date, string Status, IReadOnlyList<ExerciseLog> Exercises);
 
 public sealed record SessionSummary(int SessionId, int Sets, decimal VolumeKg, int Minutes, IReadOnlyList<string> NewRecords);
+
+/// On-device squat analysis summary; no images or landmarks reach the server.
+public sealed record AnalysisInput(int ExerciseId, int Reps, decimal Confidence, string? Note, string ModelVersion);
 
 public interface IWorkoutLogService
 {
@@ -28,4 +32,5 @@ public interface IWorkoutLogService
     Task<OperationResult> SaveSetAsync(int memberId, int sessionId, LoggedSet set, CancellationToken cancellationToken = default);
     Task<OperationResult> DeleteSetAsync(int memberId, int sessionId, int exerciseId, int setNumber, CancellationToken cancellationToken = default);
     Task<OperationResult<SessionSummary>> FinishAsync(int memberId, int sessionId, DateTime startedUtc, CancellationToken cancellationToken = default);
+    Task<OperationResult<int>> SaveAnalysisAsync(int memberId, int sessionId, AnalysisInput input, CancellationToken cancellationToken = default);
 }
