@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FitGym.Application.Features.Training;
 using FitGym.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Api.Features.Member;
 
@@ -10,6 +11,11 @@ public sealed record MemberExerciseLogDto(int ExerciseId, string Name, string Mu
 public sealed record MemberSessionLogDto(int SessionId, DateTime Date, string Status, IReadOnlyList<MemberExerciseLogDto> Exercises);
 public sealed record MemberSessionSummaryDto(int SessionId, int Sets, decimal VolumeKg, int Minutes, IReadOnlyList<string> NewRecords);
 public sealed record MemberFinishSessionRequest(DateTime StartedAtUtc);
+public sealed record MemberWeekProgressDto(DateTime WeekStart, int Sessions, decimal VolumeKg);
+public sealed record MemberExerciseRecordDto(int ExerciseId, string Name, string Measure, decimal? BestWeightKg, int? BestReps, int? BestSeconds, DateTime Date);
+public sealed record MemberProgressSummaryDto(IReadOnlyList<MemberWeekProgressDto> Weeks, IReadOnlyList<MemberExerciseRecordDto> Records);
+public sealed record MemberExerciseHistoryDto(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int? BestReps, int? BestSeconds, decimal VolumeKg);
+public sealed record MemberMuscleActivityDto(string Group, int Sets, DateTime? LastTrainedUtc, string State);
 public sealed record MemberAnalysisRequest(int ExerciseId, int Reps, decimal Confidence, string? Note, string? ModelVersion);
 
 public static class MemberWorkoutEndpoints
@@ -23,6 +29,9 @@ public static class MemberWorkoutEndpoints
         group.MapDelete("/api/member/training-sessions/{id:int}/sets/{exerciseId:int}/{setNumber:int}", DeleteSetAsync);
         group.MapPost("/api/member/training-sessions/{id:int}/finish", FinishAsync);
         group.MapPost("/api/member/training-sessions/{id:int}/analyses", SaveAnalysisAsync);
+        group.MapGet("/api/member/progress/summary", SummaryAsync);
+        group.MapGet("/api/member/exercises/{id:int}/history", HistoryAsync);
+        group.MapGet("/api/member/muscle-activity", MuscleActivityAsync);
         return group;
     }
 
@@ -71,6 +80,35 @@ public static class MemberWorkoutEndpoints
         if (!result.Succeeded)
             return result.Error == NotFound ? Results.NotFound(new { message = NotFound }) : Results.BadRequest(new { message = result.Error });
         return Results.Created($"/api/member/training-sessions/{id}/analyses", new { maPhanTich = result.Value });
+    }
+
+    private static async Task<IResult> SummaryAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, int? weeks, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        if (weeks is < 1 or > 52) return Results.BadRequest(new { message = "Số tuần phải từ 1 đến 52." });
+        var s = await log.SummaryAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(7), weeks ?? 8, ct);
+        return Results.Ok(new MemberProgressSummaryDto(
+            s.Weeks.Select(x => new MemberWeekProgressDto(x.WeekStart, x.Sessions, x.VolumeKg)).ToList(),
+            s.Records.Select(x => new MemberExerciseRecordDto(x.ExerciseId, x.Name, x.Measure, x.BestWeightKg, x.BestReps, x.BestSeconds, x.Date)).ToList()));
+    }
+
+    private static async Task<IResult> HistoryAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, int id, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        if (!await db.BaiTap.AnyAsync(x => x.MaBaiTap == id, ct)) return Results.NotFound(new { message = "Không tìm thấy bài tập." });
+        var rows = await log.HistoryAsync(member.MaHoiVien, id, ct);
+        return Results.Ok(rows.Select(x => new MemberExerciseHistoryDto(x.SessionId, x.Date, x.Sets, x.BestWeightKg, x.BestReps, x.BestSeconds, x.VolumeKg)));
+    }
+
+    private static async Task<IResult> MuscleActivityAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, int? days, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        if (days is < 1 or > 90) return Results.BadRequest(new { message = "Số ngày phải từ 1 đến 90." });
+        var rows = await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow, days ?? 7, ct);
+        return Results.Ok(rows.Select(x => new MemberMuscleActivityDto(x.Group, x.Sets, x.LastTrainedUtc, x.State)));
     }
 
     private static MemberSessionLogDto ToDto(SessionLog x) => new(x.SessionId, x.Date, x.Status, x.Exercises.Select(e => new MemberExerciseLogDto(

@@ -273,6 +273,17 @@ try
         using (var analyses = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions/{sessionId}/analyses")))
             Ensure(analyses.RootElement.GetArrayLength() == 1 && analyses.RootElement[0].GetProperty("soLanDemDuoc").GetInt32() == 8,
                 "The stored analysis must be listed for the session.");
+        using (var progress = JsonDocument.Parse(await http.GetStringAsync("/api/member/progress/summary?weeks=8")))
+            Ensure(progress.RootElement.GetProperty("weeks").GetArrayLength() == 8 &&
+                   progress.RootElement.GetProperty("records").EnumerateArray().Any(x => x.GetProperty("exerciseId").GetInt32() == exercise.MaBaiTap),
+                "Progress summary must return 8 weeks and a record for the logged exercise.");
+        Ensure((int)(await http.GetAsync("/api/member/progress/summary?weeks=0")).StatusCode == 400, "Zero weeks must be rejected.");
+        using (var history = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}/history")))
+            Ensure(history.RootElement.GetArrayLength() == 1 && history.RootElement[0].GetProperty("bestWeightKg").GetDecimal() == 30m,
+                "Exercise history must show the logged session.");
+        Ensure((int)(await http.GetAsync("/api/member/exercises/2147483647/history")).StatusCode == 404, "Unknown exercise history must return 404.");
+        using (var muscles = JsonDocument.Parse(await http.GetStringAsync("/api/member/muscle-activity?days=7")))
+            Ensure(muscles.RootElement.GetArrayLength() == 10, "Muscle activity must list the 10 fixed groups.");
         using (var summary = JsonDocument.Parse(await (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish",
                    new { startedAtUtc = DateTime.UtcNow.AddMinutes(-20) })).Content.ReadAsStringAsync()))
             Ensure(summary.RootElement.GetProperty("sets").GetInt32() == (loggedExercise == exercise.MaBaiTap ? 1 : 2) && summary.RootElement.GetProperty("minutes").GetInt32() == 20,
@@ -292,6 +303,8 @@ try
                (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish", new { startedAtUtc = DateTime.UtcNow })).StatusCode == 404 &&
                (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/analyses", new { exerciseId = exercise.MaBaiTap, reps = 1, confidence = 0.5m, modelVersion = "x" })).StatusCode == 404,
             "Another member must not read or log this session.");
+        using (var otherHistory = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}/history")))
+            Ensure(otherHistory.RootElement.GetArrayLength() == 0, "Another member must not see this member's history.");
         http.DefaultRequestHeaders.Authorization = new("Bearer", token);
     }
     Ensure((int)(await http.PostAsJsonAsync("/api/member/training-sessions/2147483647/complete", new { })).StatusCode == 404,

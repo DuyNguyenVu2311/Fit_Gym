@@ -189,6 +189,27 @@ try
     Ensure((await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis with { ExerciseId = outside })).Error == "Bài tập không thuộc buổi tập này.",
         "An exercise outside the session must be rejected.");
 
+    // Progress (wave 2D). Logged so far: loggedSession 40x10 (unique-index test), A 40x10 + 40x8 + Plank 45 s, C 50x5, ended plan 30x6.
+    var progress = await log.SummaryAsync(member.MaHoiVien, monday.AddDays(60), 12);
+    Ensure(progress.Weeks.Count == 12 && progress.Weeks.Sum(x => x.VolumeKg) == 1550m,
+        "Weekly volume must sum kg x reps of every logged set (400 + 400 + 320 + 250 + 180).");
+    Ensure(progress.Weeks.Sum(x => x.Sessions) >= 2, "Completed sessions must be counted per week.");
+    Ensure(progress.Records.Single(x => x.ExerciseId == exercise.Value).BestWeightKg == 50m &&
+           progress.Records.Single(x => x.ExerciseId == plank.Value).BestSeconds == 45,
+        "Records must hold the heaviest set, or the longest hold for timed exercises.");
+    var history = await log.HistoryAsync(member.MaHoiVien, exercise.Value!);
+    Ensure(history.Count == 4 && history.Select(x => x.Date).SequenceEqual(history.Select(x => x.Date).OrderBy(x => x)) &&
+           history.Any(x => x.BestWeightKg == 50m && x.VolumeKg == 250m) && history.Any(x => x.Sets == 2 && x.VolumeKg == 720m),
+        "History must list each session's best weight and volume in date order.");
+    Ensure((await log.HistoryAsync(member.MaHoiVien + 999999, exercise.Value!)).Count == 0, "Another member must not see this history.");
+    var muscles = await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow, 7);
+    Ensure(muscles.Count == MuscleGroups.All.Length && muscles.Single(x => x.Group == "Đùi trước") is { Sets: 5, State: "VuaTap" } &&
+           muscles.Single(x => x.Group == "Bụng") is { Sets: 1, State: "VuaTap" } && muscles.Single(x => x.Group == "Ngực") is { Sets: 0, State: "SanSang" },
+        "Muscle activity must count recent sets per group and mark groups trained within 48 hours.");
+    Ensure((await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(60), 7)).Single(x => x.Group == "Đùi trước").State == "DangHoiPhuc" &&
+           (await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(100), 7)).Single(x => x.Group == "Đùi trước").State == "SanSang",
+        "Recovery must move from 48-96 hours to ready after 96 hours.");
+
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally

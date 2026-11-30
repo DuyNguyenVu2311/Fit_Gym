@@ -155,6 +155,61 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         return OperationResult<int>.Success(row.MaPhanTich);
     }
 
+    private sealed record SetRow(int SessionId, DateTime Date, int ExerciseId, string Name, string Group, string Measure, bool UsesWeight,
+        int? Reps, int? Seconds, decimal? Kg, DateTime At);
+
+    private Task<List<SetRow>> MemberSetsAsync(int memberId, CancellationToken cancellationToken) =>
+        (from d in db.ChiTietBuoiTap.AsNoTracking()
+         join s in OwnedSessions(memberId) on d.MaBuoiTap equals s.MaBuoiTap
+         join e in db.BaiTap.AsNoTracking() on d.MaBaiTap equals e.MaBaiTap
+         select new SetRow(s.MaBuoiTap, s.NgayTap, e.MaBaiTap, e.TenBaiTap, e.NhomCoChinh, e.LoaiDoLuong, e.CoTa,
+             d.SoLan, d.ThoiGianGiay, d.KhoiLuongKg, d.ThoiDiem)).ToListAsync(cancellationToken);
+
+    private static decimal Volume(IEnumerable<SetRow> rows) => rows.Sum(x => (x.Kg ?? 0) * (x.Reps ?? 0));
+
+    public async Task<ProgressSummary> SummaryAsync(int memberId, DateTime today, int weeks, CancellationToken cancellationToken = default)
+    {
+        var current = today.Date.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var first = current.AddDays(-7 * (weeks - 1));
+        var end = current.AddDays(7);
+        var sets = await MemberSetsAsync(memberId, cancellationToken);
+        var done = await OwnedSessions(memberId).AsNoTracking()
+            .Where(x => x.TrangThai == SessionStatuses.Completed && x.NgayTap >= first && x.NgayTap < end)
+            .Select(x => x.NgayTap).ToListAsync(cancellationToken);
+        var rows = Enumerable.Range(0, weeks).Select(i => first.AddDays(7 * i)).Select(w => new WeekProgress(w,
+            done.Count(d => d >= w && d < w.AddDays(7)),
+            Volume(sets.Where(x => x.Date >= w && x.Date < w.AddDays(7))))).ToList();
+        var records = sets.GroupBy(x => x.ExerciseId).Select(g =>
+        {
+            var timed = g.First().Measure == "ThoiGian";
+            var weighted = !timed && g.Any(x => x.Kg > 0);
+            var best = timed ? g.MaxBy(x => x.Seconds ?? 0)! : weighted ? g.MaxBy(x => x.Kg ?? 0)! : g.MaxBy(x => x.Reps ?? 0)!;
+            return new ExerciseRecord(g.Key, best.Name, best.Measure, weighted ? best.Kg : null,
+                timed ? null : best.Reps, timed ? best.Seconds : null, best.Date);
+        }).OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
+        return new ProgressSummary(rows, records);
+    }
+
+    public async Task<IReadOnlyList<ExerciseHistoryPoint>> HistoryAsync(int memberId, int exerciseId, CancellationToken cancellationToken = default) =>
+        (await MemberSetsAsync(memberId, cancellationToken)).Where(x => x.ExerciseId == exerciseId)
+            .GroupBy(x => (x.SessionId, x.Date))
+            .Select(g => new ExerciseHistoryPoint(g.Key.SessionId, g.Key.Date, g.Count(), g.Max(x => x.Kg), g.Max(x => x.Reps),
+                g.Max(x => x.Seconds), Volume(g)))
+            .OrderBy(x => x.Date).ThenBy(x => x.SessionId).ToList();
+
+    public async Task<IReadOnlyList<MuscleActivity>> MuscleActivityAsync(int memberId, DateTime nowUtc, int days, CancellationToken cancellationToken = default)
+    {
+        var sets = (await MemberSetsAsync(memberId, cancellationToken)).Where(x => x.At <= nowUtc).ToList();
+        return MuscleGroups.All.Select(group =>
+        {
+            var mine = sets.Where(x => x.Group == group).ToList();
+            DateTime? last = mine.Count == 0 ? null : mine.Max(x => x.At);
+            var hours = last is null ? double.MaxValue : (nowUtc - last.Value).TotalHours;
+            return new MuscleActivity(group, mine.Count(x => x.At >= nowUtc.AddDays(-days)), last,
+                hours < 48 ? "VuaTap" : hours <= 96 ? "DangHoiPhuc" : "SanSang");
+        }).ToList();
+    }
+
     // Weighted sets compare kg, bodyweight sets compare reps, timed sets compare seconds.
     private static decimal Best(ChiTietBuoiTap x) => x.KhoiLuongKg ?? x.SoLan ?? x.ThoiGianGiay ?? 0;
 
