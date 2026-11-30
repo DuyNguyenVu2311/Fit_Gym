@@ -83,7 +83,7 @@ void main() {
     await tester.tap(find.text('Đăng nhập'));
     await tester.pumpAndSettle();
 
-    const tabs = ['Trang chủ', 'Lịch tập', 'Phân tích', 'Bài tập', 'Tài khoản'];
+    const tabs = ['Hôm nay', 'Tập luyện', 'Tiến bộ', 'Thư viện', 'Tôi'];
     for (var i = 0; i < tabs.length; i++) {
       expect(
         find.descendant(
@@ -94,11 +94,11 @@ void main() {
       );
     }
     expect(find.text('Tiến độ'), findsNothing);
-    await tester.tap(find.text('Bài tập').last);
+    await tester.tap(find.text('Thư viện').last);
     await tester.pumpAndSettle();
     expect(find.text('Không tìm thấy bài tập phù hợp'), findsOneWidget);
 
-    await tester.tap(find.text('Tài khoản').last);
+    await tester.tap(find.text('Tôi').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lịch sử check-in và thanh toán'));
     await tester.pumpAndSettle();

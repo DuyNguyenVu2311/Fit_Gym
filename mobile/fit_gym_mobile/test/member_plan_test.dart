@@ -329,7 +329,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('2/3'), findsOneWidget);
-    expect(find.text('Phân tích'), findsOneWidget);
+    expect(find.text('Tiến bộ'), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(home: NotificationsPage(apiClient: api)),
     );

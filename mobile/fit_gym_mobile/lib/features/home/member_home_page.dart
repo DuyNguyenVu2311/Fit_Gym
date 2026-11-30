@@ -87,7 +87,7 @@ class _AccountTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       children: [
-        Text('Tài khoản', style: FitText.title28),
+        Text('Tôi', style: FitText.title28),
         const SizedBox(height: 20),
         Row(
           children: [
@@ -420,11 +420,11 @@ class _FitTabBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   static const _items = [
-    (LucideIcons300.house, 'Trang chủ'),
-    (LucideIcons300.calendarDays, 'Lịch tập'),
-    (LucideIcons300.activity, 'Phân tích'),
-    (LucideIcons300.dumbbell, 'Bài tập'),
-    (LucideIcons300.userRound, 'Tài khoản'),
+    (LucideIcons300.house, 'Hôm nay'),
+    (LucideIcons300.calendarDays, 'Tập luyện'),
+    (LucideIcons300.activity, 'Tiến bộ'),
+    (LucideIcons300.dumbbell, 'Thư viện'),
+    (LucideIcons300.userRound, 'Tôi'),
   ];
 
   @override

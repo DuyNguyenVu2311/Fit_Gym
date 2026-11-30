@@ -88,7 +88,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
-          Text('Bài tập', style: FitText.title28),
+          Text('Thư viện', style: FitText.title28),
           const SizedBox(height: 16),
           TextField(
             controller: _search,

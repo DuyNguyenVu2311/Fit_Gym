@@ -591,7 +591,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       Text('Hồ sơ đã sẵn sàng', style: FitText.title28),
       const SizedBox(height: 8),
       Text(
-        'Bạn sửa được từng câu trong Tài khoản → Hồ sơ tập luyện',
+        'Bạn sửa được từng câu trong tab Tôi → Hồ sơ tập luyện',
         style: FitText.body14,
       ),
       if (p.tdee != null) ...[

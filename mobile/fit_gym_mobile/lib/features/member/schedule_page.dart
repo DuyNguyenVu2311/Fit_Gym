@@ -124,7 +124,7 @@ class _SchedulePageState extends State<SchedulePage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
-          Text('Lịch tập', style: FitText.title28),
+          Text('Tập luyện', style: FitText.title28),
           const SizedBox(height: 4),
           Text(plan!.title, style: FitText.section15),
           const SizedBox(height: 2),

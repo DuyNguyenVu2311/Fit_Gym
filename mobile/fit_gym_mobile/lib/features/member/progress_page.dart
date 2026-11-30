@@ -87,7 +87,7 @@ class _ProgressPageState extends State<ProgressPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
-          Text('Phân tích', style: FitText.title28),
+          Text('Tiến bộ', style: FitText.title28),
           const SizedBox(height: 16),
           Row(
             children: [
