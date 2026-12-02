@@ -516,3 +516,8 @@ BaoCao/[[]4] Huong dan viet DACN.doc
 
 # Office lock files
 ~$*
+
+# Face recognition models (downloaded by scripts/get-face-models.ps1)
+src/FitGym.Api/models/
+# Playwright CLI session files
+.playwright-cli/

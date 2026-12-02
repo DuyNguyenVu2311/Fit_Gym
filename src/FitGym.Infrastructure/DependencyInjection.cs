@@ -58,6 +58,10 @@ public static class DependencyInjection
         services.AddScoped<IPlanSuggestionService, PlanSuggestionService>();
         services.AddScoped<IWorkoutLogService, WorkoutLogService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
+        // Default settings; the API registers its configured FaceSettings afterwards (last registration wins).
+        services.AddSingleton(new FaceSettings());
+        services.AddSingleton<IFaceEmbedder>(sp => new OpenCvFaceEmbedder(sp.GetRequiredService<FaceSettings>()));
+        services.AddScoped<IFaceService, FaceService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<FitGym.Application.Features.Payments.IMembershipPaymentConfirmation, FitGym.Infrastructure.Features.Payments.MembershipPaymentConfirmation>();
