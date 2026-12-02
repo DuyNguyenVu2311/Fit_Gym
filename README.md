@@ -1,72 +1,120 @@
-# FitGym
+# Fit_Gym
 
-Fit_Gym là sản phẩm quản lý và ứng dụng hội viên dành cho đơn vị gym vừa và nhỏ. Mỗi khách hàng được cài ứng dụng và SQL database riêng, có thể bắt đầu với một cơ sở. Solution dùng .NET 9, ASP.NET Core MVC, Web API, EF Core và SQL Server; ứng dụng hội viên dùng Flutter.
+Gym management system for a single small or medium gym: a staff web app for the front desk and the manager, a member app built with Flutter, and a door check-in flow that accepts an app QR code or the member's face.
 
-## Cấu trúc
+Capstone project (Information Systems), HUTECH, 2026. The interface and the data are in Vietnamese; all data in screenshots and tests is sample data.
 
-- `src/FitGym.Web`: giao diện MVC cho vận hành phòng gym.
-- `src/FitGym.Api`: Web API; `/api/health` kiểm tra kết nối cơ sở dữ liệu.
-- `src/FitGym.Application`: thực thể và hợp đồng nghiệp vụ, bao gồm hồ sơ đơn vị/cơ sở.
-- `src/FitGym.Infrastructure`: Identity, EF Core, DbContext và migrations.
-- `mobile/fit_gym_mobile`: ứng dụng Flutter dành cho hội viên.
-- `tests`: các bài kiểm thử nghiệp vụ, Web và API.
+## 1. Project overview
+- **Staff web** (ASP.NET Core MVC): register members at the counter, sell 1- and 3-month packages and day passes, take cash or QR payments, check members in, run a small shop and stock, track equipment maintenance, close shifts, and see revenue and attendance reports.
+- **Member app** (Flutter, Windows desktop and Android): package status and online renewal by QR transfer, a one-minute check-in QR code, a first-run questionnaire that suggests a 4-week training plan, set-by-set workout logging with rest timers, progress charts, an experimental AI squat form check, and face check-in enrolment.
+- **Door check-in**: staff scan the app QR code, or a device in "door scanner" mode recognises the member's face and records the entry.
 
-## Cơ sở dữ liệu phát triển
+## 2. Problem statement
+Small gyms in Vietnam often run on paper cards, spreadsheets and chat messages. Staff cannot see at a glance whether a package is paid and still valid, renewals are typed in by hand, and members get no help planning or tracking their training. Commercial gym software is priced and sized for chains. Fit_Gym covers the daily work of one site (registration, payment, check-in, reporting) and gives members a training companion, without hardware the gym does not already own.
 
-Máy hiện tại dùng SQL Server Express `localhost\SQLEXPRESS` và cơ sở dữ liệu `FitGymDev`, xác thực Windows. Chuỗi kết nối nằm trong `appsettings.Development.json` của Web và API. Công cụ EF Core có thể dùng biến môi trường `FITGYM_CONNECTION_STRING` khi cần kết nối nơi khác.
+## 3. Key features
+| Area | What it does |
+|---|---|
+| Registration and payment | One-page counter registration with a signed price quote; cash or QR; renewals continue from the current end date; duplicate submissions are ignored |
+| Check-in | One-minute signed QR code from the app, single use; desk search by name or phone; face check-in with a server-side recogniser |
+| Training | 12-question onboarding (goal, level, equipment, schedule, health notes), rule-based 4-week plan, workout logger with previous-session values, session summary and personal records |
+| Progress | Weekly volume, personal records, weight over time, muscle-group recovery map |
+| AI squat check | Counts reps from pose landmarks and flags five form rules (depth, torso lean, heel lift, tempo, fatigue); replay as a 3D skeleton, no video stored |
+| Operations | Promotions, membership freezes, shop sales, stock, equipment maintenance, shift closing, audit log, manager reports with CSV export |
+| Roles | Staff, manager, member; the manager-only pages are enforced on the server |
 
-Từ thư mục gốc, chạy migration bằng:
+## 4. Technology stack
+| Layer | Technology |
+|---|---|
+| Web and API | .NET 9, ASP.NET Core MVC, Minimal API, ASP.NET Core Identity |
+| Data | SQL Server (Express in development), Entity Framework Core 9 migrations |
+| Member app | Flutter 3, `camera`, `mediapipe_vision` (pose and face landmarks), `qr_flutter` |
+| Face recognition | OpenCvSharp 4.14 with YuNet (MIT) and SFace (Apache 2.0) from opencv/opencv_zoo |
+| Tests | Console test projects against a real database, Flutter widget tests, Node tests for the registration wizard, Playwright for manual end-to-end runs |
 
-```powershell
-dotnet tool restore
-dotnet tool run dotnet-ef database update --project src/FitGym.Infrastructure/FitGym.Infrastructure.csproj --startup-project src/FitGym.Api/FitGym.Api.csproj --context FitGymDbContext
+## 5. System architecture
+```mermaid
+flowchart LR
+    App[Flutter member app] -- HTTP/JSON --> Api[FitGym.Api]
+    Door[Door scanner device] -- HTTP/JSON + device key --> Api
+    Web[FitGym.Web MVC] --> Application
+    Api --> Application[FitGym.Application<br/>entities and service contracts]
+    Infrastructure[FitGym.Infrastructure<br/>EF Core, Identity, services] -- implements --> Application
+    Web --> Infrastructure
+    Api --> Infrastructure
+    Infrastructure -- EF Core --> Db[(SQL Server)]
 ```
+- `src/FitGym.Application`: entities, statuses and service interfaces.
+- `src/FitGym.Infrastructure`: EF Core `DbContext`, migrations, Identity and the service implementations.
+- `src/FitGym.Web`: staff and manager web app.
+- `src/FitGym.Api`: member API (bearer token) and door API (device key).
+- `mobile/fit_gym_mobile`: Flutter member app.
 
-Các bảng tài khoản và vai trò logic của ERD được triển khai bằng ASP.NET Core Identity. Các bảng nghiệp vụ dùng tên tiếng Việt không dấu như trong ERD. Migration chứa các khóa chính, khóa ngoại, chỉ mục duy nhất và một số ràng buộc dữ liệu. Các quy tắc liên bảng như thời hạn gói, trạng thái check-in và tồn kho sẽ được xử lý ở lớp nghiệp vụ khi xây dựng chức năng.
+The original component diagram is in `BaoCao/sơ đồ kiến trúc hệ thống.png`.
 
-## Chạy ứng dụng
+## 6. Database design
+SQL Server, about 25 business tables plus the ASP.NET Core Identity tables. Core tables:
+| Table | Purpose |
+|---|---|
+| `HOI_VIEN` | Members |
+| `GOI_TAP` | Packages (1 month, 3 months, day pass) |
+| `DANG_KY_GOI_TAP` | Registrations and renewals with start and end dates |
+| `THANH_TOAN` | Cash and QR payments, one request key per payment |
+| `LICH_SU_CHECKIN` | Entries by QR, desk or face, including failed face attempts |
+| `HO_SO_TAP_LUYEN`, `KE_HOACH_TAP_LUYEN`, `CHI_TIET_KE_HOACH`, `BUOI_TAP` | Training profile, plan, plan details, sessions |
+| `CHI_TIET_BUOI_TAP` | Logged sets (exactly one of reps or seconds) |
+| `CHI_SO_CO_THE` | Height and weight by day |
+| `DONG_Y_SINH_TRAC_HOC`, `DU_LIEU_KHUON_MAT` | Biometric consent and the 128-number face vector (no photos) |
+| `KET_QUA_PHAN_TICH_AI` | AI squat summaries |
 
-```powershell
-dotnet build FitGym.sln
-dotnet run --project src/FitGym.Web --launch-profile http
-```
+Full schema, constraints and business rules: `PROJECT_KNOWLEDGE_BASE.md`. Face check-in details: `docs/FACE_CHECK_IN.md`. AI squat check: `docs/AI_FORM_CHECK.md`.
 
-Mở `http://localhost:5057/Account/Login` để dùng giao diện nhân viên/quản lý. Ở terminal thứ hai, chạy API cho ứng dụng di động và cổng vào:
+## 7. Installation guide
+Requirements: Windows 10/11, .NET 9 SDK, SQL Server Express (instance `.\SQLEXPRESS`), Flutter 3 with Windows desktop support, PowerShell.
 
-```powershell
-dotnet run --project src/FitGym.Api --launch-profile http
-```
+1. **Database.** The development connection string is in `appsettings.Development.json` of the Web and API projects (`FitGymDev`, Windows authentication). Create the schema:
+   ```powershell
+   dotnet tool restore
+   dotnet tool run dotnet-ef database update --project src/FitGym.Infrastructure/FitGym.Infrastructure.csproj --startup-project src/FitGym.Api/FitGym.Api.csproj --context FitGymDbContext
+   ```
+2. **First manager account.** Set `FITGYM_BOOTSTRAP_ADMIN_USER` and `FITGYM_BOOTSTRAP_ADMIN_PASSWORD` before the first start of the Web app; it creates the manager account once.
+3. **Face models** (about 39 MB, not in Git): `powershell -File scripts/get-face-models.ps1`.
+4. **Run the staff web** at `http://localhost:5057/Account/Login`:
+   ```powershell
+   dotnet run --project src/FitGym.Web --launch-profile http
+   ```
+5. **Run the API** at `http://localhost:5202` (`/api/health` reports the database connection). The door device needs a key of at least 32 characters:
+   ```powershell
+   $env:Gate__ApiKey = "<random key, 32+ characters>"
+   dotnet run --project src/FitGym.Api --launch-profile http
+   ```
+6. **Run the member app** from `mobile/fit_gym_mobile`:
+   ```powershell
+   flutter pub get
+   flutter run -d windows --dart-define=FITGYM_API_URL=http://localhost:5202 --dart-define=FITGYM_GATE_KEY=<same key>
+   ```
+7. **Set up the gym.** Sign in as manager, fill in **Thông tin đơn vị** (gym name and site), create packages, then register members at the counter and give each one an app account from the member page (**Cấp tài khoản app**).
 
-`http://localhost:5202/api/health` chỉ trả trạng thái API và kết nối database dưới dạng JSON; đây không phải trang giao diện Web.
+## 8. Screenshots & demo
+Screenshots of the current interface and a 3–5 minute demo video will be added in week 9 (December 2026). Design mockups are in `docs/design/`.
 
-Ở thư mục `mobile/fit_gym_mobile`:
+## 9. Testing
+- Test cases with real results (16 end-to-end and error cases, plus the automated suites): `docs/testing/TEST_CASES.md`.
+- Backend tests are console projects; run one with `dotnet run --project tests/FitGym.ApiFunctionalTests` (likewise `TrainingFunctionalTests`, `FaceTests`, `WebWorkflowTests`, `RegistrationRulesTests`, `ReportsFunctionalTests`, `WarehouseFunctionalTests`). They use the development database and clean up their own marked rows.
+- Flutter: `flutter analyze` and `flutter test` in `mobile/fit_gym_mobile`.
+- JavaScript: `node tests/registration-flow.test.cjs`.
 
-```powershell
-flutter pub get
-flutter test
-flutter analyze
-flutter run
-```
+## 10. Team members & contributions
+| Member | Contribution |
+|---|---|
+| Nguyễn Vũ Duy | Sole developer: requirements, data model, staff web, API, Flutter app, AI squat check, face check-in, tests and documentation |
 
-Web hiện có đăng nhập/phân quyền, hội viên, gói tập, đăng ký/gia hạn, tra cứu thanh toán, check-in hỗ trợ, kho, thiết bị/bảo trì và nền tảng dữ liệu tập luyện. Flutter có đăng nhập và xem dữ liệu hội viên qua API. QR hiện chỉ chứa định danh giao dịch và số tiền; chưa kết nối cổng thanh toán, không tự thu tiền, xác nhận thanh toán hoặc kích hoạt gói. Kết nối thiết bị nhận diện khuôn mặt và phân tích động tác bằng AI chưa được triển khai. Hệ thống không điều khiển cửa ra vào.
+Supervisor: ThS. Phan Đức Trí, HUTECH.
 
-Web có **Thanh toán gói tập** (`/Payments`) để tra cứu giao dịch SQL theo ngày Việt Nam/phương thức/trạng thái; cùng một token báo giá đăng ký gửi lặp/đồng thời chỉ được ghi một giao dịch. Thanh toán tiền mặt tại quầy được nhân viên xác nhận khi lập đăng ký; giao dịch QR hiện luôn ở trạng thái chờ. Giá tại bản cài đặt phát triển hiện là 300.000 VND và 850.000 VND, không phải dữ liệu mặc định cho mọi khách hàng.
-
-Quản lý có **Báo cáo vận hành** (`/Reports`) theo khoảng ngày: doanh thu và số giao dịch chỉ tính khoản đã thanh toán thành công, yêu cầu QR đang chờ và lượt check-in thành công hiển thị riêng. Số liệu được đọc từ SQL, không sinh dữ liệu minh họa.
-
-## Thiết lập đơn vị sử dụng
-
-Quản lý mở **Thông tin đơn vị** (`/Organization`) để nhập tên đơn vị, tên/địa chỉ cơ sở đầu tiên và liên hệ tùy chọn; sau đó có thể tải logo PNG/JPEG tối đa 512 KiB. Không tự tạo chi nhánh, hội viên hay giá gói mẫu. Web và Flutter đọc cùng nhận diện từ database của đơn vị. Khi chưa cấu hình, tên hiển thị là tên sản phẩm Fit_Gym.
-
-Chưa mở cơ sở thứ hai: việc phân quyền và khóa ngoại cơ sở ở các bảng vận hành vẫn cần triển khai trước. Mỗi đơn vị gym dự kiến có bản cài đặt và SQL database riêng.
-
-## Bắt đầu vận hành và cấp tài khoản hội viên
-
-1. Quản lý thiết lập thông tin đơn vị/cơ sở, sau đó hoàn thiện hồ sơ nhân viên của mình qua cảnh báo trên Tổng quan hoặc **Tài khoản nhân viên → Hoàn thiện hồ sơ**. Nhập họ tên, chức vụ, email và ngày vào làm thực tế; không có hồ sơ nhân viên tự tạo bằng dữ liệu giả.
-2. Quản lý tạo gói tập; nhân viên tạo hồ sơ hội viên, đăng ký gói và xác nhận tiền mặt tại quầy theo luồng hiện có.
-3. Trong chi tiết hội viên, chọn **Cấp tài khoản app**, nhập tên đăng nhập và mật khẩu theo chính sách, bàn giao trực tiếp cho hội viên. Tên đăng nhập dùng chữ không dấu/số/dấu chấm/gạch dưới/gạch ngang. Tài khoản app không có quyền nhân viên/quản lý. Có thể tra cứu tên đăng nhập ngay tại hồ sơ; chỉ quản lý được đặt lại mật khẩu app.
-4. Flutter kết nối API của đúng bản cài đặt bằng `--dart-define=FITGYM_API_URL=...`. Gói hiện tại chỉ hiển thị kỳ đã thanh toán, có hiệu lực và nằm trong thời hạn; kỳ QR tương lai nằm trong lịch sử thanh toán, không che gói đang dùng.
-
-Trang đăng nhập Web cho chọn Nhân viên hoặc Quản lý; backend kiểm tra vai trò thật của tài khoản trước khi cấp phiên. Mỗi tài khoản có mật khẩu riêng. Khi quên mật khẩu, nhân viên liên hệ quản lý để đặt lại tại **Tài khoản & nhân viên**; quản lý liên hệ đơn vị triển khai để xác minh và khôi phục quyền truy cập. Màn quản trị tài khoản chỉ dành cho quản lý và hỗ trợ tạo tài khoản, cập nhật hồ sơ/vai trò/trạng thái, đặt lại mật khẩu.
-
-Tổng quan tự tải lại số liệu mỗi 60 giây, có nút **Làm mới dữ liệu**, giữ bộ lọc ngày lịch sử và chỉ chuyển sang ngày Việt Nam mới khi theo dõi hôm nay. Mất kết nối giữ snapshot gần nhất kèm thông báo. Web/API kiểm tra trạng thái tài khoản, SecurityStamp và vai trò; đổi mật khẩu hoặc đổi quyền làm phiên cũ không còn được chấp nhận. Luồng refresh token/lưu token lâu dài trên Mobile chưa triển khai.
+## 11. Limitations & future improvements
+- One site per installation; multiple branches are not supported yet.
+- QR payments are confirmed by staff by hand; there is no payment gateway webhook.
+- Face check-in runs on a laptop webcam in "door scanner" mode; liveness is a blink check only, the match threshold has not been tuned on gym data, and no physical door lock is driven. A dedicated scanner with infrared liveness would replace the device.
+- AI squat thresholds are starting values that a coach has not confirmed; accuracy has not been measured yet.
+- The face recogniser package targets Windows; a Linux deployment needs another OpenCV runtime.
+- No refresh token in the mobile app; members sign in again when the token expires.
