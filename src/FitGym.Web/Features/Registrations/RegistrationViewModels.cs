@@ -39,9 +39,6 @@ public sealed class RegistrationCreateViewModel
     [Display(Name = "Phương thức thanh toán")]
     public string PhuongThucThanhToan { get; set; } = PaymentMethods.Cash;
 
-    [Display(Name = "Đồng ý xử lý dữ liệu sinh trắc học khuôn mặt")]
-    public bool DongYSinhTracHoc { get; set; }
-
     [Display(Name = "Đã nhận đủ tiền mặt tại quầy")]
     public bool CashReceived { get; set; }
 

@@ -90,10 +90,6 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         RegistrationCreateRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!request.DongYSinhTracHoc)
-            return OperationResult<int>.Failure("Cần ghi nhận đồng ý sinh trắc học trước khi thu nhận dữ liệu khuôn mặt.");
-        if (string.IsNullOrWhiteSpace(request.PhienBanNoiDungDongY))
-            return OperationResult<int>.Failure("Chưa cấu hình phiên bản nội dung đồng ý sinh trắc học.");
         if (request.SubmissionKey is not null && (request.SubmissionKey.Length != 64 || !request.SubmissionKey.All(Uri.IsHexDigit) || request.ConfirmedTerms is null))
             return OperationResult<int>.Failure("Mã xác nhận giao dịch không hợp lệ. Vui lòng xem lại thông tin đăng ký.");
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -144,19 +140,6 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
                 : RegistrationStatuses.PendingPayment
         };
         dbContext.DangKyGoiTap.Add(registration);
-
-        var hasConsent = await dbContext.DongYSinhTracHoc.AnyAsync(
-            x => x.MaHoiVien == request.MaHoiVien && x.NgayRutLai == null,
-            cancellationToken);
-        if (!hasConsent)
-        {
-            dbContext.DongYSinhTracHoc.Add(new DongYSinhTracHoc
-            {
-                MaHoiVien = request.MaHoiVien,
-                NgayDongY = DateTime.UtcNow,
-                PhienBanNoiDung = request.PhienBanNoiDungDongY.Trim()
-            });
-        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         var payment = await CreatePaymentAsync(

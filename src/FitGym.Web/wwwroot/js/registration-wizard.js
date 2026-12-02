@@ -8,7 +8,6 @@
     const member = form.querySelector('#MaHoiVien');
     const packageInput = form.querySelector('#MaGoiTap');
     const dateInput = form.querySelector('#NgayBatDau');
-    const consent = form.querySelector('#DongYSinhTracHoc');
     const method = form.querySelector('#PhuongThucThanhToan');
     const cash = form.querySelector('#CashReceived');
     const quoteToken = form.querySelector('#QuoteToken');
@@ -26,7 +25,7 @@
     const formatDate = value => value.split('-').reverse().join('/');
     const write = (selector, value) => { form.querySelector(selector).textContent = value; };
     const isNew = () => member.value === '-1';
-    const state = () => ({ memberId: member.value, newName: newName?.value, newPhone: newPhone?.value, packageId: packageInput.value, startDate: dateInput.value, quote, consent: consent.checked, method: method.value, cashReceived: cash.checked });
+    const state = () => ({ memberId: member.value, newName: newName?.value, newPhone: newPhone?.value, packageId: packageInput.value, startDate: dateInput.value, quote, method: method.value, cashReceived: cash.checked });
     function showError(message) { error.textContent = message; error.hidden = false; }
     function hideError() { error.hidden = true; error.textContent = ''; }
     function render() {
@@ -83,11 +82,10 @@
         const current = state();
         if (!rules.canProceed(1, current)) return isNew() ? [newName.value.trim() ? newPhone : newName, 'Vui lòng nhập họ tên và số điện thoại khách mới.'] : [member, 'Vui lòng chọn hội viên.'];
         if (!rules.canProceed(2, current)) return [packageInput, 'Cần chọn gói và ngày bắt đầu để có số tiền hợp lệ.'];
-        if (!rules.canProceed(3, current)) return [consent, 'Cần ghi nhận sự đồng ý của hội viên.'];
         if (!rules.canProceed(4, current)) return [cash, 'Vui lòng xác nhận đã nhận đủ tiền mặt.'];
         return null;
     }
-    member.addEventListener('change', () => { cash.checked = false; consent.checked = false; hideError(); loadQuote(); });
+    member.addEventListener('change', () => { cash.checked = false; hideError(); loadQuote(); });
     packageInput.addEventListener('change', loadQuote); dateInput.addEventListener('change', loadQuote);
     if (newName) newName.addEventListener('input', render);
     if (newPhone) newPhone.addEventListener('input', render);

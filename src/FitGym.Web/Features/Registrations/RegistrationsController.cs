@@ -26,7 +26,6 @@ public sealed class RegistrationsController(
     IDataProtectionProvider dataProtectionProvider,
     FitGym.Application.Features.Payments.IMembershipPaymentConfirmation paymentConfirmation) : Controller
 {
-    private const string BiometricConsentVersion = "FITGYM-BIO-CONSENT-001";
     private readonly IDataProtector _quoteProtector = dataProtectionProvider.CreateProtector("FitGym.RegistrationQuote.v1");
 
     [HttpGet]
@@ -193,8 +192,6 @@ public sealed class RegistrationsController(
                 employeeId.Value,
                 model.NgayBatDau,
                 model.PhuongThucThanhToan,
-                model.DongYSinhTracHoc,
-                BiometricConsentVersion,
                 confirmedTerms,
                 submissionKey), cancellationToken);
         }

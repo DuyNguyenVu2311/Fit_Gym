@@ -193,7 +193,7 @@ try
     var data = new Dictionary<string, string>
     {
         ["MaHoiVien"] = member.MaHoiVien.ToString(), ["MaGoiTap"] = package.MaGoiTap.ToString(),
-        ["NgayBatDau"] = DateTime.Today.ToString("yyyy-MM-dd"), ["PhuongThucThanhToan"] = "TienMat", ["DongYSinhTracHoc"] = "true",
+        ["NgayBatDau"] = DateTime.Today.ToString("yyyy-MM-dd"), ["PhuongThucThanhToan"] = "TienMat",
         ["TongTien"] = "1", ["NgayKetThuc"] = "2099-01-01"
     };
     using var currentQuote = JsonDocument.Parse(await http.GetStringAsync($"/Registrations/Quote?memberId={member.MaHoiVien}&packageId={package.MaGoiTap}&startDate={DateTime.Today:yyyy-MM-dd}"));
@@ -338,7 +338,8 @@ try
         Ensure(ownerSuccess.StatusCode == HttpStatusCode.Redirect && await db.DangKyGoiTap.CountAsync(x => x.MaHoiVien == ownerMember.MaHoiVien) == 1, "The rightful quote owner must still be able to submit after an unauthorized attempt.");
     }
     Ensure(!await db.DuLieuKhuonMat.AnyAsync(x => x.MaHoiVien == member.MaHoiVien), "Consent must not fabricate face vectors.");
-    Ensure(await db.DongYSinhTracHoc.AnyAsync(x => x.MaHoiVien == member.MaHoiVien), "Consent must be recorded separately.");
+    Ensure(!await db.DongYSinhTracHoc.AnyAsync(x => x.MaHoiVien == member.MaHoiVien),
+        "The counter must not record biometric consent; members give it when they enrol their face in the app.");
 
     var renewal = await http.GetStringAsync($"/Registrations/Renew/{saved.MaDangKy}");
     using var renewalQuote = JsonDocument.Parse(await http.GetStringAsync($"/Registrations/RenewalQuote?registrationId={saved.MaDangKy}&packageId={package.MaGoiTap}"));
@@ -393,6 +394,8 @@ try
     var repeatedConfirmation = await PostAsync($"/Registrations/Confirm/{pending.MaDangKy}", pendingDetail, new() { ["receiptVerified"] = "true" });
     Ensure(repeatedConfirmation.StatusCode == HttpStatusCode.Redirect && await db.NhatKyThaoTac.CountAsync(x => x.HanhDong == "Xác nhận thanh toán QR" && x.MaDoiTuong == pendingPaymentId) == 1, "A QR payment cannot be confirmed twice.");
     Ensure((await checkIns.RecordManualAsync(saved.MaDangKy, "Test")).Succeeded, "Paid current registration can check in.");
+    // Simulates a face enrolment in the app: consent and vector are recorded together there, not at the counter.
+    db.DongYSinhTracHoc.Add(new DongYSinhTracHoc { MaHoiVien = member.MaHoiVien, NgayDongY = DateTime.UtcNow, PhienBanNoiDung = "workflow-test-only" });
     db.DuLieuKhuonMat.Add(new DuLieuKhuonMat { MaHoiVien = member.MaHoiVien, VectorKhuonMat = [1, 2, 3], PhienBanMoHinh = "workflow-test-only", NgayTao = DateTime.UtcNow, DangHoatDong = true });
     await db.SaveChangesAsync();
     var firstFace = await checkIns.RecordFaceAttemptAsync(saved.MaDangKy, false);
@@ -499,7 +502,7 @@ try
         var response = await PostAsync("/Registrations/Create", page, new()
         {
             ["MaHoiVien"] = "-1", ["HoTenMoi"] = name, ["SoDienThoaiMoi"] = phone, ["MaGoiTap"] = package.MaGoiTap.ToString(),
-            ["NgayBatDau"] = DateTime.Today.ToString("yyyy-MM-dd"), ["PhuongThucThanhToan"] = method, ["DongYSinhTracHoc"] = "true",
+            ["NgayBatDau"] = DateTime.Today.ToString("yyyy-MM-dd"), ["PhuongThucThanhToan"] = method,
             ["CashReceived"] = method == PaymentMethods.Cash ? "true" : "false", ["QuoteToken"] = q.RootElement.GetProperty("quoteToken").GetString()!
         });
         db.ChangeTracker.Clear();

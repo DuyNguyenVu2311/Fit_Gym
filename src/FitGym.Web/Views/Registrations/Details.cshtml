@@ -84,9 +84,9 @@
                         </form>
                     </div>
                 }
-                @if (Model.DaDongYSinhTracHoc && !Model.CoDuLieuKhuonMat)
+                @if (!Model.CoDuLieuKhuonMat)
                 {
-                    <div class="alert alert-warning mt-3 mb-0">Chưa có dữ liệu khuôn mặt. Cần bổ sung trước khi hội viên dùng cổng nhận diện.</div>
+                    <div class="alert alert-info mt-3 mb-0">Hội viên chưa đăng ký khuôn mặt trong ứng dụng, vào cửa bằng mã QR hoặc check-in tại quầy.</div>
                 }
                 <div class="receipt-actions">
                     <button type="button" class="btn btn-outline-dark" data-print-registration><svg class="icon"><use href="#i-printer" /></svg>@(paid ? "In xác nhận thanh toán" : "In thông tin yêu cầu")</button>

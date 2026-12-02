@@ -58,8 +58,6 @@ public sealed record RegistrationCreateRequest(
     int MaNhanVien,
     DateTime NgayBatDau,
     string PhuongThucThanhToan,
-    bool DongYSinhTracHoc,
-    string PhienBanNoiDungDongY,
     RegistrationTerms? ConfirmedTerms = null,
     string? SubmissionKey = null);
 
