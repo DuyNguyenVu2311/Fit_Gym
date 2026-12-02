@@ -216,6 +216,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // A new account is asked for face check-in first; declining keeps the QR code.
+    expect(find.text('Đồng ý và đăng ký khuôn mặt'), findsOneWidget);
+    await tester.tap(find.text('Tôi không đồng ý'));
+    await tester.pumpAndSettle();
     expect(find.text('Bước 1/12'), findsOneWidget);
   });
 }

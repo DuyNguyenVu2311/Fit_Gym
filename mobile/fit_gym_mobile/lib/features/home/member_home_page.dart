@@ -9,6 +9,8 @@ import '../member/exercises_page.dart';
 import '../member/history_page.dart';
 import '../member/member_models.dart';
 import '../member/renewal_page.dart';
+import '../face/face_enroll_page.dart';
+import '../face/face_settings_page.dart';
 import '../onboarding/onboarding_page.dart';
 import '../onboarding/training_profile_page.dart';
 import '../member/schedule_page.dart';
@@ -24,6 +26,7 @@ class _AccountTab extends StatelessWidget {
     required this.noticeCount,
     required this.onOpenPackage,
     required this.onOpenGoals,
+    required this.onOpenFace,
     required this.onOpenHistory,
     required this.onOpenNotifications,
     required this.onOpenPassword,
@@ -34,6 +37,7 @@ class _AccountTab extends StatelessWidget {
   final int? noticeCount;
   final VoidCallback onOpenPackage,
       onOpenGoals,
+      onOpenFace,
       onOpenHistory,
       onOpenNotifications,
       onOpenPassword,
@@ -172,6 +176,7 @@ class _AccountTab extends StatelessWidget {
                 ? 'Chưa thiết lập'
                 : '${trainingProfile!.goal} · ${trainingProfile!.daysPerWeek} buổi/tuần',
           ),
+          _row(LucideIcons300.scanFace, 'Khuôn mặt vào cửa', onOpenFace, null),
           _row(
             LucideIcons300.history,
             'Lịch sử check-in và thanh toán',
@@ -301,6 +306,20 @@ class _MemberHomePageState extends State<MemberHomePage> {
     try {
       final profile = await widget.apiClient.loadOnboarding();
       if (profile.hasProfile || !mounted) return;
+      // Face enrolment comes first on a new account; declining keeps the QR code.
+      final face = await widget.apiClient.loadFaceStatus().then<bool>(
+        (s) => s.enrolled,
+        onError: (_) => false,
+      );
+      if (!face && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<bool>(
+            builder: (_) =>
+                FaceEnrollPage(apiClient: widget.apiClient, firstRun: true),
+          ),
+        );
+      }
+      if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<bool>(
           builder: (_) =>
@@ -394,6 +413,8 @@ class _MemberHomePageState extends State<MemberHomePage> {
           trainingProfile: _trainingProfile,
           noticeCount: _noticeCount,
           onOpenPackage: () => _open(RenewalPage(apiClient: widget.apiClient)),
+          onOpenFace: () =>
+              _open(FaceSettingsPage(apiClient: widget.apiClient)),
           onOpenGoals: () =>
               _open(TrainingProfilePage(apiClient: widget.apiClient)),
           onOpenHistory: () => _open(HistoryPage(apiClient: widget.apiClient)),

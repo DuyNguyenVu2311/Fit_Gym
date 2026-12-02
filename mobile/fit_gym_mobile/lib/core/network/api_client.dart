@@ -197,6 +197,49 @@ class ApiClient {
     'modelVersion': modelVersion,
   });
 
+  static const faceConsentVersion = 'FITGYM-FACE-CONSENT-001';
+
+  Future<FaceEnrolment> loadFaceStatus() async => FaceEnrolment.fromJson(
+    await _get('/api/member/face') as Map<String, dynamic>,
+  );
+
+  Future<FaceEnrolment> enrollFace(List<Uint8List> images) async =>
+      FaceEnrolment.fromJson(
+        await _post('/api/member/face', {
+          'images': [for (final i in images) base64Encode(i)],
+          'consentVersion': faceConsentVersion,
+        }) as Map<String, dynamic>,
+      );
+
+  Future<void> deleteFace() => _delete('/api/member/face');
+
+  /// Door device call: identified by the gate key, not by a member token.
+  Future<Map<String, dynamic>> gateFace(
+    Uint8List image,
+    String eventId,
+    String gateKey,
+  ) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/api/gate/face'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-FitGym-Gate-Key': gateKey,
+          },
+          body: jsonEncode({'image': base64Encode(image), 'eventId': eventId}),
+        )
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode == 401) {
+      throw const ApiException(
+        'Khóa thiết bị cửa không đúng.',
+        statusCode: 401,
+      );
+    }
+    _ensureSuccess(response);
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+  }
+
   Future<OnboardingProfile> loadOnboarding() async =>
       OnboardingProfile.fromJson(
         await _get('/api/member/onboarding') as Map<String, dynamic>,

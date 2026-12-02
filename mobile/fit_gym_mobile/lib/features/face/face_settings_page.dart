@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+
+import '../../core/network/api_client.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
+import '../onboarding/onboarding_models.dart';
+import 'face_enroll_page.dart';
+import 'face_source.dart';
+
+/// Tôi → Khuôn mặt vào cửa: see the status, enrol again or delete the data.
+class FaceSettingsPage extends StatefulWidget {
+  const FaceSettingsPage({
+    super.key,
+    required this.apiClient,
+    this.sourceFactory,
+  });
+
+  final ApiClient apiClient;
+  final FaceSource Function()? sourceFactory;
+
+  @override
+  State<FaceSettingsPage> createState() => _FaceSettingsPageState();
+}
+
+class _FaceSettingsPageState extends State<FaceSettingsPage> {
+  FaceEnrolment? _status;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final status = await widget.apiClient.loadFaceStatus();
+      if (mounted) setState(() => _status = status);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Không tải được trạng thái, hãy thử lại');
+      }
+    }
+  }
+
+  Future<void> _enrol() async {
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FaceEnrollPage(
+          apiClient: widget.apiClient,
+          source: widget.sourceFactory?.call(),
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _delete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Xóa dữ liệu khuôn mặt?'),
+        content: const Text(
+          'Bạn sẽ vào cửa bằng mã QR cho tới khi đăng ký lại.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.apiClient.deleteFace();
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          const FitBackHeader('Khuôn mặt vào cửa'),
+          Expanded(child: _body()),
+        ],
+      ),
+    ),
+  );
+
+  Widget _body() {
+    if (_error != null) {
+      return FitEmptyState(
+        icon: LucideIcons300.cloudOff,
+        message: _error!,
+        onAction: _load,
+      );
+    }
+    final s = _status;
+    if (s == null) return const Center(child: CircularProgressIndicator());
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      children: [
+        FitCard(
+          child: Row(
+            children: [
+              Icon(
+                s.enrolled ? LucideIcons300.scanFace : LucideIcons300.qrCode,
+                color: s.enrolled ? FitColors.positive : FitColors.t3,
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Trạng thái', style: FitText.body15)),
+              Text(
+                s.enrolled ? 'Đã đăng ký' : 'Chưa đăng ký',
+                style: FitText.section15,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          s.enrolled
+              ? 'Bạn vào cửa bằng máy quét khuôn mặt. Hệ thống chỉ lưu dãy số đặc trưng, không lưu ảnh.'
+              : 'Bạn đang vào cửa bằng mã QR. Đăng ký khuôn mặt để vào nhanh hơn.',
+          style: FitText.body14,
+        ),
+        const SizedBox(height: 20),
+        FitButton(
+          label: s.enrolled ? 'Đăng ký lại' : 'Đăng ký khuôn mặt',
+          kind: FitButtonKind.dark,
+          onPressed: _enrol,
+        ),
+        if (s.enrolled) ...[
+          const SizedBox(height: 8),
+          FitButton(
+            label: 'Xóa dữ liệu khuôn mặt',
+            kind: FitButtonKind.ghost,
+            onPressed: _delete,
+          ),
+        ],
+      ],
+    );
+  }
+}
