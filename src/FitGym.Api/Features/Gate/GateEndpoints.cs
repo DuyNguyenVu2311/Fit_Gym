@@ -11,6 +11,7 @@ public static class GateEndpoints
     private sealed record AccessRequest(int RegistrationId, bool Matched, string? EventId);
     private sealed record EntryRequest(int RegistrationId, string EntryPermit, string EventId);
     private sealed record EntryPermit(int RegistrationId, DateTime ExpiresUtc);
+    private sealed record FaceRequest(string? Image, string? EventId);
 
     public static IEndpointRouteBuilder MapGateEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -30,6 +31,7 @@ public static class GateEndpoints
         });
         gate.MapPost("/access", AccessAsync);
         gate.MapPost("/entry", EntryAsync);
+        gate.MapPost("/face", FaceAsync);
         return endpoints;
     }
 
@@ -49,6 +51,41 @@ public static class GateEndpoints
         var permit = protector.Protect(JsonSerializer.Serialize(
             new EntryPermit(request.RegistrationId, DateTime.UtcNow.AddMinutes(2))));
         return Results.Ok(new { allowOpen = true, entryPermit = permit });
+    }
+
+    /// Door device without its own recogniser: sends one photo, the server identifies the member,
+    /// checks the package and records the entry in one step (no physical door is driven).
+    private static async Task<IResult> FaceAsync(
+        FaceRequest request,
+        IFaceService faces,
+        ICheckInService checkIns,
+        FitGym.Infrastructure.Persistence.FitGymDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var image = FitGym.Api.Features.Member.MemberFaceEndpoints.Decode(request.Image is null ? [] : [request.Image]);
+        if (image is not { Count: 1 } || string.IsNullOrWhiteSpace(request.EventId))
+            return Results.BadRequest(new { message = "Ảnh hoặc mã sự kiện không hợp lệ." });
+        FitGym.Application.Common.OperationResult<FaceMatch> match;
+        try
+        {
+            match = await faces.IdentifyAsync(image[0], cancellationToken);
+        }
+        catch (FileNotFoundException)
+        {
+            return FitGym.Api.Features.Member.MemberFaceEndpoints.ModelMissing();
+        }
+        if (!match.Succeeded) return Results.Ok(new { allowOpen = false, message = match.Error });
+        var member = await db.HoiVien.FindAsync([match.Value!.MemberId], cancellationToken);
+        var (registrationId, error) = await FitGym.Api.Features.Member.MemberEndpoints.FindUsableRegistrationAsync(db, member!, cancellationToken);
+        if (registrationId is null)
+            return Results.Ok(new { allowOpen = false, memberName = match.Value.MemberName, message = error });
+        var access = await checkIns.EvaluateGateAccessAsync(registrationId.Value, true, cancellationToken);
+        if (!access.Succeeded)
+            return Results.Ok(new { allowOpen = false, memberName = match.Value.MemberName, message = access.Message });
+        var entry = await checkIns.RecordGateEntryAsync(registrationId.Value, request.EventId, cancellationToken);
+        return entry.Succeeded
+            ? Results.Ok(new { allowOpen = true, memberName = match.Value.MemberName, checkInId = entry.Value })
+            : Results.BadRequest(new { message = entry.Error });
     }
 
     private static async Task<IResult> EntryAsync(

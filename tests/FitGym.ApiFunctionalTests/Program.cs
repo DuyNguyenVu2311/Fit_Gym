@@ -404,6 +404,44 @@ try
         message.Headers.Add("X-FitGym-Gate-Key", gateKey);
         return await http.SendAsync(message);
     }
+    // Face check-in: validation always runs; real recognition runs when local sample photos are provided.
+    const string tinyPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+    const string faceConsent = "FITGYM-FACE-CONSENT-001";
+    using (var faceStatus = JsonDocument.Parse(await http.GetStringAsync("/api/member/face")))
+        Ensure(faceStatus.RootElement.TryGetProperty("enrolled", out _) && !faceStatus.RootElement.ToString().Contains("vector", StringComparison.OrdinalIgnoreCase),
+            "Face status must report enrolment without exposing the vector.");
+    async Task<(int Status, string Message)> EnrollFaceAsync(object body)
+    {
+        var response = await http.PostAsJsonAsync("/api/member/face", body);
+        var text = await response.Content.ReadAsStringAsync();
+        return ((int)response.StatusCode, text.StartsWith('{') && JsonDocument.Parse(text).RootElement.TryGetProperty("message", out var m) ? m.GetString()! : "");
+    }
+    Ensure(await EnrollFaceAsync(new { images = new[] { tinyPng, tinyPng }, consentVersion = faceConsent }) == (400, "Cần đúng 3 ảnh khuôn mặt."),
+        "Enrolment needs three photos.");
+    Ensure(await EnrollFaceAsync(new { images = new[] { "not base64!", tinyPng, tinyPng }, consentVersion = faceConsent }) == (400, "Ảnh không hợp lệ."),
+        "Malformed photos must be rejected.");
+    Ensure(await EnrollFaceAsync(new { images = new[] { tinyPng, tinyPng, tinyPng }, consentVersion = "OLD" }) == (400, "Cần đồng ý đúng nội dung dùng khuôn mặt hiện hành."),
+        "Enrolment needs the current consent text.");
+    Ensure(await EnrollFaceAsync(new { images = new[] { tinyPng, tinyPng, tinyPng }, consentVersion = faceConsent }) == (400, "Ảnh 1: không thấy khuôn mặt."),
+        "Photos without a face must be rejected by the real detector.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/gate/face", new { image = tinyPng, eventId = Guid.NewGuid().ToString("N") })).StatusCode == 401,
+        "The face gate requires the device credential.");
+    using (var noFaceGate = JsonDocument.Parse(await (await SendGateAsync("/api/gate/face", new { image = tinyPng, eventId = Guid.NewGuid().ToString("N") })).Content.ReadAsStringAsync()))
+        Ensure(!noFaceGate.RootElement.GetProperty("allowOpen").GetBoolean() && noFaceGate.RootElement.GetProperty("message").GetString() == "Không thấy khuôn mặt.",
+            "A frame without a face must not open the door.");
+    var faceSamples = Environment.GetEnvironmentVariable("FITGYM_FACE_SAMPLES");
+    string Sample(string name) => Convert.ToBase64String(File.ReadAllBytes(Directory.GetFiles(faceSamples!, name + ".*").Single()));
+    if (Directory.Exists(faceSamples))
+    {
+        Ensure((await EnrollFaceAsync(new { images = new[] { Sample("same-1"), Sample("same-2"), Sample("same-1") }, consentVersion = faceConsent })).Status == 200,
+            "Three photos of the member must enrol.");
+        using var faceGate = JsonDocument.Parse(await (await SendGateAsync("/api/gate/face", new { image = Sample("same-2"), eventId = Guid.NewGuid().ToString("N") })).Content.ReadAsStringAsync());
+        Ensure(faceGate.RootElement.GetProperty("allowOpen").GetBoolean() && faceGate.RootElement.GetProperty("memberName").GetString()!.Contains(testMarker) &&
+               faceGate.RootElement.GetProperty("checkInId").GetInt32() > 0, "An enrolled member with a paid package must be let in by face.");
+        using var strangerGate = JsonDocument.Parse(await (await SendGateAsync("/api/gate/face", new { image = Sample("other"), eventId = Guid.NewGuid().ToString("N") })).Content.ReadAsStringAsync());
+        Ensure(!strangerGate.RootElement.GetProperty("allowOpen").GetBoolean(), "Someone else's face must not open the door.");
+    }
+    var successBefore = await db.LichSuCheckIn.AsNoTracking().CountAsync(x => x.MaDangKy == registration.MaDangKy && x.TrangThai == "ThanhCong");
     var gateAccess = await SendGateAsync("/api/gate/access", new { registrationId = registration.MaDangKy, matched = true });
     gateAccess.EnsureSuccessStatusCode();
     using var accessResult = JsonDocument.Parse(await gateAccess.Content.ReadAsStringAsync());
@@ -419,7 +457,7 @@ try
     repeatedEntry.EnsureSuccessStatusCode();
     using var repeatedEntryResult = JsonDocument.Parse(await repeatedEntry.Content.ReadAsStringAsync());
     Ensure(repeatedEntryResult.RootElement.GetProperty("checkInId").GetInt32() == newCheckInId &&
-        await db.LichSuCheckIn.AsNoTracking().CountAsync(x => x.MaDangKy == registration.MaDangKy && x.TrangThai == "ThanhCong") == 2,
+        await db.LichSuCheckIn.AsNoTracking().CountAsync(x => x.MaDangKy == registration.MaDangKy && x.TrangThai == "ThanhCong") == successBefore + 1,
         "A retried door-open event must not create a duplicate entry.");
     var failureEvent = Guid.NewGuid().ToString("N");
     var firstFailure = await SendGateAsync("/api/gate/access", new { registrationId = registration.MaDangKy, matched = false, eventId = failureEvent });
@@ -435,6 +473,13 @@ try
     Ensure(thirdFailureResult.RootElement.GetProperty("requiresStaffAssistance").GetBoolean() &&
         thirdFailureResult.RootElement.GetProperty("failedAttempts").GetInt32() == 3,
         "The third distinct failed recognition must direct the member to staff without blocking the next person.");
+    Ensure((int)(await http.DeleteAsync("/api/member/face")).StatusCode == 204, "A member can delete their face data.");
+    using (var afterDelete = JsonDocument.Parse(await http.GetStringAsync("/api/member/face")))
+        Ensure(!afterDelete.RootElement.GetProperty("enrolled").GetBoolean() && !afterDelete.RootElement.GetProperty("consentActive").GetBoolean(),
+            "Deleting face data also withdraws the consent.");
+    if (Directory.Exists(faceSamples))
+        using (var deletedGate = JsonDocument.Parse(await (await SendGateAsync("/api/gate/face", new { image = Sample("same-2"), eventId = Guid.NewGuid().ToString("N") })).Content.ReadAsStringAsync()))
+            Ensure(!deletedGate.RootElement.GetProperty("allowOpen").GetBoolean(), "A member who deleted their face must not be recognised.");
 
     using var current = JsonDocument.Parse(await http.GetStringAsync("/api/member/subscriptions/current"));
     Ensure(current.RootElement.GetProperty("registrationId").GetInt32() == registration.MaDangKy, "A future pending renewal must not replace the currently usable paid subscription.");

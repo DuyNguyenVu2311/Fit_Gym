@@ -35,7 +35,7 @@ public sealed class OpenCvFaceEmbedder(FaceSettings settings) : IFaceEmbedder, I
     public FaceScan Embed(byte[] image)
     {
         using var decoded = Cv2.ImDecode(image, ImreadModes.Color);
-        if (decoded.Empty()) return new FaceScan(FaceScanStatus.NoFace, []);
+        if (decoded.Empty() || decoded.Width < 32 || decoded.Height < 32) return new FaceScan(FaceScanStatus.NoFace, []);
         var scale = Math.Min(1.0, (double)MaxSide / Math.Max(decoded.Width, decoded.Height));
         using var img = new Mat();
         Cv2.Resize(decoded, img, new Size(), scale, scale);
