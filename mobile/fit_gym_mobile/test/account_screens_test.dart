@@ -7,6 +7,8 @@ import 'package:fit_gym_mobile/features/member/change_password_page.dart';
 import 'package:fit_gym_mobile/features/member/history_page.dart';
 import 'package:fit_gym_mobile/features/member/notice_store.dart';
 import 'package:fit_gym_mobile/features/member/notifications_page.dart';
+import 'package:fit_gym_mobile/features/member/renewal_models.dart';
+import 'package:fit_gym_mobile/features/member/subscriptions_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +167,104 @@ void main() {
     expect(find.text('Xem mã QR'), findsOneWidget);
   });
 
+  test('registration validity reads as a status label', () {
+    MemberRegistration reg(String validity) => MemberRegistration(
+      registrationId: 1,
+      packageName: 'Gói 1 tháng',
+      startDate: DateTime(2027),
+      endDate: DateTime(2027, 1, 31),
+      registrationStatus: 'HieuLuc',
+      paymentStatus: 'ThanhCong',
+      validity: validity,
+    );
+    expect(reg('Usable').validityLabel, 'Còn hiệu lực');
+    expect(reg('NotStarted').validityLabel, 'Chưa bắt đầu');
+    expect(reg('Expired').validityLabel, 'Hết hạn');
+    expect(reg('PaymentUnconfirmed').validityLabel, 'Chờ thanh toán');
+    expect(reg('Cancelled').validityLabel, 'Đã huỷ');
+  });
+
+  testWidgets('subscriptions list contracts and filter by status', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final today = DateUtils.dateOnly(DateTime.now());
+    Map<String, Object?> reg(
+      int id,
+      String validity,
+      String payment,
+      int fromDays,
+      int toDays,
+    ) => {
+      'registrationId': id,
+      'packageName': 'Gói $id',
+      'startDate': _day(today.add(Duration(days: fromDays))),
+      'endDate': _day(today.add(Duration(days: toDays))),
+      'registrationStatus': validity == 'PaymentUnconfirmed'
+          ? 'ChoThanhToan'
+          : 'HieuLuc',
+      'paymentStatus': payment,
+      'validity': validity,
+    };
+    final api = await _api({
+      '/api/member/subscriptions': [
+        reg(1376, 'NotStarted', 'ThanhCong', 29, 59),
+        reg(1375, 'Usable', 'ThanhCong', -2, 28),
+        reg(1377, 'PaymentUnconfirmed', 'ChoThanhToan', 60, 90),
+        reg(1300, 'Expired', 'ThanhCong', -60, -30),
+      ],
+      '/api/member/payments': [
+        {
+          'paymentId': 9,
+          'registrationId': 1377,
+          'amount': 300000,
+          'paymentDate': '${_day(today)}T08:00:00',
+          'method': 'QR',
+          'status': 'ChoThanhToan',
+          'requestCode': 'ABC',
+        },
+        {
+          'paymentId': 8,
+          'registrationId': 1375,
+          'amount': 300000,
+          'paymentDate': '${_day(today)}T07:00:00',
+          'method': 'TienMat',
+          'status': 'ThanhCong',
+          'requestCode': 'DEF',
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: SubscriptionsPage(apiClient: api),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    for (final label in ['Còn hiệu lực', 'Chưa bắt đầu', 'Hết hạn']) {
+      expect(find.text(label), findsWidgets);
+    }
+    expect(find.text('Còn 28 ngày'), findsOneWidget);
+    expect(find.text('Đã thanh toán · Tiền mặt'), findsOneWidget);
+    expect(find.text('Mở mã QR thanh toán'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Chờ thanh toán'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gói 1377'), findsOneWidget);
+    expect(find.text('Gói 1375'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hết hạn'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gói 1300'), findsOneWidget);
+    expect(find.text('Gói 1376'), findsNothing);
+  });
+
   testWidgets('logout asks for confirmation', (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -202,7 +302,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('HV-000012 · 0900000000'), findsOneWidget);
-    await tester.ensureVisible(find.text('Đăng xuất'));
+    await tester.scrollUntilVisible(find.text('Đăng xuất'), 200);
     await tester.tap(find.text('Đăng xuất'));
     await tester.pumpAndSettle();
     expect(find.text('Đăng xuất khỏi tài khoản?'), findsOneWidget);

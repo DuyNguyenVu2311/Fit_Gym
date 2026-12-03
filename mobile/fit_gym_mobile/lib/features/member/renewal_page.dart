@@ -271,33 +271,7 @@ class _RenewalPageState extends State<RenewalPage> {
           Row(
             children: [
               Expanded(child: Text(source.packageName, style: FitText.title22)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: FitColors.raised,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: source.isUsable
-                            ? FitColors.positive
-                            : FitColors.t3,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      source.isUsable ? 'Còn hiệu lực' : 'Hết hạn',
-                      style: FitText.label12,
-                    ),
-                  ],
-                ),
-              ),
+              FitStatusChip(source.validityLabel, tone: source.validityTone),
             ],
           ),
           const SizedBox(height: 12),

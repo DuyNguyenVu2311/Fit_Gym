@@ -8,7 +8,7 @@ import '../member/change_password_page.dart';
 import '../member/exercises_page.dart';
 import '../member/history_page.dart';
 import '../member/member_models.dart';
-import '../member/renewal_page.dart';
+import '../member/subscriptions_page.dart';
 import '../face/face_enroll_page.dart';
 import '../face/face_settings_page.dart';
 import '../onboarding/onboarding_page.dart';
@@ -123,48 +123,11 @@ class _AccountTab extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 8),
+            data.profile.status == 'HoatDong'
+                ? const FitStatusChip('Hoạt động')
+                : const FitStatusChip('Ngừng hoạt động', tone: FitTone.off),
           ],
-        ),
-        const SizedBox(height: 20),
-        InkWell(
-          onTap: onOpenPackage,
-          borderRadius: BorderRadius.circular(FitRadius.card),
-          child: FitCard(
-            child: Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: sub == null ? FitColors.t3 : FitColors.positive,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        sub?.packageName ?? 'Chưa có gói tập dùng được',
-                        style: FitText.section15,
-                      ),
-                      Text(
-                        sub == null
-                            ? 'Gia hạn để tiếp tục tập'
-                            : 'Còn $remaining ngày · đến ${fitDate(sub.endDate)}',
-                        style: FitText.caption13,
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  'Gia hạn',
-                  style: FitText.caption13.copyWith(color: FitColors.accent),
-                ),
-              ],
-            ),
-          ),
         ),
         const SizedBox(height: 24),
         const FitSectionTitle('Tập luyện'),
@@ -177,10 +140,25 @@ class _AccountTab extends StatelessWidget {
                 ? 'Chưa thiết lập'
                 : '${trainingProfile!.goal} · ${trainingProfile!.daysPerWeek} buổi/tuần',
           ),
-          _row(LucideIcons300.scanFace, 'Khuôn mặt vào cửa', onOpenFace, null),
+        ]),
+        const SizedBox(height: 20),
+        const FitSectionTitle('Hội viên'),
+        _group([
           _row(
-            LucideIcons300.history,
-            'Lịch sử check-in và thanh toán',
+            LucideIcons300.fileText,
+            'Gói tập & hợp đồng',
+            onOpenPackage,
+            sub == null ? 'Chưa có gói dùng được' : 'Còn $remaining ngày',
+          ),
+          _row(
+            LucideIcons300.scanFace,
+            'Khuôn mặt vào cửa',
+            onOpenFace,
+            data.profile.hasActiveFaceData ? 'Đã đăng ký' : 'Chưa đăng ký',
+          ),
+          _row(
+            LucideIcons300.doorOpen,
+            'Lịch sử vào phòng & thanh toán',
             onOpenHistory,
             null,
           ),
@@ -244,18 +222,31 @@ class _AccountTab extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
             children: [
-              Icon(icon, size: 18, color: FitColors.t2),
-              const SizedBox(width: 12),
-              Expanded(child: Text(label, style: FitText.body15)),
-              if (value != null)
-                Flexible(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.right,
-                    overflow: TextOverflow.ellipsis,
-                    style: FitText.caption13,
-                  ),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: FitColors.raised,
+                  borderRadius: BorderRadius.circular(FitRadius.control),
                 ),
+                child: Icon(icon, size: 18, color: FitColors.t2),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: FitText.body15),
+                    if (value != null)
+                      Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FitText.label12,
+                      ),
+                  ],
+                ),
+              ),
               const SizedBox(width: 6),
               const Icon(
                 LucideIcons300.chevronRight,
@@ -424,7 +415,8 @@ class _MemberHomePageState extends State<MemberHomePage> {
           data: data,
           trainingProfile: _trainingProfile,
           noticeCount: _noticeCount,
-          onOpenPackage: () => _open(RenewalPage(apiClient: widget.apiClient)),
+          onOpenPackage: () =>
+              _open(SubscriptionsPage(apiClient: widget.apiClient)),
           onOpenFace: () =>
               _open(FaceSettingsPage(apiClient: widget.apiClient)),
           onOpenGoals: () =>
