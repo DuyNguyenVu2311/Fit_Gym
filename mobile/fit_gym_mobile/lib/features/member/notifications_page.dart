@@ -144,7 +144,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
       color: FitColors.raised,
-      borderRadius: BorderRadius.circular(FitRadius.button),
+      borderRadius: BorderRadius.circular(FitRadius.pill),
     ),
     child: Row(
       children: [
@@ -168,7 +168,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: on ? FitColors.card : Colors.transparent,
-              borderRadius: BorderRadius.circular(FitRadius.control),
+              borderRadius: BorderRadius.circular(FitRadius.pill),
             ),
             child: Text(
               label,

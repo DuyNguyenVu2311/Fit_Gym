@@ -315,12 +315,12 @@ class _HomeTabState extends State<HomeTab> {
                     height: 36,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: FitColors.accent,
+                      color: Colors.white, // sits on the dark band, like the web rail mark
                       borderRadius: BorderRadius.circular(FitRadius.control),
                     ),
                     child: Text(
                       _brand.displayName.characters.first.toUpperCase(),
-                      style: FitText.number(20, color: Colors.white),
+                      style: FitText.number(20, color: FitColors.t1),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -335,7 +335,8 @@ class _HomeTabState extends State<HomeTab> {
                   Badge(
                     isLabelVisible: count > 0,
                     label: Text('$count'),
-                    backgroundColor: FitColors.accent,
+                    backgroundColor: Colors.white,
+                    textColor: FitColors.t1,
                     offset: const Offset(-6, 6),
                     child: IconButton(
                       tooltip: 'Thông báo',
@@ -682,6 +683,7 @@ class _HomeTabState extends State<HomeTab> {
             FitButton(
               label: 'Bắt đầu buổi tập',
               icon: LucideIcons300.play,
+              kind: FitButtonKind.light,
               onPressed: () => _push(
                 WorkoutLogPage(
                   apiClient: widget.apiClient,

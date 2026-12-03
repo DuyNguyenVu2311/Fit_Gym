@@ -1,24 +1,25 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
-/// Colors from docs/superpowers/specs/2026-11-30-app-redesign-design.md §5.
+/// Light set of the shared Fit_Gym tokens (docs/design/web/Web nhân viên và quản lý/FitGym Web Token.dc.html),
+/// the same values the staff web uses in light mode.
 /// Plate colors are for data (muscle maps, charts) only, never for chrome.
 class FitColors {
   const FitColors._();
 
-  static const bg = Color(0xFFF7F5F0);
+  static const bg = Color(0xFFECE9E2);
   static const card = Color(0xFFFFFFFF);
-  static const raised = Color(0xFFEFECE5);
-  static const line = Color(0x141A1A17); // t1 at 8%
-  static const t1 = Color(0xFF1A1A17);
-  static const t2 = Color(0xFF55524B);
-  static const t3 = Color(0xFF78746B);
-  static const accent = Color(0xFFD63B12);
+  static const raised = Color(0xFFE0DACF);
+  static const line = Color(0xFFD0CDC7);
+  static const t1 = Color(0xFF212121);
+  static const t2 = Color(0xFF52525B);
+  static const t3 = Color(0xFF52525B);
+  static const accent = Color(0xFF212121);
   static const onAccent = Color(0xFFFFFFFF);
   static const negative = Color(0xFFDC2626);
-  static const positive = Color(0xFF16A34A);
+  static const positive = Color(0xFF166534);
   // Soft grounds for status chips and calendar marks (v3).
-  static const accentSoft = Color(0xFFFBE7E0);
+  static const accentSoft = Color(0xFFE0DACF);
   static const positiveSoft = Color(0xFFE3F3E8);
   static const warn = Color(0xFFB45309);
   static const warnSoft = Color(0xFFFDF0DC);
@@ -104,4 +105,6 @@ class FitRadius {
   static const button = 12.0;
   static const control = 10.0;
   static const chip = 8.0;
+  static const input = 4.0;
+  static const pill = 999.0;
 }

@@ -489,7 +489,7 @@ class _FitTabBar extends StatelessWidget {
                           _items[i].$1,
                           size: 22,
                           color: i == selected
-                              ? FitColors.accent
+                              ? Colors.white
                               : FitColors.onDarkMuted,
                         ),
                         const SizedBox(height: 4),

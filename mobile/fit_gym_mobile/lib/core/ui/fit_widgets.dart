@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import 'fit_tokens.dart';
 
-enum FitButtonKind { primary, dark, ghost }
+enum FitButtonKind { primary, dark, ghost, light }
 
 class FitButton extends StatefulWidget {
   const FitButton({
@@ -34,6 +34,8 @@ class _FitButtonState extends State<FitButton> {
     final (bg, fg) = switch (widget.kind) {
       FitButtonKind.primary => (FitColors.accent, FitColors.onAccent),
       FitButtonKind.dark => (FitColors.t1, Colors.white),
+      // For dark surfaces, where the dark primary would vanish.
+      FitButtonKind.light => (Colors.white, FitColors.t1),
       FitButtonKind.ghost => (Colors.transparent, FitColors.t2),
     };
     return Semantics(
@@ -58,7 +60,7 @@ class _FitButtonState extends State<FitButton> {
               width: double.infinity,
               decoration: BoxDecoration(
                 color: bg,
-                borderRadius: BorderRadius.circular(FitRadius.button),
+                borderRadius: BorderRadius.circular(FitRadius.pill),
               ),
               alignment: Alignment.center,
               child: widget.busy

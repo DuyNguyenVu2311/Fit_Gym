@@ -205,7 +205,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
       backgroundColor: FitColors.raised,
       side: BorderSide.none,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(FitRadius.chip),
+        borderRadius: BorderRadius.circular(FitRadius.pill),
       ),
     ),
   );

@@ -19,7 +19,7 @@ ThemeData buildFitTheme() {
     fontFamily: FitText.ui,
   );
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(FitRadius.button),
+    borderRadius: BorderRadius.circular(FitRadius.input),
     borderSide: BorderSide(color: c, width: w),
   );
   return base.copyWith(
