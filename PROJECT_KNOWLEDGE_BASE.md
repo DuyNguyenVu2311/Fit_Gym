@@ -490,6 +490,7 @@ erDiagram
    - Danh mục máy móc, phân loại, ghi nhận lịch sử bảo trì và chi phí.
 10. **Ứng dụng Hội viên Mobile (Flutter):**
    - *Giao diện (30/11/2026, đợt 1):* nền sáng; token, theme, widget dùng chung và hình cơ thể tự vẽ ở `mobile/fit_gym_mobile/lib/core/ui/`; Trang chủ có thẻ buổi hôm nay và nút "Mã vào cửa" (QR từ `GET /api/member/check-in-code`, đổi mỗi 60 giây). Thiết kế: `docs/superpowers/specs/2026-11-30-app-redesign-design.md`.
+   - *Giao diện v3 (03/12/2026, nhánh `app-ui-v3`):* thanh tab nổi; Hôm nay có dải tên phòng tập, thẻ gói (lượt vào, ngày còn lại, ngày hết hạn), hàng tiện ích (Mã vào cửa, Khuôn mặt, Gia hạn, AI Squat, Lịch sử) và các gói đang bán; Tập luyện có lịch tháng đánh dấu ngày tập và ngày chỉ vào phòng; Thông báo chia 2 chủ đề, nhóm theo ngày, trạng thái đã đọc lưu trên máy (`notice_store.dart`, khóa `fitgym.notices.read`, API không lưu); Tôi chia nhóm Tập luyện / Hội viên / Tài khoản; màn mới "Gói tập & hợp đồng" (`subscriptions_page.dart`) lọc theo hiệu lực, mở lại QR chờ thanh toán. Nhãn gói ở màn gia hạn lấy theo `RegistrationValidity` của server (sửa lỗi gói chưa bắt đầu bị ghi "Hết hạn"). Widget dùng chung mới: `FitStatusChip`, `FitStatTile`, `FitUtilityTile`, `FitMonthCalendar`. Màn mẫu `docs/design/v3-mockups.html`, ảnh `docs/design/v3/`.
     - Đăng nhập, xem gói tập đang dùng, xem lịch sử thanh toán, xem mã QR thanh toán, xem lịch sử vào phòng, giao diện gia hạn gói trực tuyến.
 11. **Hệ thống Kiểm thử:**
     - 15 script PowerShell kiểm thử hợp đồng tự động và các suite xUnit/Functional test hoàn chỉnh.

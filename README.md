@@ -96,7 +96,17 @@ Requirements: Windows 10/11, .NET 9 SDK, SQL Server Express (instance `.\SQLEXPR
 7. **Set up the gym.** Sign in as manager, fill in **Thông tin đơn vị** (gym name and site), create packages, then register members at the counter and give each one an app account from the member page (**Cấp tài khoản app**).
 
 ## 8. Screenshots & demo
-Screenshots of the current interface and a 3–5 minute demo video will be added in week 9 (December 2026). Design mockups are in `docs/design/`.
+Member app, v3 layout (sample data, captured from the Flutter web build at 393×659 on 03/12/2026):
+
+| Today | Training | Progress |
+|---|---|---|
+| ![Today](docs/design/v3/01_home.png) | ![Training calendar](docs/design/v3/02_training.png) | ![Progress](docs/design/v3/03_progress.png) |
+| **Library** | **Account** | **Notifications** |
+| ![Library](docs/design/v3/04_library.png) | ![Account](docs/design/v3/05_account.png) | ![Notifications](docs/design/v3/06_notifications.png) |
+| **Packages & contracts** | **History** | **Face check-in** |
+| ![Packages and contracts](docs/design/v3/07_subscriptions.png) | ![History](docs/design/v3/08_history.png) | ![Face check-in](docs/design/v3/09_face.png) |
+
+Screenshots of the staff web and a 3–5 minute demo video will be added in week 9 (December 2026). Design mockups are in `docs/design/` (v3: `docs/design/v3-mockups.html`).
 
 ## 9. Testing
 - Test cases with real results (16 end-to-end and error cases, plus the automated suites): `docs/testing/TEST_CASES.md`.
