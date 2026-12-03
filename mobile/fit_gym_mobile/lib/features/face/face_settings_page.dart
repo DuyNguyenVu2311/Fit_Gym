@@ -126,10 +126,9 @@ class _FaceSettingsPageState extends State<FaceSettingsPage> {
               ),
               const SizedBox(width: 12),
               Expanded(child: Text('Trạng thái', style: FitText.body15)),
-              Text(
-                s.enrolled ? 'Đã đăng ký' : 'Chưa đăng ký',
-                style: FitText.section15,
-              ),
+              s.enrolled
+                  ? const FitStatusChip('Đã đăng ký')
+                  : const FitStatusChip('Chưa đăng ký', tone: FitTone.off),
             ],
           ),
         ),

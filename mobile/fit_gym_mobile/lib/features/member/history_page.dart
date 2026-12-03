@@ -149,20 +149,7 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _stat(String label, String value) => Expanded(
-    child: FitCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: FitText.label12),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, maxLines: 1, style: FitText.number(28)),
-          ),
-        ],
-      ),
-    ),
+    child: FitStatTile(value: value, label: label),
   );
 
   Widget _paymentRow(MemberPayment p) {
