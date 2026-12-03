@@ -135,3 +135,13 @@ const stepTitles = {
   'conditions': 'Lưu ý sức khỏe',
   'targetWeight': 'Cân nặng mục tiêu',
 };
+
+/// Face check-in enrolment of the signed-in member.
+class FaceEnrolment {
+  const FaceEnrolment({required this.enrolled, required this.consentActive});
+  factory FaceEnrolment.fromJson(Map<String, dynamic> json) => FaceEnrolment(
+    enrolled: json['enrolled'] as bool,
+    consentActive: json['consentActive'] as bool,
+  );
+  final bool enrolled, consentActive;
+}

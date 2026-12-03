@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+
+import '../../core/network/api_client.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
+import 'member_models.dart';
+import 'renewal_models.dart';
+import 'renewal_page.dart';
+
+/// Filter chips: label and the validity values each one keeps (null = all).
+const _filters = <(String, Set<String>?)>[
+  ('Tất cả', null),
+  ('Hiệu lực', {'Usable', 'NotStarted'}),
+  ('Hết hạn', {'Expired', 'Cancelled'}),
+  ('Chờ thanh toán', {'PaymentUnconfirmed'}),
+];
+
+/// Every registration of the member as a contract card, newest first.
+class SubscriptionsPage extends StatefulWidget {
+  const SubscriptionsPage({super.key, required this.apiClient});
+  final ApiClient apiClient;
+
+  @override
+  State<SubscriptionsPage> createState() => _SubscriptionsPageState();
+}
+
+class _SubscriptionsPageState extends State<SubscriptionsPage> {
+  List<MemberRegistration> _registrations = const [];
+  List<MemberPayment> _payments = const [];
+  int _filter = 0;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final result = await Future.wait<dynamic>([
+        widget.apiClient.loadSubscriptions(),
+        widget.apiClient.loadPayments(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _registrations = (result[0] as List<MemberRegistration>)
+            ..sort((a, b) => b.startDate.compareTo(a.startDate));
+          _payments = result[1] as List<MemberPayment>;
+        });
+      }
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Không tải được gói tập, hãy thử lại');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          const FitBackHeader('Gói tập & hợp đồng'),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? FitEmptyState(
+                    icon: LucideIcons300.cloudOff,
+                    message: _error!,
+                    onAction: _load,
+                  )
+                : RefreshIndicator(onRefresh: _load, child: _content()),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _content() {
+    final keep = _filters[_filter].$2;
+    final shown = _registrations
+        .where((r) => keep == null || keep.contains(r.validity))
+        .toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (i, f) in _filters.indexed)
+              ChoiceChip(
+                label: Text(f.$1),
+                selected: i == _filter,
+                showCheckmark: false,
+                onSelected: (_) => setState(() => _filter = i),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: FitEmptyState(
+              icon: LucideIcons300.ticket,
+              message: _registrations.isEmpty
+                  ? 'Chưa có gói tập'
+                  : 'Không có gói nào ở mục này',
+            ),
+          ),
+        for (final r in shown) ...[_card(r), const SizedBox(height: 12)],
+        FitButton(
+          label: 'Gia hạn gói',
+          kind: FitButtonKind.dark,
+          onPressed: () => _open(RenewalPage(apiClient: widget.apiClient)),
+        ),
+      ],
+    );
+  }
+
+  Widget _card(MemberRegistration r) {
+    final payment = _payments
+        .where((p) => p.registrationId == r.registrationId)
+        .firstOrNull;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final start = DateUtils.dateOnly(r.startDate);
+    final end = DateUtils.dateOnly(r.endDate);
+    final total = end.difference(start).inDays + 1;
+    final left = end.difference(today).inDays;
+    final pendingQr =
+        payment != null &&
+        payment.status == 'ChoThanhToan' &&
+        payment.method == 'QR';
+    return FitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(r.packageName, style: FitText.section15)),
+              FitStatusChip(r.validityLabel, tone: r.validityTone),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _field('Mã đăng ký', '#${r.registrationId}'),
+              _field('Bắt đầu', fitDate(r.startDate)),
+              _field('Kết thúc', fitDate(r.endDate)),
+            ],
+          ),
+          if (payment != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${payment.status == 'ThanhCong' ? 'Đã thanh toán' : 'Chờ xác nhận'} · ${_method(payment.method)}',
+              style: FitText.label12,
+            ),
+          ],
+          if (r.isUsable) ...[
+            const SizedBox(height: 10),
+            Text('Còn $left ngày', style: FitText.caption13),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: ((total - left) / total).clamp(0, 1).toDouble(),
+                minHeight: 6,
+                color: FitColors.accent,
+                backgroundColor: FitColors.plateOff,
+              ),
+            ),
+          ],
+          if (pendingQr) ...[
+            const SizedBox(height: 12),
+            FitButton(
+              label: 'Mở mã QR thanh toán',
+              icon: LucideIcons300.qrCode,
+              kind: FitButtonKind.dark,
+              onPressed: () => _open(
+                PaymentQrPage(
+                  apiClient: widget.apiClient,
+                  paymentId: payment.paymentId,
+                  requestCode: payment.requestCode,
+                  amount: payment.amount,
+                  fromHistory: true,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _method(String method) => switch (method) {
+    'TienMat' => 'Tiền mặt',
+    'QR' => 'Chuyển khoản QR',
+    _ => method,
+  };
+
+  Widget _field(String label, String value) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: FitText.label12),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: FitText.body14.copyWith(color: FitColors.t1),
+          ),
+        ),
+      ],
+    ),
+  );
+}

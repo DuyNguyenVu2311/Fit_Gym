@@ -5,7 +5,10 @@ import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/home/member_home_page.dart';
 import 'package:fit_gym_mobile/features/member/change_password_page.dart';
 import 'package:fit_gym_mobile/features/member/history_page.dart';
+import 'package:fit_gym_mobile/features/member/notice_store.dart';
 import 'package:fit_gym_mobile/features/member/notifications_page.dart';
+import 'package:fit_gym_mobile/features/member/renewal_models.dart';
+import 'package:fit_gym_mobile/features/member/subscriptions_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,8 +36,11 @@ Future<ApiClient> _api(Map<String, Object> routes) async {
 }
 
 void main() {
-  testWidgets('notifications split into recent and earlier', (tester) async {
+  testWidgets('notifications group by day, split by topic and mark as read', (
+    tester,
+  ) async {
     final today = DateTime.now();
+    final store = _MemoryNoticeStore();
     final api = await _api({
       '/api/member/notifications': [
         {
@@ -42,32 +48,56 @@ void main() {
           'title': 'Thanh toán',
           'message': 'Thanh toán đã được xác nhận.',
           'type': 'payment',
-          'date': _day(today),
+          'date': '${_day(today)}T09:15:00',
+        },
+        {
+          'id': 'plan-1',
+          'title': 'Kế hoạch tập',
+          'message': 'Kế hoạch tập mới đã được áp dụng.',
+          'type': 'plan',
+          'date': _day(today.subtract(const Duration(days: 1))),
         },
         {
           'id': 'registration-1',
           'title': 'Gói tập',
           'message': 'Gói tập đã hết hạn.',
           'type': 'subscription',
-          'date': _day(today.subtract(const Duration(days: 20))),
+          'date': _day(DateTime(2026, 11, 13)),
         },
       ],
     });
     await tester.pumpWidget(
       MaterialApp(
         theme: buildFitTheme(),
-        home: NotificationsPage(apiClient: api),
+        home: NotificationsPage(apiClient: api, store: store),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Mới'), findsOneWidget);
-    expect(find.text('Trước đó'), findsOneWidget);
-    final recent = tester
-        .getTopLeft(find.text('Thanh toán đã được xác nhận.'))
-        .dy;
-    final earlier = tester.getTopLeft(find.text('Gói tập đã hết hạn.')).dy;
-    final divider = tester.getTopLeft(find.text('Trước đó')).dy;
-    expect(recent < divider && divider < earlier, isTrue);
+    // Newest notice is a payment, so that topic opens first.
+    expect(find.text('Hôm nay'), findsOneWidget);
+    expect(find.text('13/11/2026'), findsOneWidget);
+    expect(find.text('09:15'), findsOneWidget);
+    expect(find.text('Kế hoạch tập mới đã được áp dụng.'), findsNothing);
+    expect(find.text('Mới'), findsNWidgets(2));
+
+    await tester.tap(find.text('Tập luyện'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hôm qua'), findsOneWidget);
+    expect(find.text('Kế hoạch tập mới đã được áp dụng.'), findsOneWidget);
+    expect(find.text('Thanh toán đã được xác nhận.'), findsNothing);
+
+    await tester.tap(find.text('Đánh dấu đã đọc'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mới'), findsNothing);
+    expect(store.ids, {'payment-1', 'plan-1', 'registration-1'});
+    expect(find.text('Đánh dấu đã đọc'), findsNothing);
+  });
+
+  test('read ids are pruned to the notices that still exist', () {
+    expect(
+      mergeReadIds({'old-1', 'payment-1'}, ['plan-1'], {'payment-1', 'plan-1'}),
+      {'payment-1', 'plan-1'},
+    );
   });
 
   testWidgets('password rules tick as the member types', (tester) async {
@@ -137,6 +167,104 @@ void main() {
     expect(find.text('Xem mã QR'), findsOneWidget);
   });
 
+  test('registration validity reads as a status label', () {
+    MemberRegistration reg(String validity) => MemberRegistration(
+      registrationId: 1,
+      packageName: 'Gói 1 tháng',
+      startDate: DateTime(2027),
+      endDate: DateTime(2027, 1, 31),
+      registrationStatus: 'HieuLuc',
+      paymentStatus: 'ThanhCong',
+      validity: validity,
+    );
+    expect(reg('Usable').validityLabel, 'Còn hiệu lực');
+    expect(reg('NotStarted').validityLabel, 'Chưa bắt đầu');
+    expect(reg('Expired').validityLabel, 'Hết hạn');
+    expect(reg('PaymentUnconfirmed').validityLabel, 'Chờ thanh toán');
+    expect(reg('Cancelled').validityLabel, 'Đã huỷ');
+  });
+
+  testWidgets('subscriptions list contracts and filter by status', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final today = DateUtils.dateOnly(DateTime.now());
+    Map<String, Object?> reg(
+      int id,
+      String validity,
+      String payment,
+      int fromDays,
+      int toDays,
+    ) => {
+      'registrationId': id,
+      'packageName': 'Gói $id',
+      'startDate': _day(today.add(Duration(days: fromDays))),
+      'endDate': _day(today.add(Duration(days: toDays))),
+      'registrationStatus': validity == 'PaymentUnconfirmed'
+          ? 'ChoThanhToan'
+          : 'HieuLuc',
+      'paymentStatus': payment,
+      'validity': validity,
+    };
+    final api = await _api({
+      '/api/member/subscriptions': [
+        reg(1376, 'NotStarted', 'ThanhCong', 29, 59),
+        reg(1375, 'Usable', 'ThanhCong', -2, 28),
+        reg(1377, 'PaymentUnconfirmed', 'ChoThanhToan', 60, 90),
+        reg(1300, 'Expired', 'ThanhCong', -60, -30),
+      ],
+      '/api/member/payments': [
+        {
+          'paymentId': 9,
+          'registrationId': 1377,
+          'amount': 300000,
+          'paymentDate': '${_day(today)}T08:00:00',
+          'method': 'QR',
+          'status': 'ChoThanhToan',
+          'requestCode': 'ABC',
+        },
+        {
+          'paymentId': 8,
+          'registrationId': 1375,
+          'amount': 300000,
+          'paymentDate': '${_day(today)}T07:00:00',
+          'method': 'TienMat',
+          'status': 'ThanhCong',
+          'requestCode': 'DEF',
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: SubscriptionsPage(apiClient: api),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    for (final label in ['Còn hiệu lực', 'Chưa bắt đầu', 'Hết hạn']) {
+      expect(find.text(label), findsWidgets);
+    }
+    expect(find.text('Còn 28 ngày'), findsOneWidget);
+    expect(find.text('Đã thanh toán · Tiền mặt'), findsOneWidget);
+    expect(find.text('Mở mã QR thanh toán'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Chờ thanh toán'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gói 1377'), findsOneWidget);
+    expect(find.text('Gói 1375'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Hết hạn'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gói 1300'), findsOneWidget);
+    expect(find.text('Gói 1376'), findsNothing);
+  });
+
   testWidgets('logout asks for confirmation', (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -174,7 +302,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('HV-000012 · 0900000000'), findsOneWidget);
-    await tester.ensureVisible(find.text('Đăng xuất'));
+    await tester.scrollUntilVisible(find.text('Đăng xuất'), 200);
     await tester.tap(find.text('Đăng xuất'));
     await tester.pumpAndSettle();
     expect(find.text('Đăng xuất khỏi tài khoản?'), findsOneWidget);
@@ -183,4 +311,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(loggedOut, 1);
   });
+}
+
+class _MemoryNoticeStore implements NoticeReadStore {
+  Set<String> ids = {};
+
+  @override
+  Future<Set<String>> readIds() async => {...ids};
+
+  @override
+  Future<void> markRead(
+    Iterable<String> read, {
+    required Set<String> keep,
+  }) async => ids = mergeReadIds(ids, read, keep);
 }

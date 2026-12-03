@@ -19,7 +19,7 @@ ThemeData buildFitTheme() {
     fontFamily: FitText.ui,
   );
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(FitRadius.button),
+    borderRadius: BorderRadius.circular(FitRadius.input),
     borderSide: BorderSide(color: c, width: w),
   );
   return base.copyWith(
@@ -37,6 +37,8 @@ ThemeData buildFitTheme() {
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: FitColors.accent,
     ),
+    // Shared tokens: chips are pills (the M3 default is an 8 px rectangle).
+    chipTheme: const ChipThemeData(shape: StadiumBorder()),
     appBarTheme: const AppBarTheme(
       backgroundColor: FitColors.bg,
       foregroundColor: FitColors.t1,

@@ -35,7 +35,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fit_Gym'), findsOneWidget);
-    expect(find.text('Đăng nhập bằng tài khoản phòng tập cấp cho bạn'), findsOneWidget);
+    expect(
+      find.text('Đăng nhập bằng tài khoản phòng tập cấp cho bạn'),
+      findsOneWidget,
+    );
     expect(find.text('Tên đăng nhập hoặc email'), findsOneWidget);
     expect(find.text('Mật khẩu'), findsOneWidget);
     expect(find.widgetWithText(FitButton, 'Đăng nhập'), findsOneWidget);

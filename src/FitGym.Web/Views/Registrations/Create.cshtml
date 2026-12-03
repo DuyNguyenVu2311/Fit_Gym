@@ -2,7 +2,7 @@
 @using FitGym.Application.Features.Registrations
 @{ ViewData["Title"] = "Đăng ký hội viên tại quầy"; }
 <div class="page-heading">
-    <div><h1>Đăng ký tại quầy</h1></div>
+    <div><h1>Đăng ký tại quầy</h1><p>Khách mới hoặc hội viên cũ, một trang</p></div>
     <a class="btn btn-outline-dark" asp-action="Index">Danh sách đăng ký</a>
 </div>
 @* One page: every field is visible; the summary column on the right carries the quote and the payment. *@
@@ -56,11 +56,7 @@
             @if (Model.Packages.Count == 0) { <div class="alert alert-warning mt-3 mb-0">Chưa có gói tập đang cung cấp. Quản lý cần mở bán gói trước.</div> }
         </section>
 
-        <section class="fit-card registration-section">
-            <h2><span class="section-no">3</span>Đồng ý sử dụng khuôn mặt</h2>
-            <div class="wizard-consent"><input asp-for="DongYSinhTracHoc" class="form-check-input" /><label asp-for="DongYSinhTracHoc">Tôi đã giải thích mục đích dùng khuôn mặt để check-in và hội viên đồng ý.</label></div>
-            <div class="capture-unavailable"><svg class="icon"><use href="#i-camera" /></svg><div><strong>Chưa thu nhận khuôn mặt</strong><p>Máy quét khuôn mặt chưa kết nối. Hội viên vào phòng bằng mã QR trên ứng dụng hoặc check-in tại quầy.</p></div></div>
-        </section>
+        <div class="capture-unavailable"><svg class="icon"><use href="#i-camera" /></svg><div><strong>Khuôn mặt đăng ký trong ứng dụng</strong><p>Lần đầu đăng nhập ứng dụng, hội viên tự đồng ý và đăng ký khuôn mặt để vào cửa. Hội viên từ chối vẫn vào bằng mã QR hoặc check-in tại quầy.</p></div></div>
     </div>
 
     <aside class="fit-card registration-summary" aria-live="polite">

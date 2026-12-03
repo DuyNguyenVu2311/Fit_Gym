@@ -1,3 +1,5 @@
+import '../../core/ui/fit_widgets.dart';
+
 class MemberRegistration {
   const MemberRegistration({
     required this.registrationId,
@@ -29,6 +31,22 @@ class MemberRegistration {
   final String validity;
 
   bool get isUsable => validity == 'Usable';
+
+  /// Vietnamese label for the server's RegistrationValidity value.
+  String get validityLabel => switch (validity) {
+    'Usable' => 'Còn hiệu lực',
+    'NotStarted' => 'Chưa bắt đầu',
+    'Expired' => 'Hết hạn',
+    'PaymentUnconfirmed' => 'Chờ thanh toán',
+    'Cancelled' => 'Đã huỷ',
+    _ => validity,
+  };
+
+  FitTone get validityTone => switch (validity) {
+    'Usable' || 'NotStarted' => FitTone.ok,
+    'PaymentUnconfirmed' => FitTone.warn,
+    _ => FitTone.off,
+  };
   bool get canRenew =>
       registrationStatus == 'HieuLuc' && paymentStatus == 'ThanhCong';
 }

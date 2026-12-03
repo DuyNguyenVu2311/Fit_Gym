@@ -351,6 +351,7 @@ erDiagram
 * **Ghi buổi tập (`WorkoutLogService`):** hội viên chỉ ghi vào buổi của kế hoạch mình đang áp dụng hoặc đã kết thúc (không mở lại kế hoạch). Ghi lại cùng hiệp thì cập nhật, không tạo dòng mới. Bài `ThoiGian` phải ghi số giây, bài `SoLan` phải ghi số lần, ghi sai → 400. Bài không dùng tạ bỏ qua kg. Kết thúc buổi khi chưa ghi hiệp nào → 400 "Chưa ghi hiệp nào."; nếu có thì buổi thành `HoanThanh`, `ThoiLuongPhut` = thời gian từ lúc mở màn ghi (1–300 phút). Tổng khối lượng = Σ kg × lần. Kỷ lục mới: mức tốt nhất của buổi (kg nếu có tạ, số lần nếu tay không, số giây nếu tính giờ) vượt mọi hiệp trước đó của bài; lần đầu tập bài không tính kỷ lục. "Lần trước" = các hiệp của bài trong buổi gần nhất khác buổi hiện tại.
 * **Bộ câu hỏi lần đầu (`OnboardingService`):** 12 câu; hội viên chưa có `HO_SO_TAP_LUYEN` phải làm sau khi đăng nhập. Giá trị cố định: giới tính Nam/Nữ/Khác; kinh nghiệm Mới bắt đầu/Trung bình/Nâng cao; mục tiêu Giảm mỡ/Tăng cơ/Tăng sức bền/Duy trì thể lực; nơi tập `PhongGym`/`TaiNha`; dụng cụ là mã trong `EquipmentCodes`; tối đa 3 nhóm cơ ưu tiên; tuổi 14–90.
 * **TDEE (`Tdee.Estimate`):** Mifflin-St Jeor (nam: 10 × kg + 6,25 × cm − 5 × tuổi + 5; nữ: … − 161) nhân hệ số vận động theo số buổi/tuần: 1–2 → 1,375; 3–5 → 1,55; 6–7 → 1,725. Giới tính "Khác" hoặc thiếu dữ liệu thì không tính. Chỉ là ước tính tham khảo.
+* **Check-in khuôn mặt (02/12/2026):** đồng ý sinh trắc học ghi khi hội viên đăng ký khuôn mặt trong app, quầy không hỏi nữa. Chỉ lưu vector 128 chiều, không lưu ảnh; xóa dữ liệu thì xóa vector và ghi `NgayRutLai`. Nhận dạng 1:N, ngưỡng cosine 0,363 trong `appsettings` (`Face:MatchThreshold`). Mô hình tải bằng `scripts/get-face-models.ps1`.
 * **AI Squat (thử nghiệm, chạy trên máy hội viên):** đếm lần bằng ngưỡng trễ 160°/110°, 5 luật SQ-DEPTH, SQ-TORSO, SQ-HEEL, SQ-TEMPO, SQ-FATIGUE với ngưỡng trong `assets/ai/squat_rules.json` (chưa được huấn luyện viên xác nhận). Không gửi hình; máy chủ chỉ nhận bản tóm tắt. Đồng ý dùng camera chỉ lưu trên máy. Chi tiết: `docs/AI_FORM_CHECK.md`.
 * **Giáo án, Buổi tập & AI:** Đã định nghĩa đầy đủ Entity và bảng DB cho kế hoạch tuần (`CHI_TIET_KE_HOACH`), buổi tập thực tế (`BUOI_TAP`) và bảng điểm chấm động tác AI (`KET_QUA_PHAN_TICH_AI` với độ tin cậy từ 0.0000 đến 1.0000).
 
@@ -359,6 +360,7 @@ erDiagram
 ## 6. CHI TIẾT TỪNG PHÂN HỆ NGHIỆP VỤ (MODULE DETAILS)
 
 ### 6.1. Phân hệ Web Quản trị (FitGym.Web)
+*Giao diện W1–W2 (03/12/2026, nhánh `web-ui-v3`):* mặc định nền tối, vẫn có nút chuyển sáng/tối (`_ThemeBoot.cshtml`). Màu, cỡ chữ và bo góc lấy theo `docs/design/web/Web nhân viên và quản lý/FitGym Web Token.dc.html`, khai báo ở đầu `wwwroot/css/fitgym.css`. Menu chia 5 nhóm Ca làm / Hội viên / Bán hàng / Kinh doanh / Hệ thống (nhân viên thấy 3 nhóm đầu và Cơ sở vật chất); đường dẫn trên thanh trên cùng ghi tên nhóm. Ở 1024px menu rộng 224px, dưới 1024px ẩn sau nút ☰. Đăng nhập là một thẻ ở giữa (đã bỏ `_AuthScene.cshtml`). Check-in chia hai cột (tìm bên trái, nhật ký bên phải). Danh sách hội viên lọc tình trạng gói bằng chip (`?plan=`). Chỉ đổi giao diện, không đổi controller hay luật nghiệp vụ.
 * **`HomeController`:**
   * Route: `/` hoặc `/Home/Index`
   * Chức năng: Dashboard trực quan thời gian thực. Thống kê số lượt check-in hôm nay (thành công vs thất bại), biểu đồ 24 giờ, số gói tập sắp hết hạn trong 3 ngày tới, danh sách lượt check-in gần nhất.
@@ -424,6 +426,7 @@ erDiagram
   * `PUT /api/member/training-sessions/{id}/sets`: Ghi hoặc sửa một hiệp `{ exerciseId, setNumber, reps, seconds, weightKg }` → 204.
   * `DELETE /api/member/training-sessions/{id}/sets/{exerciseId}/{setNumber}`: Xóa hiệp → 204.
   * `POST /api/member/training-sessions/{id}/finish`: `{ startedAtUtc }` → `{ sets, volumeKg, minutes, newRecords }`. Buổi của hội viên khác → 404.
+  * `GET/POST/DELETE /api/member/face`: trạng thái, đăng ký (3 ảnh base64 + `consentVersion` = `FITGYM-FACE-CONSENT-001`), xóa dữ liệu khuôn mặt (rút đồng ý). Chi tiết: `docs/FACE_CHECK_IN.md`.
   * `GET /api/member/onboarding`: câu trả lời bộ câu hỏi (giới tính, năm sinh, chiều cao/cân nặng mới nhất, kinh nghiệm, nơi tập, dụng cụ, mục tiêu, nhóm cơ ưu tiên, lịch tập, lưu ý sức khỏe, cân nặng mục tiêu), `tdee` và `missing` (các câu bắt buộc chưa trả lời).
   * `PUT /api/member/onboarding`: cập nhật từng phần (trường null giữ nguyên; `equipment: []` = chỉ tập tay không; `conditions: ""` = xóa). Lần đầu phải có mục tiêu, kinh nghiệm, số ngày và thời lượng. Ghi `HO_SO_TAP_LUYEN`, `HOI_VIEN.GioiTinh`/`NgaySinh` (năm sinh lưu ngày 01/01 nếu chưa có ngày sinh đầy đủ), `CHI_SO_CO_THE` của hôm nay.
   * `GET/POST /api/member/body-metrics`: chiều cao 50–250 cm, cân nặng 20–300 kg, một dòng mỗi ngày.
@@ -432,6 +435,7 @@ erDiagram
   * `GET /api/member/muscle-activity?days=7` (1–90): 10 nhóm cơ, số hiệp trong N ngày, lần tập gần nhất, trạng thái `VuaTap` (< 48 giờ), `DangHoiPhuc` (48–96 giờ), `SanSang`. Chỉ tính theo thời gian, không đo độ mỏi.
   * `POST /api/member/training-sessions/{id}/analyses`: `{ exerciseId, reps, confidence, note, modelVersion }` → 201, ghi `KET_QUA_PHAN_TICH_AI`. Bài phải thuộc buổi (theo kế hoạch hoặc đã ghi hiệp) và có `HoTroAI`; `confidence` trong [0, 1]; buổi người khác → 404.
 * **Gate Endpoints (Kiểm soát mở cửa & nhận diện):**
+  * `POST /api/gate/face`: thiết bị ở cửa gửi `{ image, eventId }` kèm `X-FitGym-Gate-Key`; server nhận dạng khuôn mặt (OpenCV YuNet + SFace), kiểm tra gói, ghi lượt vào `KhuonMat`. Trả `{ allowOpen, memberName, checkInId }` hoặc `{ allowOpen: false, message }`.
   * `POST /api/gate/access`: Kiểm tra điều kiện vào phòng và sinh vé mở cửa `entryPermit`.
   * `POST /api/gate/entry`: Ghi nhận hoàn tất mở cửa và lưu lượt check-in.
 * **Organization Endpoint:**
@@ -487,6 +491,7 @@ erDiagram
    - Danh mục máy móc, phân loại, ghi nhận lịch sử bảo trì và chi phí.
 10. **Ứng dụng Hội viên Mobile (Flutter):**
    - *Giao diện (30/11/2026, đợt 1):* nền sáng; token, theme, widget dùng chung và hình cơ thể tự vẽ ở `mobile/fit_gym_mobile/lib/core/ui/`; Trang chủ có thẻ buổi hôm nay và nút "Mã vào cửa" (QR từ `GET /api/member/check-in-code`, đổi mỗi 60 giây). Thiết kế: `docs/superpowers/specs/2026-11-30-app-redesign-design.md`.
+   - *Giao diện v3 (03/12/2026, nhánh `app-ui-v3`):* thanh tab nổi; Hôm nay có dải tên phòng tập, thẻ gói (lượt vào, ngày còn lại, ngày hết hạn), hàng tiện ích (Mã vào cửa, Khuôn mặt, Gia hạn, AI Squat, Lịch sử) và các gói đang bán; Tập luyện có lịch tháng đánh dấu ngày tập và ngày chỉ vào phòng; Thông báo chia 2 chủ đề, nhóm theo ngày, trạng thái đã đọc lưu trên máy (`notice_store.dart`, khóa `fitgym.notices.read`, API không lưu); Tôi chia nhóm Tập luyện / Hội viên / Tài khoản; màn mới "Gói tập & hợp đồng" (`subscriptions_page.dart`) lọc theo hiệu lực, mở lại QR chờ thanh toán. Nhãn gói ở màn gia hạn lấy theo `RegistrationValidity` của server (sửa lỗi gói chưa bắt đầu bị ghi "Hết hạn"). Widget dùng chung mới: `FitStatusChip`, `FitStatTile`, `FitUtilityTile`, `FitMonthCalendar`. Màn mẫu `docs/design/v3-mockups.html`, ảnh `docs/design/v3/`.
     - Đăng nhập, xem gói tập đang dùng, xem lịch sử thanh toán, xem mã QR thanh toán, xem lịch sử vào phòng, giao diện gia hạn gói trực tuyến.
 11. **Hệ thống Kiểm thử:**
     - 15 script PowerShell kiểm thử hợp đồng tự động và các suite xUnit/Functional test hoàn chỉnh.

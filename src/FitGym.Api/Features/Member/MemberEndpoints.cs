@@ -36,6 +36,7 @@ public static class MemberEndpoints
         memberApi.MapMemberTrainingEndpoints();
         memberApi.MapMemberPlanEndpoints();
         memberApi.MapMemberWorkoutEndpoints();
+        memberApi.MapMemberFaceEndpoints();
         return endpoints;
     }
 
@@ -246,8 +247,19 @@ public static class MemberEndpoints
     {
         var member = await ResolveMemberAsync(principal, db, cancellationToken);
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
+        var (registrationId, error) = await FindUsableRegistrationAsync(db, member, cancellationToken);
+        if (registrationId is null) return Results.NotFound(new { message = error });
+        var ticket = codes.Issue(registrationId.Value);
+        httpContext.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new { code = ticket.Code, expiresAtUtc = ticket.ExpiresUtc, registrationId });
+    }
+
+    /// The paid package a member can enter with today, skipping frozen ones; shared by the QR code and the face gate.
+    public static async Task<(int? RegistrationId, string Error)> FindUsableRegistrationAsync(
+        FitGymDbContext db, FitGym.Application.Models.HoiVien member, CancellationToken cancellationToken)
+    {
         if (member.TrangThai != FitGym.Application.Features.Members.MemberStatuses.Active)
-            return Results.NotFound(new { message = "Hồ sơ hội viên đang ngừng hoạt động. Vui lòng liên hệ quầy lễ tân." });
+            return (null, "Hồ sơ hội viên đang ngừng hoạt động. Vui lòng liên hệ quầy lễ tân.");
         var today = DateTime.Today;
         var candidates = await db.DangKyGoiTap.AsNoTracking()
             .Where(x => x.MaHoiVien == member.MaHoiVien && x.TrangThai == RegistrationStatuses.Active && x.NgayBatDau <= today && x.NgayKetThuc >= today)
@@ -256,21 +268,16 @@ public static class MemberEndpoints
         var usableList = candidates
             .Where(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, x.Paid, today) == RegistrationValidity.Usable)
             .OrderByDescending(x => x.NgayKetThuc).ToList();
-        if (usableList.Count == 0) return Results.NotFound(new { message = "Bạn chưa có gói tập dùng được hôm nay." });
+        if (usableList.Count == 0) return (null, "Bạn chưa có gói tập dùng được hôm nay.");
         // Same rule as the desk: skip packages under an approved freeze; refuse only if every usable one is frozen.
         DateTime? frozenUntil = null;
-        var usable = usableList[0];
-        var found = false;
         foreach (var candidate in usableList)
         {
             var until = await FitGym.Infrastructure.Features.Freezes.FreezeService.FrozenUntilAsync(db, candidate.MaDangKy, today, cancellationToken);
-            if (until is null) { usable = candidate; found = true; break; }
+            if (until is null) return (candidate.MaDangKy, "");
             frozenUntil ??= until;
         }
-        if (!found) return Results.NotFound(new { message = $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}." });
-        var ticket = codes.Issue(usable.MaDangKy);
-        httpContext.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new { code = ticket.Code, expiresAtUtc = ticket.ExpiresUtc, registrationId = usable.MaDangKy });
+        return (null, $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}.");
     }
 
     private static async Task<IResult> GetCheckInsAsync(

@@ -175,9 +175,7 @@ void main() {
     expect(find.text('Bắt đầu buổi tập'), findsOneWidget);
   });
 
-  testWidgets('rest day opens on the next session and counts only its week', (
-    tester,
-  ) async {
+  testWidgets('rest day opens on the next session', (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -234,10 +232,92 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Squat'), findsOneWidget);
-    expect(find.textContaining('Đã tập 0/1 buổi'), findsOneWidget);
   });
 
-  testWidgets('week chevrons move one week', (tester) async {
+  testWidgets('month calendar marks trained days and lists the visit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final today = DateUtils.dateOnly(DateTime.now());
+    String day(DateTime x) =>
+        '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+    final api = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return http.Response('{"accessToken":"test"}', 200);
+          case '/api/member/training-plans/current':
+            return jsonResponse({
+              'maKeHoach': 1,
+              'tenKeHoach': 'Kế hoạch Tăng cơ',
+              'ngayBatDau': day(today),
+              'ngayKetThuc': day(today.add(const Duration(days: 27))),
+              'baiTap': [
+                {
+                  'maBaiTap': 8,
+                  'tenBaiTap': 'Squat',
+                  'nhomCoChinh': 'Chân',
+                  'thuTrongTuan': today.weekday,
+                  'thuTu': 1,
+                  'soHiep': 2,
+                  'soLan': 12,
+                  'nghiGiay': 60,
+                },
+              ],
+            });
+          case '/api/member/training-sessions':
+            return jsonResponse([
+              {
+                'maBuoiTap': 3,
+                'maKeHoach': 1,
+                'ngayTap': '${day(today)}T00:00:00',
+                'thoiLuongPhut': 60,
+                'trangThai': 'HoanThanh',
+              },
+            ]);
+          case '/api/member/check-ins':
+            return jsonResponse([
+              {
+                'registrationId': 1,
+                'checkedInAt': '${day(today)}T17:42:00',
+                'method': 'KhuonMat',
+                'status': 'ThanhCong',
+              },
+              {
+                'registrationId': 1,
+                'checkedInAt': '${day(today)}T17:40:00',
+                'method': 'KhuonMat',
+                'status': 'NhanDienThatBai',
+              },
+            ]);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    await api.login('member', 'password');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SchedulePage(apiClient: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final cell = tester.widget<Container>(
+      find.byKey(ValueKey('day-${today.year}-${today.month}-${today.day}')),
+    );
+    // Today is selected, so it is drawn dark; the stats still count it.
+    expect((cell.decoration! as BoxDecoration).color, isNotNull);
+    expect(find.text('Ngày có tập'), findsOneWidget);
+    expect(find.text('Vào phòng 17:42'), findsOneWidget);
+    expect(find.text('Khuôn mặt'), findsOneWidget); // failed scan not listed
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('month chevrons move one month', (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(() {
@@ -270,20 +350,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    String two(int v) => v.toString().padLeft(2, '0');
     final today = DateUtils.dateOnly(DateTime.now());
-    final monday = today.subtract(Duration(days: today.weekday - 1));
-    final next = monday.add(const Duration(days: 7));
-    expect(
-      find.textContaining('Tuần ${two(monday.day)}/${two(monday.month)}'),
-      findsOneWidget,
-    );
-    await tester.tap(find.byTooltip('Tuần sau'));
+    final next = DateTime(today.year, today.month + 1);
+    expect(find.text('Tháng ${today.month}, ${today.year}'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tháng sau'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Tuần ${two(next.day)}/${two(next.month)}'),
-      findsOneWidget,
-    );
+    expect(find.text('Tháng ${next.month}, ${next.year}'), findsOneWidget);
   });
 
   testWidgets('progress and notifications show server data', (tester) async {

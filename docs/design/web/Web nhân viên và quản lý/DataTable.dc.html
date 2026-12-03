@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div role="table" aria-label="{{ label }}" style="display:flex;flex-direction:column;background:#1D1D1E;border:1px solid #353536;border-radius:16px;overflow:hidden;min-width:0;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#F6F6F6">
+  <sc-if value="{{ hasTitle }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:16px 20px;border-bottom:1px solid #353536">
+      <div style="font-size:14px;font-weight:500;line-height:1.14">{{ title }}</div>
+      <div style="font-size:12px;color:#9E9E9F">{{ note }}</div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
+    <div role="alert" style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:16px 20px;padding:12px 16px;border-radius:8px;background:#3A1A1A;border:1px solid #5A2626">
+      <span style="flex:1 1 220px;font-size:14px;line-height:1.5;color:#F07171">Không tải được dữ liệu. Kiểm tra kết nối tới máy chủ rồi thử lại.</span>
+      <button type="button" onClick="{{ retry }}" style="height:32px;padding:0 14px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">Thử lại</button>
+    </div>
+  </sc-if>
+  <div style="overflow-x:auto">
+    <div style="min-width:{{ minW }}">
+      <div role="row" style="display:grid;grid-template-columns:{{ gtc }};align-items:center;height:40px;border-bottom:1px solid #353536">
+        <sc-for list="{{ head }}" as="c" hint-placeholder-count="5">
+          <div role="columnheader" style="padding:0 16px;font-size:12px;font-weight:500;color:#9E9E9F;text-align:{{ c.align }};white-space:nowrap">{{ c.h }}</div>
+        </sc-for>
+        <sc-if value="{{ hasAct }}"><div role="columnheader" style="padding:0 16px"></div></sc-if>
+      </div>
+      <sc-if value="{{ isNormal }}" hint-placeholder-val="{{ true }}">
+        <sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
+          <div role="row" onClick="{{ r.onRow }}" style="display:grid;grid-template-columns:{{ gtc }};align-items:center;min-height:52px;border-bottom:1px solid #2A2A2B;cursor:{{ r.cursor }}" style-hover="background:#29292A">
+            <sc-for list="{{ r.cells }}" as="cell">
+              <div role="cell" style="padding:8px 16px;min-width:0;text-align:{{ cell.align }}">
+                <sc-if value="{{ cell.isChip }}"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;white-space:nowrap;background:{{ cell.bg }};color:{{ cell.fg }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ cell.fg }}"></span>{{ cell.t }}</span></sc-if>
+                <sc-if value="{{ cell.isNum }}"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap;color:{{ cell.fg }}">{{ cell.t }}</span></sc-if>
+                <sc-if value="{{ cell.isText }}"><div style="font-size:14px;line-height:1.43;overflow-wrap:break-word;font-weight:{{ cell.fw }}">{{ cell.t }}</div></sc-if>
+                <sc-if value="{{ cell.hasSub }}"><div style="font-size:12px;line-height:1.33;color:#9E9E9F;margin-top:2px">{{ cell.s }}</div></sc-if>
+              </div>
+            </sc-for>
+            <sc-if value="{{ hasAct }}">
+              <div role="cell" style="padding:8px 16px;display:flex;justify-content:flex-end;gap:8px">
+                <sc-for list="{{ r.actions }}" as="a">
+                  <button type="button" onClick="{{ a.on }}" style="height:32px;padding:0 14px;border-radius:9999px;border:1px solid #353536;background:transparent;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;color:{{ a.fg }};flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ a.label }}</button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </sc-if>
+      <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+        <div aria-busy="true" aria-label="Đang tải">
+          <sc-for list="{{ skel }}" as="r">
+            <div style="display:grid;grid-template-columns:{{ gtc }};align-items:center;height:52px;border-bottom:1px solid #2A2A2B">
+              <sc-for list="{{ r.bars }}" as="b">
+                <div style="padding:0 16px;display:flex;justify-content:{{ b.jc }}"><div style="height:12px;border-radius:4px;background:#29292A;width:{{ b.w }}"></div></div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+  <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:48px 24px">
+      <div style="width:40px;height:40px;border-radius:50%;border:1px solid #353536;margin-bottom:8px"></div>
+      <div style="font-size:14px;font-weight:500">{{ emptyTitle }}</div>
+      <div style="font-size:14px;line-height:1.5;color:#9E9E9F;max-width:420px;text-wrap:pretty">{{ emptyText }}</div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ showPager }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 20px">
+      <div style="font-size:12px;color:#9E9E9F">Hiển thị <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;color:#F6F6F6">{{ pageText }}</span></div>
+      <nav aria-label="Phân trang" style="display:flex;gap:4px">
+        <sc-for list="{{ pages }}" as="p">
+          <button type="button" aria-current="{{ p.cur }}" disabled="{{ p.dis }}" onClick="{{ p.on }}" style="min-width:36px;height:36px;padding:0 8px;border-radius:9999px;border:1px solid {{ p.bd }};background:{{ p.bg }};color:{{ p.fg }};opacity:{{ p.op }};font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ p.l }}</button>
+        </sc-for>
+      </nav>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;900px&quot;,&quot;height&quot;:&quot;420px&quot;},&quot;cols&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;{h:string,r?:boolean,w?:string}[]&quot;},&quot;rows&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;{cells:any[],actions?:{label:string,on:Function,danger?:boolean}[],onRow?:Function}[]&quot;},&quot;state&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;normal&quot;,&quot;loading&quot;,&quot;empty&quot;,&quot;error&quot;],&quot;default&quot;:&quot;normal&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;title&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;note&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;pageText&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;emptyTitle&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Chưa có dữ liệu&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;emptyText&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;minWidth&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;720px&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;onRetry&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;Function&quot;}}">
+const ST={ok:['#5BC97D','#17291D'],warn:['#E3A04F','#33250F'],err:['#F07171','#3A1A1A'],info:['#7AA2F7','#17223A'],neu:['#9E9E9F','#29292A']};
+const WS=['62%','80%','44%','70%','54%','36%'];
+class Component extends DCLogic {
+  state={page:1};
+  renderVals(){
+    const p=this.props, cols=p.cols||[], st=p.state||'normal';
+    const anyAct=(p.rows||[]).some(r=>r.actions&&r.actions.length);
+    const actW=anyAct?Math.max(...(p.rows||[]).map(r=>(r.actions||[]).reduce((a,x)=>a+x.label.length*7+38,0)))+24+'px':'';
+    const gtc=cols.map(c=>c.w||'minmax(0,1fr)').concat(anyAct?[actW]:[]).join(' ');
+    const al=c=>c&&c.r?'right':'left';
+    const norm=(v,c)=>{
+      const o=typeof v==='string'?{t:v}:v, a=al(c);
+      if(o.c){const [fg,bg]=ST[o.c];return{t:o.t,isChip:true,fg,bg,align:a};}
+      if(o.n!=null)return{t:o.n,isNum:true,fg:o.fg||'#F6F6F6',align:'right',hasSub:!!o.s,s:o.s};
+      return{t:o.t,s:o.s,hasSub:!!o.s,isText:true,align:a,fw:o.b?'500':'400'};
+    };
+    const rows=(p.rows||[]).map(r=>({
+      cells:(r.cells||[]).map((v,j)=>norm(v,cols[j])),
+      onRow:r.onRow,cursor:r.onRow?'pointer':'default',
+      actions:(r.actions||[]).map(a=>({label:a.label,fg:a.danger?'#F07171':'#F6F6F6',on:e=>{e&&e.stopPropagation&&e.stopPropagation();a.on&&a.on();}}))
+    }));
+    const eff=st==='normal'&&rows.length===0?'empty':st;
+    const skel=[0,1,2,3,4,5].map(i=>({bars:cols.concat(anyAct?[{r:true}]:[]).map((c,j)=>({w:WS[(i+j)%6],jc:c.r?'flex-end':'flex-start'}))}));
+    const pg=this.state.page, total=p.pageCount||3;
+    const mk=(l,n,dis)=>{const cur=n===pg;return{l,cur:cur?'page':'false',dis:!!dis,op:dis?'0.4':'1',bg:cur?'#F6F6F6':'transparent',fg:cur?'#0F0F10':'#F6F6F6',bd:cur?'#F6F6F6':'#353536',on:()=>!dis&&this.setState({page:n})};};
+    const pages=[mk('‹',Math.max(1,pg-1),pg===1)].concat([1,2,3].filter(n=>n<=total).map(n=>mk(String(n),n)),total>3?[mk('…',pg,true),mk(String(total),total)]:[],[mk('›',Math.min(total,pg+1),pg===total)]);
+    return{
+      label:p.title||'Bảng dữ liệu',title:p.title,note:p.note,hasTitle:!!p.title,
+      head:cols.map(c=>({h:c.h,align:al(c)})),hasAct:anyAct,gtc,minW:p.minWidth||'720px',
+      rows,skel,isNormal:eff==='normal',isLoading:eff==='loading',isEmpty:eff==='empty',isError:eff==='error',
+      emptyTitle:p.emptyTitle||'Chưa có dữ liệu',emptyText:p.emptyText||'Dữ liệu sẽ hiện ở đây khi có giao dịch.',
+      showPager:eff==='normal'&&!!p.pageText,pageText:p.pageText,pages,
+      retry:()=>p.onRetry&&p.onRetry()
+    };
+  }
+}
+</script>
+</body>
+</html>

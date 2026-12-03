@@ -25,9 +25,8 @@ async function main() {
     get('#MaGoiTap').value = '9';
     get('#MaGoiTap').listeners.change(); await tick();
     assert.equal(requests.length, 1);
-    get('#DongYSinhTracHoc').checked = true; get('#CashReceived').checked = true;
+    get('#CashReceived').checked = true;
     get('#MaHoiVien').value = '8'; get('#MaHoiVien').listeners.change(); await tick();
-    assert.equal(get('#DongYSinhTracHoc').checked, false, 'Changing member clears previous member consent');
     assert.equal(get('#CashReceived').checked, false, 'Changing member clears old cash acknowledgment');
     assert.equal(get('#QuoteToken').value, '', 'Changing member invalidates previous quote token');
     assert.equal(requests[1].url.searchParams.get('memberId'), '8');

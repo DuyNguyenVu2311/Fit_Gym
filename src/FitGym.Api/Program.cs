@@ -15,6 +15,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddFitGymInfrastructure(
     builder.Configuration.GetConnectionString("FitGym")
     ?? throw new InvalidOperationException("Missing ConnectionStrings:FitGym."));
+var faceSettings = builder.Configuration.GetSection("Face").Get<FitGym.Application.Features.CheckIns.FaceSettings>() ?? new();
+faceSettings.ModelDirectory = Path.Combine(builder.Environment.ContentRootPath, faceSettings.ModelDirectory);
+builder.Services.AddSingleton(faceSettings);
 builder.Services
     .AddAuthentication(IdentityConstants.BearerScheme)
     .AddBearerToken(IdentityConstants.BearerScheme);

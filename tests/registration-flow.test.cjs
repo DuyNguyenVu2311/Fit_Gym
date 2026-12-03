@@ -12,7 +12,7 @@ assert.equal(rules.canProceed(2, { ...valid, packageId: 10 }), false, 'Changing 
 assert.equal(rules.canProceed(2, { ...valid, startDate: '2026-11-21' }), false, 'Changing date invalidates the old quote');
 assert.equal(rules.canProceed(2, { ...valid, memberId: 8 }), false, 'Changing member invalidates another member quote');
 assert.equal(rules.canProceed(2, valid), true);
-assert.equal(rules.canProceed(3, { ...valid, consent: false }), false, 'Consent must be explicitly acknowledged');
+assert.equal(rules.canSubmit({ ...valid, consent: false }), true, 'The counter no longer asks for face consent; members give it when enrolling in the app');
 assert.equal(rules.canProceed(4, { ...valid, cashReceived: false }), false, 'Unreceived cash cannot activate a registration');
 assert.equal(rules.canProceed(4, { ...valid, method: 'QR', cashReceived: false }), true, 'QR may create a pending payment request');
 assert.equal(rules.canProceed(4, { ...valid, method: 'POS' }), false, 'Unsupported payment method must be rejected');

@@ -100,7 +100,12 @@ void main() {
 
     await tester.tap(find.text('Tôi').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lịch sử check-in và thanh toán'));
+    await tester.tap(find.text('Gói tập & hợp đồng'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có gói tập'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lịch sử vào phòng & thanh toán'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có giao dịch thanh toán'), findsOneWidget);
     expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
@@ -118,6 +123,8 @@ void main() {
     await tester.tap(find.text('Để sau'));
     await tester.pumpAndSettle();
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Đổi mật khẩu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Đổi mật khẩu'));
     await tester.pumpAndSettle();

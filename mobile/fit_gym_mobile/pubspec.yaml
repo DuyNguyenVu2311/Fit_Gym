@@ -85,7 +85,7 @@ flutter:
 hooks:
   user_defines:
     mediapipe_vision:
-      models: [pose_landmarker]
+      models: [pose_landmarker, face_landmarker]
 
   # To add assets to your application, add an assets section, like this:
   # assets:

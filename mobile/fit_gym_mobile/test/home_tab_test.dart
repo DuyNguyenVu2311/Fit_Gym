@@ -63,9 +63,39 @@ class _Fixture {
             'paymentRequestCode': 'X',
           });
         case '/api/member/payments':
-        case '/api/member/check-ins':
         case '/api/member/subscriptions':
           return http.Response('[]', 200);
+        case '/api/member/check-ins':
+          return _json([
+            for (final status in ['ThanhCong', 'ThanhCong', 'NhanDienThatBai'])
+              {
+                'registrationId': 1246,
+                'checkedInAt': '${_day(today)}T07:00:00',
+                'method': 'KhuonMat',
+                'status': status,
+              },
+          ]);
+        case '/api/organization':
+          return _json({
+            'isConfigured': true,
+            'displayName': 'Fit_Gym Q9',
+            'hasLogo': false,
+          });
+        case '/api/member/packages':
+          return _json([
+            {
+              'packageId': 1,
+              'name': 'Gói 1 tháng',
+              'durationMonths': 1,
+              'price': 300000,
+            },
+            {
+              'packageId': 3,
+              'name': 'Gói 3 tháng',
+              'durationMonths': 3,
+              'price': 850000,
+            },
+          ]);
         case '/api/member/training-plans/current':
           if (!hasPlan) return http.Response('', 204);
           final weekday = today.weekday;
@@ -209,6 +239,27 @@ void main() {
     },
   );
 
+  testWidgets('hero shows the gym, the member and the package card', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture());
+    expect(find.text('Fit_Gym Q9'), findsOneWidget);
+    expect(find.text('Chào 7'), findsOneWidget); // last word of the name
+    expect(find.text('Đang hiệu lực'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // failed face scans do not count
+    expect(find.text('80'), findsOneWidget);
+    for (final label in ['Khuôn mặt', 'Gia hạn', 'AI Squat', 'Lịch sử']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.scrollUntilVisible(
+      find.text('850.000 ₫'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Gói đang dùng'), findsNWidgets(2));
+    expect(find.text('850.000 ₫'), findsOneWidget);
+  });
+
   testWidgets('completed today shows done state', (tester) async {
     await _pumpHome(tester, _Fixture(completedToday: true));
     expect(find.text('Đã tập xong hôm nay'), findsOneWidget);
@@ -228,7 +279,7 @@ void main() {
   testWidgets('no usable package offers renewal', (tester) async {
     await _pumpHome(tester, _Fixture(usablePackage: false));
     expect(find.text('Gia hạn gói'), findsOneWidget);
-    expect(find.text('Mã vào cửa'), findsNothing);
+    expect(find.text('Đang hiệu lực'), findsNothing);
   });
 
   testWidgets('check-in sheet shows QR and countdown', (tester) async {

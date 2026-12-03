@@ -288,7 +288,7 @@ class _BodyPainter extends CustomPainter {
 
     if (muscles) {
       Paint muscle(double alpha, double width) => Paint()
-        ..color = FitColors.accent.withValues(alpha: alpha)
+        ..color = FitColors.plateRed.withValues(alpha: alpha)
         ..strokeWidth = unit * width
         ..strokeCap = StrokeCap.round;
       final primary = muscle(0.9, 0.05), secondary = muscle(0.4, 0.04);

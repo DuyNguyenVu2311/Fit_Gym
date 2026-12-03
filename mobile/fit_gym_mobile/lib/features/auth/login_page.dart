@@ -1,3 +1,5 @@
+import '../face/door_scanner_page.dart';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -69,10 +71,15 @@ class _LoginPageState extends State<LoginPage> {
     floatingActionButton: PopupMenuButton<String>(
       tooltip: 'Công cụ thử nghiệm',
       icon: const Icon(LucideIcons300.ellipsis, color: FitColors.t3, size: 18),
-      onSelected: (_) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const PoseCameraTestPage()),
+      onSelected: (value) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => value == 'door'
+              ? DoorScannerPage(apiClient: widget.apiClient)
+              : const PoseCameraTestPage(),
+        ),
       ),
       itemBuilder: (_) => [
+        const PopupMenuItem(value: 'door', child: Text('Máy quét cửa')),
         const PopupMenuItem(value: 'camera', child: Text('Thử camera')),
       ],
     ),

@@ -111,6 +111,13 @@ class MemberCheckIn {
   final int registrationId;
   final DateTime checkedInAt;
   final String method;
+
+  String get methodLabel => switch (method) {
+    'KhuonMat' => 'Khuôn mặt',
+    'ThuCong' => 'Tại quầy',
+    'MaQR' || 'QR' => 'Mã QR',
+    _ => method,
+  };
   final String status;
 }
 

@@ -8,7 +8,8 @@
             Number(state.quote.memberId) === Number(state.memberId) &&
             Number(state.quote.packageId) === Number(state.packageId) &&
             state.quote.startDate === state.startDate;
-        if (step === 3) return state.consent === true;
+        // Step 3 (face consent) moved to face enrolment in the member app.
+        if (step === 3) return true;
         if (step === 4) return state.method === 'QR' || (state.method === 'TienMat' && state.cashReceived === true);
         return false;
     }
