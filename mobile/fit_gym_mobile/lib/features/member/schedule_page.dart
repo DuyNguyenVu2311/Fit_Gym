@@ -7,6 +7,7 @@ import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
 import 'exercises_page.dart';
+import 'member_models.dart';
 import 'plan_models.dart';
 import 'plan_preview_page.dart';
 import '../workout/workout_log_page.dart';
@@ -21,6 +22,7 @@ class SchedulePage extends StatefulWidget {
 class _SchedulePageState extends State<SchedulePage> {
   MemberPlan? plan;
   List<MemberSession> sessions = [];
+  List<MemberCheckIn> checkIns = [];
   // Date only: week bounds below compare against sessions dated at 00:00.
   DateTime selected = DateUtils.dateOnly(DateTime.now());
   String? error;
@@ -38,25 +40,32 @@ class _SchedulePageState extends State<SchedulePage> {
       error = null;
     });
     try {
-      final today = DateUtils.dateOnly(DateTime.now());
-      final week = today.subtract(Duration(days: today.weekday - 1));
+      // The shown month plus a week, so a rest day at month end can still jump ahead.
+      final first = DateTime(selected.year, selected.month);
       final results = await Future.wait<dynamic>([
         widget.apiClient.loadCurrentPlan(),
         widget.apiClient.loadSessions(
-          week.subtract(const Duration(days: 21)),
-          week.add(const Duration(days: 34)),
+          first,
+          DateTime(selected.year, selected.month + 1, 7),
         ),
+        // Optional: without visits the calendar still shows sessions.
+        widget.apiClient.loadCheckIns().catchError((_) => <MemberCheckIn>[]),
       ]);
       if (mounted) {
         setState(() {
           plan = results[0] as MemberPlan?;
           sessions = results[1] as List<MemberSession>;
+          checkIns = (results[2] as List<MemberCheckIn>)
+              .where((x) => x.status == 'ThanhCong')
+              .toList();
           // No session on the selected day: jump to the next upcoming one (e.g. plan applied on a rest day).
           if (!sessions.any((x) => DateUtils.isSameDay(x.date, selected))) {
             final next = sessions
                 .where((x) => !x.date.isBefore(selected))
                 .firstOrNull;
-            if (next != null) selected = DateUtils.dateOnly(next.date);
+            if (next != null && DateUtils.isSameMonth(next.date, selected)) {
+              selected = DateUtils.dateOnly(next.date);
+            }
           }
         });
       }
@@ -81,8 +90,19 @@ class _SchedulePageState extends State<SchedulePage> {
     if (applied == true) await load();
   }
 
-  void _shiftWeek(int weeks) =>
-      setState(() => selected = selected.add(Duration(days: 7 * weeks)));
+  Future<void> _shiftMonth(int months) async {
+    final first = DateTime(selected.year, selected.month + months);
+    final today = DateUtils.dateOnly(DateTime.now());
+    selected = DateUtils.isSameMonth(first, today) ? today : first;
+    await load();
+  }
+
+  Map<DateTime, FitDayMark> _marks() => {
+    for (final c in checkIns)
+      DateUtils.dateOnly(c.checkedInAt): FitDayMark.visited,
+    for (final x in sessions.where((x) => x.completed))
+      DateUtils.dateOnly(x.date): FitDayMark.trained,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -103,15 +123,6 @@ class _SchedulePageState extends State<SchedulePage> {
         onAction: suggestPlan,
       );
     }
-    final start = selected.subtract(Duration(days: selected.weekday - 1));
-    final days = List.generate(7, (i) => start.add(Duration(days: i)));
-    final weekSessions = sessions
-        .where(
-          (x) =>
-              !x.date.isBefore(start) &&
-              x.date.isBefore(start.add(const Duration(days: 7))),
-        )
-        .toList();
     final daySession = sessions
         .where((x) => DateUtils.isSameDay(x.date, selected))
         .firstOrNull;
@@ -119,6 +130,21 @@ class _SchedulePageState extends State<SchedulePage> {
         .where((x) => x.weekday == selected.weekday)
         .toList();
     final today = DateUtils.dateOnly(DateTime.now());
+    final marks = _marks();
+    final activeDays = marks.keys
+        .where((d) => DateUtils.isSameMonth(d, selected))
+        .length;
+    final missed = sessions
+        .where(
+          (x) =>
+              DateUtils.isSameMonth(x.date, selected) &&
+              x.date.isBefore(today) &&
+              !x.completed,
+        )
+        .length;
+    final visits = checkIns
+        .where((x) => DateUtils.isSameDay(x.checkedInAt, selected))
+        .toList();
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
@@ -126,24 +152,59 @@ class _SchedulePageState extends State<SchedulePage> {
         children: [
           Text('Tập luyện', style: FitText.title28),
           const SizedBox(height: 4),
-          Text(plan!.title, style: FitText.section15),
-          const SizedBox(height: 2),
-          Text(
-            'Tuần ${fitShortDate(start)} – ${fitShortDate(days.last)} · Đã tập ${weekSessions.where((x) => x.completed).length}/${weekSessions.length} buổi',
-            style: FitText.caption13,
-          ),
+          Text(plan!.title, style: FitText.caption13),
           const SizedBox(height: 16),
-          GestureDetector(
-            onHorizontalDragEnd: (d) =>
-                _shiftWeek((d.primaryVelocity ?? 0) < 0 ? 1 : -1),
-            child: Row(
+          FitCard(
+            child: Column(
               children: [
-                _chevron(LucideIcons300.chevronLeft, 'Tuần trước', -1),
-                for (final day in days)
-                  Expanded(child: _dayTile(day, today, weekSessions)),
-                _chevron(LucideIcons300.chevronRight, 'Tuần sau', 1),
+                Row(
+                  children: [
+                    _chevron(LucideIcons300.chevronLeft, 'Tháng trước', -1),
+                    Expanded(
+                      child: Text(
+                        'Tháng ${selected.month}, ${selected.year}',
+                        textAlign: TextAlign.center,
+                        style: FitText.section15,
+                      ),
+                    ),
+                    _chevron(LucideIcons300.chevronRight, 'Tháng sau', 1),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                FitMonthCalendar(
+                  month: selected,
+                  today: today,
+                  marks: marks,
+                  selected: selected,
+                  onSelect: (d) => setState(() => selected = d),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: [
+                    _legend(FitColors.accent, 'Hoàn thành buổi tập'),
+                    _legend(FitColors.accentSoft, 'Chỉ vào phòng'),
+                  ],
+                ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FitStatTile(value: '$activeDays', label: 'Ngày có tập'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FitStatTile(
+                  value: '$missed',
+                  label: 'Buổi bỏ lỡ',
+                  valueColor: missed == 0 ? FitColors.t3 : FitColors.t1,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
           Row(
@@ -182,6 +243,20 @@ class _SchedulePageState extends State<SchedulePage> {
                     ],
                   ),
           ),
+          if (visits.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            FitCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  for (final (i, v) in visits.indexed) ...[
+                    if (i > 0) const Divider(),
+                    _visitRow(v),
+                  ],
+                ],
+              ),
+            ),
+          ],
           if (daySession != null && exercises.isNotEmpty) ...[
             const SizedBox(height: 12),
             FitButton(
@@ -215,77 +290,57 @@ class _SchedulePageState extends State<SchedulePage> {
     );
   }
 
-  Widget _chevron(IconData icon, String tooltip, int weeks) => SizedBox(
-    width: 32,
-    child: IconButton(
-      tooltip: tooltip,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 44),
-      onPressed: () => _shiftWeek(weeks),
-      icon: Icon(icon, size: 18, color: FitColors.t2),
-    ),
+  Widget _chevron(IconData icon, String tooltip, int months) => IconButton(
+    tooltip: tooltip,
+    style: IconButton.styleFrom(backgroundColor: FitColors.raised),
+    onPressed: () => _shiftMonth(months),
+    icon: Icon(icon, size: 18, color: FitColors.t2),
   );
 
-  Widget _dayTile(DateTime day, DateTime today, List<MemberSession> week) {
-    final active = DateUtils.isSameDay(day, selected);
-    final session = week
-        .where((x) => DateUtils.isSameDay(x.date, day))
-        .firstOrNull;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 1),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(FitRadius.button),
-        onTap: () => setState(() => selected = day),
-        child: Container(
-          height: 68,
-          decoration: BoxDecoration(
-            color: active ? FitColors.t1 : null,
-            borderRadius: BorderRadius.circular(FitRadius.button),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                fitWeekdayShort(day.weekday),
-                style: FitText.label12.copyWith(
-                  color: active ? FitColors.onDarkMuted : FitColors.t3,
-                ),
-              ),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '${day.day}',
-                  maxLines: 1,
-                  style: FitText.number(
-                    20,
-                    color: active
-                        ? Colors.white
-                        : DateUtils.isSameDay(day, today)
-                        ? FitColors.accent
-                        : FitColors.t1,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 5),
-              Container(
-                width: 8,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: session == null
-                      ? Colors.transparent
-                      : session.completed
-                      ? (active ? Colors.white : FitColors.t1)
-                      : (active ? FitColors.accent : FitColors.plateOff),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ],
-          ),
+  Widget _legend(Color color, String label) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(3),
         ),
       ),
-    );
-  }
+      const SizedBox(width: 6),
+      Text(label, style: FitText.label12),
+    ],
+  );
+
+  Widget _visitRow(MemberCheckIn v) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: FitColors.raised,
+            borderRadius: BorderRadius.circular(FitRadius.control),
+          ),
+          child: const Icon(
+            LucideIcons300.doorOpen,
+            size: 20,
+            color: FitColors.t2,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'Vào phòng ${v.checkedInAt.hour.toString().padLeft(2, '0')}:${v.checkedInAt.minute.toString().padLeft(2, '0')}',
+            style: FitText.body15,
+          ),
+        ),
+        Text(v.methodLabel, style: FitText.label12),
+      ],
+    ),
+  );
 
   Widget _exerciseRow(PlanExercise x, bool completed) {
     final groups = muscleGroupsFor(x.group);

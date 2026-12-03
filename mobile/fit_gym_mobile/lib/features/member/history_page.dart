@@ -248,12 +248,7 @@ class _HistoryPageState extends State<HistoryPage> {
             ],
           ),
         ),
-        Text(switch (c.method) {
-          'KhuonMat' => 'Khuôn mặt',
-          'ThuCong' => 'Tại quầy',
-          'MaQR' || 'QR' => 'Mã QR',
-          _ => c.method,
-        }, style: FitText.label12),
+        Text(c.methodLabel, style: FitText.label12),
       ],
     ),
   );
