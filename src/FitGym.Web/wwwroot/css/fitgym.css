@@ -279,6 +279,13 @@ a.metric-card:hover { border-color: var(--line-strong); background: var(--surfac
 .btn .icon { width: 16px; height: 16px; }
 .btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .btn-lg { min-height: 44px; padding: 0 18px; font-size: 15px; }
+/* File inputs: the browser's white button clashed with the dark theme; draw it as an outline pill. */
+input[type="file"].form-control { padding: 4px 12px 4px 4px; color: var(--text-2); }
+input[type="file"].form-control::file-selector-button {
+  height: 30px; margin: 0 12px 0 0; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-pill);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
+}
+input[type="file"].form-control:hover:not(:disabled)::file-selector-button { background: var(--surface-hover); }
 .btn-fitgym, .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent) !important;
   /* Bootstrap's .btn:disabled paints from these; unset, a disabled primary button went transparent. */
   --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent); --bs-btn-disabled-color: var(--on-accent); }
