@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0F0F10;color:#F6F6F6;font-family:'Be Vietnam Pro',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#F6F6F6;text-decoration:underline;text-underline-offset:3px}
+a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="max-width:1200px;margin:0 auto;padding:40px 24px 80px;display:flex;flex-direction:column;gap:40px">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <div style="font-size:12px;color:#9E9E9F"><a href="FitGym%20Web.dc.html">Mở bản xem thử web</a> · dữ liệu mẫu</div>
+    <h1 style="margin:0;font-size:36px;font-weight:400;line-height:1.11">Token chung app và web Fit_Gym</h1>
+    <p style="margin:0;max-width:720px;font-size:14px;line-height:1.5;color:#9E9E9F">App hội viên dùng theme sáng, web quầy dùng theme tối. Hai theme chung tên token, chung thang khoảng cách, bo góc, chữ và bộ màu trạng thái. Số đo tương phản bên dưới tính trực tiếp từ mã màu theo công thức WCAG 2.1.</p>
+  </header>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Màu nền, chữ, viền</h2>
+    <div style="overflow-x:auto;background:#1D1D1E;border:1px solid #353536;border-radius:16px">
+      <div style="min-width:760px">
+        <div style="display:grid;grid-template-columns:180px 1fr 1fr 1.4fr;height:40px;align-items:center;border-bottom:1px solid #353536;font-size:12px;color:#9E9E9F"><span style="padding:0 16px">Token</span><span style="padding:0 16px">Sáng (app)</span><span style="padding:0 16px">Tối (web)</span><span style="padding:0 16px">Dùng cho</span></div>
+        <sc-for list="{{ colors }}" as="r" hint-placeholder-count="10">
+          <div style="display:grid;grid-template-columns:180px 1fr 1fr 1.4fr;min-height:52px;align-items:center;border-bottom:1px solid #2A2A2B;font-size:14px">
+            <span style="padding:0 16px;font-weight:500">{{ r.k }}</span>
+            <span style="padding:0 16px;display:flex;align-items:center;gap:10px"><span style="width:24px;height:24px;border-radius:6px;border:1px solid #353536;background:{{ r.l }}"></span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px">{{ r.l }}</span></span>
+            <span style="padding:0 16px;display:flex;align-items:center;gap:10px"><span style="width:24px;height:24px;border-radius:6px;border:1px solid #353536;background:{{ r.d }}"></span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px">{{ r.d }}</span></span>
+            <span style="padding:8px 16px;color:#9E9E9F;font-size:12px;line-height:1.5">{{ r.u }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Màu trạng thái (một bộ chung)</h2>
+    <p style="margin:0;font-size:14px;line-height:1.5;color:#9E9E9F;max-width:760px">Giữ hue của Fit_Gym. Trên nền tối, chữ trạng thái sáng hơn và nền chip tối hơn để đạt 4.5:1. Info là màu mới cho web, lấy cùng tông với đĩa tạ xanh #2563EB.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+      <sc-for list="{{ status }}" as="r" hint-placeholder-count="4">
+        <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px">
+          <div style="font-size:14px;font-weight:500">{{ r.name }}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;border-radius:8px;background:#ECE9E2">
+            <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:{{ r.lbg }};color:{{ r.lfg }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ r.dot }}"></span>{{ r.label }}</span>
+            <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;color:#212121">{{ r.lfg }} / {{ r.lbg }}</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;border-radius:8px;background:#0F0F10">
+            <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:{{ r.dbg }};color:{{ r.dfg }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ r.dfg }}"></span>{{ r.label }}</span>
+            <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;color:#9E9E9F">{{ r.dfg }} / {{ r.dbg }}</span>
+          </div>
+          <div style="font-size:12px;line-height:1.5;color:#9E9E9F">{{ r.use }}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:12px;color:#9E9E9F">Đĩa tạ, chỉ dùng trong biểu đồ và sơ đồ cơ:
+      <sc-for list="{{ plates }}" as="p"><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;border-radius:4px;background:{{ p }}"></span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;color:#F6F6F6">{{ p }}</span></span></sc-for>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Độ tương phản đã đo</h2>
+    <div style="overflow-x:auto;background:#1D1D1E;border:1px solid #353536;border-radius:16px">
+      <div style="min-width:720px">
+        <div style="display:grid;grid-template-columns:1.6fr 140px 90px 90px 120px;height:40px;align-items:center;border-bottom:1px solid #353536;font-size:12px;color:#9E9E9F"><span style="padding:0 16px">Cặp màu</span><span style="padding:0 16px">Mẫu</span><span style="padding:0 16px;text-align:right">Tỉ lệ</span><span style="padding:0 16px;text-align:right">Ngưỡng</span><span style="padding:0 16px">Kết quả</span></div>
+        <sc-for list="{{ contrast }}" as="r" hint-placeholder-count="12">
+          <div style="display:grid;grid-template-columns:1.6fr 140px 90px 90px 120px;min-height:48px;align-items:center;border-bottom:1px solid #2A2A2B;font-size:14px">
+            <span style="padding:8px 16px;line-height:1.4">{{ r.name }}</span>
+            <span style="padding:0 16px"><span style="display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:4px;font-size:13px;background:{{ r.bg }};color:{{ r.fg }}">Hội viên</span></span>
+            <span style="padding:0 16px;text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ r.ratio }}</span>
+            <span style="padding:0 16px;text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;color:#9E9E9F">{{ r.min }}</span>
+            <span style="padding:0 16px"><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:{{ r.cbg }};color:{{ r.cfg }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ r.cfg }}"></span>{{ r.res }}</span></span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Chữ</h2>
+    <p style="margin:0;font-size:14px;line-height:1.5;color:#9E9E9F;max-width:760px">Cỡ và độ đậm lấy theo thang DESIGN.md. Be Vietnam Pro thay Geograph, Barlow Condensed thay Akkurat Mono và IBM Plex Mono cho số, tiền, ngày, mã. Không viết hoa toàn bộ, kể cả nút và nhãn nhỏ.</p>
+    <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;overflow:hidden">
+      <sc-for list="{{ type }}" as="t" hint-placeholder-count="9">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:center;padding:16px 20px;border-bottom:1px solid #2A2A2B">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:{{ t.ff }};font-size:{{ t.fs }};font-weight:{{ t.fw }};line-height:{{ t.lh }}">{{ t.sample }}</span>
+          <span style="font-size:12px;line-height:1.5;color:#9E9E9F">{{ t.name }} · {{ t.spec }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px">
+    <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:14px;font-weight:500">Khoảng cách</h2>
+      <sc-for list="{{ space }}" as="x"><div style="display:flex;align-items:center;gap:12px;font-size:12px"><span style="width:80px;color:#9E9E9F">{{ x.k }}</span><span style="height:12px;border-radius:2px;background:#9E9E9F;width:{{ x.v }}"></span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px">{{ x.v }}</span></div></sc-for>
+    </div>
+    <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:14px;font-weight:500">Bo góc</h2>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+        <sc-for list="{{ radii }}" as="x"><div style="display:flex;flex-direction:column;gap:6px;font-size:12px"><div style="height:56px;border:1px solid #9E9E9F;background:#29292A;border-radius:{{ x.v }}"></div><span>{{ x.k }}</span><span style="color:#9E9E9F">{{ x.u }}</span></div></sc-for>
+      </div>
+    </div>
+    <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px">
+      <h2 style="margin:0;font-size:14px;font-weight:500">Bóng và độ nổi</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;background:#ECE9E2;border-radius:8px">
+        <div style="height:64px;border-radius:16px;background:#FFFFFF;box-shadow:rgba(0,0,0,.1) 0 1px 3px 0,rgba(0,0,0,.1) 0 1px 2px -1px;display:flex;align-items:center;justify-content:center;color:#212121;font-size:12px">sm · app</div>
+        <div style="height:64px;border-radius:16px;background:#FFFFFF;box-shadow:rgba(0,0,0,.1) 0 10px 15px -3px,rgba(0,0,0,.1) 0 4px 6px -4px;display:flex;align-items:center;justify-content:center;color:#212121;font-size:12px">md · app</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px;background:#0F0F10;border-radius:8px">
+        <div style="height:64px;border-radius:16px;background:#1D1D1E;border:1px solid #353536;display:flex;align-items:center;justify-content:center;font-size:12px">Viền + bề mặt</div>
+        <div style="height:64px;border-radius:16px;background:#1D1D1E;border:1px solid #353536;box-shadow:0 20px 25px -5px rgba(0,0,0,.5),0 8px 10px -6px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:12px">Hộp thoại</div>
+      </div>
+      <div style="font-size:12px;line-height:1.5;color:#9E9E9F">Web tối không dùng bóng cho thẻ (theme dark của DESIGN.md ghi elevation: border+surface). Chỉ hộp thoại, ngăn kéo và thông báo nổi có bóng lg, độ đậm 0.5 thay 0.1 để thấy được trên nền tối.</div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Component và trạng thái (web tối)</h2>
+    <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;overflow-x:auto">
+      <div style="min-width:720px;display:grid;grid-template-columns:120px repeat(5,1fr);gap:16px;align-items:center">
+        <span></span><span style="font-size:12px;color:#9E9E9F">Mặc định</span><span style="font-size:12px;color:#9E9E9F">Hover</span><span style="font-size:12px;color:#9E9E9F">Focus</span><span style="font-size:12px;color:#9E9E9F">Disabled</span><span style="font-size:12px;color:#9E9E9F">Loading</span>
+        <span style="font-size:12px;color:#9E9E9F">Nút chính</span>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-family:inherit;font-size:14px;font-weight:500;white-space:nowrap;flex-shrink:0">Lưu</button>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid #FFFFFF;background:#FFFFFF;color:#0F0F10;font-family:inherit;font-size:14px;font-weight:500;white-space:nowrap;flex-shrink:0">Lưu</button>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-family:inherit;font-size:14px;font-weight:500;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F;white-space:nowrap;flex-shrink:0">Lưu</button>
+        <button type="button" disabled="" style="height:40px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-family:inherit;font-size:14px;font-weight:500;opacity:.4;cursor:not-allowed;white-space:nowrap;flex-shrink:0">Lưu</button>
+        <button type="button" aria-busy="true" style="height:40px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-family:inherit;font-size:14px;font-weight:500;opacity:.7;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex-shrink:0"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #9E9E9F;border-top-color:#0F0F10"></span>Đang lưu</button>
+        <span style="font-size:12px;color:#9E9E9F">Nút phụ</span>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-family:inherit;font-size:14px;white-space:nowrap;flex-shrink:0">Hủy</button>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid #353536;background:#353536;color:#F6F6F6;font-family:inherit;font-size:14px;white-space:nowrap;flex-shrink:0">Hủy</button>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-family:inherit;font-size:14px;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F;white-space:nowrap;flex-shrink:0">Hủy</button>
+        <button type="button" disabled="" style="height:40px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-family:inherit;font-size:14px;opacity:.4;cursor:not-allowed;white-space:nowrap;flex-shrink:0">Hủy</button>
+        <button type="button" aria-busy="true" style="height:40px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-family:inherit;font-size:14px;opacity:.7;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex-shrink:0"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #535354;border-top-color:#F6F6F6"></span>Đang xuất</button>
+        <span style="font-size:12px;color:#9E9E9F">Nút chữ</span>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid transparent;background:transparent;color:#F6F6F6;font-family:inherit;font-size:14px;white-space:nowrap;flex-shrink:0">Xóa logo</button>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid transparent;background:#29292A;color:#F6F6F6;font-family:inherit;font-size:14px;white-space:nowrap;flex-shrink:0">Xóa logo</button>
+        <button type="button" style="height:40px;border-radius:9999px;border:1px solid transparent;background:transparent;color:#F6F6F6;font-family:inherit;font-size:14px;box-shadow:0 0 0 2px #9E9E9F;white-space:nowrap;flex-shrink:0">Xóa logo</button>
+        <button type="button" disabled="" style="height:40px;border-radius:9999px;border:1px solid transparent;background:transparent;color:#F6F6F6;font-family:inherit;font-size:14px;opacity:.4;cursor:not-allowed;white-space:nowrap;flex-shrink:0">Xóa logo</button>
+        <button type="button" aria-busy="true" style="height:40px;border-radius:9999px;border:1px solid transparent;background:transparent;color:#F6F6F6;font-family:inherit;font-size:14px;opacity:.7;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex-shrink:0"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #535354;border-top-color:#F6F6F6"></span>Đang xóa</button>
+        <span style="font-size:12px;color:#9E9E9F">Ô nhập</span>
+        <div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;font-size:14px;color:#8A8A8B">09xx xxx xxx</div>
+        <div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#0F0F10;border:1px solid #535354;border-radius:4px;font-size:14px;color:#8A8A8B">09xx xxx xxx</div>
+        <div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#0F0F10;border:1px solid #9E9E9F;border-radius:4px;font-size:14px;box-shadow:0 0 0 3px rgba(158,158,159,.3)">0903 41</div>
+        <div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#1D1D1E;border:1px solid #353536;border-radius:4px;font-size:14px;opacity:.5">0903 412 775</div>
+        <div style="display:flex;flex-direction:column;gap:4px"><div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#0F0F10;border:1px solid #F07171;border-radius:4px;font-size:14px">0912 605 338</div><span style="font-size:12px;color:#F07171">Lỗi: số đã có hội viên</span></div>
+        <span style="font-size:12px;color:#9E9E9F">Chip lọc</span>
+        <span style="height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;border:1px solid #353536;font-size:14px">Hết hạn</span>
+        <span style="height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;border:1px solid #9E9E9F;font-size:14px">Hết hạn</span>
+        <span style="height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;border:1px solid #353536;font-size:14px;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Hết hạn</span>
+        <span style="height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;border:1px solid #353536;font-size:14px;opacity:.4">Hết hạn</span>
+        <span style="height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;background:#F6F6F6;color:#0F0F10;font-size:14px">Đang chọn</span>
+        <span style="font-size:12px;color:#9E9E9F">Mục menu</span>
+        <span style="height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:9999px;color:#9E9E9F;font-size:14px"><span style="width:6px;height:6px"></span>Gia hạn</span>
+        <span style="height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:9999px;background:#29292A;color:#F6F6F6;font-size:14px"><span style="width:6px;height:6px"></span>Gia hạn</span>
+        <span style="height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:9999px;color:#9E9E9F;font-size:14px;box-shadow:inset 0 0 0 2px #9E9E9F"><span style="width:6px;height:6px"></span>Gia hạn</span>
+        <span style="font-size:12px;color:#9E9E9F;padding:0 12px">Không có, mục ẩn theo vai trò</span>
+        <span style="height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:9999px;background:#353536;color:#F6F6F6;font-size:14px;font-weight:500"><span style="width:6px;height:6px;border-radius:50%;background:#F6F6F6"></span>Đang mở</span>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:24px">
+      <dc-import name="DataTable" title="Bảng · thường, có hover dòng" note="Số tiền canh phải" cols="{{ tbl.cols }}" rows="{{ tbl.rows }}" state="normal" page-text="1–3 trong 1.053" page-count="132" min-width="480px" hint-size="100%,320px"></dc-import>
+      <dc-import name="DataTable" title="Bảng · đang tải" cols="{{ tbl.cols }}" rows="{{ tbl.rows }}" state="loading" min-width="480px" hint-size="100%,320px"></dc-import>
+      <dc-import name="DataTable" title="Bảng · rỗng" cols="{{ tbl.cols }}" rows="{{ tbl.rows }}" state="empty" empty-title="Không có mục nào ở bộ lọc này" empty-text="Chọn Tất cả để xem toàn bộ danh sách." min-width="480px" hint-size="100%,260px"></dc-import>
+      <dc-import name="DataTable" title="Bảng · lỗi" cols="{{ tbl.cols }}" rows="{{ tbl.rows }}" state="error" min-width="480px" hint-size="100%,200px"></dc-import>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Bố cục theo khung</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+      <sc-for list="{{ bps }}" as="b"><div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:32px;line-height:1">{{ b.w }}</span><span style="font-size:14px;line-height:1.5">{{ b.nav }}</span><span style="font-size:12px;line-height:1.5;color:#9E9E9F">{{ b.body }}</span></div></sc-for>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Danh sách màn hình</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px">
+      <sc-for list="{{ screens }}" as="g">
+        <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+          <h3 style="margin:0;font-size:14px;font-weight:500">{{ g.role }}</h3>
+          <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5">
+            <sc-for list="{{ g.items }}" as="it"><li><span>{{ it.n }}</span> <span style="color:#9E9E9F">· {{ it.d }}</span></li></sc-for>
+          </ol>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Đối chiếu token cũ sang token chung</h2>
+    <div style="overflow-x:auto;background:#1D1D1E;border:1px solid #353536;border-radius:16px">
+      <div style="min-width:760px">
+        <div style="display:grid;grid-template-columns:110px 200px 220px 1fr;height:40px;align-items:center;border-bottom:1px solid #353536;font-size:12px;color:#9E9E9F"><span style="padding:0 16px">Nguồn</span><span style="padding:0 16px">Token cũ</span><span style="padding:0 16px">Token chung</span><span style="padding:0 16px">Ghi chú</span></div>
+        <sc-for list="{{ map }}" as="r" hint-placeholder-count="12">
+          <div style="display:grid;grid-template-columns:110px 200px 220px 1fr;min-height:48px;align-items:center;border-bottom:1px solid #2A2A2B;font-size:14px">
+            <span style="padding:0 16px;font-size:12px;color:#9E9E9F">{{ r.src }}</span>
+            <span style="padding:8px 16px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px">{{ r.old }}</span>
+            <span style="padding:8px 16px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px">{{ r.nw }}</span>
+            <span style="padding:8px 16px;font-size:12px;line-height:1.5;color:#9E9E9F">{{ r.note }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <div role="note" style="padding:16px;border-radius:8px;background:#33250F;color:#E3A04F;font-size:14px;line-height:1.5">[CHƯA CÓ fitgym.css] File chưa có trong project. Các dòng nguồn "Web" ở trên chỉ gồm font đã nêu trong yêu cầu. Gửi fitgym.css để bổ sung đối chiếu màu, khoảng cách, bo góc của web cũ.</div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <h2 style="margin:0;font-size:24px;font-weight:400">Chỗ DESIGN.md không đủ, đã tự quyết</h2>
+    <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.5;max-width:860px">
+      <sc-for list="{{ decisions }}" as="d"><li><span style="font-weight:500">{{ d.t }}.</span> <span style="color:#9E9E9F">{{ d.d }}</span></li></sc-for>
+    </ol>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const lum=h=>{const c=h.replace('#','').match(/../g).map(x=>{const v=parseInt(x,16)/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);});return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
+const S=(c,t)=>({c,t}),N=n=>({n}),T=(t,s)=>({t,s});
+class Component extends DCLogic {
+  renderVals(){
+    const pairs=[
+      ['Chữ chính trên nền trang tối','#F6F6F6','#0F0F10',4.5],['Chữ phụ #9E9E9F trên bề mặt thẻ','#9E9E9F','#1D1D1E',4.5],['Chữ phụ trên nền nổi (hover, ô chỉ đọc)','#9E9E9F','#29292A',4.5],['Placeholder #8A8A8B trên ô nhập','#8A8A8B','#0F0F10',4.5],
+      ['Nút chính tối: chữ #0F0F10 trên #F6F6F6','#0F0F10','#F6F6F6',4.5],['Nút accent theo DESIGN.md: #0B0B0C trên #7D7D7D','#0B0B0C','#7D7D7D',4.5],
+      ['Vòng focus #9E9E9F trên nền trang','#9E9E9F','#0F0F10',3],['Vòng focus DESIGN.md #686868 trên bề mặt','#686868','#1D1D1E',3],
+      ['Đạt (tối) #5BC97D trên #17291D','#5BC97D','#17291D',4.5],['Cảnh báo (tối) #E3A04F trên #33250F','#E3A04F','#33250F',4.5],['Lỗi (tối) #F07171 trên #3A1A1A','#F07171','#3A1A1A',4.5],['Info (tối) #7AA2F7 trên #17223A','#7AA2F7','#17223A',4.5],
+      ['Giữ nguyên #DC2626 của app trên bề mặt tối','#DC2626','#1D1D1E',4.5],['Giữ nguyên #B45309 của app trên bề mặt tối','#B45309','#1D1D1E',4.5],['Giữ nguyên #16A34A của app trên bề mặt tối','#16A34A','#1D1D1E',4.5],
+      ['App sáng: chữ chip #16A34A trên #E3F3E8','#16A34A','#E3F3E8',4.5],['App sáng: đề xuất chữ chip #166534 trên #E3F3E8','#166534','#E3F3E8',4.5],['App sáng: #B45309 trên #FDF0DC','#B45309','#FDF0DC',4.5],['App sáng: #DC2626 trên #FCE8E8','#DC2626','#FCE8E8',4.5],['App sáng: info #2563EB trên #E3ECFB','#2563EB','#E3ECFB',4.5],['App sáng: chữ phụ #52525B trên #ECE9E2','#52525B','#ECE9E2',4.5]
+    ].map(([name,fg,bg,min])=>{const r=ratio(fg,bg),ok=r>=min;return{name,fg,bg,ratio:r.toFixed(2)+':1',min:min+':1',res:ok?'Đạt':'Không đạt',cfg:ok?'#5BC97D':'#F07171',cbg:ok?'#17291D':'#3A1A1A'};});
+    return{
+      colors:[
+        {k:'bg (canvas)',l:'#ECE9E2',d:'#0F0F10',u:'Nền trang'},{k:'surface',l:'#FFFFFF',d:'#1D1D1E',u:'Thẻ, bảng, menu trái, ngăn kéo'},{k:'surface-raised',l:'#E0DACF',d:'#29292A',u:'Hover dòng bảng, ô chỉ đọc, nút phụ'},{k:'border',l:'#D0CDC7',d:'#353536',u:'Viền thẻ, ô nhập, đường kẻ bảng'},
+        {k:'text',l:'#212121',d:'#F6F6F6',u:'Chữ chính, số liệu'},{k:'text-muted',l:'#52525B',d:'#9E9E9F',u:'Nhãn, chữ phụ, đầu bảng'},{k:'primary',l:'#212121',d:'#F6F6F6',u:'Nền nút chính, chip lọc đang chọn'},{k:'on-primary',l:'#FFFFFF',d:'#0F0F10',u:'Chữ trên nút chính'},
+        {k:'focus-ring',l:'#212121',d:'#9E9E9F',u:'Vòng 2px cách 2px quanh phần tử đang focus'},{k:'accent-rare',l:'#9C0F0F',d:'#9C0F0F',u:'Điểm nhấn hiếm, không dùng cho nút. Web hiện không dùng chỗ nào'}],
+      status:[
+        {name:'Đạt',label:'Đang hiệu lực',lfg:'#166534',dot:'#16A34A',lbg:'#E3F3E8',dfg:'#5BC97D',dbg:'#17291D',use:'Gói hiệu lực, Mời vào, thanh toán thành công, còn hàng'},
+        {name:'Cảnh báo',label:'Sắp hết hạn',lfg:'#B45309',dot:'#B45309',lbg:'#FDF0DC',dfg:'#E3A04F',dbg:'#33250F',use:'Sắp hết hạn, chờ thanh toán, chờ duyệt, sắp hết hàng, chênh lệch tiền'},
+        {name:'Lỗi',label:'Hết hạn',lfg:'#DC2626',dot:'#DC2626',lbg:'#FCE8E8',dfg:'#F07171',dbg:'#3A1A1A',use:'Hết hạn, từ chối, hỏng, lỗi form, lỗi tải dữ liệu'},
+        {name:'Info (mới)',label:'Bảo lưu',lfg:'#2563EB',dot:'#2563EB',lbg:'#E3ECFB',dfg:'#7AA2F7',dbg:'#17223A',use:'Bảo lưu, sắp diễn ra, đã lên lịch, bài có AI Squat'},
+        {name:'Trung tính',label:'Đã kết thúc',lfg:'#52525B',dot:'#52525B',lbg:'#E0DACF',dfg:'#9E9E9F',dbg:'#29292A',use:'Đã kết thúc, ngừng bán, đã khóa, chưa cấp'}],
+      plates:['#D63B12','#2563EB','#F2B200','#16A34A'],
+      contrast:pairs,
+      type:[
+        {name:'Tiêu đề trang tài liệu',spec:'Be Vietnam Pro 36/400, lh 1.11',ff:"'Be Vietnam Pro'",fs:'36px',fw:'400',lh:'1.11',sample:'Token chung app và web'},
+        {name:'Tiêu đề màn',spec:'24/500, lh 1.33',ff:"'Be Vietnam Pro'",fs:'24px',fw:'500',lh:'1.33',sample:'Đăng ký tại quầy'},
+        {name:'Tiêu đề hộp thoại',spec:'20/500, lh 1.4',ff:"'Be Vietnam Pro'",fs:'20px',fw:'500',lh:'1.4',sample:'Chốt ca sáng 03/12/2026?'},
+        {name:'Tiêu đề khối',spec:'14/500, lh 1.14',ff:"'Be Vietnam Pro'",fs:'14px',fw:'500',lh:'1.14',sample:'Doanh thu theo nguồn'},
+        {name:'Thân',spec:'14/400, lh 1.5',ff:"'Be Vietnam Pro'",fs:'14px',fw:'400',lh:'1.5',sample:'Hợp đồng chuyển sang Đang hiệu lực khi ngân hàng xác nhận.'},
+        {name:'Nhãn, chú thích, đầu bảng',spec:'12/400–500, lh 1.33',ff:"'Be Vietnam Pro'",fs:'12px',fw:'400',lh:'1.33',sample:'Tiền mặt thực đếm (VNĐ)'},
+        {name:'Số lớn',spec:'Barlow Condensed 36/600',ff:"'Barlow Condensed'",fs:'36px',fw:'600',lh:'1',sample:'3.450.000 đ'},
+        {name:'Số trong bảng',spec:'Barlow Condensed 17/600, tabular',ff:"'Barlow Condensed'",fs:'17px',fw:'600',lh:'1.2',sample:'03/12/2026 07:46 · 810.000 đ · HV-001052'},
+        {name:'Số nhỏ',spec:'Barlow Condensed 14/600',ff:"'Barlow Condensed'",fs:'14px',fw:'600',lh:'1.2',sample:'1–8 trong 1.053'}],
+      space:[['xxs','4px'],['xs','8px'],['sm','12px'],['md','16px'],['lg','20px'],['xl','24px'],['xxl','28px'],['xxxl','32px'],['section','36px'],['band','40px']].map(([k,v])=>({k,v})),
+      radii:[{k:'xs 4px',v:'4px',u:'Ô nhập'},{k:'md 8px',v:'8px',u:'Thông báo, ô gói'},{k:'lg 16px',v:'16px',u:'Thẻ, bảng'},{k:'sm 6px',v:'6px',u:'Ô màu mẫu'},{k:'logo 8px',v:'8px',u:'Ô logo F'},{k:'full',v:'9999px',u:'Nút, chip, menu'}],
+      tbl:{cols:[{h:'Hội viên'},{h:'Trạng thái',w:'150px'},{h:'Số tiền',r:true,w:'120px'}],rows:[{cells:[T('Nguyễn Vũ Duy','HV-001052'),S('warn','Sắp hết hạn'),N('810.000 đ')],actions:[{label:'Xem'}]},{cells:[T('Lê Minh Khang','HV-001047'),S('err','Hết hạn'),N('300.000 đ')],actions:[{label:'Xem'}]},{cells:[T('Phạm Thu Hà','HV-001044'),S('info','Bảo lưu'),N('810.000 đ')],actions:[{label:'Xem'}]}]},
+      bps:[{w:'1440',nav:'Menu trái cố định 248px',body:'Nội dung lề 40px. Form và tóm tắt chia 2 cột 1.5 : 1.'},{w:'1024',nav:'Menu trái cố định 224px',body:'Nội dung lề 24px. Vẫn 2 cột, cột tóm tắt tối thiểu 320px. Bảng rộng cuộn ngang trong thẻ.'},{w:'768',nav:'Menu ẩn, nút ba gạch ở thanh trên mở menu đè lên nội dung',body:'Một cột. Tóm tắt xuống dưới form. Bảng giữ min-width và cuộn ngang.'}],
+      screens:[
+        {role:'Nhân viên (13 màn)',items:[['Đăng nhập','tab Nhân viên / Quản lý'],['Tổng quan ca','số liệu ca, lượt vào gần đây, giao dịch trong ca'],['Check-in','tìm tên hoặc SĐT kèm lý do, quét mã QR app, kết quả Mời vào hoặc lỗi'],['Chốt ca','theo nguồn, đối chiếu tiền mặt, xác nhận'],['Đăng ký tại quầy','khách mới hoặc hội viên cũ, gói, khuyến mãi, tiền mặt hoặc QR'],['Gia hạn','ngày bắt đầu nối tiếp, gói, khuyến mãi, thanh toán'],['Hội viên','danh sách, lọc trạng thái'],['Chi tiết hội viên','hợp đồng, lượt vào, thanh toán, cấp tài khoản app'],['Bảo lưu','tạo yêu cầu, danh sách đã tạo'],['Bán hàng tại quầy','chọn hàng, đơn, thanh toán'],['Vé ngày','bán vé, vé hôm nay'],['Thiết bị','danh sách, báo hỏng'],['Đổi mật khẩu','5 điều kiện tick khi gõ']].map(([n,d])=>({n,d}))},
+        {role:'Quản lý (thêm 10 màn, có toàn bộ màn nhân viên)',items:[['Duyệt bảo lưu','duyệt hoặc từ chối, có hỏi lại'],['Báo cáo','doanh thu theo nguồn, lượt vào theo giờ, tỉ lệ gia hạn, xuất CSV'],['Gói tập','thêm, sửa, trạng thái bán'],['Khuyến mãi','thêm, dừng'],['Kho','hàng hóa, phiếu nhập, phiếu xuất'],['Thiết bị và bảo trì','thiết bị, lịch bảo trì, báo hỏng'],['Tài khoản nhân viên','đặt lại mật khẩu'],['Nhật ký thao tác','lọc theo loại thao tác'],['Thông tin đơn vị','tên phòng tập, địa chỉ cơ sở, logo'],['Danh mục bài tập','lọc nhóm cơ, thêm, sửa']].map(([n,d])=>({n,d}))}],
+      map:[
+        {src:'App v3',old:'--bg #F7F5F0',nw:'bg #ECE9E2 / #0F0F10',note:'Theo canvas DESIGN.md'},{src:'App v3',old:'--card #FFFFFF',nw:'surface #FFFFFF / #1D1D1E',note:''},{src:'App v3',old:'--raised #EFECE5',nw:'surface-raised #E0DACF / #29292A',note:'Dùng neutral-1 của DESIGN.md'},
+        {src:'App v3',old:'--line rgba(26,26,23,.08)',nw:'border #D0CDC7 / #353536',note:'Đổi sang màu đặc, không dùng alpha'},{src:'App v3',old:'--t1 #1A1A17',nw:'text #212121 / #F6F6F6',note:''},{src:'App v3',old:'--t2 #55524B',nw:'text-muted #52525B / #9E9E9F',note:''},
+        {src:'App v3',old:'--t3 #78746B',nw:'text-muted #52525B / #9E9E9F',note:'Gộp vào text-muted. #78746B trên #ECE9E2 chỉ đạt khoảng 3.9:1'},{src:'App v3',old:'--accent #D63B12',nw:'primary #212121 / #F6F6F6',note:'Nút, tab đang chọn chuyển sang đen/trắng. #D63B12 chỉ còn là đĩa tạ đỏ trong biểu đồ'},
+        {src:'App v3',old:'--accent-soft #FBE7E0',nw:'surface-raised',note:'Nền nhãn Mới, nền icon thông báo'},{src:'App v3',old:'--on-accent #FFFFFF',nw:'on-primary #FFFFFF / #0F0F10',note:''},
+        {src:'App v3',old:'--pos #16A34A, --pos-soft #E3F3E8',nw:'ok #166534 chữ, #16A34A chấm / #5BC97D',note:'Chữ chip sáng đổi sang #166534 để đạt 4.5:1'},{src:'App v3',old:'--warn #B45309, --warn-soft #FDF0DC',nw:'warn #B45309 / #E3A04F',note:''},
+        {src:'App v3',old:'--neg #DC2626',nw:'err #DC2626 nền #FCE8E8 / #F07171',note:'Thêm nền chip lỗi cho bản sáng'},{src:'Mới',old:'Chưa có',nw:'info #2563EB nền #E3ECFB / #7AA2F7',note:'Cùng hue đĩa tạ xanh'},
+        {src:'App v3',old:'--plate-off #E4E0D7',nw:'surface-raised',note:'Đĩa tạ chưa đạt trong tiến độ tuần'},{src:'App v3',old:'--on-dark-muted #BDB8AD',nw:'text-muted tối #9E9E9F',note:'Chữ phụ trên phần đầu tối của tab Hôm nay'},
+        {src:'Web',old:'Font Barlow',nw:'Be Vietnam Pro',note:'Chữ, nhãn, nút'},{src:'Web',old:'Font IBM Plex Mono',nw:'Barlow Condensed 600, tabular-nums',note:'Số liệu, tiền, ngày giờ, mã HV, mã phiếu'},
+        {src:'Web',old:'[CHƯA CÓ fitgym.css]',nw:'',note:'Màu, khoảng cách, bo góc, bóng của web cũ chưa đối chiếu được'}],
+      decisions:[
+        {t:'Màu nút chính trên nền tối',d:'Theme dark của DESIGN.md cho accent #7D7D7D, chữ #0B0B0C. Đã dùng #F6F6F6 với chữ #0F0F10 để nút chính tối là bản đảo của nút #212121 bên app và nổi hơn nút phụ #29292A.'},
+        {t:'Vòng focus',d:'Đổi #686868 sang #9E9E9F (tỉ lệ ở bảng trên). Vòng 2px, cách phần tử 2px bằng màu nền.'},
+        {t:'Màu trạng thái trên nền tối',d:'#DC2626 và #B45309 không đạt 4.5:1 trên #1D1D1E nên web dùng bản sáng hơn cùng hue. App sáng giữ màu cũ, riêng chữ chip đạt đổi sang #166534.'},
+        {t:'Màu info',d:'DESIGN.md không có. Lấy #2563EB (đĩa tạ xanh) cho bản sáng, #7AA2F7 cho bản tối.'},
+        {t:'Không viết hoa toàn bộ',d:'DESIGN.md viết hoa nút và nhãn nhỏ. Đã bỏ theo yêu cầu. Bù lại bằng độ đậm 500 cho nút và tiêu đề khối.'},
+        {t:'Cỡ chữ ô nhập',d:'DESIGN.md dùng label 16px. Web quầy dùng 14px cho chữ trong ô và 12px cho nhãn để form một trang không phải cuộn nhiều.'},
+        {t:'Chiều cao điều khiển',d:'Nút, ô nhập, mục menu cao 40px. Chip lọc và tab 36px, nút thao tác trong dòng bảng 32px, vì web chạy chuột trên máy quầy.'},
+        {t:'Bảng dữ liệu',d:'DESIGN.md không mô tả bảng. Dòng cao tối thiểu 52px, đầu bảng 12px chữ phụ, hover dòng #29292A, cột số canh phải, bảng rộng cuộn ngang trong thẻ.'},
+        {t:'Ô chọn (select)',d:'Thiết kế như ô nhập có tam giác bên phải. Danh sách thả xuống dùng surface và bóng lg của hộp thoại.'},
+        {t:'Trạng thái đang tải',d:'Không có chuyển động trang trí: bảng hiện thanh xám tĩnh, nút hiện vòng tròn và đổi nhãn sang Đang lưu, độ mờ 0.7.'},
+        {t:'Đổi mật khẩu web',d:'Dùng lại 5 điều kiện của app (8 ký tự, chữ hoa, chữ thường, chữ số, khác mật khẩu hiện tại) để hai bên cùng một luật.'},
+        {t:'Tài khoản nhân viên',d:'Yêu cầu chỉ nêu đặt lại mật khẩu. Bản thiết kế không có nút tạo hay khóa tài khoản. Cần xác nhận web cũ có các thao tác đó không.'}]
+    };
+  }
+}
+</script>
+</body>
+</html>

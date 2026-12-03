@@ -360,6 +360,7 @@ erDiagram
 ## 6. CHI TIẾT TỪNG PHÂN HỆ NGHIỆP VỤ (MODULE DETAILS)
 
 ### 6.1. Phân hệ Web Quản trị (FitGym.Web)
+*Giao diện W1–W2 (03/12/2026, nhánh `web-ui-v3`):* mặc định nền tối, vẫn có nút chuyển sáng/tối (`_ThemeBoot.cshtml`). Màu, cỡ chữ và bo góc lấy theo `docs/design/web/Web nhân viên và quản lý/FitGym Web Token.dc.html`, khai báo ở đầu `wwwroot/css/fitgym.css`. Menu chia 5 nhóm Ca làm / Hội viên / Bán hàng / Kinh doanh / Hệ thống (nhân viên thấy 3 nhóm đầu và Cơ sở vật chất); đường dẫn trên thanh trên cùng ghi tên nhóm. Ở 1024px menu rộng 224px, dưới 1024px ẩn sau nút ☰. Đăng nhập là một thẻ ở giữa (đã bỏ `_AuthScene.cshtml`). Check-in chia hai cột (tìm bên trái, nhật ký bên phải). Danh sách hội viên lọc tình trạng gói bằng chip (`?plan=`). Chỉ đổi giao diện, không đổi controller hay luật nghiệp vụ.
 * **`HomeController`:**
   * Route: `/` hoặc `/Home/Index`
   * Chức năng: Dashboard trực quan thời gian thực. Thống kê số lượt check-in hôm nay (thành công vs thất bại), biểu đồ 24 giờ, số gói tập sắp hết hạn trong 3 ngày tới, danh sách lượt check-in gần nhất.

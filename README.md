@@ -106,7 +106,15 @@ Member app, v3 layout (sample data, captured from the Flutter web build at 393×
 | **Packages & contracts** | **History** | **Face check-in** |
 | ![Packages and contracts](docs/design/v3/07_subscriptions.png) | ![History](docs/design/v3/08_history.png) | ![Face check-in](docs/design/v3/09_face.png) |
 
-Screenshots of the staff web and a 3–5 minute demo video will be added in week 9 (December 2026). Design mockups are in `docs/design/` (v3: `docs/design/v3-mockups.html`).
+Staff web (dark theme by default, sample data). Design source: `docs/design/web/Web nhân viên và quản lý/FitGym Web.dc.html`.
+
+| Sign-in | Check-in | Members |
+|---|---|---|
+| ![Sign-in](docs/design/web/screens/01_login.png) | ![Check-in](docs/design/web/screens/02_checkin.png) | ![Members](docs/design/web/screens/03_members.png) |
+| **Sales** | **Shift close** | **Reports** |
+| ![Sales](docs/design/web/screens/04_sales.png) | ![Shift close](docs/design/web/screens/05_shifts.png) | ![Reports](docs/design/web/screens/06_reports.png) |
+
+A 3–5 minute demo video will be added in week 9 (December 2026). App mockups are in `docs/design/` (v3: `docs/design/v3-mockups.html`).
 
 ## 9. Testing
 - Test cases with real results (16 end-to-end and error cases, plus the automated suites): `docs/testing/TEST_CASES.md`.

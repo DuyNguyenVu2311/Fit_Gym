@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&amp;family=Barlow+Condensed:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0F0F10;color:#F6F6F6;font-family:'Be Vietnam Pro',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+input,textarea,button{font-family:inherit}
+::placeholder{color:#8A8A8B}
+a{color:#F6F6F6;text-decoration:underline;text-underline-offset:3px}
+a:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div style="padding:24px;min-height:100vh">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;max-width:1440px;margin:0 auto 16px">
+    <div style="display:flex;flex-direction:column;gap:2px;margin-right:auto">
+      <div style="font-size:14px;font-weight:500">Fit_Gym · Web nhân viên và quản lý</div>
+      <div style="font-size:12px;color:#9E9E9F">Bản thiết kế, dữ liệu mẫu · <a href="FitGym%20Web%20Token.dc.html">Token, component và tổng hợp</a></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#9E9E9F">Vai trò</span>
+      <sc-for list="{{ ctl.roles }}" as="x"><button type="button" aria-pressed="{{ x.sel }}" onClick="{{ x.on }}" style="height:32px;padding:0 12px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#9E9E9F">Khung</span>
+      <sc-for list="{{ ctl.vps }}" as="x"><button type="button" aria-pressed="{{ x.sel }}" onClick="{{ x.on }}" style="height:32px;padding:0 12px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:#9E9E9F">Dữ liệu</span>
+      <sc-for list="{{ ctl.dss }}" as="x"><button type="button" aria-pressed="{{ x.sel }}" onClick="{{ x.on }}" style="height:32px;padding:0 12px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for>
+    </div>
+    <button type="button" onClick="{{ ctl.toLogin }}" style="height:32px;padding:0 12px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">Màn đăng nhập</button>
+  </div>
+
+  <div style="overflow-x:auto;padding-bottom:8px">
+  <div data-screen-label="{{ screenLabel }}" style="position:relative;margin:0 auto;display:flex;overflow:hidden;background:#0F0F10;border:1px solid #353536;border-radius:12px;width:{{ frameW }};height:{{ frameH }}">
+
+    <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:24px">
+        <div style="width:100%;max-width:400px;background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:32px;display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:40px;height:40px;border-radius:8px;background:#F6F6F6;color:#0F0F10;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:18px">F</div>
+            <div><div style="font-size:14px;font-weight:500">Fit_Gym Q9</div><div style="font-size:12px;color:#9E9E9F">Hệ thống quầy</div></div>
+          </div>
+          <h1 style="margin:0;font-size:24px;font-weight:500;line-height:1.33">Đăng nhập</h1>
+          <div role="tablist" aria-label="Loại tài khoản" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#0F0F10;border:1px solid #353536;border-radius:9999px">
+            <sc-for list="{{ login.tabs }}" as="x"><button type="button" role="tab" aria-selected="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;border-radius:9999px;border:none;background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">{{ x.label }}</button></sc-for>
+          </div>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Tên đăng nhập</span>
+            <input placeholder="{{ login.userPh }}" autocomplete="username" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid {{ login.bd }};border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Mật khẩu</span>
+            <input type="password" autocomplete="current-password" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid {{ login.bd }};border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+          </label>
+          <sc-if value="{{ login.err }}"><div role="alert" style="padding:12px 16px;border-radius:8px;background:#3A1A1A;color:#F07171;font-size:14px;line-height:1.5">Sai tên đăng nhập hoặc mật khẩu. Nhập lại, hoặc nhờ quản lý đặt lại mật khẩu.</div></sc-if>
+          <button type="button" onClick="{{ login.submit }}" aria-busy="{{ cta.busy }}" style="display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;opacity:{{ cta.op }};white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F"><sc-if value="{{ cta.isBusy }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #9E9E9F;border-top-color:#0F0F10"></span></sc-if>{{ login.label }}</button>
+          <div style="font-size:12px;color:#9E9E9F;line-height:1.5">Tài khoản nhân viên do quản lý cấp.</div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isApp }}" hint-placeholder-val="{{ true }}">
+      <sc-if value="{{ navOverlay }}"><div onClick="{{ closeNav }}" style="position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:39"></div></sc-if>
+      <nav aria-label="Menu chính" style="flex-shrink:0;height:100%;flex-direction:column;background:#1D1D1E;border-right:1px solid #353536;z-index:40;top:0;left:0;bottom:0;width:{{ side.w }};display:{{ side.disp }};position:{{ side.pos }}">
+        <div style="display:flex;align-items:center;gap:12px;padding:20px 20px 16px">
+          <div style="width:36px;height:36px;border-radius:8px;background:#F6F6F6;color:#0F0F10;display:flex;align-items:center;justify-content:center;font-weight:600">F</div>
+          <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:500">Fit_Gym Q9</div><div style="font-size:12px;color:#9E9E9F">{{ roleLabel }}</div></div>
+          <sc-if value="{{ isNarrow }}"><button type="button" onClick="{{ closeNav }}" aria-label="Đóng menu" style="height:40px;padding:0 12px;border-radius:9999px;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">Đóng</button></sc-if>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:4px 12px 16px;display:flex;flex-direction:column;gap:16px">
+          <sc-for list="{{ nav }}" as="g" hint-placeholder-count="4">
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <div style="padding:0 12px 6px;font-size:12px;color:#9E9E9F">{{ g.g }}</div>
+              <sc-for list="{{ g.items }}" as="it">
+                <button type="button" onClick="{{ it.on }}" aria-current="{{ it.cur }}" style="display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:9999px;border:none;font-size:14px;text-align:left;cursor:pointer;background:{{ it.bg }};color:{{ it.fg }};font-weight:{{ it.fw }};white-space:nowrap;flex-shrink:0" style-hover="background:#29292A;color:#F6F6F6" style-focus="outline:none;box-shadow:inset 0 0 0 2px #9E9E9F"><span style="width:6px;height:6px;border-radius:50%;flex-shrink:0;background:{{ it.dot }}"></span>{{ it.label }}</button>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+        <div style="border-top:1px solid #353536;padding:16px 12px;display:flex;flex-direction:column;gap:4px">
+          <div style="display:flex;align-items:center;gap:10px;padding:0 12px 8px">
+            <div style="width:32px;height:32px;border-radius:50%;background:#353536;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500">{{ user.ini }}</div>
+            <div style="min-width:0"><div style="font-size:14px">{{ user.name }}</div><div style="font-size:12px;color:#9E9E9F">{{ user.shift }}</div></div>
+          </div>
+          <button type="button" onClick="{{ goPassword }}" aria-current="{{ pwCur }}" style="height:40px;padding:0 12px;border-radius:9999px;border:none;background:transparent;color:#F6F6F6;font-size:14px;text-align:left;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:inset 0 0 0 2px #9E9E9F">Đổi mật khẩu</button>
+          <button type="button" onClick="{{ askLogout }}" style="height:40px;padding:0 12px;border-radius:9999px;border:none;background:transparent;color:#F6F6F6;font-size:14px;text-align:left;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:inset 0 0 0 2px #9E9E9F">Đăng xuất</button>
+        </div>
+      </nav>
+
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;height:100%">
+        <sc-if value="{{ isNarrow }}">
+          <div style="display:flex;align-items:center;gap:12px;height:64px;padding:0 24px;border-bottom:1px solid #353536;background:#1D1D1E;flex-shrink:0">
+            <button type="button" onClick="{{ openNav }}" aria-label="Mở menu" aria-expanded="{{ navOpenS }}" style="width:40px;height:40px;border-radius:9999px;border:1px solid #353536;background:#29292A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F"><span style="width:16px;height:2px;background:#F6F6F6;border-radius:2px"></span><span style="width:16px;height:2px;background:#F6F6F6;border-radius:2px"></span><span style="width:16px;height:2px;background:#F6F6F6;border-radius:2px"></span></button>
+            <div style="font-size:14px;font-weight:500">Fit_Gym Q9</div>
+            <div style="font-size:12px;color:#9E9E9F;margin-left:auto">{{ user.name }}</div>
+          </div>
+        </sc-if>
+        <main style="flex:1;overflow-y:auto;padding:{{ pad }}">
+          <header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px">
+            <div>
+              <div style="font-size:12px;color:#9E9E9F">{{ crumb }}</div>
+              <h1 style="margin:4px 0 0;font-size:24px;font-weight:500;line-height:1.33">{{ title }}</h1>
+              <sc-if value="{{ hasSub }}"><div style="margin-top:4px;font-size:14px;color:#9E9E9F">{{ sub }}</div></sc-if>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <sc-for list="{{ hdr }}" as="a"><button type="button" onClick="{{ a.on }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ a.label }}</button></sc-for>
+            </div>
+          </header>
+
+          <sc-if value="{{ isList }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <sc-if value="{{ list.hasViews }}">
+                <div role="tablist" style="display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:#1D1D1E;border:1px solid #353536;border-radius:9999px;align-self:flex-start">
+                  <sc-for list="{{ list.views }}" as="x"><button type="button" role="tab" aria-selected="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 16px;border-radius:9999px;border:none;background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">{{ x.label }}</button></sc-for>
+                </div>
+              </sc-if>
+              <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+                <input type="search" value="{{ q }}" onChange="{{ setQ }}" placeholder="{{ list.search }}" aria-label="{{ list.search }}" style="flex:1 1 240px;max-width:340px;height:40px;padding:0 16px;background:#1D1D1E;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                <div role="group" aria-label="Lọc" style="display:flex;flex-wrap:wrap;gap:8px">
+                  <sc-for list="{{ list.filters }}" as="x"><button type="button" aria-pressed="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 14px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for>
+                </div>
+                <sc-if value="{{ list.hasAction }}"><button type="button" onClick="{{ list.action.on }}" style="margin-left:auto;height:40px;padding:0 20px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ list.action.label }}</button></sc-if>
+              </div>
+              <dc-import name="DataTable" cols="{{ list.cols }}" rows="{{ list.rows }}" state="{{ list.state }}" page-text="{{ list.pageText }}" page-count="{{ list.pageCount }}" empty-title="{{ list.emptyTitle }}" empty-text="{{ list.emptyText }}" min-width="{{ list.minW }}" on-retry="{{ retry }}" hint-size="100%,480px"></dc-import>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.overview }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:24px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+                <sc-for list="{{ ov.kpis }}" as="k" hint-placeholder-count="4">
+                  <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;min-width:0">
+                    <div style="font-size:12px;color:#9E9E9F">{{ k.l }}</div>
+                    <div style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:36px;line-height:1;font-variant-numeric:tabular-nums">{{ k.v }}</div>
+                    <div style="font-size:12px;color:#9E9E9F">{{ k.s }}</div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px">
+                <sc-for list="{{ ov.quick }}" as="a"><button type="button" onClick="{{ a.on }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#1D1D1E;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ a.label }}</button></sc-for>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:24px;align-items:start">
+                <dc-import name="DataTable" title="Lượt vào gần đây" note="Ca sáng 03/12/2026" cols="{{ ov.ciCols }}" rows="{{ ov.ciRows }}" state="{{ ds }}" min-width="460px" empty-title="Chưa có lượt vào trong ca" empty-text="Lượt check-in bằng khuôn mặt, mã QR hoặc tìm tên sẽ hiện ở đây." on-retry="{{ retry }}" hint-size="100%,400px"></dc-import>
+                <dc-import name="DataTable" title="Giao dịch trong ca" note="Tính vào chốt ca" cols="{{ ov.txCols }}" rows="{{ ov.txRows }}" state="{{ ds }}" min-width="460px" empty-title="Chưa có giao dịch trong ca" empty-text="Đăng ký, gia hạn, bán hàng và vé ngày trong ca hiện ở đây." on-retry="{{ retry }}" hint-size="100%,400px"></dc-import>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.checkin }}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;gap:24px;align-items:start;grid-template-columns:{{ cols2 }}">
+              <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px;min-width:0">
+                <div role="tablist" style="display:flex;gap:4px;padding:4px;background:#0F0F10;border:1px solid #353536;border-radius:9999px;align-self:flex-start">
+                  <sc-for list="{{ ci.tabs }}" as="x"><button type="button" role="tab" aria-selected="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 16px;border-radius:9999px;border:none;background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">{{ x.label }}</button></sc-for>
+                </div>
+                <sc-if value="{{ ci.isSearch }}">
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Tên hoặc số điện thoại</span>
+                    <input type="search" value="{{ ci.q }}" onChange="{{ ci.setQ }}" placeholder="Ví dụ: Duy hoặc 0903" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                  </label>
+                  <div style="display:flex;flex-direction:column;gap:8px">
+                    <span style="font-size:12px;color:#9E9E9F">Lý do check-in thủ công</span>
+                    <div role="radiogroup" aria-label="Lý do" style="display:flex;flex-wrap:wrap;gap:8px">
+                      <sc-for list="{{ ci.reasons }}" as="x"><button type="button" role="radio" aria-checked="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 14px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for>
+                    </div>
+                    <sc-if value="{{ ci.reasonErr }}"><div role="alert" style="font-size:12px;color:#F07171">Chọn lý do trước khi check-in</div></sc-if>
+                  </div>
+                  <sc-if value="{{ ci.showList }}">
+                    <div style="display:flex;flex-direction:column;border:1px solid #353536;border-radius:8px">
+                      <sc-for list="{{ ci.results }}" as="r">
+                        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px;border-bottom:1px solid #2A2A2B">
+                          <div style="flex:1 1 200px;min-width:0">
+                            <div style="font-size:14px;font-weight:500">{{ r.name }}</div>
+                            <div style="font-size:12px;color:#9E9E9F">{{ r.sub }}</div>
+                            <div style="font-size:12px;color:#9E9E9F">{{ r.pkg }}</div>
+                          </div>
+                          <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:{{ r.bg }};color:{{ r.fg }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ r.fg }}"></span>{{ r.chip }}</span>
+                          <button type="button" onClick="{{ r.on }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Check-in</button>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ ci.showMsg }}"><div style="padding:16px;border:1px dashed #353536;border-radius:8px;font-size:14px;line-height:1.5;color:{{ ci.msgFg }}">{{ ci.msg }}</div></sc-if>
+                </sc-if>
+                <sc-if value="{{ ci.isQr }}">
+                  <div style="position:relative;aspect-ratio:4/3;max-height:340px;background:#0F0F10;border:1px dashed #353536;border-radius:8px;display:flex;align-items:center;justify-content:center">
+                    <div style="width:180px;height:180px;border:2px solid #9E9E9F;border-radius:16px"></div>
+                    <div style="position:absolute;left:16px;right:16px;bottom:12px;text-align:center;font-size:12px;color:#9E9E9F">Khung camera · đưa mã QR trong app hội viên vào ô vuông</div>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                    <span style="font-size:12px;color:#9E9E9F;margin-right:auto">Đang chờ mã. Mã trong app đổi mỗi 60 giây.</span>
+                    <button type="button" onClick="{{ ci.simOk }}" style="height:36px;padding:0 14px;border-radius:9999px;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">Xem thử: mã hợp lệ</button>
+                    <button type="button" onClick="{{ ci.simBad }}" style="height:36px;padding:0 14px;border-radius:9999px;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">Xem thử: mã hết hạn</button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ ci.hasRes }}">
+                  <div role="status" style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:20px;border-radius:16px;background:{{ ci.res.bg }};border:1px solid {{ ci.res.fg }}">
+                    <div style="flex:1 1 220px">
+                      <div style="font-size:24px;font-weight:500;line-height:1.33;color:{{ ci.res.fg }}">{{ ci.res.title }}</div>
+                      <div style="font-size:14px;line-height:1.5;color:#F6F6F6">{{ ci.res.text }}</div>
+                    </div>
+                    <sc-if value="{{ ci.res.renew }}"><button type="button" onClick="{{ goRenew }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">Gia hạn</button></sc-if>
+                  </div>
+                </sc-if>
+              </div>
+              <dc-import name="DataTable" title="Vừa check-in" cols="{{ ov.ciCols }}" rows="{{ ov.ciRows }}" state="{{ ds }}" min-width="420px" empty-title="Chưa có lượt vào trong ca" empty-text="Lượt check-in mới nhất hiện ở đầu danh sách." on-retry="{{ retry }}" hint-size="100%,400px"></dc-import>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.sale }}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;gap:24px;align-items:start;grid-template-columns:{{ cols2 }}">
+              <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+                <sc-if value="{{ sale.isRegister }}">
+                  <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+                      <h2 style="margin:0;font-size:14px;font-weight:500">Khách hàng</h2>
+                      <div role="tablist" style="display:flex;gap:4px;padding:4px;background:#0F0F10;border:1px solid #353536;border-radius:9999px">
+                        <sc-for list="{{ sale.modes }}" as="x"><button type="button" role="tab" aria-selected="{{ x.sel }}" onClick="{{ x.on }}" style="height:32px;padding:0 14px;border-radius:9999px;border:none;background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">{{ x.label }}</button></sc-for>
+                      </div>
+                    </div>
+                    <sc-if value="{{ sale.isNew }}">
+                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px">
+                        <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Họ và tên</span><input placeholder="Họ và tên khách" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                        <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Số điện thoại</span><input inputmode="tel" placeholder="09xx xxx xxx" aria-invalid="{{ sale.phoneErr }}" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid {{ sale.phoneBd }};border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                          <sc-if value="{{ sale.phoneErr }}"><span role="alert" style="font-size:12px;line-height:1.5;color:#F07171">Số 0912 605 338 đã thuộc HV-001047 Lê Minh Khang. Chọn Hội viên cũ để đăng ký tiếp.</span></sc-if>
+                        </label>
+                        <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Ngày sinh</span><input placeholder="dd/mm/yyyy" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                        <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Giới tính</span>
+                          <div role="radiogroup" style="display:flex;gap:8px"><sc-for list="{{ sale.genders }}" as="x"><button type="button" role="radio" aria-checked="{{ x.sel }}" onClick="{{ x.on }}" style="height:40px;padding:0 16px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for></div>
+                        </div>
+                      </div>
+                    </sc-if>
+                    <sc-if value="{{ sale.isOld }}">
+                      <input type="search" defaultValue="0912 605 338" aria-label="Tìm hội viên" placeholder="Tên, số điện thoại hoặc mã HV" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px;background:#29292A;border-radius:8px">
+                        <div style="width:40px;height:40px;border-radius:50%;background:#353536;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500">LK</div>
+                        <div style="flex:1 1 180px"><div style="font-size:14px;font-weight:500">Lê Minh Khang</div><div style="font-size:12px;color:#9E9E9F">HV-001047 · 0912 605 338 · Gói 1 tháng hết hạn 28/11/2026</div></div>
+                        <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:#3A1A1A;color:#F07171"><span style="width:6px;height:6px;border-radius:50%;background:#F07171"></span>Hết hạn</span>
+                      </div>
+                    </sc-if>
+                  </section>
+                </sc-if>
+                <sc-if value="{{ sale.isRenew }}">
+                  <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px">
+                    <h2 style="margin:0;font-size:14px;font-weight:500">Hội viên</h2>
+                    <input type="search" defaultValue="Nguyễn Vũ Duy" aria-label="Tìm hội viên" placeholder="Tên, số điện thoại hoặc mã HV" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:16px;background:#29292A;border-radius:8px">
+                      <div style="width:40px;height:40px;border-radius:50%;background:#353536;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500">ND</div>
+                      <div style="flex:1 1 180px"><div style="font-size:14px;font-weight:500">Nguyễn Vũ Duy</div><div style="font-size:12px;color:#9E9E9F">HV-001052 · 0903 412 775 · Gói 3 tháng hết hạn 07/12/2026</div></div>
+                      <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:#33250F;color:#E3A04F"><span style="width:6px;height:6px;border-radius:50%;background:#E3A04F"></span>Sắp hết hạn</span>
+                    </div>
+                  </section>
+                </sc-if>
+                <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px">
+                  <h2 style="margin:0;font-size:14px;font-weight:500">Gói tập</h2>
+                  <div role="radiogroup" aria-label="Chọn gói" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+                    <sc-for list="{{ sale.pkgs }}" as="p" hint-placeholder-count="3">
+                      <button type="button" role="radio" aria-checked="{{ p.sel }}" onClick="{{ p.on }}" style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;border-radius:8px;border:1px solid {{ p.bd }};background:{{ p.bg }};color:#F6F6F6;text-align:left;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">
+                        <span style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500"><span style="width:16px;height:16px;border-radius:50%;border:1px solid #9E9E9F;display:flex;align-items:center;justify-content:center"><span style="width:8px;height:8px;border-radius:50%;background:{{ p.dot }}"></span></span>{{ p.name }}</span>
+                        <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:22px;line-height:1">{{ p.price }}</span>
+                        <span style="font-size:12px;color:#9E9E9F">{{ p.dur }}</span>
+                      </button>
+                    </sc-for>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px">
+                    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Ngày bắt đầu</span>
+                      <div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#29292A;border-radius:4px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ sale.start }}</div>
+                      <span style="font-size:12px;color:#9E9E9F">{{ sale.startNote }}</span>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Ngày kết thúc</span>
+                      <div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#29292A;border-radius:4px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ sale.end }}</div>
+                    </div>
+                  </div>
+                </section>
+                <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px">
+                  <h2 style="margin:0;font-size:14px;font-weight:500">Khuyến mãi</h2>
+                  <div role="radiogroup" style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ sale.promos }}" as="x"><button type="button" role="radio" aria-checked="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 14px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for></div>
+                </section>
+                <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px">
+                  <h2 style="margin:0;font-size:14px;font-weight:500">Thanh toán</h2>
+                  <div role="radiogroup" style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ sale.pays }}" as="x"><button type="button" role="radio" aria-checked="{{ x.sel }}" onClick="{{ x.on }}" style="height:40px;padding:0 16px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for></div>
+                  <sc-if value="{{ sale.isCash }}">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px">
+                      <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Tiền khách đưa (VNĐ)</span><input inputmode="numeric" value="{{ sale.cash }}" onChange="{{ sale.setCash }}" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Tiền thối</span><div style="height:40px;display:flex;align-items:center;padding:0 12px;background:#29292A;border-radius:4px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;color:{{ sale.changeFg }}">{{ sale.change }}</div></div>
+                    </div>
+                  </sc-if>
+                </section>
+              </div>
+              <aside style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0">
+                <h2 style="margin:0;font-size:14px;font-weight:500">Tóm tắt</h2>
+                <dl style="margin:0;display:flex;flex-direction:column;gap:12px">
+                  <sc-for list="{{ sale.sum }}" as="r">
+                    <div style="display:flex;justify-content:space-between;gap:12px;font-size:14px"><dt style="color:#9E9E9F">{{ r.l }}</dt><dd style="margin:0;text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ r.v }}</dd></div>
+                  </sc-for>
+                </dl>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:16px;border-top:1px solid #353536"><span style="font-size:14px">Tổng thanh toán</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:36px;line-height:1">{{ sale.total }}</span></div>
+                <sc-if value="{{ sale.showQr }}">
+                  <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;background:#29292A;border-radius:8px">
+                    <div style="width:180px;height:180px;background:#F6F6F6;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#52525B;font-size:12px;text-align:center;padding:16px">Mã QR thanh toán do cổng ngân hàng trả về</div>
+                    <div style="font-size:12px;color:#9E9E9F;text-align:center">Nội dung chuyển khoản <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;color:#F6F6F6">FG DK01377</span></div>
+                    <span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:#33250F;color:#E3A04F"><span style="width:6px;height:6px;border-radius:50%;background:#E3A04F"></span>Chờ thanh toán</span>
+                    <div style="font-size:12px;line-height:1.5;color:#9E9E9F;text-align:center">Hợp đồng chuyển sang Đang hiệu lực khi ngân hàng xác nhận.</div>
+                    <button type="button" onClick="{{ sale.cancelQr }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">Hủy giao dịch</button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ sale.showCta }}">
+                  <button type="button" onClick="{{ sale.submit }}" disabled="{{ sale.ctaDis }}" aria-busy="{{ cta.busy }}" style="display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;opacity:{{ sale.ctaOp }};cursor:{{ sale.ctaCur }};white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F"><sc-if value="{{ cta.isBusy }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #9E9E9F;border-top-color:#0F0F10"></span></sc-if>{{ sale.ctaLabel }}</button>
+                </sc-if>
+              </aside>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.memberDetail }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:24px">
+              <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-wrap:wrap;align-items:center;gap:16px">
+                <div style="width:56px;height:56px;border-radius:50%;background:#353536;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:500">TN</div>
+                <div style="flex:1 1 220px">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><span style="font-size:20px;font-weight:500">Trần Thị Bích Ngọc</span><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:#17291D;color:#5BC97D"><span style="width:6px;height:6px;border-radius:50%;background:#5BC97D"></span>Đang hiệu lực</span></div>
+                  <div style="font-size:14px;color:#9E9E9F">HV-001049 · 0938 220 914</div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px">
+                  <button type="button" onClick="{{ goRenew }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Gia hạn</button>
+                  <button type="button" onClick="{{ goFreeze }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Tạo bảo lưu</button>
+                  <sc-if value="{{ md.canGrant }}"><button type="button" onClick="{{ md.grant }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Cấp tài khoản app</button></sc-if>
+                </div>
+              </div>
+              <dl style="margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+                <sc-for list="{{ md.kv }}" as="r" hint-placeholder-count="6">
+                  <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:16px 20px"><dt style="font-size:12px;color:#9E9E9F">{{ r.l }}</dt><dd style="margin:4px 0 0;font-size:14px">{{ r.v }}</dd></div>
+                </sc-for>
+              </dl>
+              <div role="tablist" style="display:flex;gap:4px;padding:4px;background:#1D1D1E;border:1px solid #353536;border-radius:9999px;align-self:flex-start">
+                <sc-for list="{{ md.tabs }}" as="x"><button type="button" role="tab" aria-selected="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 16px;border-radius:9999px;border:none;background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">{{ x.label }}</button></sc-for>
+              </div>
+              <dc-import name="DataTable" cols="{{ md.cols }}" rows="{{ md.rows }}" state="{{ ds }}" min-width="640px" empty-title="Chưa có dữ liệu" empty-text="Hội viên chưa có mục nào ở thẻ này." on-retry="{{ retry }}" hint-size="100%,260px"></dc-import>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.pos }}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;gap:24px;align-items:start;grid-template-columns:{{ cols2 }}">
+              <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+                <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+                  <input type="search" placeholder="Tìm hàng hóa" aria-label="Tìm hàng hóa" style="flex:1 1 200px;max-width:300px;height:40px;padding:0 16px;background:#1D1D1E;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                  <div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ pos.cats }}" as="x"><button type="button" aria-pressed="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 14px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for></div>
+                </div>
+                <sc-if value="{{ pos.isError }}"><div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 16px;border-radius:8px;background:#3A1A1A;border:1px solid #5A2626;color:#F07171;font-size:14px"><span style="flex:1 1 220px">Không tải được danh sách hàng. Kiểm tra kết nối rồi thử lại.</span><button type="button" onClick="{{ retry }}" style="height:32px;padding:0 14px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">Thử lại</button></div></sc-if>
+                <sc-if value="{{ pos.isEmpty }}"><div style="padding:48px 24px;text-align:center;border:1px dashed #353536;border-radius:16px"><div style="font-size:14px;font-weight:500">Kho chưa có hàng hóa</div><div style="font-size:14px;color:#9E9E9F;margin-top:4px">Quản lý thêm hàng ở mục Kho, sau đó lập phiếu nhập.</div></div></sc-if>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
+                  <sc-for list="{{ pos.skel }}" as="k"><div style="height:112px;border-radius:16px;background:#1D1D1E;border:1px solid #353536;padding:16px;display:flex;flex-direction:column;gap:10px"><div style="height:12px;width:70%;border-radius:4px;background:#29292A"></div><div style="height:12px;width:40%;border-radius:4px;background:#29292A"></div></div></sc-for>
+                  <sc-for list="{{ pos.items }}" as="p" hint-placeholder-count="6">
+                    <button type="button" onClick="{{ p.on }}" disabled="{{ p.dis }}" aria-label="{{ p.aria }}" style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:112px;padding:16px;border-radius:16px;border:1px solid #353536;background:#1D1D1E;color:#F6F6F6;text-align:left;opacity:{{ p.op }};cursor:{{ p.cur }};white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">
+                      <span style="font-size:14px;line-height:1.43">{{ p.n }}</span>
+                      <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;margin-top:auto">{{ p.price }}</span>
+                      <span style="font-size:12px;color:{{ p.stockFg }}">{{ p.stock }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </div>
+              <aside style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0">
+                <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:14px;font-weight:500">Đơn hàng</h2><span style="font-size:12px;color:#9E9E9F">Khách lẻ</span></div>
+                <sc-if value="{{ pos.cartEmpty }}"><div style="padding:24px 0;text-align:center;font-size:14px;line-height:1.5;color:#9E9E9F">Chưa có hàng trong đơn. Chọn hàng ở danh sách bên cạnh.</div></sc-if>
+                <sc-for list="{{ pos.lines }}" as="l">
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <div style="flex:1;min-width:0;font-size:14px">{{ l.n }}</div>
+                    <div style="display:flex;align-items:center;gap:4px">
+                      <button type="button" onClick="{{ l.dec }}" aria-label="Bớt" style="width:32px;height:32px;border-radius:50%;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:16px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">−</button>
+                      <span style="min-width:24px;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ l.q }}</span>
+                      <button type="button" onClick="{{ l.inc }}" aria-label="Thêm" style="width:32px;height:32px;border-radius:50%;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:16px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">+</button>
+                    </div>
+                    <div style="min-width:84px;text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ l.t }}</div>
+                  </div>
+                </sc-for>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:16px;border-top:1px solid #353536"><span style="font-size:14px">Tổng</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:36px;line-height:1">{{ pos.total }}</span></div>
+                <div role="radiogroup" style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ pos.pays }}" as="x"><button type="button" role="radio" aria-checked="{{ x.sel }}" onClick="{{ x.on }}" style="height:40px;padding:0 16px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for></div>
+                <button type="button" onClick="{{ pos.submit }}" disabled="{{ pos.dis }}" style="display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;opacity:{{ pos.op }};cursor:{{ pos.cur }};white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F"><sc-if value="{{ cta.isBusy }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #9E9E9F;border-top-color:#0F0F10"></span></sc-if>{{ pos.label }}</button>
+              </aside>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.dayticket }}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;gap:24px;align-items:start;grid-template-columns:{{ cols2r }}">
+              <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px">
+                <h2 style="margin:0;font-size:14px;font-weight:500">Bán vé ngày</h2>
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Tên khách (không bắt buộc)</span><input placeholder="Họ và tên" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Số điện thoại (không bắt buộc)</span><input inputmode="tel" placeholder="09xx xxx xxx" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                  <div><div style="font-size:12px;color:#9E9E9F">Số vé</div><div style="font-size:12px;color:#9E9E9F">Đơn giá <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;color:#F6F6F6">50.000 đ</span></div></div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <button type="button" onClick="{{ dt.dec }}" aria-label="Bớt vé" style="width:40px;height:40px;border-radius:50%;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:18px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">−</button>
+                    <span style="min-width:32px;text-align:center;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:24px">{{ dt.qty }}</span>
+                    <button type="button" onClick="{{ dt.inc }}" aria-label="Thêm vé" style="width:40px;height:40px;border-radius:50%;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:18px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">+</button>
+                  </div>
+                </div>
+                <div role="radiogroup" style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ dt.pays }}" as="x"><button type="button" role="radio" aria-checked="{{ x.sel }}" onClick="{{ x.on }}" style="height:40px;padding:0 16px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for></div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:16px;border-top:1px solid #353536"><span style="font-size:14px">Tổng</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:36px;line-height:1">{{ dt.total }}</span></div>
+                <button type="button" onClick="{{ dt.submit }}" style="display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;opacity:{{ cta.op }};white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F"><sc-if value="{{ cta.isBusy }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #9E9E9F;border-top-color:#0F0F10"></span></sc-if>{{ dt.label }}</button>
+              </section>
+              <dc-import name="DataTable" title="Vé ngày hôm nay" note="03/12/2026" cols="{{ dt.cols }}" rows="{{ dt.rows }}" state="{{ ds }}" min-width="520px" empty-title="Chưa bán vé ngày nào hôm nay" empty-text="Vé đã bán hiện ở đây, kèm mã vé để check-in." on-retry="{{ retry }}" hint-size="100%,300px"></dc-import>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.freeze }}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;gap:24px;align-items:start;grid-template-columns:{{ cols2r }}">
+              <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px">
+                <h2 style="margin:0;font-size:14px;font-weight:500">Tạo yêu cầu bảo lưu</h2>
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Hội viên</span><input type="search" defaultValue="Phạm Thu Hà · HV-001044" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Hợp đồng</span><button type="button" style="height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;cursor:pointer;text-align:left;white-space:nowrap;flex-shrink:0" style-focus="outline:none;border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"><span>DK-00398 · Gói 3 tháng · hết hạn 20/02/2027</span><span style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #9E9E9F"></span></button></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:20px">
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Từ ngày</span><input defaultValue="05/12/2026" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Đến ngày</span><input defaultValue="03/01/2027" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:14px"><span style="color:#9E9E9F">Số ngày bảo lưu</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">30 ngày</span></div>
+                <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Lý do</span><textarea rows="3" placeholder="Ví dụ: đi công tác Hà Nội" style="width:100%;padding:10px 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;line-height:1.5;outline:none;resize:vertical" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></textarea></label>
+                <div style="font-size:12px;line-height:1.5;color:#9E9E9F">Yêu cầu chờ quản lý duyệt. Sau khi duyệt, ngày hết hạn gói lùi thêm 30 ngày.</div>
+                <button type="button" onClick="{{ fz.submit }}" style="display:flex;align-items:center;justify-content:center;gap:8px;height:44px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;opacity:{{ cta.op }};white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F"><sc-if value="{{ cta.isBusy }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #9E9E9F;border-top-color:#0F0F10"></span></sc-if>{{ fz.label }}</button>
+              </section>
+              <dc-import name="DataTable" title="Yêu cầu đã tạo" note="30 ngày gần nhất" cols="{{ fz.cols }}" rows="{{ fz.rows }}" state="{{ ds }}" min-width="520px" empty-title="Chưa có yêu cầu bảo lưu" empty-text="Yêu cầu bạn tạo hiện ở đây cùng trạng thái duyệt." on-retry="{{ retry }}" hint-size="100%,280px"></dc-import>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.shiftclose }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:24px">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
+                <sc-for list="{{ sc.kpis }}" as="k" hint-placeholder-count="3">
+                  <div style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;color:#9E9E9F">{{ k.l }}</div><div style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:36px;line-height:1">{{ k.v }}</div></div>
+                </sc-for>
+              </div>
+              <div style="display:grid;gap:24px;align-items:start;grid-template-columns:{{ cols2 }}">
+                <dc-import name="DataTable" title="Theo nguồn" note="Ca sáng 03/12/2026" cols="{{ sc.cols }}" rows="{{ sc.rows }}" state="{{ ds }}" min-width="560px" empty-title="Ca chưa có giao dịch" empty-text="Có thể chốt ca với doanh thu 0 đ." on-retry="{{ retry }}" hint-size="100%,320px"></dc-import>
+                <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px">
+                  <h2 style="margin:0;font-size:14px;font-weight:500">Đối chiếu tiền mặt</h2>
+                  <div style="display:flex;justify-content:space-between;font-size:14px"><span style="color:#9E9E9F">Theo hệ thống</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">2.170.000 đ</span></div>
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Tiền mặt thực đếm (VNĐ)</span><input inputmode="numeric" value="{{ sc.counted }}" onChange="{{ sc.setCounted }}" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px"><span style="color:#9E9E9F">Chênh lệch</span><span style="display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:500;background:{{ sc.chipBg }};color:{{ sc.chipFg }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ sc.chipFg }}"></span>{{ sc.diff }}</span></div>
+                  <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Ghi chú</span><textarea rows="3" placeholder="Ghi lý do nếu có chênh lệch" style="width:100%;padding:10px 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;line-height:1.5;outline:none;resize:vertical" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></textarea></label>
+                  <button type="button" onClick="{{ sc.submit }}" style="height:44px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Chốt ca</button>
+                </section>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.password }}" hint-placeholder-val="{{ false }}">
+            <section style="max-width:480px;background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px">
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Mật khẩu hiện tại</span><input type="password" value="{{ pw.cur }}" onChange="{{ pw.setCur }}" autocomplete="current-password" aria-invalid="{{ pw.curErr }}" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid {{ pw.curBd }};border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                <sc-if value="{{ pw.curErr }}"><span role="alert" style="font-size:12px;color:#F07171">Mật khẩu hiện tại không đúng. Nhập lại hoặc nhờ quản lý đặt lại.</span></sc-if>
+              </label>
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Mật khẩu mới</span><input type="password" value="{{ pw.val }}" onChange="{{ pw.setVal }}" autocomplete="new-password" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+              <ul aria-label="Điều kiện mật khẩu" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
+                <sc-for list="{{ pw.rules }}" as="r" hint-placeholder-count="5">
+                  <li style="display:flex;align-items:center;gap:10px;font-size:14px;color:{{ r.fg }}"><span style="width:16px;height:16px;border-radius:50%;flex-shrink:0;border:1px solid {{ r.bd }};background:{{ r.bg }}"></span>{{ r.l }}</li>
+                </sc-for>
+              </ul>
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Nhập lại mật khẩu mới</span><input type="password" value="{{ pw.rep }}" onChange="{{ pw.setRep }}" autocomplete="new-password" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid {{ pw.repBd }};border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                <sc-if value="{{ pw.repErr }}"><span role="alert" style="font-size:12px;color:#F07171">Hai mật khẩu mới chưa khớp</span></sc-if>
+              </label>
+              <button type="button" onClick="{{ pw.submit }}" disabled="{{ pw.dis }}" style="height:44px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;opacity:{{ pw.op }};cursor:{{ pw.cursor }};white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ pw.label }}</button>
+            </section>
+          </sc-if>
+
+          <sc-if value="{{ scr.reports }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:24px">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+                <div role="group" aria-label="Kỳ báo cáo" style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ rep.ranges }}" as="x"><button type="button" aria-pressed="{{ x.sel }}" onClick="{{ x.on }}" style="height:36px;padding:0 14px;border-radius:9999px;border:1px solid {{ x.bd }};background:{{ x.bg }};color:{{ x.fg }};font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="border-color:#9E9E9F" style-focus="outline:none;box-shadow:0 0 0 2px #0F0F10,0 0 0 4px #9E9E9F">{{ x.label }}</button></sc-for></div>
+                <sc-if value="{{ rep.custom }}">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <input aria-label="Từ ngày" defaultValue="01/11/2026" style="width:120px;height:36px;padding:0 12px;background:#1D1D1E;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                    <span style="color:#9E9E9F">–</span>
+                    <input aria-label="Đến ngày" defaultValue="30/11/2026" style="width:120px;height:36px;padding:0 12px;background:#1D1D1E;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)">
+                  </div>
+                </sc-if>
+                <span style="font-size:12px;color:#9E9E9F;margin-left:auto">{{ rep.period }} · dữ liệu mẫu</span>
+              </div>
+              <sc-if value="{{ rep.hasMsg }}"><div role="status" style="padding:16px;border-radius:8px;font-size:14px;line-height:1.5;background:{{ rep.msgBg }};color:{{ rep.msgFg }}">{{ rep.msg }}</div></sc-if>
+              <sc-if value="{{ rep.ok }}">
+                <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px">
+                  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:0;font-size:14px;font-weight:500">Doanh thu theo nguồn</h2><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:36px;line-height:1">86.420.000 đ</span></div>
+                  <div role="img" aria-label="Tỉ lệ doanh thu: Gia hạn 49,5%, Đăng ký mới 36,1%, Bán hàng 10,3%, Vé ngày 4,1%" style="display:flex;height:16px;border-radius:9999px;overflow:hidden;gap:2px">
+                    <sc-for list="{{ rep.src }}" as="r"><div style="height:100%;width:{{ r.w }};background:{{ r.c }}"></div></sc-for>
+                  </div>
+                  <div style="display:flex;flex-direction:column">
+                    <sc-for list="{{ rep.src }}" as="r">
+                      <div style="display:grid;grid-template-columns:12px minmax(0,1fr) 80px 120px 56px;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid #2A2A2B;font-size:14px">
+                        <span style="width:12px;height:12px;border-radius:2px;background:{{ r.c }}"></span><span>{{ r.l }}</span>
+                        <span style="text-align:right;font-size:12px;color:#9E9E9F">{{ r.n }}</span>
+                        <span style="text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ r.v }}</span>
+                        <span style="text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;color:#9E9E9F">{{ r.p }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </section>
+                <div style="display:grid;gap:24px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+                  <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0">
+                    <div><h2 style="margin:0;font-size:14px;font-weight:500">Lượt vào theo giờ</h2><div style="font-size:12px;color:#9E9E9F;margin-top:4px">Trung bình mỗi ngày · cao nhất 34 lượt lúc 19 giờ</div></div>
+                    <div role="img" aria-label="Biểu đồ lượt vào theo giờ, từ 5 giờ đến 22 giờ" style="display:flex;align-items:flex-end;gap:4px;height:200px;padding-top:8px">
+                      <sc-for list="{{ rep.hours }}" as="h"><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;min-width:0"><div style="width:100%;border-radius:4px 4px 0 0;height:{{ h.h }};background:{{ h.c }}"></div><span style="font-family:'Barlow Condensed',sans-serif;font-weight:500;font-size:12px;color:#9E9E9F">{{ h.l }}</span></div></sc-for>
+                    </div>
+                  </section>
+                  <section style="background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0">
+                    <h2 style="margin:0;font-size:14px;font-weight:500">Tỉ lệ gia hạn</h2>
+                    <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:48px;line-height:1">64%</span><span style="font-size:14px;color:#9E9E9F">32 trên 50 hợp đồng hết hạn trong kỳ đã gia hạn</span></div>
+                    <div style="display:flex;flex-direction:column">
+                      <div style="display:grid;grid-template-columns:minmax(0,1fr) 72px 72px 56px;gap:12px;height:36px;align-items:center;font-size:12px;color:#9E9E9F;border-bottom:1px solid #353536"><span>Gói</span><span style="text-align:right">Hết hạn</span><span style="text-align:right">Gia hạn</span><span style="text-align:right">Tỉ lệ</span></div>
+                      <sc-for list="{{ rep.renew }}" as="r"><div style="display:grid;grid-template-columns:minmax(0,1fr) 72px 72px 56px;gap:12px;min-height:44px;align-items:center;font-size:14px;border-bottom:1px solid #2A2A2B"><span>{{ r.l }}</span><span style="text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ r.e }}</span><span style="text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ r.g }}</span><span style="text-align:right;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">{{ r.p }}</span></div></sc-for>
+                    </div>
+                  </section>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ scr.org }}" hint-placeholder-val="{{ false }}">
+            <section style="max-width:640px;background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px">
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Tên phòng tập</span><input defaultValue="Fit_Gym Q9" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9E9E9F">Địa chỉ cơ sở</span><input defaultValue="12 Lê Văn Việt, phường Tăng Nhơn Phú, TP. Hồ Chí Minh" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></label>
+              <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;color:#9E9E9F">Logo</span>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
+                  <div style="width:96px;height:96px;border-radius:16px;border:1px dashed #353536;display:flex;align-items:center;justify-content:center"><div style="width:56px;height:56px;border-radius:12px;background:#F6F6F6;color:#0F0F10;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600">F</div></div>
+                  <div style="display:flex;flex-direction:column;gap:8px">
+                    <div style="display:flex;gap:8px"><button type="button" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Chọn ảnh</button><button type="button" style="height:40px;padding:0 16px;border-radius:9999px;border:1px solid transparent;background:transparent;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#29292A" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">Xóa logo</button></div>
+                    <span style="font-size:12px;color:#9E9E9F">PNG hoặc JPG vuông, tối đa 1 MB. Hiện ở đầu app hội viên và màn đăng nhập web.</span>
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:16px;border-top:1px solid #353536">
+                <button type="button" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Hủy</button>
+                <button type="button" onClick="{{ orgSave }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;opacity:{{ cta.op }};white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ orgLabel }}</button>
+              </div>
+            </section>
+          </sc-if>
+        </main>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ hasDrawer }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closeDrawer }}" style="position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:50"></div>
+      <aside role="dialog" aria-modal="true" aria-label="{{ drawer.title }}" style="position:absolute;top:0;right:0;bottom:0;width:440px;max-width:100%;z-index:51;background:#1D1D1E;border-left:1px solid #353536;display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid #353536">
+          <h2 style="margin:0;font-size:20px;font-weight:500">{{ drawer.title }}</h2>
+          <button type="button" onClick="{{ closeDrawer }}" style="height:40px;padding:0 14px;border-radius:9999px;border:1px solid #353536;background:transparent;color:#F6F6F6;font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #9E9E9F">Đóng</button>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px">
+          <sc-for list="{{ drawer.fields }}" as="f">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span style="font-size:12px;color:#9E9E9F">{{ f.l }}</span>
+              <sc-if value="{{ f.isIn }}"><input aria-label="{{ f.l }}" defaultValue="{{ f.v }}" placeholder="{{ f.ph }}" style="height:40px;width:100%;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;outline:none" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></sc-if>
+              <sc-if value="{{ f.isTa }}"><textarea aria-label="{{ f.l }}" rows="3" placeholder="{{ f.ph }}" style="width:100%;padding:10px 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;line-height:1.5;outline:none;resize:vertical" style-focus="border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"></textarea></sc-if>
+              <sc-if value="{{ f.isSel }}"><button type="button" aria-label="{{ f.l }}" style="height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;background:#0F0F10;border:1px solid #353536;border-radius:4px;color:#F6F6F6;font-size:14px;cursor:pointer;text-align:left;white-space:nowrap;flex-shrink:0" style-focus="outline:none;border-color:#9E9E9F;box-shadow:0 0 0 3px rgba(158,158,159,.3)"><span>{{ f.v }}</span><span style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #9E9E9F"></span></button></sc-if>
+              <sc-if value="{{ f.isRo }}"><div style="min-height:40px;display:flex;align-items:center;padding:8px 12px;background:#29292A;border-radius:4px;font-size:14px">{{ f.v }}</div></sc-if>
+            </div>
+          </sc-for>
+          <sc-if value="{{ drawer.hasNote }}"><div style="font-size:12px;line-height:1.5;color:#9E9E9F">{{ drawer.note }}</div></sc-if>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid #353536">
+          <button type="button" onClick="{{ closeDrawer }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Hủy</button>
+          <button type="button" onClick="{{ drawer.ok }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #F6F6F6;background:#F6F6F6;color:#0F0F10;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#FFFFFF" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ drawer.cta }}</button>
+        </div>
+      </aside>
+    </sc-if>
+
+    <sc-if value="{{ hasModal }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:60;display:flex;align-items:center;justify-content:center;padding:24px">
+        <div role="alertdialog" aria-modal="true" aria-label="{{ modal.title }}" style="width:100%;max-width:420px;background:#1D1D1E;border:1px solid #353536;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 20px 25px -5px rgba(0,0,0,.5),0 8px 10px -6px rgba(0,0,0,.5)">
+          <h2 style="margin:0;font-size:20px;font-weight:500;line-height:1.4">{{ modal.title }}</h2>
+          <p style="margin:0;font-size:14px;line-height:1.5;color:#9E9E9F">{{ modal.text }}</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button type="button" onClick="{{ closeModal }}" style="height:40px;padding:0 20px;border-radius:9999px;border:1px solid #353536;background:#29292A;color:#F6F6F6;font-size:14px;cursor:pointer;white-space:nowrap;flex-shrink:0" style-hover="background:#353536" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">Hủy</button>
+            <button type="button" onClick="{{ modal.ok }}" style="height:40px;padding:0 20px;border-radius:9999px;font-size:14px;font-weight:500;cursor:pointer;border:1px solid {{ modal.bd }};background:{{ modal.bg }};color:{{ modal.fg }};white-space:nowrap;flex-shrink:0" style-focus="outline:none;box-shadow:0 0 0 2px #1D1D1E,0 0 0 4px #9E9E9F">{{ modal.cta }}</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;max-width:calc(100% - 48px);padding:12px 20px;border-radius:9999px;background:#F6F6F6;color:#0F0F10;font-size:14px;box-shadow:0 10px 15px -3px rgba(0,0,0,.4),0 4px 6px -4px rgba(0,0,0,.4)">{{ toast }}</div>
+    </sc-if>
+  </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;defaultRole&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Nhân viên&quot;,&quot;Quản lý&quot;],&quot;default&quot;:&quot;Nhân viên&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;defaultViewport&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;1440&quot;,&quot;1024&quot;,&quot;768&quot;],&quot;default&quot;:&quot;1440&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;defaultDataState&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Thường&quot;,&quot;Đang tải&quot;,&quot;Rỗng&quot;,&quot;Lỗi&quot;],&quot;default&quot;:&quot;Thường&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+const ST={ok:['#5BC97D','#17291D'],warn:['#E3A04F','#33250F'],err:['#F07171','#3A1A1A'],info:['#7AA2F7','#17223A'],neu:['#9E9E9F','#29292A']};
+const ON={bg:'#F6F6F6',fg:'#0F0F10',bd:'#F6F6F6'},OFF={bg:'transparent',fg:'#F6F6F6',bd:'#353536'};
+const S=(c,t)=>({c,t}),N=n=>({n}),T=(t,s)=>({t,s});
+const vnd=n=>(n<0?'-':'')+Math.abs(n).toLocaleString('vi-VN')+' đ';
+const addD=(dmy,n)=>{const[d,m,y]=dmy.split('/').map(Number);const x=new Date(y,m-1,d+n);return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0')+'/'+x.getFullYear();};
+const ct=c=>typeof c==='string'?c:(c.t||c.n||'');
+const PK=[{n:'Gói 1 tháng',d:30,p:300000},{n:'Gói 3 tháng',d:90,p:810000},{n:'Gói 12 tháng',d:365,p:2880000}];
+const PROMO=[{l:'Không áp dụng',f:()=>0},{l:'SV2026 · giảm 50.000 đ',f:()=>50000},{l:'BANBE · giảm 5%',f:p=>Math.round(p*0.05/1000)*1000}];
+const PROD=[{id:1,n:'Nước suối 500ml',p:10000,s:86,c:1},{id:2,n:'Pocari Sweat 500ml',p:15000,s:9,c:1},{id:3,n:'Khăn tập 30x80',p:35000,s:24,c:2},{id:4,n:'Găng tay tập',p:120000,s:0,c:2},{id:5,n:'Whey protein gói 1 lần dùng',p:25000,s:40,c:3},{id:6,n:'Bình nước 750ml',p:60000,s:15,c:2},{id:7,n:'Thanh protein 60g',p:30000,s:32,c:3}];
+const NAV_S=[{g:'Ca làm',i:['overview','checkin','shiftclose']},{g:'Hội viên',i:['register','renew','members','freeze']},{g:'Bán hàng',i:['pos','dayticket']},{g:'Cơ sở',i:['equipment']}];
+const NAV_M=[{g:'Ca làm',i:['overview','checkin','shiftclose']},{g:'Hội viên',i:['register','renew','members','freeze','freezeApprove']},{g:'Bán hàng',i:['pos','dayticket']},{g:'Kinh doanh',i:['reports','packages','promos']},{g:'Kho và thiết bị',i:['inventory','equipment']},{g:'Quản trị',i:['staff','audit','org','exercises']}];
+const TT={overview:'Tổng quan ca',checkin:'Check-in',shiftclose:'Chốt ca',register:'Đăng ký tại quầy',renew:'Gia hạn',members:'Hội viên',memberDetail:'Chi tiết hội viên',freeze:'Bảo lưu',freezeApprove:'Duyệt bảo lưu',pos:'Bán hàng tại quầy',dayticket:'Vé ngày',reports:'Báo cáo',packages:'Gói tập',promos:'Khuyến mãi',inventory:'Kho',equipment:'Thiết bị',staff:'Tài khoản nhân viên',audit:'Nhật ký thao tác',org:'Thông tin đơn vị',exercises:'Danh mục bài tập',password:'Đổi mật khẩu'};
+const SUB={overview:'Ca sáng 06:00–14:00 · mở ca lúc 05:52',checkin:'Hội viên quét mã QR trong app, hoặc tìm theo tên, số điện thoại',shiftclose:'Ca sáng 03/12/2026 · 06:00–14:00',register:'Khách mới hoặc hội viên cũ, một trang',renew:'Gói mới bắt đầu ngay sau ngày hết hạn gói hiện tại',reports:'Xuất CSV theo kỳ đang chọn'};
+const DRW={
+ broken:{title:'Báo hỏng thiết bị',fields:[{l:'Thiết bị',k:'ro',v:'$'},{l:'Mô tả hỏng',k:'ta',ph:'Ví dụ: băng chạy trượt khi tăng tốc trên 8 km/h'},{l:'Tình trạng',k:'sel',v:'Ngừng sử dụng'}],note:'Quản lý xem báo hỏng ở mục Thiết bị và bảo trì.',cta:'Gửi báo hỏng',toast:'Đã gửi báo hỏng'},
+ maint:{title:'Lên lịch bảo trì',fields:[{l:'Thiết bị',k:'ro',v:'$'},{l:'Ngày bảo trì',k:'in',v:'10/12/2026'},{l:'Nội dung',k:'ta',ph:'Thay dây curoa, tra dầu băng chạy'},{l:'Đơn vị thực hiện',k:'in',ph:'Tên công ty hoặc người thực hiện'},{l:'Chi phí dự kiến (VNĐ)',k:'in',ph:'0'}],cta:'Lưu lịch',toast:'Đã lưu lịch bảo trì'},
+ equipAdd:{title:'Thêm thiết bị',fields:[{l:'Tên thiết bị',k:'in',ph:'Máy chạy bộ Life Fitness T5'},{l:'Khu vực',k:'sel',v:'Cardio'},{l:'Ngày mua',k:'in',ph:'dd/mm/yyyy'}],cta:'Thêm thiết bị',toast:'Đã thêm thiết bị'},
+ pkg:{title:'Thêm gói tập',fields:[{l:'Tên gói',k:'in',ph:'Gói 6 tháng'},{l:'Thời hạn (ngày)',k:'in',ph:'180'},{l:'Giá (VNĐ)',k:'in',ph:'1.560.000'},{l:'Trạng thái',k:'sel',v:'Đang bán'}],cta:'Lưu gói',toast:'Đã thêm gói tập'},
+ pkgEdit:{title:'Sửa gói tập',fields:[{l:'Gói',k:'ro',v:'$'},{l:'Giá (VNĐ)',k:'in',v:''},{l:'Trạng thái',k:'sel',v:'Đang bán'}],cta:'Lưu',toast:'Đã lưu gói tập'},
+ promo:{title:'Thêm khuyến mãi',fields:[{l:'Mã',k:'in',ph:'TET2027'},{l:'Nội dung',k:'in',ph:'Giảm cho gói 12 tháng'},{l:'Loại giảm',k:'sel',v:'Phần trăm'},{l:'Mức giảm',k:'in',ph:'10'},{l:'Áp dụng cho gói',k:'sel',v:'Gói 12 tháng'},{l:'Từ ngày',k:'in',ph:'15/01/2027'},{l:'Đến ngày',k:'in',ph:'15/02/2027'}],cta:'Lưu khuyến mãi',toast:'Đã thêm khuyến mãi'},
+ product:{title:'Thêm hàng hóa',fields:[{l:'Tên hàng',k:'in',ph:'Nước suối 500ml'},{l:'Đơn vị',k:'sel',v:'Chai'},{l:'Giá bán (VNĐ)',k:'in',ph:'10.000'}],note:'Tồn kho tăng khi lập phiếu nhập.',cta:'Thêm hàng',toast:'Đã thêm hàng hóa'},
+ importNote:{title:'Tạo phiếu nhập',fields:[{l:'Nhà cung cấp',k:'in',ph:'Tên nhà cung cấp'},{l:'Ngày nhập',k:'in',v:'03/12/2026'},{l:'Mặt hàng',k:'sel',v:'Nước suối 500ml'},{l:'Số lượng',k:'in',ph:'48'},{l:'Đơn giá nhập (VNĐ)',k:'in',ph:'6.000'}],cta:'Lưu phiếu nhập',toast:'Đã lưu phiếu nhập PN-0113'},
+ exportNote:{title:'Tạo phiếu xuất',fields:[{l:'Mặt hàng',k:'sel',v:'Pocari Sweat 500ml'},{l:'Số lượng',k:'in',ph:'1'},{l:'Lý do',k:'sel',v:'Hàng hỏng'},{l:'Ghi chú',k:'ta',ph:'Chai bị móp, rỉ nước'}],cta:'Lưu phiếu xuất',toast:'Đã lưu phiếu xuất PX-0042'},
+ exercise:{title:'Thêm bài tập',fields:[{l:'Tên bài (tiếng Anh)',k:'in',ph:'Bulgarian Split Squat'},{l:'Nhóm cơ',k:'sel',v:'Đùi trước'},{l:'Dụng cụ',k:'sel',v:'Tạ đơn'},{l:'Hướng dẫn',k:'ta',ph:'Các bước thực hiện, lỗi thường gặp'},{l:'Hiển thị trong app',k:'sel',v:'Hiện'}],cta:'Lưu bài tập',toast:'Đã thêm bài tập'},
+ account:{title:'Cấp tài khoản app',fields:[{l:'Hội viên',k:'ro',v:'Trần Thị Bích Ngọc · HV-001049'},{l:'Tên đăng nhập',k:'ro',v:'0938220914'},{l:'Mật khẩu tạm',k:'ro',v:'FG7Q4K2M'}],note:'Đưa mật khẩu tạm cho hội viên để đăng nhập app lần đầu.',cta:'Cấp tài khoản',toast:'Đã cấp tài khoản app cho Trần Thị Bích Ngọc'},
+ resetPwd:{title:'Đặt lại mật khẩu',fields:[{l:'Nhân viên',k:'ro',v:'$'},{l:'Mật khẩu tạm',k:'ro',v:'NV5R8T2W'}],note:'Mật khẩu cũ hết hiệu lực khi bấm Đặt lại. Đưa mật khẩu tạm cho nhân viên.',cta:'Đặt lại',toast:'Đã đặt lại mật khẩu'}
+};
+const DSM={'Thường':'normal','Đang tải':'loading','Rỗng':'empty','Lỗi':'error'};
+class Component extends DCLogic {
+  state={role:this.props.defaultRole==='Quản lý'?'mgr':'staff',authed:true,screen:'overview',vp:Number(this.props.defaultViewport||1440),ds:DSM[this.props.defaultDataState]||'normal',navOpen:false,view:0,filter:0,q:'',drawer:null,modal:null,toast:null,loginTab:0,
+    ciTab:0,ciQ:'Duy',ciReason:-1,ciRes:null,ciErr:false,regMode:0,gender:0,pkg:1,promo:0,pay:0,cash:'1000000',qr:false,mdTab:0,acct:false,posCat:0,cart:{1:2,3:1},posPay:0,dtQty:1,dtPay:0,counted:'2150000',pwCur:'',pw:'',pwRep:'',repRange:1};
+  go(k){this.setState({screen:k,view:0,filter:0,q:'',navOpen:false,ciRes:null,qr:false});}
+  flash(t){clearTimeout(this._t);this.setState({toast:t,drawer:null,modal:null});this._t=setTimeout(()=>this.setState({toast:null}),3000);}
+  openD(k,ro){this.setState({drawer:{k,ro}});}
+  ask(title,text,cta,danger,msg,after){this.setState({modal:{title,text,cta,danger,ok:()=>{after&&after();this.flash(msg);}}});}
+  componentWillUnmount(){clearTimeout(this._t);}
+  lists(mgr){
+    const d=(k,ro)=>()=>this.openD(k,ro);
+    const sh=k=>this.state.screen===k;
+    const L={};
+    L.members={views:[{cols:[{h:'Mã HV',w:'124px'},{h:'Hội viên'},{h:'Gói hiện tại'},{h:'Hết hạn',r:true,w:'110px'},{h:'Trạng thái',w:'160px'},{h:'Tài khoản app',w:'130px'}],fcol:4,filters:['Tất cả','Đang hiệu lực','Sắp hết hạn','Hết hạn','Bảo lưu','Chờ thanh toán'],search:'Tìm tên, SĐT hoặc mã HV',action:{label:'Đăng ký tại quầy',on:()=>this.go('register')},pageText:'1–8 trong 1.053',pageCount:132,minW:'860px',emptyTitle:'Chưa có hội viên',emptyText:'Hội viên được tạo khi đăng ký tại quầy.',
+      rows:[['HV-001053',T('Hội viên kiểm thử tuần 8','0900 008 888'),'Gói 1 tháng',N('31/12/2026'),S('ok','Đang hiệu lực'),S('ok','Đã cấp')],['HV-001052',T('Nguyễn Vũ Duy','0903 412 775'),'Gói 3 tháng',N('07/12/2026'),S('warn','Sắp hết hạn'),S('ok','Đã cấp')],['HV-001049',T('Trần Thị Bích Ngọc','0938 220 914'),'Gói 12 tháng',N('14/08/2027'),S('ok','Đang hiệu lực'),this.state.acct?S('ok','Đã cấp'):S('neu','Chưa cấp')],['HV-001047',T('Lê Minh Khang','0912 605 338'),'Gói 1 tháng',N('28/11/2026'),S('err','Hết hạn'),S('ok','Đã cấp')],['HV-001044',T('Phạm Thu Hà','0977 118 402'),'Gói 3 tháng',N('20/02/2027'),S('info','Bảo lưu'),S('ok','Đã cấp')],['HV-001040',T('Võ Quốc Bảo','0868 337 190'),'Gói 1 tháng',N('Chưa có'),S('warn','Chờ thanh toán'),S('neu','Chưa cấp')],['HV-001038',T('Đặng Ngọc Mai','0905 774 561'),'Gói 12 tháng',N('02/03/2027'),S('ok','Đang hiệu lực'),S('ok','Đã cấp')],['HV-001031',T('Huỳnh Gia Huy','0939 401 286'),'Gói 3 tháng',N('11/12/2026'),S('warn','Sắp hết hạn'),S('ok','Đã cấp')]],
+      act:()=>[{label:'Xem',on:()=>this.go('memberDetail')}],row:()=>this.go('memberDetail')}]};
+    const eqRows=[['TB-01','Máy chạy bộ Life Fitness T5 số 1','Cardio',S('ok','Hoạt động'),N('15/10/2026')],['TB-02','Máy chạy bộ Life Fitness T5 số 2','Cardio',S('err','Hỏng'),N('15/10/2026')],['TB-07','Ghế đẩy ngực điều chỉnh','Tạ tự do',S('ok','Hoạt động'),N('02/09/2026')],['TB-11','Máy kéo cáp đôi','Máy',S('warn','Đang bảo trì'),N('03/12/2026')],['TB-14','Xe đạp tập Matrix U30','Cardio',S('ok','Hoạt động'),N('20/10/2026')],['TB-19','Khung Squat rack','Tạ tự do',S('ok','Hoạt động'),N('02/09/2026')]];
+    const eqV={label:'Thiết bị',cols:[{h:'Mã',w:'100px'},{h:'Thiết bị'},{h:'Khu vực',w:'120px'},{h:'Trạng thái',w:'150px'},{h:'Bảo trì gần nhất',r:true,w:'150px'}],fcol:3,filters:['Tất cả','Hoạt động','Hỏng','Đang bảo trì'],search:'Tìm mã hoặc tên thiết bị',pageText:'1–6 trong 38',pageCount:7,minW:mgr?'960px':'820px',emptyTitle:'Chưa có thiết bị',emptyText:mgr?'Thêm thiết bị để theo dõi bảo trì và báo hỏng.':'Quản lý chưa nhập danh sách thiết bị.',rows:eqRows,
+      act:r=>{const n=r[0]+' · '+r[1];const a=[{label:'Báo hỏng',on:d('broken',n)}];if(mgr)a.push({label:'Lên lịch bảo trì',on:d('maint',n)});return a;},action:mgr?{label:'Thêm thiết bị',on:d('equipAdd')}:null};
+    L.equipment={views:mgr?[eqV,
+      {label:'Lịch bảo trì',cols:[{h:'Ngày',w:'110px'},{h:'Thiết bị'},{h:'Nội dung'},{h:'Đơn vị thực hiện'},{h:'Chi phí',r:true,w:'120px'},{h:'Trạng thái',w:'140px'}],fcol:5,filters:['Tất cả','Đã lên lịch','Đã xong'],search:'Tìm thiết bị',pageText:'1–4 trong 4',pageCount:1,minW:'900px',emptyTitle:'Chưa có lịch bảo trì',emptyText:'Lên lịch từ thẻ Thiết bị.',
+        rows:[[N('03/12/2026'),'TB-11 · Máy kéo cáp đôi','Thay cáp và ròng rọc','Cơ khí Minh Phát',N('1.200.000 đ'),S('info','Đã lên lịch')],[N('10/12/2026'),'TB-02 · Máy chạy bộ số 2','Thay dây curoa băng chạy','Cơ khí Minh Phát',N('850.000 đ'),S('info','Đã lên lịch')],[N('20/10/2026'),'TB-14 · Xe đạp tập','Tra dầu, siết ốc','Nhân viên quầy',N('0 đ'),S('ok','Đã xong')],[N('15/10/2026'),'TB-01 · Máy chạy bộ số 1','Bảo dưỡng định kỳ','Cơ khí Minh Phát',N('500.000 đ'),S('ok','Đã xong')]]},
+      {label:'Báo hỏng',cols:[{h:'Thời gian',w:'140px'},{h:'Thiết bị'},{h:'Mô tả'},{h:'Người báo',w:'140px'},{h:'Trạng thái',w:'130px'}],fcol:4,filters:['Tất cả','Mới','Đang xử lý','Đã xử lý'],search:'Tìm thiết bị',pageText:'1–3 trong 3',pageCount:1,minW:'980px',emptyTitle:'Chưa có báo hỏng',emptyText:'Nhân viên gửi báo hỏng từ mục Thiết bị.',
+        rows:[[T('02/12/2026','19:40'),'TB-02 · Máy chạy bộ số 2','Băng chạy trượt khi tăng tốc','Trần Quốc Vinh',S('warn','Đang xử lý')],[T('01/12/2026','07:15'),'TB-11 · Máy kéo cáp đôi','Cáp bên trái sờn','Lê Thu Trang',S('warn','Đang xử lý')],[T('18/11/2026','20:02'),'TB-14 · Xe đạp tập','Bàn đạp kêu','Lê Thu Trang',S('ok','Đã xử lý')]],
+        act:r=>ct(r[4])==='Đã xử lý'?[]:[{label:'Đánh dấu đã xử lý',on:()=>this.flash('Đã cập nhật báo hỏng '+r[1].split(' · ')[0])}]}]:[eqV]};
+    if(!mgr) return L;
+    L.freezeApprove={views:[{cols:[{h:'Hội viên'},{h:'Hợp đồng',w:'110px'},{h:'Thời gian'},{h:'Số ngày',r:true,w:'90px'},{h:'Lý do'},{h:'Người tạo',w:'140px'},{h:'Trạng thái',w:'130px'}],fcol:6,filters:['Tất cả','Chờ duyệt','Đã duyệt','Từ chối'],search:'Tìm hội viên',pageText:'1–4 trong 4',pageCount:1,minW:'1100px',emptyTitle:'Không có yêu cầu bảo lưu',emptyText:'Yêu cầu do nhân viên tạo sẽ hiện ở đây để duyệt.',
+      rows:[[T('Phạm Thu Hà','HV-001044'),'DK-00398',N('05/12/2026 – 03/01/2027'),N('30'),'Đi công tác','Lê Thu Trang',S('warn','Chờ duyệt')],[T('Nguyễn Vũ Duy','HV-001052'),'DK-00412',N('10/12 – 23/12/2026'),N('14'),'Chấn thương gối','Lê Thu Trang',S('warn','Chờ duyệt')],[T('Đặng Ngọc Mai','HV-001038'),'DK-00377',N('15/11 – 14/12/2026'),N('30'),'Về quê','Trần Quốc Vinh',S('ok','Đã duyệt')],[T('Lê Minh Khang','HV-001047'),'DK-00351',N('01/11 – 30/11/2026'),N('30'),'Không ghi lý do','Trần Quốc Vinh',S('err','Từ chối')]],
+      act:r=>ct(r[6])!=='Chờ duyệt'?[]:[{label:'Duyệt',on:()=>this.ask('Duyệt bảo lưu cho '+r[0].t+'?','Hợp đồng '+r[1]+' ngừng tính ngày '+r[2].n+' ('+r[3].n+' ngày). Ngày hết hạn lùi thêm '+r[3].n+' ngày.','Duyệt',false,'Đã duyệt bảo lưu '+r[1])},{label:'Từ chối',danger:true,on:()=>this.ask('Từ chối bảo lưu của '+r[0].t+'?','Hợp đồng '+r[1]+' giữ nguyên ngày hết hạn. Nhân viên tạo yêu cầu sẽ thấy trạng thái Từ chối.','Từ chối',true,'Đã từ chối yêu cầu '+r[1])}]}]};
+    L.packages={views:[{cols:[{h:'Tên gói'},{h:'Thời hạn',r:true,w:'110px'},{h:'Giá',r:true,w:'140px'},{h:'Hợp đồng hiệu lực',r:true,w:'160px'},{h:'Trạng thái',w:'130px'}],fcol:4,filters:['Tất cả','Đang bán','Ngừng bán'],search:'Tìm gói',pageText:'1–4 trong 4',pageCount:1,minW:'860px',action:{label:'Thêm gói',on:d('pkg')},emptyTitle:'Chưa có gói tập',emptyText:'Thêm gói để bán tại quầy và trong app.',
+      rows:[[{t:'Gói 1 tháng',b:1},N('30 ngày'),N('300.000 đ'),N('412'),S('ok','Đang bán')],[{t:'Gói 3 tháng',b:1},N('90 ngày'),N('810.000 đ'),N('268'),S('ok','Đang bán')],[{t:'Gói 12 tháng',b:1},N('365 ngày'),N('2.880.000 đ'),N('121'),S('ok','Đang bán')],[{t:'Gói 6 tháng',b:1},N('180 ngày'),N('1.560.000 đ'),N('0'),S('neu','Ngừng bán')]],
+      act:r=>[{label:'Sửa',on:d('pkgEdit',r[0].t)}]}]};
+    L.promos={views:[{cols:[{h:'Mã',w:'120px'},{h:'Nội dung'},{h:'Giảm',r:true,w:'110px'},{h:'Áp dụng cho'},{h:'Thời gian',r:true},{h:'Đã dùng',r:true,w:'90px'},{h:'Trạng thái',w:'140px'}],fcol:6,filters:['Tất cả','Đang chạy','Sắp diễn ra','Đã kết thúc'],search:'Tìm mã khuyến mãi',pageText:'1–4 trong 4',pageCount:1,minW:'1040px',action:{label:'Thêm khuyến mãi',on:d('promo')},emptyTitle:'Chưa có khuyến mãi',emptyText:'Khuyến mãi đang chạy hiện ở bước chọn gói khi đăng ký và gia hạn.',
+      rows:[[{t:'SV2026',b:1},'Sinh viên có thẻ',N('50.000 đ'),'Gói 1 tháng, Gói 3 tháng',N('01/09 – 31/12/2026'),N('37'),S('ok','Đang chạy')],[{t:'BANBE',b:1},'Giới thiệu bạn bè',N('5%'),'Tất cả gói',N('01/11 – 31/12/2026'),N('12'),S('ok','Đang chạy')],[{t:'TET2027',b:1},'Giảm cho gói 12 tháng',N('10%'),'Gói 12 tháng',N('15/01 – 15/02/2027'),N('0'),S('info','Sắp diễn ra')],[{t:'T11SALE',b:1},'Cuối tháng 11',N('20%'),'Gói 3 tháng',N('27/11 – 30/11/2026'),N('24'),S('neu','Đã kết thúc')]],
+      act:r=>ct(r[6])==='Đã kết thúc'?[]:[{label:'Dừng',danger:true,on:()=>this.ask('Dừng khuyến mãi '+r[0].t+'?','Mã không còn xuất hiện khi đăng ký và gia hạn. Hợp đồng đã áp mã giữ nguyên giá.','Dừng',true,'Đã dừng '+r[0].t)}]}]};
+    L.inventory={views:[
+      {label:'Hàng hóa',cols:[{h:'Mã',w:'100px'},{h:'Tên hàng'},{h:'Đơn vị',w:'90px'},{h:'Giá bán',r:true,w:'120px'},{h:'Tồn',r:true,w:'80px'},{h:'Trạng thái',w:'130px'}],fcol:5,filters:['Tất cả','Còn hàng','Sắp hết','Hết hàng'],search:'Tìm hàng hóa',pageText:'1–7 trong 7',pageCount:1,minW:'820px',action:{label:'Thêm hàng hóa',on:d('product')},emptyTitle:'Kho chưa có hàng hóa',emptyText:'Thêm hàng hóa rồi lập phiếu nhập để có tồn kho.',
+        rows:PROD.map(p=>['SP-00'+p.id,p.n,p.c===1?'Chai':p.c===3?'Gói':'Cái',N(vnd(p.p)),N(String(p.s)),p.s===0?S('err','Hết hàng'):p.s<10?S('warn','Sắp hết'):S('ok','Còn hàng')])},
+      {label:'Phiếu nhập',cols:[{h:'Số phiếu',w:'120px'},{h:'Ngày',r:true,w:'110px'},{h:'Nhà cung cấp'},{h:'Mặt hàng',r:true,w:'100px'},{h:'Tổng tiền',r:true,w:'140px'},{h:'Người lập'}],search:'Tìm số phiếu',filters:[],pageText:'1–3 trong 21',pageCount:7,minW:'860px',action:{label:'Tạo phiếu nhập',on:d('importNote')},emptyTitle:'Chưa có phiếu nhập',emptyText:'Phiếu nhập tăng tồn kho của từng mặt hàng.',
+        rows:[['PN-0112',N('02/12/2026'),'Đại lý nước Thủ Đức',N('3'),N('2.340.000 đ'),'Nguyễn Hoàng Phúc'],['PN-0111',N('25/11/2026'),'Phụ kiện thể thao Hòa Bình',N('2'),N('3.150.000 đ'),'Nguyễn Hoàng Phúc'],['PN-0110',N('18/11/2026'),'Đại lý nước Thủ Đức',N('2'),N('1.680.000 đ'),'Nguyễn Hoàng Phúc']]},
+      {label:'Phiếu xuất',cols:[{h:'Số phiếu',w:'120px'},{h:'Ngày',r:true,w:'110px'},{h:'Mặt hàng'},{h:'Số lượng',r:true,w:'100px'},{h:'Lý do'},{h:'Người lập'}],search:'Tìm số phiếu',filters:[],pageText:'1–2 trong 2',pageCount:1,minW:'820px',action:{label:'Tạo phiếu xuất',on:d('exportNote')},emptyTitle:'Chưa có phiếu xuất',emptyText:'Phiếu xuất dùng cho hàng hỏng, hết hạn hoặc dùng nội bộ.',
+        rows:[['PX-0041',N('01/12/2026'),'Pocari Sweat 500ml',N('2'),'Hàng hỏng','Nguyễn Hoàng Phúc'],['PX-0040',N('15/11/2026'),'Khăn tập 30x80',N('6'),'Dùng nội bộ','Nguyễn Hoàng Phúc']]}]};
+    L.staff={views:[{cols:[{h:'Họ tên'},{h:'Tên đăng nhập',w:'150px'},{h:'Vai trò',w:'120px'},{h:'Trạng thái',w:'130px'},{h:'Đăng nhập gần nhất',r:true,w:'170px'}],fcol:3,filters:['Tất cả','Hoạt động','Đã khóa'],search:'Tìm nhân viên',pageText:'1–4 trong 4',pageCount:1,minW:'900px',emptyTitle:'Chưa có tài khoản nhân viên',emptyText:'Tài khoản nhân viên hiện ở đây.',
+      rows:[[{t:'Lê Thu Trang',b:1},'le.trang','Nhân viên',S('ok','Hoạt động'),N('03/12/2026 05:52')],[{t:'Trần Quốc Vinh',b:1},'tran.vinh','Nhân viên',S('ok','Hoạt động'),N('02/12/2026 13:58')],[{t:'Ngô Thanh Tâm',b:1},'ngo.tam','Nhân viên',S('neu','Đã khóa'),N('14/10/2026 21:03')],[{t:'Nguyễn Hoàng Phúc',b:1},'ng.phuc','Quản lý',S('ok','Hoạt động'),N('03/12/2026 07:30')]],
+      act:r=>[{label:'Đặt lại mật khẩu',on:d('resetPwd',r[0].t+' · '+r[1])}]}]};
+    L.audit={views:[{cols:[{h:'Thời gian',r:true,w:'150px'},{h:'Người thực hiện',w:'170px'},{h:'Thao tác',w:'150px'},{h:'Đối tượng'},{h:'Chi tiết'}],fcol:2,filters:['Tất cả','Check-in','Đăng ký','Gia hạn','Bán hàng','Tài khoản','Bảo lưu'],search:'Tìm người thực hiện hoặc đối tượng',pageText:'1–8 trong 4.812',pageCount:602,minW:'1000px',emptyTitle:'Chưa có thao tác nào',emptyText:'Mọi thao tác ghi dữ liệu của nhân viên và quản lý được ghi ở đây.',
+      rows:[[N('03/12/2026 07:46'),'Hệ thống','Check-in','HV-001052 Nguyễn Vũ Duy','Khuôn mặt · Mời vào'],[N('03/12/2026 07:44'),'Lê Thu Trang','Gia hạn','HV-001031 Huỳnh Gia Huy','Gói 3 tháng · tiền mặt 810.000 đ'],[N('03/12/2026 07:39'),'Lê Thu Trang','Check-in','HV-000918 Trương Duy Khánh','Tìm tên · Quên điện thoại · Từ chối'],[N('03/12/2026 07:30'),'Nguyễn Hoàng Phúc','Tài khoản','tran.vinh','Đặt lại mật khẩu'],[N('03/12/2026 07:30'),'Lê Thu Trang','Bán hàng','HD-0457','2 món · 25.000 đ'],[N('03/12/2026 07:05'),'Lê Thu Trang','Đăng ký','HV-001054 Lý Hoàng Nam','Gói 3 tháng · QR 810.000 đ'],[N('02/12/2026 21:10'),'Trần Quốc Vinh','Bảo lưu','HV-001044 Phạm Thu Hà','Tạo yêu cầu 30 ngày'],[N('02/12/2026 19:40'),'Trần Quốc Vinh','Thiết bị','TB-02','Báo hỏng']]}]};
+    L.exercises={views:[{cols:[{h:'Bài tập'},{h:'Nhóm cơ',w:'130px'},{h:'Dụng cụ',w:'130px'},{h:'AI Squat',w:'110px'},{h:'Trong app',w:'110px'}],fcol:1,filters:['Tất cả','Ngực','Lưng','Vai','Đùi trước','Đùi sau','Bụng'],search:'Tìm bài tập',pageText:'1–8 trong 64',pageCount:8,minW:'860px',action:{label:'Thêm bài tập',on:d('exercise')},emptyTitle:'Chưa có bài tập',emptyText:'Bài tập ở đây hiện trong Thư viện của app hội viên.',
+      rows:[[{t:'Squat',b:1},'Đùi trước','Tạ đòn',S('info','Có'),S('ok','Hiện')],[{t:'Romanian Deadlift',b:1},'Đùi sau','Tạ đòn','Không',S('ok','Hiện')],[{t:'Plank',b:1},'Bụng','Không dụng cụ','Không',S('ok','Hiện')],[{t:'One-arm Dumbbell Row',b:1},'Lưng','Tạ đơn','Không',S('ok','Hiện')],[{t:'Bench Press',b:1},'Ngực','Tạ đòn','Không',S('ok','Hiện')],[{t:'Lat Pulldown',b:1},'Lưng','Máy cáp','Không',S('ok','Hiện')],[{t:'Dumbbell Shoulder Press',b:1},'Vai','Tạ đơn','Không',S('ok','Hiện')],[{t:'Pull-up',b:1},'Lưng','Xà đơn','Không',S('neu','Ẩn')]],
+      act:r=>[{label:'Sửa',on:d('exercise')}]}]};
+    return L;
+  }
+  renderVals(){
+    const s=this.state,mgr=s.role==='mgr',vp=s.vp,narrow=vp===768,ds=s.ds;
+    const set=o=>()=>this.setState(o);
+    const seg=(labels,cur,key,extra)=>labels.map((l,i)=>Object.assign({label:l,sel:String(i===cur),on:()=>this.setState(Object.assign({[key]:i},extra||{}))},i===cur?ON:OFF));
+    const busy=ds==='loading';
+    const cta={busy:String(busy),isBusy:busy,op:busy?'0.7':'1'};
+    const ctl={roles:['Nhân viên','Quản lý'].map((l,i)=>Object.assign({label:l,sel:String((i===1)===mgr),on:()=>{const r=i?'mgr':'staff';const keep=(i?NAV_M:NAV_S).some(g=>g.i.includes(this.state.screen))||['memberDetail','password'].includes(this.state.screen);this.setState({role:r,loginTab:i,screen:keep?this.state.screen:'overview',view:0,filter:0});}},(i===1)===mgr?ON:OFF)),
+      vps:[1440,1024,768].map(v=>Object.assign({label:String(v),sel:String(v===vp),on:set({vp:v,navOpen:false})},v===vp?ON:OFF)),
+      dss:Object.keys(DSM).map(l=>Object.assign({label:l,sel:String(DSM[l]===ds),on:set({ds:DSM[l]})},DSM[l]===ds?ON:OFF)),
+      toLogin:set({authed:false,drawer:null,modal:null})};
+    const cur=s.screen==='memberDetail'?'members':s.screen;
+    const navDef=mgr?NAV_M:NAV_S;
+    const title=k=>k==='equipment'&&mgr?'Thiết bị và bảo trì':TT[k];
+    const nav=navDef.map(g=>({g:g.g,items:g.i.map(k=>{const a=k===cur;return{label:title(k),on:()=>this.go(k),cur:a?'page':'false',bg:a?'#353536':'transparent',fg:a?'#F6F6F6':'#9E9E9F',fw:a?'500':'400',dot:a?'#F6F6F6':'transparent'};})}));
+    const grp=navDef.find(g=>g.i.includes(cur));
+    const LS=this.lists(mgr), Lc=LS[s.screen];
+    let list={};
+    if(Lc){
+      const vi=Math.min(s.view,Lc.views.length-1),v=Lc.views[vi],q=s.q.trim().toLowerCase();
+      let rows=v.rows;
+      if(s.filter>0&&v.fcol!=null){const lab=v.filters[s.filter];rows=rows.filter(r=>ct(r[v.fcol])===lab);}
+      if(q)rows=rows.filter(r=>r.some(c=>ct(c).toLowerCase().includes(q)));
+      const out=rows.map(r=>({cells:r,actions:v.act?v.act(r):(Lc.views[0].act&&vi===0?Lc.views[0].act(r):[]),onRow:v.row||null}));
+      const filtered=rows.length===0&&ds==='normal';
+      list={hasViews:Lc.views.length>1,views:Lc.views.map((x,i)=>Object.assign({label:x.label,sel:String(i===vi),on:set({view:i,filter:0,q:''})},i===vi?ON:OFF)),
+        filters:(v.filters||[]).map((l,i)=>Object.assign({label:l,sel:String(i===s.filter),on:set({filter:i})},i===s.filter?ON:OFF)),
+        search:v.search,cols:v.cols,rows:out,state:ds,pageText:q||s.filter>0?'1–'+rows.length+' trong '+rows.length:v.pageText,pageCount:q||s.filter>0?1:v.pageCount,minW:v.minW,
+        hasAction:!!(v.action||Lc.views[0].action&&vi===0),action:v.action||Lc.views[0].action||{},
+        emptyTitle:filtered&&q?'Không có kết quả':filtered&&s.filter>0?'Không có mục nào ở bộ lọc này':v.emptyTitle,
+        emptyText:filtered&&q?'Không tìm thấy “'+s.q.trim()+'”. Kiểm tra chính tả hoặc tìm theo số điện thoại, mã.':filtered&&s.filter>0?'Chọn Tất cả để xem toàn bộ danh sách.':v.emptyText};
+    }
+    const scr={overview:s.screen==='overview',checkin:s.screen==='checkin',shiftclose:s.screen==='shiftclose',sale:s.screen==='register'||s.screen==='renew',memberDetail:s.screen==='memberDetail',freeze:s.screen==='freeze',pos:s.screen==='pos',dayticket:s.screen==='dayticket',reports:s.screen==='reports',org:s.screen==='org',password:s.screen==='password'};
+    const ciCols=[{h:'Giờ',w:'72px'},{h:'Hội viên'},{h:'Cách vào'},{h:'Kết quả',w:'150px'}];
+    const ciRows=[[N('07:46'),T('Nguyễn Vũ Duy','HV-001052'),'Khuôn mặt',S('ok','Mời vào')],[N('07:41'),T('Đặng Ngọc Mai','HV-001038'),'Mã QR app',S('ok','Mời vào')],[N('07:39'),T('Trương Duy Khánh','HV-000918'),T('Tìm tên','Quên điện thoại'),S('err','Gói hết hạn')],[N('07:32'),T('Huỳnh Gia Huy','HV-001031'),'Khuôn mặt',S('ok','Mời vào')],[N('07:28'),T('Khách vé ngày','VN-0312'),'Mã vé ngày',S('ok','Mời vào')],[N('07:15'),T('Hội viên kiểm thử tuần 8','HV-001053'),'Mã QR app',S('ok','Mời vào')]].map(c=>({cells:c}));
+    const ov={kpis:[{l:'Lượt vào trong ca',v:'42',s:'Từ 06:00 đến 07:48'},{l:'Doanh thu ca',v:'3.450.000 đ',s:'Tiền mặt 2.170.000 đ · QR 1.280.000 đ'},{l:'Đăng ký mới',v:'3',s:'Tại quầy'},{l:'Gia hạn',v:'3',s:'Tại quầy'}],
+      quick:[['Check-in','checkin'],['Đăng ký tại quầy','register'],['Gia hạn','renew'],['Bán hàng tại quầy','pos'],['Vé ngày','dayticket']].map(([l,k])=>({label:l,on:()=>this.go(k)})),
+      ciCols,ciRows,txCols:[{h:'Giờ',w:'72px'},{h:'Giao dịch'},{h:'Thanh toán',w:'130px'},{h:'Số tiền',r:true,w:'120px'}],
+      txRows:[[N('07:44'),T('Gia hạn Gói 3 tháng','Huỳnh Gia Huy'),'Tiền mặt',N('810.000 đ')],[N('07:30'),T('Bán hàng · 2 món','HD-0457 · khách lẻ'),'Tiền mặt',N('25.000 đ')],[N('07:28'),T('Vé ngày · 1 vé','VN-0312'),'Tiền mặt',N('50.000 đ')],[N('07:05'),T('Đăng ký Gói 3 tháng','Lý Hoàng Nam'),'Chuyển khoản QR',N('810.000 đ')],[N('06:40'),T('Đăng ký Gói 1 tháng','Mai Anh Thư'),'Tiền mặt',N('300.000 đ')]].map(c=>({cells:c}))};
+    const CIR=[{name:'Nguyễn Vũ Duy',sub:'HV-001052 · 0903 412 775',pkg:'Gói 3 tháng · hết hạn 07/12/2026',st:'warn',chip:'Sắp hết hạn',ok:true},{name:'Trương Duy Khánh',sub:'HV-000918 · 0987 551 203',pkg:'Gói 1 tháng · hết hạn 20/11/2026',st:'err',chip:'Hết hạn',ok:false}];
+    const q=s.ciQ.trim().toLowerCase(), hits=q.length<2?[]:CIR.filter(r=>(r.name+' '+r.sub).toLowerCase().includes(q));
+    const ciMsg=busy?['Đang tìm hội viên','#9E9E9F']:ds==='error'?['Không tìm được do mất kết nối tới máy chủ. Kiểm tra mạng rồi tìm lại.','#F07171']:q.length<2?['Nhập ít nhất 2 ký tự của tên hoặc số điện thoại.','#9E9E9F']:(hits.length===0||ds==='empty')?['Không có hội viên khớp “'+s.ciQ.trim()+'”. Kiểm tra số điện thoại, hoặc đăng ký tại quầy nếu là khách mới.','#9E9E9F']:null;
+    const res=s.ciRes;
+    const ci={tabs:seg(['Tìm tên hoặc SĐT','Quét mã QR'],s.ciTab,'ciTab',{ciRes:null}),isSearch:s.ciTab===0,isQr:s.ciTab===1,q:s.ciQ,setQ:e=>this.setState({ciQ:e.target.value,ciRes:null}),
+      reasons:seg(['Quên điện thoại','Không có app','Máy quét lỗi','Khác'],s.ciReason,'ciReason',{ciErr:false}),reasonErr:s.ciErr,
+      showList:!ciMsg,showMsg:!!ciMsg,msg:ciMsg?ciMsg[0]:'',msgFg:ciMsg?ciMsg[1]:'',
+      results:hits.map(r=>({name:r.name,sub:r.sub,pkg:r.pkg,chip:r.chip,fg:ST[r.st][0],bg:ST[r.st][1],on:()=>{if(this.state.ciReason<0)return this.setState({ciErr:true});this.setState({ciRes:r.ok?{ok:1,title:'Mời vào',text:r.name+' · 07:48 · gói còn 4 ngày, hết hạn 07/12/2026'}:{ok:0,title:'Không vào được',text:r.name+': gói hết hạn 20/11/2026. Gia hạn trước khi vào.',renew:true}});}})),
+      simOk:set({ciRes:{ok:1,title:'Mời vào',text:'Đặng Ngọc Mai · HV-001038 · Gói 12 tháng, hết hạn 02/03/2027'}}),
+      simBad:set({ciRes:{ok:0,title:'Mã QR đã hết hạn',text:'Mã đổi mỗi 60 giây. Nhờ hội viên mở lại Mã vào cửa trong app rồi quét lại.'}}),
+      hasRes:!!res,res:res?{title:res.title,text:res.text,renew:!!res.renew,fg:res.ok?'#5BC97D':'#F07171',bg:res.ok?'#17291D':'#3A1A1A'}:{}};
+    const isReg=s.screen==='register',P=PK[s.pkg],disc=PROMO[s.promo].f(P.p),total=P.p-disc;
+    const start=isReg?'03/12/2026':'08/12/2026',end=addD(start,P.d-1),chg=Number(String(s.cash).replace(/\D/g,''))-total,isCash=s.pay===0;
+    const sale={isRegister:isReg,isRenew:!isReg,modes:seg(['Khách mới','Hội viên cũ'],s.regMode,'regMode'),isNew:s.regMode===0,isOld:s.regMode===1,genders:seg(['Nam','Nữ'],s.gender,'gender'),
+      phoneErr:ds==='error'&&isReg,phoneBd:ds==='error'?'#F07171':'#353536',
+      pkgs:PK.map((p,i)=>({name:p.n,dur:p.d+' ngày',price:vnd(p.p),sel:String(i===s.pkg),bd:i===s.pkg?'#F6F6F6':'#353536',bg:i===s.pkg?'#29292A':'transparent',dot:i===s.pkg?'#F6F6F6':'transparent',on:set({pkg:i})})),
+      start,end,startNote:isReg?'Mặc định hôm nay':'Nối tiếp ngày hết hạn 07/12/2026 của gói hiện tại',
+      promos:seg(PROMO.map(x=>x.l),s.promo,'promo'),pays:seg(['Tiền mặt','Chuyển khoản QR'],s.pay,'pay',{qr:false}),isCash,cash:s.cash,setCash:e=>this.setState({cash:e.target.value.replace(/\D/g,'')}),
+      change:chg<0?'Thiếu '+vnd(-chg):vnd(chg),changeFg:chg<0?'#F07171':'#F6F6F6',
+      sum:[{l:'Gói',v:P.n},{l:'Thời hạn',v:start+' – '+end},{l:'Giá gói',v:vnd(P.p)},{l:'Khuyến mãi',v:disc?'-'+vnd(disc):'0 đ'}],total:vnd(total),
+      showQr:!isCash&&s.qr,showCta:isCash||!s.qr,cancelQr:set({qr:false}),
+      ctaDis:busy||(isCash&&chg<0),ctaOp:busy?'0.7':(isCash&&chg<0)?'0.4':'1',ctaCur:(busy||(isCash&&chg<0))?'not-allowed':'pointer',
+      ctaLabel:busy?'Đang lưu':isCash?(isReg?'Xác nhận đăng ký':'Xác nhận gia hạn'):'Tạo mã QR thanh toán',
+      submit:()=>{if(busy)return;if(!isCash)return this.setState({qr:true});this.flash(isReg?'Đã tạo hợp đồng DK-01377 · '+P.n+' · '+vnd(total):'Đã gia hạn Nguyễn Vũ Duy đến '+end);}};
+    const MDC={0:{cols:[{h:'Mã',w:'100px'},{h:'Gói'},{h:'Bắt đầu',r:true},{h:'Kết thúc',r:true},{h:'Thanh toán'},{h:'Trạng thái',w:'150px'}],rows:[['DK-01102','Gói 12 tháng',N('15/08/2026'),N('14/08/2027'),'Tiền mặt',S('ok','Đang hiệu lực')],['DK-00655','Gói 12 tháng',N('15/08/2025'),N('14/08/2026'),'Chuyển khoản QR',S('neu','Đã kết thúc')]]},
+      1:{cols:[{h:'Thời gian',r:true,w:'170px'},{h:'Cách vào'},{h:'Gói'}],rows:[[N('02/12/2026 18:12'),'Khuôn mặt','Gói 12 tháng'],[N('30/11/2026 17:55'),'Khuôn mặt','Gói 12 tháng'],[N('28/11/2026 18:40'),'Mã QR app','Gói 12 tháng'],[N('26/11/2026 06:15'),T('Tìm tên','Quên điện thoại'),'Gói 12 tháng']]},
+      2:{cols:[{h:'Ngày',r:true,w:'120px'},{h:'Nội dung'},{h:'Cách thanh toán'},{h:'Số tiền',r:true,w:'140px'},{h:'Trạng thái',w:'130px'}],rows:[[N('15/08/2026'),'Gia hạn Gói 12 tháng','Tiền mặt',N('2.880.000 đ'),S('ok','Thành công')],[N('15/08/2025'),'Đăng ký Gói 12 tháng','Chuyển khoản QR',N('2.880.000 đ'),S('ok','Thành công')]]}}[s.mdTab];
+    const md={canGrant:!s.acct,grant:()=>this.openD('account'),tabs:seg(['Hợp đồng','Lượt vào','Thanh toán'],s.mdTab,'mdTab'),cols:MDC.cols,rows:MDC.rows.map(c=>({cells:c})),
+      kv:[{l:'Ngày sinh',v:'14/06/1998'},{l:'Giới tính',v:'Nữ'},{l:'Ngày tham gia',v:'15/08/2025'},{l:'Gói hiện tại',v:'Gói 12 tháng · hết hạn 14/08/2027'},{l:'Khuôn mặt vào cửa',v:'Đã đăng ký'},{l:'Tài khoản app',v:s.acct?'Đã cấp · 0938220914':'Chưa cấp'}]};
+    const prods=PROD.filter(p=>s.posCat===0||p.c===s.posCat),lines=Object.keys(s.cart).filter(k=>s.cart[k]>0).map(k=>{const p=PROD.find(x=>x.id==k),qn=s.cart[k];return{n:p.n,q:String(qn),t:vnd(p.p*qn),inc:()=>this.setState({cart:Object.assign({},this.state.cart,{[k]:Math.min(p.s,qn+1)})}),dec:()=>this.setState({cart:Object.assign({},this.state.cart,{[k]:qn-1})}),amt:p.p*qn};});
+    const posSum=lines.reduce((a,l)=>a+l.amt,0),posOff=ds!=='normal';
+    const pos={cats:seg(['Tất cả','Đồ uống','Phụ kiện','Thực phẩm bổ sung'],s.posCat,'posCat'),isError:ds==='error',isEmpty:ds==='empty',skel:busy?[1,2,3,4,5,6]:[],
+      items:posOff?[]:prods.map(p=>({n:p.n,price:vnd(p.p),stock:p.s===0?'Hết hàng':'Tồn '+p.s,stockFg:p.s===0?'#F07171':p.s<10?'#E3A04F':'#9E9E9F',dis:p.s===0,op:p.s===0?'0.4':'1',cur:p.s===0?'not-allowed':'pointer',aria:'Thêm '+p.n+' vào đơn',on:()=>p.s&&this.setState({cart:Object.assign({},this.state.cart,{[p.id]:Math.min(p.s,(this.state.cart[p.id]||0)+1)})})})),
+      lines,cartEmpty:lines.length===0,total:vnd(posSum),pays:seg(['Tiền mặt','Chuyển khoản QR'],s.posPay,'posPay'),
+      dis:busy||!lines.length,op:busy?'0.7':!lines.length?'0.4':'1',cur:busy||!lines.length?'not-allowed':'pointer',label:busy?'Đang lưu':'Thanh toán · '+vnd(posSum),
+      submit:()=>{if(!lines.length||busy)return;this.setState({cart:{}});this.flash('Đã thanh toán đơn HD-0458 · '+vnd(posSum));}};
+    const dt={qty:String(s.dtQty),inc:set({dtQty:Math.min(10,s.dtQty+1)}),dec:set({dtQty:Math.max(1,s.dtQty-1)}),pays:seg(['Tiền mặt','Chuyển khoản QR'],s.dtPay,'dtPay'),total:vnd(50000*s.dtQty),
+      label:busy?'Đang lưu':'Bán '+s.dtQty+' vé',submit:()=>!busy&&this.flash('Đã bán '+s.dtQty+' vé ngày · mã VN-0313'),
+      cols:[{h:'Mã vé',w:'100px'},{h:'Giờ',r:true,w:'70px'},{h:'Khách'},{h:'Số vé',r:true,w:'70px'},{h:'Số tiền',r:true,w:'110px'}],
+      rows:[['VN-0312',N('07:28'),'Không ghi tên',N('1'),N('50.000 đ')],['VN-0311',N('06:55'),T('Phan Minh Trí','0908 115 620'),N('2'),N('100.000 đ')],['VN-0310',N('06:20'),'Không ghi tên',N('1'),N('50.000 đ')]].map(c=>({cells:c}))};
+    const fz={label:busy?'Đang gửi':'Gửi yêu cầu',submit:()=>!busy&&this.flash('Đã gửi yêu cầu bảo lưu cho Phạm Thu Hà, chờ quản lý duyệt'),
+      cols:[{h:'Hội viên'},{h:'Thời gian',r:true},{h:'Số ngày',r:true,w:'80px'},{h:'Trạng thái',w:'130px'}],
+      rows:[[T('Phạm Thu Hà','DK-00398'),N('05/12/2026 – 03/01/2027'),N('30'),S('warn','Chờ duyệt')],[T('Nguyễn Vũ Duy','DK-00412'),N('10/12 – 23/12/2026'),N('14'),S('warn','Chờ duyệt')],[T('Đặng Ngọc Mai','DK-00377'),N('15/11 – 14/12/2026'),N('30'),S('ok','Đã duyệt')]].map(c=>({cells:c}))};
+    const counted=Number(String(s.counted).replace(/\D/g,'')),diff=counted-2170000,dk=diff===0?'ok':'warn';
+    const sc={kpis:[{l:'Tiền mặt theo hệ thống',v:'2.170.000 đ'},{l:'Chuyển khoản QR',v:'1.280.000 đ'},{l:'Tổng doanh thu ca',v:'3.450.000 đ'}],
+      cols:[{h:'Nguồn'},{h:'Giao dịch',r:true,w:'90px'},{h:'Tiền mặt',r:true,w:'120px'},{h:'QR',r:true,w:'110px'},{h:'Tổng',r:true,w:'120px'}],
+      rows:[['Đăng ký mới',N('3'),N('600.000 đ'),N('810.000 đ'),N('1.410.000 đ')],['Gia hạn',N('3'),N('1.110.000 đ'),N('300.000 đ'),N('1.410.000 đ')],['Bán hàng tại quầy',N('14'),N('260.000 đ'),N('170.000 đ'),N('430.000 đ')],[T('Vé ngày','4 vé'),N('3'),N('200.000 đ'),N('0 đ'),N('200.000 đ')],[{t:'Tổng',b:1},N('23'),N('2.170.000 đ'),N('1.280.000 đ'),N('3.450.000 đ')]].map(c=>({cells:c})),
+      counted:s.counted,setCounted:e=>this.setState({counted:e.target.value.replace(/\D/g,'')}),diff:diff===0?'Khớp':(diff<0?'Thiếu ':'Thừa ')+vnd(Math.abs(diff)),chipFg:ST[dk][0],chipBg:ST[dk][1],
+      submit:()=>this.ask('Chốt ca sáng 03/12/2026?','Tiền mặt thực đếm '+vnd(counted)+'. Chênh lệch so với hệ thống: '+(diff===0?'0 đ':(diff<0?'thiếu ':'thừa ')+vnd(Math.abs(diff)))+'.','Chốt ca',false,'Đã chốt ca sáng 03/12/2026')};
+    const pv=s.pw,rules=[[pv.length>=8,'Ít nhất 8 ký tự'],[/[A-ZÀ-Ỹ]/.test(pv),'Có chữ hoa'],[/[a-zà-ỹ]/.test(pv),'Có chữ thường'],[/\d/.test(pv),'Có chữ số'],[pv.length>0&&pv!==s.pwCur,'Khác mật khẩu hiện tại']];
+    const allOk=rules.every(r=>r[0]),repErr=s.pwRep.length>0&&s.pwRep!==pv,pwOk=allOk&&s.pwRep===pv&&s.pwCur.length>0&&!busy;
+    const pw={cur:s.pwCur,val:pv,rep:s.pwRep,setCur:e=>this.setState({pwCur:e.target.value}),setVal:e=>this.setState({pw:e.target.value}),setRep:e=>this.setState({pwRep:e.target.value}),
+      curErr:ds==='error',curBd:ds==='error'?'#F07171':'#353536',repErr,repBd:repErr?'#F07171':'#353536',
+      rules:rules.map(r=>({l:r[1],fg:r[0]?'#F6F6F6':'#9E9E9F',bd:r[0]?'#5BC97D':'#353536',bg:r[0]?'#5BC97D':'transparent'})),
+      dis:!pwOk,op:busy?'0.7':pwOk?'1':'0.4',cursor:pwOk?'pointer':'not-allowed',label:busy?'Đang lưu':'Đổi mật khẩu',submit:()=>pwOk&&(this.setState({pw:'',pwRep:'',pwCur:''}),this.flash('Đã đổi mật khẩu'))};
+    const HRS=[4,18,26,21,12,8,6,9,7,5,8,14,22,31,34,27,15,6];
+    const rep={ranges:seg(['Tháng này','Tháng trước','7 ngày qua','Tùy chọn'],s.repRange,'repRange'),custom:s.repRange===3,period:['01/12 – 03/12/2026','01/11 – 30/11/2026','27/11 – 03/12/2026','01/11 – 30/11/2026'][s.repRange],
+      ok:ds==='normal',hasMsg:ds!=='normal',msg:busy?'Đang tải số liệu báo cáo':ds==='empty'?'Kỳ đã chọn chưa có giao dịch và lượt vào. Chọn kỳ khác.':'Không tải được báo cáo. Kiểm tra kết nối rồi chọn lại kỳ.',msgBg:ds==='error'?'#3A1A1A':'#1D1D1E',msgFg:ds==='error'?'#F07171':'#9E9E9F',
+      src:[['Gia hạn','#2563EB',42750000,'49,5%',118],['Đăng ký mới','#D63B12',31200000,'36,1%',61],['Bán hàng tại quầy','#F2B200',8870000,'10,3%',402],['Vé ngày','#16A34A',3600000,'4,1%',58]].map(r=>({l:r[0],c:r[1],v:vnd(r[2]),p:r[3],w:r[3].replace(',','.'),n:r[4]+' giao dịch'})),
+      hours:HRS.map((v,i)=>({l:String(i+5),h:Math.round(v/34*100)+'%',c:v===34?'#2563EB':'#3B4A6B'})),
+      renew:[['Gói 1 tháng',28,17,'61%'],['Gói 3 tháng',18,12,'67%'],['Gói 12 tháng',4,3,'75%']].map(r=>({l:r[0],e:String(r[1]),g:String(r[2]),p:r[3]}))};
+    const D=s.drawer&&DRW[s.drawer.k];
+    const drawer=D?{title:D.title,cta:D.cta,note:D.note,hasNote:!!D.note,fields:D.fields.map(f=>({l:f.l,v:f.v==='$'?(s.drawer.ro||''):(f.v||''),ph:f.ph||'',isIn:f.k==='in',isTa:f.k==='ta',isSel:f.k==='sel',isRo:f.k==='ro'})),
+      ok:()=>{if(s.drawer.k==='account')this.setState({acct:true});this.flash(D.toast+(s.drawer.ro&&s.drawer.k!=='pkgEdit'?' · '+s.drawer.ro.split(' · ')[0]:''));}}:{};
+    const m=s.modal;
+    const user=mgr?{name:'Nguyễn Hoàng Phúc',ini:'HP',shift:'Quản lý'}:{name:'Lê Thu Trang',ini:'TT',shift:'Ca sáng 06:00–14:00'};
+    const hdr=s.screen==='reports'?[{label:'Xuất CSV',on:()=>this.flash('Đã xuất bao-cao-'+['12-2026','11-2026','7-ngay','tuy-chon'][s.repRange]+'.csv')}]:[];
+    return{ctl,isLogin:!s.authed,isApp:s.authed,frameW:vp+'px',frameH:narrow?'1024px':'900px',screenLabel:s.authed?title(s.screen):'Đăng nhập',
+      login:{tabs:seg(['Nhân viên','Quản lý'],s.loginTab,'loginTab'),userPh:s.loginTab?'ng.phuc':'le.trang',err:ds==='error',bd:ds==='error'?'#F07171':'#353536',label:busy?'Đang đăng nhập':'Đăng nhập',submit:()=>!busy&&this.setState({authed:true,role:this.state.loginTab?'mgr':'staff',screen:'overview',ds:'normal'})},
+      cta,isNarrow:narrow,navOverlay:narrow&&s.navOpen,openNav:set({navOpen:true}),closeNav:set({navOpen:false}),navOpenS:String(s.navOpen),
+      side:{w:vp===1440?'248px':'224px',disp:narrow&&!s.navOpen?'none':'flex',pos:narrow?'absolute':'relative'},
+      nav,roleLabel:mgr?'Quản lý':'Nhân viên',user,goPassword:()=>this.go('password'),pwCur:s.screen==='password'?'page':'false',
+      askLogout:()=>this.ask('Đăng xuất khỏi tài khoản '+user.name+'?','Bạn cần đăng nhập lại để dùng hệ thống quầy.','Đăng xuất',true,'Đã đăng xuất',()=>setTimeout(()=>this.setState({authed:false,toast:null}),0)),
+      pad:vp===1440?'32px 40px 48px':'24px 24px 40px',cols2:narrow?'minmax(0,1fr)':'minmax(0,1.5fr) minmax(320px,1fr)',cols2r:narrow?'minmax(0,1fr)':'minmax(320px,1fr) minmax(0,1.5fr)',
+      crumb:s.screen==='memberDetail'?'Hội viên':s.screen==='password'?'Tài khoản':(grp?grp.g:''),title:s.screen==='memberDetail'?'Trần Thị Bích Ngọc':title(s.screen),sub:SUB[s.screen]||'',hasSub:!!SUB[s.screen],hdr,
+      isList:!!Lc,list,q:s.q,setQ:e=>this.setState({q:e.target.value}),retry:set({ds:'normal'}),ds,
+      scr,ov,ci,sale,md,pos,dt,fz,sc,pw,rep,
+      goRenew:()=>this.go('renew'),goFreeze:()=>this.go('freeze'),orgSave:()=>!busy&&this.flash('Đã lưu thông tin đơn vị'),orgLabel:busy?'Đang lưu':'Lưu thay đổi',
+      hasDrawer:!!D,drawer,closeDrawer:set({drawer:null}),
+      hasModal:!!m,modal:m?{title:m.title,text:m.text,cta:m.cta,ok:m.ok,bg:m.danger?'#3A1A1A':'#F6F6F6',fg:m.danger?'#F07171':'#0F0F10',bd:m.danger?'#F07171':'#F6F6F6'}:{},closeModal:set({modal:null}),
+      hasToast:!!s.toast,toast:s.toast};
+  }
+}
+</script>
+</body>
+</html>
