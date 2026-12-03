@@ -347,6 +347,11 @@ textarea.form-control { min-height: 96px; }
 .collection-toolbar .account-toolbar { border: 1px solid var(--line); border-radius: var(--r-md); }
 .account-toolbar > .form-control { flex: 1 1 280px; max-width: 420px; }
 .account-toolbar .filter-select { flex: 0 1 200px; max-width: 220px; }
+/* Design: filter chips are 36px pills; the chosen one is filled. */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 16px; border-bottom: 1px solid var(--line); }
+.filter-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--text) !important; font-size: 14px; text-decoration: none !important; }
+.filter-chip:hover { background: var(--surface-hover); }
+.filter-chip.active { border-color: var(--accent); background: var(--accent); color: var(--on-accent) !important; }
 .account-toolbar .date-filter { max-width: 180px; }
 .account-toolbar > div { display: grid; gap: 6px; }
 .account-toolbar > div .form-label, .work-page .work-field .form-label, .work-page .work-payment-toolbar .form-label { margin: 0; color: var(--text-2); font-size: 13px; font-weight: 500; }
@@ -614,7 +619,7 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 .summary-list dt { color: var(--text-3); font-weight: 400; }
 .summary-list dd { margin: 0; text-align: right; color: var(--text); }
 .summary-list .summary-total { padding-top: 10px; border-top: 1px solid var(--line); align-items: baseline; }
-.summary-list .summary-total dd { font-family: var(--mono); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.summary-list .summary-total dd { font-family: var(--mono); font-size: 36px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .registration-wizard { padding: 0; }
 .registration-wizard [hidden] { display: none !important; }
 .wizard-panel { min-height: 300px; padding: 28px; }
@@ -635,7 +640,7 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 .quote-card small, .review-summary small, .work-page .work-quote small { display: block; margin-bottom: 4px; color: var(--text-3); font-size: 13px; }
 .quote-card strong, .review-summary strong, .work-page .work-quote strong { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .work-page .work-quote-total { padding-left: 20px; border-left: 1px solid var(--line); }
-.work-page .work-quote-total strong { color: var(--accent-ink); font-size: 20px; }
+.work-page .work-quote-total strong { color: var(--accent-ink); font-family: var(--mono); font-size: 32px; font-weight: 600; }
 .capture-unavailable { display: flex; gap: 14px; margin-top: 16px; padding: 16px; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); background: var(--surface-sunk); }
 .capture-unavailable > .icon { width: 22px; height: 22px; color: var(--text-3); }
 .capture-unavailable strong { display: block; margin-bottom: 2px; font-weight: 500; }

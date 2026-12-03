@@ -33,15 +33,7 @@
                 <option value="@MemberStatuses.Inactive" selected="@(Model.Status == MemberStatuses.Inactive)">Ngừng hoạt động</option>
             </select>
         </div>
-        <div class="work-field" style="flex:0 1 200px">
-            <label class="form-label" for="member-plan">Tình trạng gói</label>
-            <select id="member-plan" name="plan" class="form-select">
-                <option value="">Tất cả</option>
-                <option value="@MemberPlanStates.Training" selected="@(Model.Plan == MemberPlanStates.Training)">Đang tập</option>
-                <option value="@MemberPlanStates.Expiring" selected="@(Model.Plan == MemberPlanStates.Expiring)">Sắp hết hạn (≤ 7 ngày)</option>
-                <option value="@MemberPlanStates.Expired" selected="@(Model.Plan == MemberPlanStates.Expired)">Đã hết hạn</option>
-            </select>
-        </div>
+        @if (!string.IsNullOrEmpty(Model.Plan)) { <input type="hidden" name="plan" value="@Model.Plan" /> }
         <div class="work-field" style="flex:0 1 200px">
             <label class="form-label" for="member-package">Gói hiện tại</label>
             <select id="member-package" name="packageId" class="form-select">
@@ -52,6 +44,13 @@
         <button class="btn btn-outline-dark" type="submit"><svg class="icon"><use href="#i-search" /></svg>Lọc</button>
         @if (!string.IsNullOrEmpty(Model.Search) || !string.IsNullOrEmpty(Model.Status) || !string.IsNullOrEmpty(Model.Plan) || Model.PackageId.HasValue) { <a class="btn btn-ghost" asp-action="Index">Xóa bộ lọc</a> }
     </form>
+    <nav class="filter-chips" aria-label="Tình trạng gói">
+        @foreach (var (value, label) in new[] { ("", "Tất cả"), (MemberPlanStates.Training, "Đang tập"), (MemberPlanStates.Expiring, "Sắp hết hạn"), (MemberPlanStates.Expired, "Đã hết hạn"), (MemberPlanStates.Upcoming, "Sắp bắt đầu"), (MemberPlanStates.Pending, "Chờ thanh toán"), (MemberPlanStates.None, "Chưa đăng ký") })
+        {
+            var on = (Model.Plan ?? "") == value;
+            <a class="filter-chip @(on ? "active" : "")" aria-current="@(on ? "true" : null)" asp-action="Index" asp-route-search="@Model.Search" asp-route-status="@Model.Status" asp-route-packageId="@Model.PackageId" asp-route-plan="@(value == "" ? null : value)">@label</a>
+        }
+    </nav>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
             <thead><tr><th>Hội viên</th><th>Điện thoại</th><th>Gói hiện tại</th><th style="width:240px">Thời hạn</th><th>Lần đến gần nhất</th><th>Hồ sơ</th><th></th></tr></thead>
