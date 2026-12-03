@@ -400,6 +400,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
         return HomeTab(
           apiClient: widget.apiClient,
           onOpenSchedule: () => setState(() => _tab = 1),
+          noticeCount: _noticeCount,
         );
       case 1:
         return SchedulePage(apiClient: widget.apiClient);

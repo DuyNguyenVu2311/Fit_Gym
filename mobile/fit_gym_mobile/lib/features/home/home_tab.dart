@@ -6,13 +6,17 @@ import '../../core/ui/body_figure.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
+import '../face/face_settings_page.dart';
+import '../member/history_page.dart';
 import '../member/member_models.dart';
 import '../member/notifications_page.dart';
 import '../member/plan_models.dart';
 import '../member/plan_preview_page.dart';
+import '../member/renewal_models.dart';
 import '../member/renewal_page.dart';
 import '../onboarding/onboarding_models.dart';
 import '../onboarding/onboarding_page.dart';
+import '../organization/organization_brand.dart';
 import '../workout/workout_log_page.dart';
 import 'check_in_sheet.dart';
 
@@ -21,10 +25,14 @@ class HomeTab extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.onOpenSchedule,
+    this.noticeCount,
   });
 
   final ApiClient apiClient;
   final VoidCallback onOpenSchedule;
+
+  /// Badge on the bell; hidden when null or 0.
+  final int? noticeCount;
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -38,6 +46,8 @@ class _HomeTabState extends State<HomeTab> {
   bool _loading = true;
   OnboardingProfile? _onboarding;
   bool _inviteClosed = false;
+  OrganizationBrand _brand = OrganizationBrand.fallback;
+  List<MemberPackage> _packages = const [];
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
   DateTime get _weekStart =>
@@ -48,6 +58,19 @@ class _HomeTabState extends State<HomeTab> {
     super.initState();
     _load();
     _loadOnboarding();
+    _loadExtras();
+  }
+
+  // Optional: the gym name falls back to Fit_Gym, the package row hides.
+  Future<void> _loadExtras() async {
+    try {
+      final brand = await widget.apiClient.loadBrand();
+      if (mounted) setState(() => _brand = brand);
+    } catch (_) {}
+    try {
+      final packages = await widget.apiClient.loadPackages();
+      if (mounted) setState(() => _packages = packages);
+    } catch (_) {}
   }
 
   // Optional: a failure only hides the invite card.
@@ -140,39 +163,55 @@ class _HomeTabState extends State<HomeTab> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          _header(today),
-          const SizedBox(height: 16),
-          _membershipCard(),
-          if (_invite case final card?) ...[const SizedBox(height: 12), card],
-          const SizedBox(height: 16),
-          _weekStrip(today),
-          const SizedBox(height: 16),
-          _todayCard(todaySession, upcoming),
-          if (_plan != null) ...[
-            const SizedBox(height: 12),
-            _weekProgress(weekSessions),
-          ],
-          if (upcoming.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            const FitSectionTitle('Sắp tới'),
-            FitCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  for (final (i, s) in upcoming.indexed) ...[
-                    if (i > 0) const Divider(),
-                    _upcomingRow(s),
-                  ],
-                ],
-              ),
+          _hero(today),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _sections(todaySession, upcoming, weekSessions),
             ),
-          ],
+          ),
         ],
       ),
     );
   }
+
+  List<Widget> _sections(
+    MemberSession? todaySession,
+    List<MemberSession> upcoming,
+    List<MemberSession> weekSessions,
+  ) => [
+    _utilities(todaySession),
+    if (_invite case final card?) ...[const SizedBox(height: 16), card],
+    const SizedBox(height: 20),
+    _todayCard(todaySession, upcoming),
+    if (_plan != null) ...[
+      const SizedBox(height: 12),
+      _weekProgress(weekSessions),
+    ],
+    if (upcoming.isNotEmpty) ...[
+      const SizedBox(height: 24),
+      const FitSectionTitle('Sắp tới'),
+      FitCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          children: [
+            for (final (i, s) in upcoming.indexed) ...[
+              if (i > 0) const Divider(),
+              _upcomingRow(s),
+            ],
+          ],
+        ),
+      ),
+    ],
+    if (_packages.isNotEmpty) ...[
+      const SizedBox(height: 24),
+      const FitSectionTitle('Gói tập'),
+      _packageRow(),
+    ],
+  ];
 
   Widget? get _invite {
     final p = _onboarding;
@@ -246,61 +285,134 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _header(DateTime today) => Row(
-    children: [
-      Expanded(
-        child: Text(
-          '${fitWeekdayLong(today.weekday)}, ${fitShortDate(today)}',
-          style: FitText.title28,
+  /// Dark band with the gym name and the bell; the membership card sits on
+  /// its lower edge.
+  Widget _hero(DateTime today) {
+    final name = _data!.profile.fullName.trim().split(' ').last;
+    final count = widget.noticeCount ?? 0;
+    return Stack(
+      children: [
+        const Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 56,
+          child: ColoredBox(color: FitColors.t1),
         ),
-      ),
-      Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: FitColors.card,
-          border: Border.all(color: FitColors.line),
-          borderRadius: BorderRadius.circular(FitRadius.control),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: FitColors.accent,
+                      borderRadius: BorderRadius.circular(FitRadius.control),
+                    ),
+                    child: Text(
+                      _brand.displayName.characters.first.toUpperCase(),
+                      style: FitText.number(20, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _brand.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: FitText.section15.copyWith(color: Colors.white),
+                    ),
+                  ),
+                  Badge(
+                    isLabelVisible: count > 0,
+                    label: Text('$count'),
+                    backgroundColor: FitColors.accent,
+                    offset: const Offset(-6, 6),
+                    child: IconButton(
+                      tooltip: 'Thông báo',
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0x14FFFFFF),
+                        fixedSize: const Size(44, 44),
+                      ),
+                      onPressed: () =>
+                          _push(NotificationsPage(apiClient: widget.apiClient)),
+                      icon: const Icon(
+                        LucideIcons300.bell,
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Chào $name',
+                style: FitText.title22.copyWith(color: Colors.white),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${fitWeekdayLong(today.weekday)}, ${fitShortDate(today)}',
+                style: FitText.caption13.copyWith(color: FitColors.onDarkMuted),
+              ),
+              const SizedBox(height: 20),
+              _membershipCard(),
+            ],
+          ),
         ),
-        child: IconButton(
-          tooltip: 'Thông báo',
-          onPressed: () =>
-              _push(NotificationsPage(apiClient: widget.apiClient)),
-          icon: const Icon(LucideIcons300.bell, size: 20, color: FitColors.t2),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _membershipCard() {
     final data = _data!;
     final sub = data.subscription;
     if (sub != null) {
       final left = DateUtils.dateOnly(sub.endDate).difference(_today).inDays;
+      final visits = data.checkIns
+          .where(
+            (x) =>
+                x.registrationId == sub.registrationId &&
+                x.status == 'ThanhCong',
+          )
+          .length;
       return FitCard(
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(sub.packageName, style: FitText.section15),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Còn $left ngày · đến ${fitDate(sub.endDate)}',
-                    style: FitText.caption13,
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Gói đang dùng', style: FitText.label12),
+                      Text(sub.packageName, style: FitText.section15),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                left <= 7
+                    ? const FitStatusChip('Sắp hết hạn', tone: FitTone.warn)
+                    : const FitStatusChip('Đang hiệu lực'),
+              ],
             ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 148,
-              child: FitButton(
-                label: 'Mã vào cửa',
-                icon: LucideIcons300.qrCode,
-                kind: FitButtonKind.dark,
-                onPressed: () => showCheckInSheet(context, widget.apiClient),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  _cardStat('$visits', 'Lượt vào'),
+                  const VerticalDivider(width: 24),
+                  _cardStat('$left', 'Ngày còn lại'),
+                  const VerticalDivider(width: 24),
+                  _cardStat(fitShortDate(sub.endDate), 'Ngày hết hạn'),
+                ],
               ),
             ),
           ],
@@ -333,64 +445,123 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _weekStrip(DateTime today) => Row(
-    children: [
-      for (var i = 0; i < 7; i++)
-        Expanded(child: _dayTile(_weekStart.add(Duration(days: i)), today)),
-    ],
+  Widget _cardStat(String value, String label) => Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(value, style: FitText.number(26)),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: FitText.label12,
+        ),
+      ],
+    ),
   );
 
-  Widget _dayTile(DateTime day, DateTime today) {
-    final isToday = DateUtils.isSameDay(day, today);
-    final planned = _sessions.any((x) => DateUtils.isSameDay(x.date, day));
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(FitRadius.button),
-        onTap: widget.onOpenSchedule,
-        child: Container(
-          height: 72,
-          decoration: BoxDecoration(
-            color: isToday ? FitColors.t1 : null,
-            borderRadius: BorderRadius.circular(FitRadius.button),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                fitWeekdayShort(day.weekday),
-                style: FitText.label12.copyWith(
-                  color: isToday ? FitColors.onDarkMuted : FitColors.t3,
+  Widget _utilities(MemberSession? todaySession) {
+    final tiles = [
+      FitUtilityTile(
+        icon: LucideIcons300.qrCode,
+        label: 'Mã vào cửa',
+        onTap: () => showCheckInSheet(context, widget.apiClient),
+      ),
+      FitUtilityTile(
+        icon: LucideIcons300.scanFace,
+        label: 'Khuôn mặt',
+        onTap: () => _push(FaceSettingsPage(apiClient: widget.apiClient)),
+      ),
+      FitUtilityTile(
+        icon: LucideIcons300.refreshCw,
+        label: 'Gia hạn',
+        onTap: () => _push(RenewalPage(apiClient: widget.apiClient)),
+      ),
+      FitUtilityTile(
+        icon: LucideIcons300.activity,
+        label: 'AI Squat',
+        // The squat check runs inside a logged session, next to its set.
+        onTap: () => todaySession != null && !todaySession.completed
+            ? _push(
+                WorkoutLogPage(
+                  apiClient: widget.apiClient,
+                  sessionId: todaySession.id,
                 ),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '${day.day}',
-                  maxLines: 1,
-                  style: FitText.number(
-                    22,
-                    color: isToday ? Colors.white : FitColors.t1,
+              )
+            : ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Kiểm tra tư thế squat nằm trong buổi tập có bài squat.',
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Container(
-                width: 8,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: !planned
-                      ? Colors.transparent
-                      : isToday
-                      ? FitColors.accent
-                      : FitColors.plateOff,
-                  borderRadius: BorderRadius.circular(2),
+      ),
+      FitUtilityTile(
+        icon: LucideIcons300.history,
+        label: 'Lịch sử',
+        onTap: () => _push(HistoryPage(apiClient: widget.apiClient)),
+      ),
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final t in tiles) Expanded(child: t)],
+    );
+  }
+
+  Widget _packageRow() {
+    final current = _data!.subscription?.packageName;
+    return SizedBox(
+      height: 104,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _packages.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          final p = _packages[i];
+          final mine = p.name == current;
+          return InkWell(
+            borderRadius: BorderRadius.circular(FitRadius.card),
+            onTap: () => _push(RenewalPage(apiClient: widget.apiClient)),
+            child: Container(
+              width: 156,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: FitColors.card,
+                borderRadius: BorderRadius.circular(FitRadius.card),
+                border: Border.all(
+                  color: mine ? FitColors.accent : FitColors.line,
                 ),
               ),
-            ],
-          ),
-        ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: FitText.caption13,
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(fitMoney(p.price), style: FitText.number(22)),
+                  ),
+                  const Spacer(),
+                  Text(
+                    mine ? 'Gói đang dùng' : '${p.durationMonths} tháng',
+                    style: FitText.label12.copyWith(
+                      color: mine ? FitColors.accent : FitColors.t3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

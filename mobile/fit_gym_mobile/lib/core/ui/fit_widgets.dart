@@ -519,7 +519,7 @@ class FitUtilityTile extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               label,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: FitText.label12.copyWith(color: FitColors.t2),
