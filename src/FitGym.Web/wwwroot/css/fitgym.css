@@ -279,7 +279,9 @@ a.metric-card:hover { border-color: var(--line-strong); background: var(--surfac
 .btn .icon { width: 16px; height: 16px; }
 .btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .btn-lg { min-height: 44px; padding: 0 18px; font-size: 15px; }
-.btn-fitgym, .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent) !important; }
+.btn-fitgym, .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent) !important;
+  /* Bootstrap's .btn:disabled paints from these; unset, a disabled primary button went transparent. */
+  --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent); --bs-btn-disabled-color: var(--on-accent); }
 .btn-fitgym:hover, .btn-fitgym:focus, .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent) !important; }
 .btn-outline-dark, .btn-outline-secondary, .btn-light {
   background: var(--surface); border-color: var(--line-strong); color: var(--text) !important;
