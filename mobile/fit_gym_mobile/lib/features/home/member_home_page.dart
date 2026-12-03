@@ -449,15 +449,24 @@ class _FitTabBar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: FitColors.card,
-      border: Border(top: BorderSide(color: FitColors.line)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: SizedBox(
-        height: 60,
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Container(
+        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: FitColors.t1,
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x381A1A17),
+              blurRadius: 24,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
         child: Row(
           children: [
             for (var i = 0; i < _items.length; i++)
@@ -467,6 +476,7 @@ class _FitTabBar extends StatelessWidget {
                   button: true,
                   child: InkWell(
                     key: ValueKey('tab-$i'),
+                    customBorder: const StadiumBorder(),
                     onTap: () => onSelected(i),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -476,7 +486,7 @@ class _FitTabBar extends StatelessWidget {
                           size: 22,
                           color: i == selected
                               ? FitColors.accent
-                              : FitColors.t3,
+                              : FitColors.onDarkMuted,
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -485,7 +495,9 @@ class _FitTabBar extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: FitText.label12.copyWith(
                             fontSize: 11,
-                            color: i == selected ? FitColors.t1 : FitColors.t3,
+                            color: i == selected
+                                ? Colors.white
+                                : FitColors.onDarkMuted,
                             fontWeight: i == selected
                                 ? FontWeight.w500
                                 : FontWeight.w400,

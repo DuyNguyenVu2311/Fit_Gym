@@ -17,6 +17,11 @@ class FitColors {
   static const onAccent = Color(0xFFFFFFFF);
   static const negative = Color(0xFFDC2626);
   static const positive = Color(0xFF16A34A);
+  // Soft grounds for status chips and calendar marks (v3).
+  static const accentSoft = Color(0xFFFBE7E0);
+  static const positiveSoft = Color(0xFFE3F3E8);
+  static const warn = Color(0xFFB45309);
+  static const warnSoft = Color(0xFFFDF0DC);
   static const plateRed = Color(0xFFD63B12);
   static const plateBlue = Color(0xFF2563EB);
   static const plateYellow = Color(0xFFF2B200);

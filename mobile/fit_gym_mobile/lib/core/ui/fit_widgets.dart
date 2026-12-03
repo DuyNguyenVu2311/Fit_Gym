@@ -402,3 +402,247 @@ class _TrendPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TrendPainter old) => old.values != values;
 }
+
+// ---- v3 layout pieces (docs/design/v3-mockups.html) ----
+
+enum FitTone { ok, warn, off }
+
+/// Pill with a dot: "Đang hiệu lực", "Chờ thanh toán", "Hết hạn".
+class FitStatusChip extends StatelessWidget {
+  const FitStatusChip(this.label, {super.key, this.tone = FitTone.ok});
+
+  final String label;
+  final FitTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fg, bg) = switch (tone) {
+      FitTone.ok => (FitColors.positive, FitColors.positiveSoft),
+      FitTone.warn => (FitColors.warn, FitColors.warnSoft),
+      FitTone.off => (FitColors.t3, FitColors.raised),
+    };
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: FitText.label12.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Big condensed number over a small label, in a card.
+class FitStatTile extends StatelessWidget {
+  const FitStatTile({
+    super.key,
+    required this.value,
+    required this.label,
+    this.valueColor,
+  });
+
+  final String value;
+  final String label;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) => FitCard(
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(value, style: FitText.number(30, color: valueColor)),
+        ),
+        const SizedBox(height: 4),
+        Text(label, style: FitText.label12),
+      ],
+    ),
+  );
+}
+
+/// Square icon button with a caption, used in the home utilities row.
+class FitUtilityTile extends StatelessWidget {
+  const FitUtilityTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(FitRadius.card),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: FitColors.card,
+                borderRadius: BorderRadius.circular(FitRadius.card),
+                border: Border.all(color: FitColors.line),
+              ),
+              child: Icon(icon, size: 22, color: FitColors.accent),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: FitText.label12.copyWith(color: FitColors.t2),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Grid cells of [month], Monday first; null cells pad the first week.
+List<DateTime?> fitMonthCells(DateTime month) {
+  final first = DateTime(month.year, month.month);
+  final days = DateTime(month.year, month.month + 1, 0).day;
+  return [
+    for (var i = 1; i < first.weekday; i++) null,
+    for (var d = 1; d <= days; d++) DateTime(month.year, month.month, d),
+  ];
+}
+
+DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// "Hôm nay", "Hôm qua" or dd/MM/yyyy.
+String fitDayLabel(DateTime date, DateTime today) {
+  final gap = _day(today).difference(_day(date)).inDays;
+  return switch (gap) {
+    0 => 'Hôm nay',
+    1 => 'Hôm qua',
+    _ => fitDate(date),
+  };
+}
+
+/// Groups consecutive items of the same day; input order is kept.
+List<({String label, List<T> items})> fitGroupByDay<T>(
+  Iterable<T> items,
+  DateTime Function(T) dateOf,
+  DateTime today,
+) {
+  final groups = <({String label, List<T> items})>[];
+  DateTime? current;
+  for (final item in items) {
+    final day = _day(dateOf(item));
+    if (day != current) {
+      groups.add((label: fitDayLabel(day, today), items: <T>[]));
+      current = day;
+    }
+    groups.last.items.add(item);
+  }
+  return groups;
+}
+
+enum FitDayMark { trained, visited }
+
+/// Month grid: trained days filled with the accent, visit-only days soft,
+/// today outlined, the selected day dark.
+class FitMonthCalendar extends StatelessWidget {
+  const FitMonthCalendar({
+    super.key,
+    required this.month,
+    required this.today,
+    this.marks = const {},
+    this.selected,
+    this.onSelect,
+  });
+
+  final DateTime month;
+  final DateTime today;
+
+  /// Keys are dates at midnight.
+  final Map<DateTime, FitDayMark> marks;
+  final DateTime? selected;
+  final ValueChanged<DateTime>? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final cells = fitMonthCells(month);
+    return GridView.count(
+      crossAxisCount: 7,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 6,
+      crossAxisSpacing: 6,
+      childAspectRatio: 1.1,
+      children: [
+        for (var w = 1; w <= 7; w++)
+          Center(child: Text(fitWeekdayShort(w), style: FitText.label12)),
+        for (final d in cells) d == null ? const SizedBox.shrink() : _cell(d),
+      ],
+    );
+  }
+
+  Widget _cell(DateTime d) {
+    final mark = marks[d];
+    final isSelected = selected != null && _day(selected!) == d;
+    final isToday = _day(today) == d;
+    final (bg, fg) = isSelected
+        ? (FitColors.t1, Colors.white)
+        : switch (mark) {
+            FitDayMark.trained => (FitColors.accent, FitColors.onAccent),
+            FitDayMark.visited => (FitColors.accentSoft, FitColors.accent),
+            null => (Colors.transparent, isToday ? FitColors.t1 : FitColors.t2),
+          };
+    return Semantics(
+      button: onSelect != null,
+      selected: isSelected,
+      label: fitDate(d),
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onSelect == null ? null : () => onSelect!(d),
+        child: Container(
+          key: ValueKey('day-${d.year}-${d.month}-${d.day}'),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(FitRadius.control),
+            border: isToday && !isSelected
+                ? Border.all(color: FitColors.t1, width: 2)
+                : null,
+          ),
+          child: Text('${d.day}', style: FitText.number(16, color: fg)),
+        ),
+      ),
+    );
+  }
+}
