@@ -15,6 +15,7 @@
     <div class="page-heading work-heading">
         <div>
             <h1>Check-in</h1>
+            <p>Hội viên quét mã QR trong app, hoặc tìm theo tên, số điện thoại</p>
         </div>
     </div>
 
@@ -22,6 +23,8 @@
     @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }
     @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert"><svg class="icon"><use href="#i-alert" /></svg><span>@error</span></div> }
 
+    <div class="checkin-layout">
+    <div class="checkin-main">
     @if (Model.DayPass is not null) { <partial name="_DayPass" model="Model.DayPass" /> }
     <section class="fit-card desk-box">
         <form asp-action="Lookup" method="post" class="desk-form" autocomplete="off" data-submit-once>
@@ -96,6 +99,7 @@
             }
         </div>
     </section>
+    </div>
 
     <section class="fit-card work-panel">
         <form method="get" class="account-toolbar work-toolbar">
@@ -132,4 +136,5 @@
             </table>
         </div>
     </section>
+    </div>
 </div>

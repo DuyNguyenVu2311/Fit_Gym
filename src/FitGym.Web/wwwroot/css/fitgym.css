@@ -258,8 +258,8 @@ a.metric-card:hover { border-color: var(--line-strong); background: var(--surfac
 .metric-label { color: var(--text-2); font-size: 14px; }
 .metric-main { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; }
 .metric-value.is-money { white-space: nowrap; }
-.metric-value { font-size: 30px; font-weight: 500; line-height: 1.1; letter-spacing: -.01em; }
-.metric-value.is-money { font-size: 26px; }
+.metric-value { font-family: var(--mono); font-size: 36px; font-weight: 600; line-height: 1.1; letter-spacing: 0; }
+.metric-value.is-money { font-size: 32px; }
 .metric-context, .metric-note { color: var(--text-3); font-size: 13px; }
 .metric-card.is-key { border-color: var(--accent-line); }
 .metric-card.is-key .metric-value { color: var(--accent-ink); }
@@ -571,6 +571,9 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 /* ---------- Counter check-in ---------- */
 /* One desk box: scanner codes and name/phone searches share the field, results sit right under it. */
 .desk-box { margin-bottom: 16px; }
+/* Design: lookup on the left, today's log on the right; stacks below 1280. */
+.checkin-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1279px) { .checkin-layout { grid-template-columns: minmax(0, 1fr); } }
 .desk-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: end; padding: 20px 24px 8px; margin: 0; }
 .desk-label { grid-column: 1 / -1; color: var(--text-2); font-size: 14px; }
 .desk-field { position: relative; }
@@ -669,27 +672,12 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 
 /* ---------- Login ---------- */
 body.login-page { min-height: 100vh; background: var(--bg); }
-.login-main { display: grid; grid-template-columns: minmax(360px, 44%) minmax(0, 1fr); min-height: 100vh; }
-/* Left: the front desk at opening — a big desk clock and a racked barbell on rubber floor. */
-.login-scene {
-  position: relative; display: flex; flex-direction: column; gap: 32px;
-  padding: 40px 48px 300px; overflow: hidden;
-  background: var(--rail); color: #f2f2ef;
-}
-.login-scene-brand { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600; }
-.login-scene-copy { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 440px; }
-.login-clock { display: grid; gap: 4px; margin-bottom: 32px; }
-.login-clock strong { color: #f6f6f3; font-family: var(--mono); font-size: 88px; font-weight: 500; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.login-clock span { color: #9da19c; font-size: 15px; }
-.login-scene-copy h2 { margin: 0 0 8px; padding-top: 24px; border-top: 1px solid rgba(255, 255, 255, .08); color: #ecedea; font-size: 28px; font-weight: 500; line-height: 1.2; }
-.login-scene-copy p { margin: 0; color: #9da19c; font-size: 16px; }
-.login-barbell { position: absolute; left: 0; bottom: 32px; width: min(640px, 112%); height: auto; pointer-events: none; }
-
-/* Right: the form */
-.login-card { align-self: center; justify-self: center; width: min(400px, calc(100% - 48px)); padding: 40px 0; }
-.login-brand { display: none; align-items: center; gap: 12px; margin-bottom: 40px; }
+.login-main { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+/* Design: one centered card, no scene panel. */
+.login-card { width: min(400px, 100%); padding: 32px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
 .login-brand strong { font-size: 18px; font-weight: 600; }
-.login-card h1 { margin: 0 0 8px; font-size: 32px; font-weight: 500; line-height: 1.2; }
+.login-card h1 { margin: 0 0 8px; font-size: 24px; font-weight: 500; line-height: 1.2; }
 .login-intro { margin: 0 0 32px; color: var(--text-2); font-size: 15px; }
 .login-form { display: grid; gap: 20px; }
 .login-role-choice { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -781,9 +769,6 @@ body.login-page { min-height: 100vh; background: var(--bg); }
   .candidate .avatar { display: none; }
   .candidate form { flex-wrap: wrap; }
   .bar-list li { grid-template-columns: 84px minmax(0, 1fr) 100px; }
-  .login-main { display: block; }
-  .login-scene { display: none; }
-  .login-brand { display: flex; }
   .login-card { padding: 40px 0; }
   .login-card h1 { font-size: 28px; }
 }
