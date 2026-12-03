@@ -16,6 +16,7 @@ import '../onboarding/training_profile_page.dart';
 import '../member/schedule_page.dart';
 import 'home_tab.dart';
 import '../member/progress_page.dart';
+import '../member/notice_store.dart';
 import '../member/notifications_page.dart';
 import '../member/training_models.dart';
 
@@ -361,9 +362,11 @@ class _MemberHomePageState extends State<MemberHomePage> {
     }
     try {
       final notices = await widget.apiClient.loadNotices();
-      if (mounted) setState(() => _noticeCount = notices.length);
+      final read = await const DeviceNoticeStore().readIds();
+      final unread = notices.where((n) => !read.contains(n.id)).length;
+      if (mounted) setState(() => _noticeCount = unread);
     } catch (_) {
-      /* No unread count exists in the API. */
+      /* Optional badge. */
     }
   }
 
@@ -401,6 +404,14 @@ class _MemberHomePageState extends State<MemberHomePage> {
           apiClient: widget.apiClient,
           onOpenSchedule: () => setState(() => _tab = 1),
           noticeCount: _noticeCount,
+          onOpenNotices: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NotificationsPage(apiClient: widget.apiClient),
+              ),
+            );
+            await _loadAccountDetails();
+          },
         );
       case 1:
         return SchedulePage(apiClient: widget.apiClient);

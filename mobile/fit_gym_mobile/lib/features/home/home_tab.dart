@@ -26,6 +26,7 @@ class HomeTab extends StatefulWidget {
     required this.apiClient,
     required this.onOpenSchedule,
     this.noticeCount,
+    this.onOpenNotices,
   });
 
   final ApiClient apiClient;
@@ -33,6 +34,9 @@ class HomeTab extends StatefulWidget {
 
   /// Badge on the bell; hidden when null or 0.
   final int? noticeCount;
+
+  /// Lets the parent refresh the badge after the member reads; defaults to a plain push.
+  final Future<void> Function()? onOpenNotices;
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -340,6 +344,7 @@ class _HomeTabState extends State<HomeTab> {
                         fixedSize: const Size(44, 44),
                       ),
                       onPressed: () =>
+                          widget.onOpenNotices?.call() ??
                           _push(NotificationsPage(apiClient: widget.apiClient)),
                       icon: const Icon(
                         LucideIcons300.bell,

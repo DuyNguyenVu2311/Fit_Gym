@@ -4,17 +4,29 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
+import 'notice_store.dart';
 import 'plan_models.dart';
 
+/// Payment and package notices go under the first topic, plan notices under the second.
+bool _isMembership(MemberNotice n) =>
+    n.type == 'payment' || n.type == 'subscription';
+
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, required this.apiClient});
+  const NotificationsPage({
+    super.key,
+    required this.apiClient,
+    this.store = const DeviceNoticeStore(),
+  });
   final ApiClient apiClient;
+  final NoticeReadStore store;
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
   List<MemberNotice>? notices;
+  Set<String> read = {};
+  bool? membershipTab;
   String? error;
 
   @override
@@ -26,9 +38,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> load() async {
     try {
       final rows = await widget.apiClient.loadNotices();
+      // Read state loads after the list, so a slow store never blocks it.
+      widget.store.readIds().then((ids) {
+        if (mounted) setState(() => read = ids);
+      });
       if (mounted) {
         setState(() {
           notices = rows;
+          // Open on the topic of the newest notice.
+          membershipTab ??= rows.isEmpty || _isMembership(rows.first);
           error = null;
         });
       }
@@ -41,17 +59,34 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
+  Future<void> _markRead(Iterable<String> ids) async {
+    final all = {for (final n in notices!) n.id};
+    await widget.store.markRead(ids, keep: all);
+    if (mounted) setState(() => read = mergeReadIds(read, ids, all));
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Column(
-        children: [
-          const FitBackHeader('Thông báo'),
-          Expanded(child: _body()),
-        ],
+  Widget build(BuildContext context) {
+    final unread = notices?.where((n) => !read.contains(n.id)).toList() ?? [];
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            FitBackHeader(
+              'Thông báo',
+              trailing: unread.isEmpty
+                  ? null
+                  : TextButton(
+                      onPressed: () => _markRead(unread.map((n) => n.id)),
+                      child: const Text('Đánh dấu đã đọc'),
+                    ),
+            ),
+            Expanded(child: _body()),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _body() {
     if (notices == null && error == null) {
@@ -64,104 +99,172 @@ class _NotificationsPageState extends State<NotificationsPage> {
         onAction: load,
       );
     }
-    if (notices!.isEmpty) {
-      return const FitEmptyState(
-        icon: LucideIcons300.bell,
-        message: 'Chưa có thông báo',
-      );
-    }
-    // "Mới" covers the last 7 days; the API has no read state.
-    final cutoff = DateUtils.dateOnly(DateTime.now())
-        .subtract(const Duration(days: 7));
-    final recent = notices!.where((n) => !n.date.isBefore(cutoff)).toList();
-    final earlier = notices!.where((n) => n.date.isBefore(cutoff)).toList();
+    final shown = notices!
+        .where((n) => _isMembership(n) == membershipTab)
+        .toList();
+    final groups = fitGroupByDay(shown, (n) => n.date, DateTime.now());
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
-          if (recent.isNotEmpty) ..._group('Mới', recent, true),
-          if (earlier.isNotEmpty) ...[
-            if (recent.isNotEmpty) const SizedBox(height: 20),
-            ..._group('Trước đó', earlier, false),
+          _topics(),
+          if (shown.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 48),
+              child: FitEmptyState(
+                icon: LucideIcons300.bell,
+                message: 'Chưa có thông báo',
+              ),
+            ),
+          for (final g in groups) ...[
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(g.label, style: FitText.label12),
+            ),
+            FitCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  for (final (i, n) in g.items.indexed) ...[
+                    if (i > 0) const Divider(),
+                    _row(n),
+                  ],
+                ],
+              ),
+            ),
           ],
         ],
       ),
     );
   }
 
-  List<Widget> _group(String title, List<MemberNotice> rows, bool fresh) => [
-    FitSectionTitle(title),
-    FitCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        children: [
-          for (final (i, n) in rows.indexed) ...[
-            if (i > 0) const Divider(),
-            _row(n, fresh),
-          ],
-        ],
-      ),
+  Widget _topics() => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: FitColors.raised,
+      borderRadius: BorderRadius.circular(FitRadius.button),
     ),
-  ];
-
-  Widget _row(MemberNotice n, bool fresh) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 14),
     child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: FitColors.raised,
-            borderRadius: BorderRadius.circular(FitRadius.control),
-          ),
-          child: Icon(
-            switch (n.type) {
-              'payment' => LucideIcons300.wallet,
-              'subscription' => LucideIcons300.ticket,
-              'plan' => LucideIcons300.calendarCheck,
-              _ => LucideIcons300.bell,
-            },
-            size: 18,
-            color: FitColors.t2,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(n.title, style: FitText.section15)),
-                  Text(fitShortDate(n.date), style: FitText.label12),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                n.message,
-                style: FitText.body14.copyWith(
-                  color: fresh ? FitColors.t1 : FitColors.t2,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (fresh) ...[
-          const SizedBox(width: 8),
-          Container(
-            margin: const EdgeInsets.only(top: 6),
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              color: FitColors.accent,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ],
+        _topic('Gói tập & thanh toán', true),
+        _topic('Tập luyện', false),
       ],
     ),
   );
+
+  Widget _topic(String label, bool membership) {
+    final on = membershipTab == membership;
+    return Expanded(
+      child: Semantics(
+        selected: on,
+        button: true,
+        child: GestureDetector(
+          onTap: () => setState(() => membershipTab = membership),
+          child: AnimatedContainer(
+            duration: FitMotion.press,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? FitColors.card : Colors.transparent,
+              borderRadius: BorderRadius.circular(FitRadius.control),
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: FitText.caption13.copyWith(
+                color: on ? FitColors.t1 : FitColors.t2,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(MemberNotice n) {
+    final fresh = !read.contains(n.id);
+    String two(int v) => v.toString().padLeft(2, '0');
+    // Date-only notices (package end dates) carry no time worth showing.
+    final time = n.date.hour == 0 && n.date.minute == 0
+        ? ''
+        : '${two(n.date.hour)}:${two(n.date.minute)}';
+    return InkWell(
+      onTap: fresh ? () => _markRead([n.id]) : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: fresh ? FitColors.accentSoft : FitColors.raised,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+              ),
+              child: Icon(
+                switch (n.type) {
+                  'payment' => LucideIcons300.wallet,
+                  'subscription' => LucideIcons300.ticket,
+                  'plan' => LucideIcons300.calendarCheck,
+                  _ => LucideIcons300.bell,
+                },
+                size: 20,
+                color: fresh ? FitColors.accent : FitColors.t2,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(child: Text(n.title, style: FitText.section15)),
+                      if (fresh) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FitColors.accentSoft,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Mới',
+                            style: FitText.label12.copyWith(
+                              fontSize: 11,
+                              color: FitColors.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    n.message,
+                    style: FitText.body14.copyWith(
+                      color: fresh ? FitColors.t1 : FitColors.t2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (time.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(time, style: FitText.label12),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

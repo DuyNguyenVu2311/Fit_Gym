@@ -5,6 +5,7 @@ import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/home/member_home_page.dart';
 import 'package:fit_gym_mobile/features/member/change_password_page.dart';
 import 'package:fit_gym_mobile/features/member/history_page.dart';
+import 'package:fit_gym_mobile/features/member/notice_store.dart';
 import 'package:fit_gym_mobile/features/member/notifications_page.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:flutter/material.dart';
@@ -33,8 +34,11 @@ Future<ApiClient> _api(Map<String, Object> routes) async {
 }
 
 void main() {
-  testWidgets('notifications split into recent and earlier', (tester) async {
+  testWidgets('notifications group by day, split by topic and mark as read', (
+    tester,
+  ) async {
     final today = DateTime.now();
+    final store = _MemoryNoticeStore();
     final api = await _api({
       '/api/member/notifications': [
         {
@@ -42,32 +46,56 @@ void main() {
           'title': 'Thanh toán',
           'message': 'Thanh toán đã được xác nhận.',
           'type': 'payment',
-          'date': _day(today),
+          'date': '${_day(today)}T09:15:00',
+        },
+        {
+          'id': 'plan-1',
+          'title': 'Kế hoạch tập',
+          'message': 'Kế hoạch tập mới đã được áp dụng.',
+          'type': 'plan',
+          'date': _day(today.subtract(const Duration(days: 1))),
         },
         {
           'id': 'registration-1',
           'title': 'Gói tập',
           'message': 'Gói tập đã hết hạn.',
           'type': 'subscription',
-          'date': _day(today.subtract(const Duration(days: 20))),
+          'date': _day(DateTime(2026, 11, 13)),
         },
       ],
     });
     await tester.pumpWidget(
       MaterialApp(
         theme: buildFitTheme(),
-        home: NotificationsPage(apiClient: api),
+        home: NotificationsPage(apiClient: api, store: store),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Mới'), findsOneWidget);
-    expect(find.text('Trước đó'), findsOneWidget);
-    final recent = tester
-        .getTopLeft(find.text('Thanh toán đã được xác nhận.'))
-        .dy;
-    final earlier = tester.getTopLeft(find.text('Gói tập đã hết hạn.')).dy;
-    final divider = tester.getTopLeft(find.text('Trước đó')).dy;
-    expect(recent < divider && divider < earlier, isTrue);
+    // Newest notice is a payment, so that topic opens first.
+    expect(find.text('Hôm nay'), findsOneWidget);
+    expect(find.text('13/11/2026'), findsOneWidget);
+    expect(find.text('09:15'), findsOneWidget);
+    expect(find.text('Kế hoạch tập mới đã được áp dụng.'), findsNothing);
+    expect(find.text('Mới'), findsNWidgets(2));
+
+    await tester.tap(find.text('Tập luyện'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hôm qua'), findsOneWidget);
+    expect(find.text('Kế hoạch tập mới đã được áp dụng.'), findsOneWidget);
+    expect(find.text('Thanh toán đã được xác nhận.'), findsNothing);
+
+    await tester.tap(find.text('Đánh dấu đã đọc'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mới'), findsNothing);
+    expect(store.ids, {'payment-1', 'plan-1', 'registration-1'});
+    expect(find.text('Đánh dấu đã đọc'), findsNothing);
+  });
+
+  test('read ids are pruned to the notices that still exist', () {
+    expect(
+      mergeReadIds({'old-1', 'payment-1'}, ['plan-1'], {'payment-1', 'plan-1'}),
+      {'payment-1', 'plan-1'},
+    );
   });
 
   testWidgets('password rules tick as the member types', (tester) async {
@@ -183,4 +211,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(loggedOut, 1);
   });
+}
+
+class _MemoryNoticeStore implements NoticeReadStore {
+  Set<String> ids = {};
+
+  @override
+  Future<Set<String>> readIds() async => {...ids};
+
+  @override
+  Future<void> markRead(
+    Iterable<String> read, {
+    required Set<String> keep,
+  }) async => ids = mergeReadIds(ids, read, keep);
 }
