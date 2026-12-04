@@ -35,6 +35,13 @@ registration.NgayBatDau = originalStart;
 registration.NgayKetThuc = originalEnd;
 await db.SaveChangesAsync();
 
+// Consent is now given at app enrolment, not at the desk, so the fixture adds it here.
+if (!await db.DongYSinhTracHoc.AnyAsync(x => x.MaHoiVien == member.MaHoiVien && x.NgayRutLai == null))
+{
+    db.DongYSinhTracHoc.Add(new DongYSinhTracHoc { MaHoiVien = member.MaHoiVien, NgayDongY = DateTime.UtcNow, PhienBanNoiDung = "functional-test-fixture" });
+    await db.SaveChangesAsync();
+}
+
 if (!await db.DuLieuKhuonMat.AnyAsync(x => x.MaHoiVien == member.MaHoiVien))
 {
     db.DuLieuKhuonMat.Add(new DuLieuKhuonMat

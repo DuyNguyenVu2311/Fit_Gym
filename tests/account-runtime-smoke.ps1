@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$UserName,
     [Parameter(Mandatory)][string]$Password,
+    [string]$Role = 'QuanLy',
     [string]$BaseUrl = 'https://localhost:7295'
 )
 
@@ -16,6 +17,7 @@ try {
         -X POST "$BaseUrl/Account/Login" `
         --data-urlencode "__RequestVerificationToken=$token" `
         --data-urlencode "UserNameOrEmail=$UserName" `
+        --data-urlencode "Role=$Role" `
         --data-urlencode "Password=$Password" `
         --data-urlencode 'RememberMe=false'
     $accountsStatus = curl.exe -k -s -o NUL -w '%{http_code}' -b $cookie "$BaseUrl/Accounts"

@@ -22,6 +22,7 @@ try {
         -X POST "$BaseUrl/Account/Login" `
         --data-urlencode "__RequestVerificationToken=$token" `
         --data-urlencode "UserNameOrEmail=$ManagerUser" `
+        --data-urlencode 'Role=QuanLy' `
         --data-urlencode "Password=$ManagerPassword"
     if ($loginStatus -ne '302') { throw "Manager login returned HTTP $loginStatus." }
 
@@ -29,39 +30,6 @@ try {
         $status = curl.exe -k -s -o NUL -w '%{http_code}' -b $cookie "$BaseUrl$path"
         if ($status -ne '200') { throw "$path returned HTTP $status." }
     }
-
-    $memberForm = curl.exe -k -s -b $cookie "$BaseUrl/Members/Create"
-    $token = Get-Token $memberForm
-    $memberStatus = curl.exe -k -s -o $body -D $headers -w '%{http_code}' -b $cookie `
-        -X POST "$BaseUrl/Members/Create" `
-        --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode 'HoTen=__FITGYM_TEST_MEMBER__' `
-        --data-urlencode 'NgaySinh=2000-01-01' `
-        --data-urlencode 'SoDienThoai=0900000000' `
-        --data-urlencode 'NgayThamGia=2026-11-19'
-    if ($memberStatus -ne '302') { throw "Member creation returned HTTP $memberStatus." }
-    $location = ([regex]::Match((Get-Content -Raw $headers), '(?im)^Location:\s*(.+?)\r?$')).Groups[1].Value.Trim()
-    $memberId = ([regex]::Match($location, '(\d+)$')).Groups[1].Value
-    if (-not $memberId) { throw 'Created member id was not returned.' }
-
-    $duplicateForm = curl.exe -k -s -b $cookie "$BaseUrl/Members/Create"
-    $token = Get-Token $duplicateForm
-    $duplicateStatus = curl.exe -k -s -o $body -w '%{http_code}' -b $cookie `
-        -X POST "$BaseUrl/Members/Create" `
-        --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode 'HoTen=__FITGYM_DUPLICATE_MEMBER__' `
-        --data-urlencode 'SoDienThoai=0900000000' `
-        --data-urlencode 'NgayThamGia=2026-11-19'
-    if ($duplicateStatus -ne '200') { throw "Duplicate phone validation returned HTTP $duplicateStatus." }
-
-    $details = curl.exe -k -s -b $cookie "$BaseUrl/Members/Details/$memberId"
-    $token = Get-Token $details
-    $statusChange = curl.exe -k -s -o NUL -w '%{http_code}' -b $cookie `
-        -X POST "$BaseUrl/Members/SetStatus" `
-        --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode "id=$memberId" `
-        --data-urlencode 'status=NgungHoatDong'
-    if ($statusChange -ne '302') { throw "Member status change returned HTTP $statusChange." }
 
     $packageForm = curl.exe -k -s -b $cookie "$BaseUrl/Packages/Create"
     $token = Get-Token $packageForm
@@ -72,6 +40,46 @@ try {
         --data-urlencode 'ThoiHanThang=1' `
         --data-urlencode 'GiaTien=1000'
     if ($packageStatus -ne '302') { throw "Package creation returned HTTP $packageStatus." }
+    $location = ([regex]::Match((Get-Content -Raw $headers), '(?im)^Location:\s*(.+?)\r?$')).Groups[1].Value.Trim()
+    $packageId = ([regex]::Match($location, '(\d+)$')).Groups[1].Value
+    if (-not $packageId) { throw 'Created package id was not returned.' }
+
+    # Members are created only by the one-page registration (new customer = MaHoiVien -1).
+    function New-CustomerRegistration([string]$Name) {
+        $form = curl.exe -k -s -b $cookie "$BaseUrl/Registrations/Create"
+        $formToken = Get-Token $form
+        $today = [DateTime]::Today.ToString('yyyy-MM-dd')
+        $quote = (curl.exe -k -s -b $cookie "$BaseUrl/Registrations/Quote?memberId=-1&packageId=$packageId&startDate=$today") | ConvertFrom-Json
+        return curl.exe -k -s -o $body -w '%{http_code}' -b $cookie `
+            -X POST "$BaseUrl/Registrations/Create" `
+            --data-urlencode "__RequestVerificationToken=$formToken" `
+            --data-urlencode 'MaHoiVien=-1' `
+            --data-urlencode "HoTenMoi=$Name" `
+            --data-urlencode 'SoDienThoaiMoi=0900000000' `
+            --data-urlencode "MaGoiTap=$packageId" `
+            --data-urlencode "QuoteToken=$($quote.quoteToken)" `
+            --data-urlencode "NgayBatDau=$today" `
+            --data-urlencode 'PhuongThucThanhToan=TienMat' `
+            --data-urlencode 'CashReceived=true'
+    }
+
+    $memberStatus = New-CustomerRegistration '__FITGYM_TEST_MEMBER__'
+    if ($memberStatus -ne '302') { throw "New customer registration returned HTTP $memberStatus." }
+    $memberList = curl.exe -k -s -b $cookie "$BaseUrl/Members?search=0900000000"
+    $memberId = ([regex]::Match($memberList, '/Members/Details/(\d+)')).Groups[1].Value
+    if (-not $memberId) { throw 'Created member was not found by phone.' }
+
+    $duplicateStatus = New-CustomerRegistration '__FITGYM_DUPLICATE_MEMBER__'
+    if ($duplicateStatus -ne '200') { throw "Duplicate phone validation returned HTTP $duplicateStatus." }
+
+    $details = curl.exe -k -s -b $cookie "$BaseUrl/Members/Details/$memberId"
+    $token = Get-Token $details
+    $statusChange = curl.exe -k -s -o NUL -w '%{http_code}' -b $cookie `
+        -X POST "$BaseUrl/Members/SetStatus" `
+        --data-urlencode "__RequestVerificationToken=$token" `
+        --data-urlencode "id=$memberId" `
+        --data-urlencode 'status=NgungHoatDong'
+    if ($statusChange -ne '302') { throw "Member status change returned HTTP $statusChange." }
 
     $invalidForm = curl.exe -k -s -b $cookie "$BaseUrl/Packages/Create"
     $token = Get-Token $invalidForm
