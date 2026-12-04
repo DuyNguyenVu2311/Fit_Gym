@@ -11,6 +11,8 @@ class FitColors {
   static const card = Color(0xFFFFFFFF);
   static const raised = Color(0xFFE0DACF);
   static const line = Color(0xFFD0CDC7);
+  // Input outlines need 3:1 against card and page (WCAG 1.4.11); `line` is for dividers only.
+  static const fieldLine = Color(0xFF78756F);
   static const t1 = Color(0xFF212121);
   static const t2 = Color(0xFF52525B);
   static const t3 = Color(0xFF52525B);
@@ -21,7 +23,7 @@ class FitColors {
   // Soft grounds for status chips and calendar marks (v3).
   static const accentSoft = Color(0xFFE0DACF);
   static const positiveSoft = Color(0xFFE3F3E8);
-  static const warn = Color(0xFFB45309);
+  static const warn = Color(0xFFA14A08);
   static const warnSoft = Color(0xFFFDF0DC);
   static const plateRed = Color(0xFFD63B12);
   static const plateBlue = Color(0xFF2563EB);

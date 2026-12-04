@@ -94,7 +94,7 @@
         <header class="ops-topbar">
             <div class="ops-breadcrumb">
                 <button class="icon-button sidebar-toggle" type="button" aria-label="Mở điều hướng" aria-expanded="false" data-sidebar-toggle><svg class="icon"><use href="#i-menu" /></svg></button>
-                <span class="breadcrumb-org">@(groups.FirstOrDefault(g => g.Links.Any(l => l.Active)).Caption ?? organization.DisplayName)</span><span class="breadcrumb-slash">/</span><strong>@ViewData["Title"]</strong>
+                <span class="breadcrumb-org">@(groups.FirstOrDefault(g => g.Links.Any(l => l.Active)).Caption ?? organization.DisplayName)</span><span class="breadcrumb-slash" aria-hidden="true">/</span><strong>@ViewData["Title"]</strong>
             </div>
             <div class="ops-topbar-right">
                 <form class="topbar-search" role="search" method="get" asp-controller="Members" asp-action="Index">

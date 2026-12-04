@@ -7,7 +7,7 @@
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 @if (Model.TrangThai == EquipmentStatuses.Active)
 {
-    <form class="fit-card work-panel mb-4 d-flex gap-2 align-items-end flex-wrap" asp-action="ReportBroken" asp-route-id="@Model.MaThietBi" method="post" data-report-broken data-submit-once>
+    <form class="fit-card work-panel p-3 mb-4 d-flex gap-2 align-items-end flex-wrap" asp-action="ReportBroken" asp-route-id="@Model.MaThietBi" method="post" data-report-broken data-submit-once>
         <label class="flex-grow-1"><span class="form-label">Báo hỏng</span><input class="form-control" name="moTa" maxlength="246" required placeholder="Mô tả ngắn, ví dụ: băng chạy kêu, không lên tốc độ" /></label>
         <button class="btn btn-outline-danger" type="submit">Báo hỏng</button>
     </form>

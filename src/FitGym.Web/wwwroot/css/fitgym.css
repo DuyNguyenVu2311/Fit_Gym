@@ -21,6 +21,7 @@
   --surface-hover: #e0dacf;
   --line: #d0cdc7;
   --line-strong: #b5b1aa;
+  --field-line: var(--n-500); /* WCAG 1.4.11: field outlines need 3:1 on card and page */
 
   --text: #212121;
   --text-2: #52525b;
@@ -37,7 +38,7 @@
 
   --ok: #166534;
   --ok-soft: #e3f3e8;
-  --warn: #b45309;
+  --warn: #a14a08;
   --warn-soft: #fdf0dc;
   --bad: #dc2626;
   --bad-soft: #fce8e8;
@@ -177,7 +178,7 @@ h1, h2, h3, h4 { font-family: var(--font); color: var(--text); letter-spacing: 0
 .topbar-search .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-3); width: 16px; height: 16px; pointer-events: none; }
 .topbar-search input {
   width: 100%; height: 40px; padding: 0 44px 0 34px;
-  border: 1px solid var(--line-strong); border-radius: var(--r-xs);
+  border: 1px solid var(--field-line); border-radius: var(--r-xs);
   background: var(--surface-sunk); color: var(--text); font: inherit; font-size: 14px;
   transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
@@ -311,7 +312,7 @@ input[type="file"].form-control:hover:not(:disabled)::file-selector-button { bac
 .form-label { display: block; margin-bottom: 6px; color: var(--text-2); font-size: 12px; font-weight: 500; }
 .form-control, .form-select {
   min-height: 40px; padding: 8px 12px;
-  border: 1px solid var(--line-strong); border-radius: var(--r-xs);
+  border: 1px solid var(--field-line); border-radius: var(--r-xs);
   background-color: var(--surface); color: var(--text);
   font-family: var(--font); font-size: 14px;
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
@@ -320,7 +321,7 @@ input[type="file"].form-control:hover:not(:disabled)::file-selector-button { bac
 .form-control:focus, .form-select:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }
 textarea.form-control { min-height: 96px; }
 .form-select { padding-right: 32px; }
-.form-check-input { width: 17px; height: 17px; border-color: var(--n-300); }
+.form-check-input { width: 17px; height: 17px; border-color: var(--field-line); }
 .form-check-input:checked { background-color: var(--accent); border-color: var(--accent); }
 .form-check-input:focus { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 .form-hint { margin-top: 6px; color: var(--text-3); font-size: 13px; }
@@ -657,7 +658,7 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 
 /* ---------- Payments / warehouse ---------- */
 .work-payment-action { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 28px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
-.work-qr { display: grid; justify-items: center; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; }
+.work-qr { display: grid; justify-items: center; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: #fff; color: #212121; }
 .work-qr img { display: block; max-width: 100%; height: auto; }
 /* The 64-char payment code must wrap; otherwise it widens the grid column and pushes the QR out of the card. */
 .work-qr { grid-template-columns: minmax(0, 1fr); }
@@ -828,6 +829,7 @@ body.login-page { min-height: 100vh; background: var(--bg); }
   --surface-hover: #29292a;
   --line: #353536;
   --line-strong: #4a4a4b;
+  --field-line: #6e6e70;
 
   --text: #f6f6f6;
   --text-2: #9e9e9f;
