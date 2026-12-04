@@ -57,6 +57,19 @@
         }
 
         form.querySelectorAll('[data-goods]').forEach(tile => tile.addEventListener('click', () => add(tile, 1)));
+        // Name search on the sale screen: hides tiles only, the cart keeps what was already picked.
+        const search = form.querySelector('[data-goods-search]');
+        const noMatch = form.querySelector('[data-goods-none]');
+        const fold = text => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
+        if (search) {
+            search.addEventListener('input', () => {
+                const query = fold(search.value.trim());
+                let shown = 0;
+                form.querySelectorAll('[data-goods]').forEach(tile => { tile.hidden = !fold(tile.dataset.name).includes(query); if (!tile.hidden) shown++; });
+                if (noMatch) noMatch.hidden = shown > 0;
+            });
+            search.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); }); // Enter must not post the sale
+        }
         if (type) type.addEventListener('change', () => {
             // Switching a receipt to an issue trims quantities to what is on the shelf.
             for (const [id, line] of lines) { if (limited() && line.qty > line.stock) { line.qty = line.stock; if (line.qty === 0) lines.delete(id); } }

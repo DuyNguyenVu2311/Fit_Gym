@@ -17,6 +17,29 @@
             <div class="metric-card"><div class="metric-label">Đã nhận qua QR</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(open.Qr)</strong><span class="metric-context">Không nằm trong két</span></div></div>
             <div class="metric-card"><div class="metric-label">Số giao dịch</div><div class="metric-main"><strong class="metric-value">@open.Count</strong><span class="metric-context">Gói, vé ngày, bán hàng</span></div></div>
         </div>
+        <section class="fit-card mb-3">
+            <div class="collection-header work-list-header"><h2 class="h6 mb-0">Theo nguồn</h2><span>Từ @open.FromUtc.AddHours(7).ToString("HH:mm dd/MM")</span></div>
+            @if (open.Count == 0)
+            {
+                <div class="empty-state"><h2>Ca chưa có giao dịch</h2><p>Có thể chốt ca với doanh thu 0 VND.</p></div>
+            }
+            else
+            {
+                <div class="table-responsive"><table class="table work-table align-middle mb-0">
+                    <thead><tr><th>Nguồn</th><th class="text-end">Giao dịch</th><th class="text-end">Tiền mặt</th><th class="text-end">QR</th><th class="text-end">Tổng</th></tr></thead>
+                    <tbody>
+                    @foreach (var source in open.Sources)
+                    {
+                        <tr data-source="@source.Key" data-source-count="@source.Count" data-source-cash="@source.Cash.ToString("F2", inv)">
+                            <td>@source.Name</td><td class="text-end num">@source.Count</td>
+                            <td class="text-end work-money">@VndMoney.Format(source.Cash)</td><td class="text-end work-money">@VndMoney.Format(source.Qr)</td>
+                            <td class="text-end work-money">@VndMoney.Format(source.Cash + source.Qr)</td></tr>
+                    }
+                    </tbody>
+                    <tfoot><tr><th>Tổng</th><th class="text-end num">@open.Count</th><th class="text-end work-money">@VndMoney.Format(open.Cash)</th><th class="text-end work-money">@VndMoney.Format(open.Qr)</th><th class="text-end work-money">@VndMoney.Format(open.Cash + open.Qr)</th></tr></tfoot>
+                </table></div>
+            }
+        </section>
         <section class="fit-card registration-section mb-3">
             <h2>Đếm két và chốt</h2>
             <form asp-action="Close" method="post" class="registration-fields" data-submit-once onsubmit="return confirm('Chốt ca với số tiền mặt đã đếm?');">

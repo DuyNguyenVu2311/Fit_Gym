@@ -21,6 +21,11 @@
         <input type="hidden" name="RequestKey" value="@Model.RequestKey" />
         <section class="fit-card">
             <div class="panel-heading"><h2>Mặt hàng</h2><span class="panel-meta">@Model.Goods.Count mặt hàng đang bán</span></div>
+            @if (Model.Goods.Count > 0)
+            {
+                <div class="goods-search"><input type="search" class="form-control" data-goods-search placeholder="Tìm hàng theo tên" aria-label="Tìm hàng theo tên" autocomplete="off" />
+                <p class="form-hint mt-2 mb-0" data-goods-none hidden role="status">Không có hàng khớp tên đã nhập.</p></div>
+            }
             <partial name="_GoodsTiles" model="Model.Goods" />
         </section>
 

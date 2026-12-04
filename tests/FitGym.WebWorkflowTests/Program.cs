@@ -113,6 +113,8 @@ try
         var forcedDesk = await forcedHttp.GetAsync("/CheckIns");
         Ensure(forcedDesk.StatusCode == HttpStatusCode.Redirect && forcedDesk.Headers.Location!.ToString().Contains("/Account/ChangePassword"), "After a manager reset the employee must change the password before working.");
         var changeForm = await forcedHttp.GetStringAsync("/Account/ChangePassword");
+        Ensure(changeForm.Contains("data-rule=\"length\" data-min=\"8\"") && new[] { "upper", "lower", "digit", "symbol", "differs" }.All(r => changeForm.Contains($"data-rule=\"{r}\"")) && changeForm.Contains("password-rules.js"),
+            "Change password lists the Identity password rules live (8 characters, upper, lower, digit, special, differs from the temporary one).");
         var sameAsTemp = await forcedHttp.PostAsync("/Account/ChangePassword", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(changeForm), ["CurrentPassword"] = tempPassword, ["NewPassword"] = tempPassword, ["ConfirmPassword"] = tempPassword }));
         Ensure(sameAsTemp.StatusCode == HttpStatusCode.OK && await db.Users.AsNoTracking().AnyAsync(x => x.Id == staffNoEmailId && x.PhaiDoiMatKhau), "The new password must differ from the temporary one the manager knows.");
         changeForm = await forcedHttp.GetStringAsync("/Account/ChangePassword");
@@ -652,6 +654,10 @@ try
     var myCash = await db.ThanhToan.AsNoTracking().Where(x => x.MaNhanVien == employee.MaNhanVien && x.TrangThai == PaymentStatuses.Succeeded && x.PhuongThuc == PaymentMethods.Cash && x.NgayThanhToan >= shiftStartUtc).SumAsync(x => (decimal?)x.SoTien) ?? 0m;
     var shiftPage = await http.GetStringAsync("/Shifts");
     Ensure(shiftPage.Contains($"data-cash-total=\"{myCash.ToString("F2", CultureInfo.InvariantCulture)}\""), $"Shift close shows the cash this employee took ({myCash}).");
+    var mySaleCash = await db.ThanhToan.AsNoTracking().Where(x => x.MaNhanVien == employee.MaNhanVien && x.MaPhieuKho != null && x.TrangThai == PaymentStatuses.Succeeded && x.PhuongThuc == PaymentMethods.Cash && x.NgayThanhToan >= shiftStartUtc).SumAsync(x => (decimal?)x.SoTien) ?? 0m;
+    var sourceCash = Regex.Matches(shiftPage, "data-source=\"(\\w+)\" data-source-count=\"\\d+\" data-source-cash=\"([\\d.]+)\"").ToDictionary(m => m.Groups[1].Value, m => decimal.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+    Ensure(sourceCash.Count == 4 && sourceCash["banhang"] == mySaleCash && mySaleCash > 0 && sourceCash.Values.Sum() == myCash,
+        $"Shift close splits its cash by source; the goods row matches this employee's sales ({mySaleCash}) and the rows add up to the shift cash ({myCash}).");
     var periodStart = Regex.Match(shiftPage, "name=\"PeriodStart\" value=\"([^\"]+)\"").Groups[1].Value;
     var closed = await PostAsync("/Shifts/Close", shiftPage, new() { ["TienMatThucDem"] = (myCash - 1000m).ToString(CultureInfo.InvariantCulture), ["GhiChu"] = marker, ["PeriodStart"] = periodStart });
     var shiftRow = await db.CaLam.AsNoTracking().Where(x => x.MaNhanVien == employee.MaNhanVien).OrderByDescending(x => x.MaCa).FirstOrDefaultAsync();

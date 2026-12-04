@@ -72,16 +72,35 @@ public sealed class ShiftsController(FitGymDbContext db, CurrentEmployeeService 
         var from = lastClose.HasValue && lastClose.Value > vnMidnightUtc ? lastClose.Value : vnMidnightUtc;
         var paid = await db.ThanhToan.AsNoTracking()
             .Where(x => x.MaNhanVien == employeeId && x.TrangThai == PaymentStatuses.Succeeded && x.NgayThanhToan >= from && x.NgayThanhToan < nowUtc)
-            .GroupBy(x => x.PhuongThuc).Select(g => new { Method = g.Key, Total = g.Sum(x => x.SoTien), Count = g.Count() })
+            .Select(x => new
+            {
+                x.PhuongThuc, x.SoTien, Goods = x.MaPhieuKho != null,
+                DayPass = db.DangKyGoiTap.Any(r => r.MaDangKy == x.MaDangKy && db.GoiTap.Any(g => g.MaGoiTap == r.MaGoiTap && g.ThoiHanNgay > 0)),
+                Renewal = db.DangKyGoiTap.Any(r => r.MaDangKy == x.MaDangKy && r.MaDangKyGoc != null)
+            })
             .ToListAsync(cancellationToken);
-        return new OpenShift(from, nowUtc,
-            paid.Where(x => x.Method == PaymentMethods.Cash).Sum(x => x.Total),
-            paid.Where(x => x.Method == PaymentMethods.Qr).Sum(x => x.Total),
-            paid.Sum(x => x.Count));
+        var sources = ShiftSource.All.Select(source =>
+        {
+            var rows = paid.Where(x => (x.Goods ? "banhang" : x.DayPass ? "vengay" : x.Renewal ? "giahan" : "dangky") == source.Key).ToList();
+            return source with
+            {
+                Count = rows.Count,
+                Cash = rows.Where(x => x.PhuongThuc == PaymentMethods.Cash).Sum(x => x.SoTien),
+                Qr = rows.Where(x => x.PhuongThuc == PaymentMethods.Qr).Sum(x => x.SoTien)
+            };
+        }).ToList();
+        return new OpenShift(from, nowUtc, sources.Sum(x => x.Cash), sources.Sum(x => x.Qr), paid.Count, sources);
     }
 }
 
-public sealed record OpenShift(DateTime FromUtc, DateTime ToUtc, decimal Cash, decimal Qr, int Count);
+public sealed record OpenShift(DateTime FromUtc, DateTime ToUtc, decimal Cash, decimal Qr, int Count, IReadOnlyList<ShiftSource> Sources);
+
+// Where the shift's money came from: a goods sale, a walk-in day pass, a renewal, otherwise a new registration.
+public sealed record ShiftSource(string Key, string Name, int Count = 0, decimal Cash = 0, decimal Qr = 0)
+{
+    public static readonly IReadOnlyList<ShiftSource> All =
+        [new("dangky", "Đăng ký mới"), new("giahan", "Gia hạn"), new("banhang", "Bán hàng tại quầy"), new("vengay", "Vé ngày")];
+}
 public sealed record ShiftRow(int Id, string Employee, DateTime From, DateTime To, decimal SystemCash, decimal CountedCash, decimal Difference, decimal Qr, string? Note);
 
 public sealed class ShiftViewModel
