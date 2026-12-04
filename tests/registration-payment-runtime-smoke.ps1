@@ -57,12 +57,13 @@ try {
 
     Login $OperatorUser $OperatorPassword $operatorCookie $OperatorRole
 
+    $run = (Get-Date).ToString('HHmmss') # unique per run so the smoke can be repeated on one database
     $packageForm = curl.exe -k -s -b $operatorCookie "$BaseUrl/Packages/Create"
     $token = Get-Token $packageForm
     $packageStatus = curl.exe -k -s -o $body -D $headers -w '%{http_code}' -b $operatorCookie `
         -X POST "$BaseUrl/Packages/Create" `
         --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode 'TenGoi=__FITGYM_REGISTRATION_PACKAGE__' `
+        --data-urlencode "TenGoi=__FITGYM_REGISTRATION_PACKAGE_$run" `
         --data-urlencode 'ThoiHanThang=3' `
         --data-urlencode 'GiaTien=250000'
     if ($packageStatus -ne '302') { throw "Package creation returned HTTP $packageStatus." }
@@ -76,7 +77,7 @@ try {
         --data-urlencode "__RequestVerificationToken=$token" `
         --data-urlencode 'MaHoiVien=-1' `
         --data-urlencode 'HoTenMoi=__FITGYM_REGISTRATION_MEMBER__' `
-        --data-urlencode 'SoDienThoaiMoi=0900000001' `
+        --data-urlencode "SoDienThoaiMoi=0901$run" `
         --data-urlencode "MaGoiTap=$packageId" `
         --data-urlencode "QuoteToken=$($registrationQuote.quoteToken)" `
         --data-urlencode "NgayBatDau=$([DateTime]::Today.ToString('yyyy-MM-dd'))" `

@@ -1,0 +1,7 @@
+@using FitGym.Application.Features.Registrations
+@* Pills for the hidden #PhuongThucThanhToan select (choice-sync.js keeps them in step). *@
+<fieldset class="role-seg pay-seg" data-sync="#PhuongThucThanhToan">
+    <legend class="visually-hidden">Phương thức thanh toán</legend>
+    <label><input type="radio" name="_payment" value="@PaymentMethods.Cash" /><span><svg class="icon"><use href="#i-cash" /></svg>Tiền mặt</span></label>
+    <label><input type="radio" name="_payment" value="@PaymentMethods.Qr" /><span><svg class="icon"><use href="#i-qr" /></svg>Chuyển khoản QR</span></label>
+</fieldset>

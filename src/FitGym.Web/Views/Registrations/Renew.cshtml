@@ -1,20 +1,37 @@
 @model FitGym.Web.Features.Registrations.RenewalViewModel
 @using FitGym.Application.Features.Registrations
 @{ ViewData["Title"] = "Gia hạn gói tập"; }
-<div class="work-page">
-<div class="page-heading compact work-heading"><div><p class="eyebrow">Gia hạn gói tập</p><h1>@Model.HoTenHoiVien</h1></div></div>
-<form asp-action="Renew" method="post" class="fit-card form-card work-form-card" data-renewal-form data-quote-url="@Url.Action("RenewalQuote")">
+<div class="page-heading">
+    <div><p class="eyebrow">Gia hạn gói tập</p><h1>@Model.HoTenHoiVien</h1><p>Gói mới bắt đầu ngay sau ngày hết hạn gói hiện tại</p></div>
+</div>
+<form asp-action="Renew" method="post" class="registration-page" data-renewal-form data-quote-url="@Url.Action("RenewalQuote")">
     <input asp-for="MaDangKyGoc" type="hidden" /><input asp-for="HoTenHoiVien" type="hidden" />
     <input asp-for="QuoteToken" type="hidden" />
-    <div asp-validation-summary="ModelOnly" class="text-danger validation-summary"></div>
-    <div class="form-grid">
-        <div><label asp-for="MaGoiTap" class="form-label"></label><select asp-for="MaGoiTap" class="form-select">@foreach (var package in Model.Packages) { <option value="@package.MaGoiTap">@package.TenGoi · @package.ThoiHanThang tháng · @VndMoney.Format(package.GiaTien)</option> }</select><span asp-validation-for="MaGoiTap" class="text-danger"></span></div>
-        <div><label asp-for="PhuongThucThanhToan" class="form-label"></label><select asp-for="PhuongThucThanhToan" class="form-select"><option value="@PaymentMethods.Qr">QR</option><option value="@PaymentMethods.Cash">Tiền mặt tại quầy</option></select></div>
+    <div class="registration-main">
+        <div asp-validation-summary="ModelOnly" class="text-danger validation-summary"></div>
+        <section class="fit-card registration-section">
+            <h2>Gói gia hạn</h2>
+            <select asp-for="MaGoiTap" hidden>@foreach (var package in Model.Packages) { <option value="@package.MaGoiTap">@package.TenGoi</option> }</select>
+            <partial name="_PackageChoices" model="Model.Packages" />
+            <span asp-validation-for="MaGoiTap" class="text-danger"></span>
+        </section>
+        <section class="fit-card registration-section">
+            <h2>Thanh toán</h2>
+            <select asp-for="PhuongThucThanhToan" hidden><option value="@PaymentMethods.Qr">QR</option><option value="@PaymentMethods.Cash">Tiền mặt</option></select>
+            <partial name="_PaymentChoices" />
+            <div class="consent-box mt-3"><label><input asp-for="CashReceived" class="form-check-input me-2" />Đã nhận đủ tiền mặt nếu chọn thanh toán tiền mặt.</label><span asp-validation-for="CashReceived" class="text-danger d-block"></span><p>Gia hạn bằng QR chờ xác nhận thanh toán.</p></div>
+        </section>
     </div>
-    <div class="quote-card work-quote" aria-live="polite"><div><small>Bắt đầu</small><strong data-renewal-start>—</strong></div><div><small>Kết thúc</small><strong data-renewal-end>—</strong></div><div class="work-quote-total"><small>Tổng thanh toán</small><strong data-renewal-total>—</strong></div></div>
-    <p class="form-hint mt-3" data-renewal-state hidden></p>
-    <div class="consent-box mt-3"><label><input asp-for="CashReceived" class="form-check-input me-2" />Đã nhận đủ tiền mặt nếu chọn thanh toán tiền mặt.</label><span asp-validation-for="CashReceived" class="text-danger d-block"></span><p>Gia hạn bằng QR chờ xác nhận thanh toán.</p></div>
-    <div class="form-actions"><a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.MaDangKyGoc">Hủy</a><button class="btn btn-fitgym" type="submit" data-renewal-submit disabled>Tạo kỳ gia hạn</button></div>
+    <aside class="fit-card registration-summary" aria-live="polite">
+        <h2>Tóm tắt</h2>
+        <dl class="summary-list">
+            <div><dt>Bắt đầu</dt><dd data-renewal-start>—</dd></div>
+            <div><dt>Kết thúc</dt><dd data-renewal-end>—</dd></div>
+            <div class="summary-total"><dt>Tổng thanh toán</dt><dd data-renewal-total>—</dd></div>
+        </dl>
+        <p class="form-hint" data-renewal-state hidden></p>
+        <button class="btn btn-fitgym cart-submit" type="submit" data-renewal-submit disabled>Tạo kỳ gia hạn</button>
+        <a class="btn btn-ghost" asp-action="Details" asp-route-id="@Model.MaDangKyGoc">Hủy</a>
+    </aside>
 </form>
-</div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /><script src="~/js/renewal.js" asp-append-version="true"></script> }
+@section Scripts { <partial name="_ValidationScriptsPartial" /><script src="~/js/renewal.js" asp-append-version="true"></script><script src="~/js/choice-sync.js" asp-append-version="true"></script> }

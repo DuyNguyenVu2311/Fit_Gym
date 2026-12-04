@@ -15,19 +15,26 @@
         <div class="alert alert-danger" data-wizard-error role="alert" hidden></div>
 
         <section class="fit-card registration-section">
-            <h2><span class="section-no">1</span>Hội viên</h2>
-            <div class="registration-fields">
+            <div class="section-head">
+                <h2><span class="section-no">1</span>Khách hàng</h2>
+                <fieldset class="role-seg member-mode" data-member-mode>
+                    <legend class="visually-hidden">Loại khách</legend>
+                    <label><input type="radio" name="_customer" value="new" /><span>Khách mới</span></label>
+                    <label><input type="radio" name="_customer" value="old" /><span>Hội viên cũ</span></label>
+                </fieldset>
+            </div>
+            <div class="registration-fields" data-existing-member>
                 <div class="grow">
                     <label asp-for="MaHoiVien" class="form-label"></label>
                     <select asp-for="MaHoiVien" class="form-select" required>
                         <option value="">Chọn hội viên đang hoạt động</option>
-                        <option value="@FitGym.Web.Features.Registrations.RegistrationCreateViewModel.NewCustomer">Khách mới (tạo hồ sơ khi thanh toán)</option>
+                        <option value="@FitGym.Web.Features.Registrations.RegistrationCreateViewModel.NewCustomer" hidden>Khách mới</option>
                         @foreach (var member in Model.Members) { <option value="@member.MaHoiVien">@member.HoTen · @member.SoDienThoai</option> }
                     </select>
                     <span asp-validation-for="MaHoiVien" class="text-danger"></span>
                 </div>
             </div>
-            <div class="registration-fields mt-3" data-new-customer hidden>
+            <div class="registration-fields" data-new-customer hidden>
                 <div class="grow"><label asp-for="HoTenMoi" class="form-label"></label><input asp-for="HoTenMoi" class="form-control" autocomplete="off" /><span asp-validation-for="HoTenMoi" class="text-danger"></span></div>
                 <div><label asp-for="SoDienThoaiMoi" class="form-label"></label><input asp-for="SoDienThoaiMoi" class="form-control" inputmode="tel" autocomplete="off" /><span asp-validation-for="SoDienThoaiMoi" class="text-danger"></span></div>
                 <div><label asp-for="NgaySinhMoi" class="form-label"></label><input asp-for="NgaySinhMoi" type="date" class="form-control" /></div>
@@ -37,15 +44,13 @@
 
         <section class="fit-card registration-section">
             <h2><span class="section-no">2</span>Gói tập và ngày bắt đầu</h2>
-            <div class="registration-fields">
-                <div class="grow">
-                    <label asp-for="MaGoiTap" class="form-label"></label>
-                    <select asp-for="MaGoiTap" class="form-select" required>
-                        <option value="">Chọn gói tập</option>
-                        @foreach (var package in Model.Packages) { <option value="@package.MaGoiTap">@package.TenGoi@(package.TenGoi.Contains("tháng", StringComparison.OrdinalIgnoreCase) || package.TenGoi.Contains("năm", StringComparison.OrdinalIgnoreCase) ? "" : $" · {package.ThoiHanThang} tháng") · @VndMoney.Format(package.GiaTien)</option> }
-                    </select>
-                    <span asp-validation-for="MaGoiTap" class="text-danger"></span>
-                </div>
+            <select asp-for="MaGoiTap" hidden>
+                <option value="">Chọn gói tập</option>
+                @foreach (var package in Model.Packages) { <option value="@package.MaGoiTap">@package.TenGoi</option> }
+            </select>
+            <partial name="_PackageChoices" model="Model.Packages" />
+            <span asp-validation-for="MaGoiTap" class="text-danger"></span>
+            <div class="registration-fields mt-3">
                 <div>
                     <label asp-for="NgayBatDau" class="form-label"></label>
                     <input asp-for="NgayBatDau" type="date" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
@@ -71,10 +76,8 @@
         </dl>
         <p class="form-hint" data-quote-state hidden></p>
         <span class="visually-hidden" data-review-package></span><span class="visually-hidden" data-review-total></span>
-        <div>
-            <label asp-for="PhuongThucThanhToan" class="form-label"></label>
-            <select asp-for="PhuongThucThanhToan" class="form-select"><option value="@PaymentMethods.Cash">Tiền mặt tại quầy</option><option value="@PaymentMethods.Qr">QR, chờ xác nhận</option></select>
-        </div>
+        <select asp-for="PhuongThucThanhToan" hidden><option value="@PaymentMethods.Cash">Tiền mặt</option><option value="@PaymentMethods.Qr">QR</option></select>
+        <partial name="_PaymentChoices" />
         <div data-cash-confirmation class="wizard-consent"><input asp-for="CashReceived" class="form-check-input" /><label asp-for="CashReceived">Đã nhận đủ tiền mặt theo số tiền trên.</label></div>
         <div class="alert alert-info mb-0" data-qr-information hidden>Gói có hiệu lực sau khi xác nhận tiền về.</div>
         <button class="btn btn-fitgym cart-submit" type="submit" data-wizard-submit>Xác nhận đã thu tiền</button>
@@ -84,4 +87,5 @@
 @section Scripts {
     <script src="~/js/registration-flow.js" asp-append-version="true"></script>
     <script src="~/js/registration-wizard.js" asp-append-version="true"></script>
+    <script src="~/js/choice-sync.js" asp-append-version="true"></script>
 }

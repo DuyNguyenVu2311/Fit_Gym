@@ -1,0 +1,14 @@
+@model IReadOnlyList<FitGym.Application.Features.Packages.PackageSummary>
+@* Cards for the hidden #MaGoiTap select (choice-sync.js keeps them in step). *@
+<fieldset class="package-choices" data-sync="#MaGoiTap">
+    <legend class="visually-hidden">Gói tập</legend>
+    @foreach (var package in Model)
+    {
+        <label class="package-choice">
+            <input type="radio" name="_package" value="@package.MaGoiTap" />
+            <strong>@package.TenGoi</strong>
+            <span class="num">@VndMoney.Format(package.GiaTien)</span>
+            <small>@package.ThoiHanThang tháng</small>
+        </label>
+    }
+</fieldset>
