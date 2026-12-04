@@ -31,12 +31,13 @@ try {
         if ($status -ne '200') { throw "$path returned HTTP $status." }
     }
 
+    $run = (Get-Date).ToString('HHmmss')  # unique names and phone so the smoke can run again on the same database
     $packageForm = curl.exe -k -s -b $cookie "$BaseUrl/Packages/Create"
     $token = Get-Token $packageForm
     $packageStatus = curl.exe -k -s -o $body -D $headers -w '%{http_code}' -b $cookie `
         -X POST "$BaseUrl/Packages/Create" `
         --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode 'TenGoi=__FITGYM_TEST_PACKAGE__' `
+        --data-urlencode "TenGoi=__FITGYM_TEST_PACKAGE_$run" `
         --data-urlencode 'ThoiHanThang=1' `
         --data-urlencode 'GiaTien=1000'
     if ($packageStatus -ne '302') { throw "Package creation returned HTTP $packageStatus." }
@@ -55,7 +56,7 @@ try {
             --data-urlencode "__RequestVerificationToken=$formToken" `
             --data-urlencode 'MaHoiVien=-1' `
             --data-urlencode "HoTenMoi=$Name" `
-            --data-urlencode 'SoDienThoaiMoi=0900000000' `
+            --data-urlencode "SoDienThoaiMoi=0900$run" `
             --data-urlencode "MaGoiTap=$packageId" `
             --data-urlencode "QuoteToken=$($quote.quoteToken)" `
             --data-urlencode "NgayBatDau=$today" `
@@ -65,7 +66,7 @@ try {
 
     $memberStatus = New-CustomerRegistration '__FITGYM_TEST_MEMBER__'
     if ($memberStatus -ne '302') { throw "New customer registration returned HTTP $memberStatus." }
-    $memberList = curl.exe -k -s -b $cookie "$BaseUrl/Members?search=0900000000"
+    $memberList = curl.exe -k -s -b $cookie "$BaseUrl/Members?search=0900$run"
     $memberId = ([regex]::Match($memberList, '/Members/Details/(\d+)')).Groups[1].Value
     if (-not $memberId) { throw 'Created member was not found by phone.' }
 
@@ -90,6 +91,11 @@ try {
         --data-urlencode 'ThoiHanThang=0' `
         --data-urlencode 'GiaTien=-1'
     if ($invalidStatus -ne '200') { throw "Invalid package validation returned HTTP $invalidStatus." }
+
+    # Status chips keep the other query values: "Tất cả" drops only status.
+    $chipPage = (curl.exe -k -s -b $cookie "$BaseUrl/Packages?search=__FITGYM&status=HoatDong") -join "`n"
+    if ($chipPage -notmatch 'class="filter-chip "[^>]*href="/Packages\?search=__FITGYM"') { throw 'Package status chips do not keep the search value.' }
+    if ($chipPage -notmatch 'class="filter-chip active"[^>]*href="/Packages\?search=__FITGYM&amp;status=HoatDong"') { throw 'Active package status chip is not marked.' }
 
     'member/package runtime smoke: PASS'
 }

@@ -16,14 +16,10 @@
 <section class="fit-card work-panel">
     <form method="get" class="account-toolbar work-toolbar">
         <div class="work-field work-search-field"><label class="form-label" for="equipment-search">Thiết bị</label><input id="equipment-search" name="search" value="@Model.Search" class="form-control" placeholder="Tên hoặc phân loại" /></div>
-        <div class="work-field work-select-field"><label class="form-label" for="equipment-status">Trạng thái</label><select id="equipment-status" name="status" class="form-select">
-            <option value="">Tất cả trạng thái</option>
-            <option value="@EquipmentStatuses.Active" selected="@(Model.Status == EquipmentStatuses.Active)">Hoạt động</option>
-            <option value="@EquipmentStatuses.UnderMaintenance" selected="@(Model.Status == EquipmentStatuses.UnderMaintenance)">Đang bảo trì</option>
-            <option value="@EquipmentStatuses.Retired" selected="@(Model.Status == EquipmentStatuses.Retired)">Ngừng sử dụng</option>
-        </select></div>
+        <input type="hidden" name="status" value="@Model.Status" />
         <button class="btn btn-outline-dark work-filter-button" type="submit">Lọc</button>
     </form>
+    <partial name="_FilterChips" model="@(new FilterChips("status", Model.Status, "Trạng thái thiết bị", [("", "Tất cả"), (EquipmentStatuses.Active, "Hoạt động"), (EquipmentStatuses.UnderMaintenance, "Đang bảo trì"), (EquipmentStatuses.Retired, "Ngừng sử dụng")]))" />
     <div class="collection-header work-list-header"><strong>Danh sách thiết bị</strong><span>@Model.Equipment.Count thiết bị</span></div>
     @if (Model.Equipment.Count == 0)
     {

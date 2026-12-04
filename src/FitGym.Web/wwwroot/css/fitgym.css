@@ -359,6 +359,7 @@ textarea.form-control { min-height: 96px; }
 .account-toolbar .filter-select { flex: 0 1 200px; max-width: 220px; }
 /* Design: filter chips are 36px pills; the chosen one is filled. */
 .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 16px; border-bottom: 1px solid var(--line); }
+.account-toolbar:has(+ .filter-chips) { border-bottom: 0; } /* toolbar and chips are one filter block */
 .filter-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); color: var(--text) !important; font-size: 14px; text-decoration: none !important; }
 .filter-chip:hover { background: var(--surface-hover); }
 .filter-chip.active { border-color: var(--accent); background: var(--accent); color: var(--on-accent) !important; }

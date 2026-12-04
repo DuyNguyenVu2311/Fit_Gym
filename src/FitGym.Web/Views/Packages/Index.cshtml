@@ -22,16 +22,10 @@
             <label class="form-label" for="package-search">Tìm gói</label>
             <input id="package-search" name="search" value="@Model.Search" class="form-control" placeholder="Tên gói tập" />
         </div>
-        <div class="work-field" style="flex:0 1 220px">
-            <label class="form-label" for="package-status">Trạng thái</label>
-            <select id="package-status" name="status" class="form-select">
-                <option value="">Tất cả</option>
-                <option value="@PackageStatuses.Active" selected="@(Model.Status == PackageStatuses.Active)">Đang bán</option>
-                <option value="@PackageStatuses.Inactive" selected="@(Model.Status == PackageStatuses.Inactive)">Ngừng bán</option>
-            </select>
-        </div>
+        <input type="hidden" name="status" value="@Model.Status" />
         <button class="btn btn-outline-dark" type="submit"><svg class="icon"><use href="#i-search" /></svg>Lọc</button>
     </form>
+    <partial name="_FilterChips" model="@(new FilterChips("status", Model.Status, "Trạng thái gói", [("", "Tất cả"), (PackageStatuses.Active, "Đang bán"), (PackageStatuses.Inactive, "Ngừng bán")]))" />
     <div class="table-responsive"><table class="table align-middle mb-0">
         <thead><tr><th>Tên gói</th><th>Thời hạn</th><th class="text-end">Giá bán</th><th class="text-end">Bình quân / tháng</th><th>Trạng thái</th><th></th></tr></thead>
         <tbody>

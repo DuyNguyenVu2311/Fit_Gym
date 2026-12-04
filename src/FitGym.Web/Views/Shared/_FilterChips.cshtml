@@ -1,0 +1,16 @@
+@model FitGym.Web.Features.Shared.FilterChips
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    var kept = Context.Request.Query
+        .Where(q => q.Key != Model.Param && !string.IsNullOrEmpty(q.Value))
+        .ToDictionary(q => q.Key, q => (string?)q.Value.ToString());
+}
+<nav class="filter-chips" aria-label="@Model.Label">
+    @foreach (var (value, text) in Model.Options)
+    {
+        var on = (Model.Current ?? "") == value;
+        var query = new Dictionary<string, string?>(kept);
+        if (value != "") query[Model.Param] = value;
+        <a class="filter-chip @(on ? "active" : "")" aria-current="@(on ? "true" : null)" href="@QueryHelpers.AddQueryString(Context.Request.Path, query)">@text</a>
+    }
+</nav>

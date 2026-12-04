@@ -15,9 +15,10 @@
     <section class="fit-card work-panel">
         <form method="get" class="account-toolbar work-toolbar">
             <div class="work-field work-search-field"><label class="form-label" for="goods-search">Hàng hóa</label><input id="goods-search" name="search" value="@Model.Search" class="form-control" placeholder="Tên hàng hóa" /></div>
-            <div class="work-field work-select-field"><label class="form-label" for="goods-status">Trạng thái</label><select id="goods-status" name="status" class="form-select"><option value="">Tất cả</option><option value="@GoodsStatuses.Active" selected="@(Model.Status == GoodsStatuses.Active)">Đang hoạt động</option><option value="@GoodsStatuses.Inactive" selected="@(Model.Status == GoodsStatuses.Inactive)">Ngừng hoạt động</option></select></div>
+            <input type="hidden" name="status" value="@Model.Status" />
             <button class="btn btn-outline-dark work-filter-button" type="submit">Lọc</button>
         </form>
+        <partial name="_FilterChips" model="@(new FilterChips("status", Model.Status, "Trạng thái hàng hóa", [("", "Tất cả"), (GoodsStatuses.Active, "Đang hoạt động"), (GoodsStatuses.Inactive, "Ngừng hoạt động")]))" />
         <div class="collection-header work-list-header"><strong>Danh mục hàng hóa</strong><span>@Model.Goods.Count mặt hàng</span></div>
         <div class="table-responsive"><table class="table work-table align-middle mb-0">
             <thead><tr><th>Hàng hóa</th><th>Đơn vị</th><th class="text-end">Giá bán</th><th class="text-end">Tồn kho</th><th>Trạng thái</th><th></th></tr></thead>
