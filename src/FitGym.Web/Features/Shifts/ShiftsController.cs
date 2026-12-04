@@ -75,7 +75,7 @@ public sealed class ShiftsController(FitGymDbContext db, CurrentEmployeeService 
             .Select(x => new
             {
                 x.PhuongThuc, x.SoTien, Goods = x.MaPhieuKho != null,
-                DayPass = db.DangKyGoiTap.Any(r => r.MaDangKy == x.MaDangKy && db.GoiTap.Any(g => g.MaGoiTap == r.MaGoiTap && g.ThoiHanNgay > 0)),
+                DayPass = db.DangKyGoiTap.Any(r => r.MaDangKy == x.MaDangKy && db.GoiTap.Any(g => g.MaGoiTap == r.MaGoiTap && g.ThoiHanThang == 0 && g.ThoiHanNgay > 0)),
                 Renewal = db.DangKyGoiTap.Any(r => r.MaDangKy == x.MaDangKy && r.MaDangKyGoc != null)
             })
             .ToListAsync(cancellationToken);

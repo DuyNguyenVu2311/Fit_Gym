@@ -13,7 +13,8 @@ var options = new DbContextOptionsBuilder<FitGymDbContext>()
     .Options;
 await using var db = new FitGymDbContext(options);
 
-var member = await db.HoiVien.SingleAsync(x => x.HoTen == "__FITGYM_REGISTRATION_MEMBER__");
+// The registration smoke can run more than once on one database; check the member of its latest run.
+var member = await db.HoiVien.Where(x => x.HoTen == "__FITGYM_REGISTRATION_MEMBER__").OrderByDescending(x => x.MaHoiVien).FirstAsync();
 var registration = await db.DangKyGoiTap
     .Where(x => x.MaHoiVien == member.MaHoiVien && x.TrangThai == RegistrationStatuses.Active)
     .OrderBy(x => x.MaDangKy)

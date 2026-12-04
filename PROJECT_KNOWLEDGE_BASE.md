@@ -446,16 +446,15 @@ erDiagram
 ---
 
 ### 6.3. Phân hệ Ứng dụng Di động Hội viên (fit_gym_mobile)
-* **Màn hình Đăng nhập (`LoginPage`):** Nhập tài khoản/mật khẩu được nhân viên cấp.
-* **Màn hình Trang chủ (`MemberHomePage`):**
-  * **Tab Tổng quan:** Hiển thị thẻ gói tập hiện tại (Tên gói, thời hạn từ ngày - đến ngày, số ngày còn lại, trạng thái). Nút bấm **"Gia hạn gói"** dẫn sang màn hình gia hạn.
-  * **Tab Thanh toán:** Danh sách các hóa đơn tiền mặt / QR. Bấm vào giao dịch QR để xem và quét mã thanh toán.
-  * **Tab Lượt vào:** Lịch sử chi tiết ngày giờ các lần vào phòng tập.
-  * **Tab Cá nhân:** Thông tin hội viên (Họ tên, ngày sinh, giới tính, số điện thoại, ngày tham gia, tình trạng đồng ý sinh trắc học).
-* **Màn hình Gia hạn Gói (`RenewalPage`):**
-  * Tự động nhận diện gói tập hợp lệ cần gia hạn.
-  * Cho phép chọn gói muốn gia hạn, hiển thị bảng tính ngày bắt đầu nối tiếp và số tiền chính xác.
-  * Gửi yêu cầu gia hạn và lập tức hiển thị mã QR thanh toán trên app.
+*Cập nhật 04/12/2026 theo mã nguồn (`lib/features/`). Giao diện v3, 5 tab trong `home/member_home_page.dart`.*
+* **Đăng nhập (`auth/login_page.dart`):** tài khoản/mật khẩu do quầy cấp. Màn này cũng mở được Máy quét cửa (`face/door_scanner_page.dart`) và màn thử camera pose (`pose/pose_camera_test_page.dart`).
+* **Lần đầu đăng nhập:** bộ câu hỏi hồ sơ tập luyện (`onboarding/onboarding_page.dart`) rồi đồng ý và đăng ký khuôn mặt (`face/face_enroll_page.dart`); hội viên có thể từ chối và vào cửa bằng mã QR.
+* **Tab Hôm nay (`home/home_tab.dart`):** dải tên phòng tập, thẻ gói (lượt vào, số ngày còn lại, ngày hết hạn), hàng tiện ích Mã vào cửa (`home/check_in_sheet.dart`, QR ký số đổi mỗi 60 giây) / Khuôn mặt / Gia hạn, buổi tập hôm nay, các gói đang bán, lối vào Thông báo.
+* **Tab Tập luyện (`member/schedule_page.dart`):** lịch tháng, ngày hoàn thành buổi tập và ngày chỉ vào phòng; mở đề xuất kế hoạch (`member/plan_preview_page.dart`) và ghi buổi tập (`workout/workout_log_page.dart`, tổng kết ở `workout_summary_page.dart`). Từ buổi tập mở được AI kiểm tra squat (`ai/squat_check.dart`, xem lại 3D ở `squat_replay_page.dart`).
+* **Tab Tiến bộ (`member/progress_page.dart`):** khối lượng và số buổi theo tuần, kỷ lục theo bài, cân nặng, mức hoạt động nhóm cơ.
+* **Tab Thư viện (`member/exercises_page.dart`):** danh mục bài tập, lọc theo nhóm cơ và dụng cụ.
+* **Tab Tôi (`_AccountTab`):** Gói tập & hợp đồng (`member/subscriptions_page.dart`, từ đây vào Gia hạn `member/renewal_page.dart`), Khuôn mặt vào cửa (`face/face_settings_page.dart`, xóa dữ liệu khuôn mặt), Hồ sơ tập luyện (`onboarding/training_profile_page.dart`), Lịch sử vào phòng & thanh toán (`member/history_page.dart`), Thông báo (`member/notifications_page.dart`), Đổi mật khẩu (`member/change_password_page.dart`), Đăng xuất.
+* **Gia hạn (`member/renewal_page.dart`):** chọn gói, xem ngày bắt đầu nối tiếp và số tiền, gửi yêu cầu và hiện mã QR thanh toán.
 
 ---
 

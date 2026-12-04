@@ -162,7 +162,7 @@ class _TrainingProfilePageState extends State<TrainingProfilePage> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          Text(stepTitles[step]!, style: FitText.body14),
+          Flexible(child: Text(stepTitles[step]!, style: FitText.body14)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
