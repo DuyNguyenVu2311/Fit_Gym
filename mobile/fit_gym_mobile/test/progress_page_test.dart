@@ -7,6 +7,7 @@ import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
 import 'package:fit_gym_mobile/core/ui/muscle_groups.dart';
 import 'package:fit_gym_mobile/features/member/exercises_page.dart';
 import 'package:fit_gym_mobile/features/member/progress_page.dart';
+import 'package:fit_gym_mobile/features/workout/workout_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -15,9 +16,17 @@ import 'package:http/testing.dart';
 http.Response _json(Object body) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
 
-Future<ApiClient> _api({bool emptyHistory = false}) async {
+Future<ApiClient> _api({
+  bool emptyHistory = false,
+  Set<String> failing = const {},
+  int target = 3,
+  List<Object?>? saved,
+}) async {
   final api = ApiClient(
     client: MockClient((request) async {
+      if (failing.contains(request.url.path)) {
+        return http.Response('{"message":"lỗi máy chủ"}', 500);
+      }
       switch (request.url.path) {
         case '/api/auth/login':
           return http.Response('{"accessToken":"t"}', 200);
@@ -25,14 +34,26 @@ Future<ApiClient> _api({bool emptyHistory = false}) async {
           return _json({
             'period': 'week',
             'completed': 2,
-            'target': 3,
+            'target': target,
             'weeks': [],
           });
         case '/api/member/progress/summary':
           return _json({
             'weeks': [
-              {'weekStart': '2026-11-16', 'sessions': 1, 'volumeKg': 400},
-              {'weekStart': '2026-11-23', 'sessions': 2, 'volumeKg': 920},
+              {
+                'weekStart': '2026-11-16',
+                'sessions': 3,
+                'volumeKg': 400,
+                'reps': 30,
+                'seconds': 0,
+              },
+              {
+                'weekStart': '2026-11-23',
+                'sessions': 2,
+                'volumeKg': 920,
+                'reps': 0,
+                'seconds': 45,
+              },
             ],
             'records': [
               {
@@ -41,6 +62,7 @@ Future<ApiClient> _api({bool emptyHistory = false}) async {
                 'measure': 'SoLan',
                 'bestWeightKg': 50,
                 'bestReps': 5,
+                'estimated1RmKg': 58.3,
                 'date': '2026-11-25',
               },
               {
@@ -55,7 +77,8 @@ Future<ApiClient> _api({bool emptyHistory = false}) async {
                 'name': 'Push-up',
                 'measure': 'SoLan',
                 'bestReps': 12,
-                'date': '2026-11-23',
+                // Set this week, so it carries the "Mới" badge.
+                'date': DateTime.now().toIso8601String().substring(0, 10),
               },
             ],
           });
@@ -64,6 +87,13 @@ Future<ApiClient> _api({bool emptyHistory = false}) async {
             {'group': 'Đùi trước', 'sets': 5, 'state': 'VuaTap'},
             {'group': 'Lưng', 'sets': 2, 'state': 'DangHoiPhuc'},
             {'group': 'Ngực', 'sets': 0, 'state': 'SanSang'},
+            // Sent by the server since recovery wave 1; must not crash the tab.
+            {
+              'group': 'Mông',
+              'sets': 0,
+              'state': 'ChuaTap',
+              'secondaryOnly': false,
+            },
           ]);
         case '/api/member/body-metrics':
           return _json([
@@ -71,6 +101,7 @@ Future<ApiClient> _api({bool emptyHistory = false}) async {
             {'date': '2026-12-01T00:00:00', 'heightCm': 170, 'weightKg': 68},
           ]);
         case '/api/member/onboarding':
+          if (request.method == 'PUT') saved?.add(jsonDecode(request.body));
           return _json({
             'hasProfile': true,
             'heightCm': 170,
@@ -135,40 +166,202 @@ Future<void> _pump(WidgetTester tester, Widget child, {double width = 393}) {
 }
 
 void main() {
-  testWidgets('progress shows volume, records and recovery', (tester) async {
+  testWidgets('progress shows consistency, week change, records and recovery', (
+    tester,
+  ) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
-    expect(find.text('1.320 kg'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Vừa tập'), 200);
+    final consistency = find.byKey(const ValueKey('consistency'));
+    expect(
+      find.descendant(of: consistency, matching: find.text('2/3')),
+      findsOneWidget,
+    );
+    // Last week reached 3, this week (2) is still open: a streak of 1.
+    expect(
+      find.descendant(of: consistency, matching: find.text('1')),
+      findsOneWidget,
+    );
+    final week = find.byKey(const ValueKey('this-week'));
+    for (final text in [
+      '920 kg',
+      '+130% so với tuần trước',
+      '−100% so với tuần trước',
+      '45 giây',
+      'tuần trước chưa có',
+    ]) {
+      expect(
+        find.descendant(of: week, matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('recovery')),
+      200,
+    );
     final fills = tester
         .widgetList<BodyFigure>(find.byType(BodyFigure))
         .map((x) => x.fills)
         .first;
-    expect(fills[MuscleGroup.quads], FitColors.plateRed);
-    expect(fills[MuscleGroup.back], FitColors.plateYellow);
-    expect(fills[MuscleGroup.chest], FitColors.plateGreen);
+    expect(fills[MuscleGroup.quads], const Color(0xFFA82A09));
+    expect(fills[MuscleGroup.back], const Color(0xFFD9603A));
+    expect(fills[MuscleGroup.chest], const Color(0xFFE9997B));
+    expect(fills.containsKey(MuscleGroup.glutes), isFalse);
+    expect(find.text('Chưa tập: Mông', findRichText: true), findsOneWidget);
+
     await tester.scrollUntilVisible(find.text('12 lần'), 200);
-    expect(find.text('50 kg'), findsOneWidget);
-    expect(find.text('45 giây'), findsOneWidget);
+    expect(find.text('50 kg × 5'), findsOneWidget);
+    expect(find.textContaining('≈ 1RM 58,3 kg (ước tính)'), findsOneWidget);
+    expect(find.text('Mới'), findsOneWidget);
+  });
+
+  testWidgets('the chart switches between kg, reps and seconds', (
+    tester,
+  ) async {
+    await _pump(tester, ProgressPage(apiClient: await _api()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Khối lượng nâng theo tuần (kg)'),
+      200,
+    );
+    final chip = find.widgetWithText(ChoiceChip, 'Thời gian giữ');
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.text('Thời gian giữ theo tuần (giây)'), findsOneWidget);
+  });
+
+  test('a week streak stops at a missed week but waits on the current one', () {
+    WeekVolume w(int sessions) => WeekVolume(DateTime(2026), sessions, 0);
+    expect(weekStreak([w(3), w(1), w(3), w(4), w(2)], 3), 2);
+    expect(weekStreak([w(3), w(1), w(3), w(4), w(3)], 3), 3);
+    expect(weekStreak([w(3), w(3)], 0), 0);
+    expect(weekStreak([w(0), w(0)], 3), 0);
   });
 
   testWidgets('progress shows weight over time and logs today', (tester) async {
-    await _pump(tester, ProgressPage(apiClient: await _api()));
+    final saved = <Object?>[];
+    await _pump(tester, ProgressPage(apiClient: await _api(saved: saved)));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Ghi cân nặng hôm nay'), 200);
     expect(find.text('68 kg'), findsOneWidget);
     expect(find.textContaining('−1,5 kg so với 01/11'), findsOneWidget);
-    expect(find.textContaining('Mục tiêu 72 kg'), findsOneWidget);
+    expect(find.textContaining('Mục tiêu 72 kg, còn 4 kg'), findsOneWidget);
+    await tester.ensureVisible(find.text('Ghi cân nặng hôm nay'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ghi cân nặng hôm nay'));
     await tester.pumpAndSettle();
-    expect(find.text('Cân nặng hiện tại?'), findsOneWidget);
+    expect(find.text('Cân nặng hôm nay'), findsOneWidget);
+    final field = find.byKey(const ValueKey('weight-field'));
+    await tester.enterText(field, 'NaN');
+    await tester.tap(find.text('Lưu'));
+    await tester.pump();
+    expect(find.text('Nhập cân nặng từ 20 đến 300 kg'), findsOneWidget);
+    await tester.enterText(field, '5');
+    await tester.tap(find.text('Lưu'));
+    await tester.pump();
+    expect(find.text('Nhập cân nặng từ 20 đến 300 kg'), findsOneWidget);
+    expect(saved, isEmpty);
+    await tester.enterText(field, '67,5');
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cân nặng hôm nay'), findsNothing);
+    expect(saved, [
+      {'weightKg': 67.5},
+    ]);
+  });
+
+  testWidgets('a failing recovery call only hides the recovery card', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ProgressPage(
+        apiClient: await _api(failing: {'/api/member/muscle-activity'}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('Hồi phục nhóm cơ'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Kỷ lục cá nhân'), 200);
+    expect(find.text('Squat'), findsOneWidget);
+  });
+
+  testWidgets(
+    'without a weekly target it shows the count and offers to set one',
+    (tester) async {
+      await _pump(tester, ProgressPage(apiClient: await _api(target: 0)));
+      await tester.pumpAndSettle();
+      expect(find.text('2/0'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('consistency')),
+          matching: find.text('2'),
+        ),
+        // The plain count and this week's cell under the grid.
+        findsNWidgets(2),
+      );
+      expect(find.text('tuần liên tiếp đạt'), findsNothing);
+      await tester.tap(find.text('Đặt mục tiêu'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('days-3')), findsOneWidget);
+    },
+  );
+
+  testWidgets('the weight card stays when the questionnaire fails to load', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ProgressPage(apiClient: await _api(failing: {'/api/member/onboarding'})),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Ghi cân nặng hôm nay'), 200);
+    expect(find.text('68 kg'), findsOneWidget);
+    expect(find.textContaining('Mục tiêu'), findsNothing);
+  });
+
+  testWidgets('the current week is red and a bar tap tells its numbers', (
+    tester,
+  ) async {
+    await _pump(tester, ProgressPage(apiClient: await _api()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byType(Tooltip).last, 200);
+    final colors = [
+      for (final c in tester.widgetList<Container>(
+        find.descendant(
+          of: find.byType(Tooltip),
+          matching: find.byType(Container),
+        ),
+      ))
+        if (c.decoration case BoxDecoration(:final color?)) color,
+    ];
+    expect(colors, [FitColors.t1, FitColors.plateRed]);
+    await tester.ensureVisible(find.byType(Tooltip).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Tooltip).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Tuần này: 2 buổi, 920 kg'), findsOneWidget);
   });
 
   testWidgets('progress fits a 360 px window', (tester) async {
     await _pump(tester, ProgressPage(apiClient: await _api()), width: 360);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('progress fits a 360 px window at 1.5× text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(tester, ProgressPage(apiClient: await _api()), width: 360);
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('exercise detail shows the member history', (tester) async {

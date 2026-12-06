@@ -7,4 +7,27 @@ public static class MuscleGroups
         ["Ngực", "Lưng", "Vai", "Tay trước", "Tay sau", "Bụng", "Mông", "Đùi trước", "Đùi sau", "Bắp chân"];
 
     public static bool IsValid(string? value) => value is not null && All.Contains(value.Trim());
+
+    /// <summary>Guide muscle keys (BAI_TAP.HuongDan, docs/exercise-guides/guides.json) → the fixed group they belong to.</summary>
+    public static readonly IReadOnlyDictionary<string, string> GuideMuscles = new Dictionary<string, string>
+    {
+        ["pectoralisMajor"] = "Ngực",
+        ["deltoid"] = "Vai",
+        ["latissimusDorsi"] = "Lưng",
+        ["trapezius"] = "Lưng",
+        ["rhomboidMajor"] = "Lưng",
+        ["erectorSpinae"] = "Lưng",
+        ["bicepsBrachii"] = "Tay trước",
+        ["brachialis"] = "Tay trước",
+        ["tricepsBrachii"] = "Tay sau",
+        ["rectusAbdominis"] = "Bụng",
+        ["transversusAbdominis"] = "Bụng",
+        ["obliques"] = "Bụng",
+        ["gluteusMaximus"] = "Mông",
+        ["gluteusMedius"] = "Mông",
+        ["quadriceps"] = "Đùi trước",
+        ["hamstrings"] = "Đùi sau",
+        // No inner-thigh group in the fixed list; adductor magnus sits at the back of the thigh (same call as the app figure).
+        ["adductorMagnus"] = "Đùi sau",
+    };
 }

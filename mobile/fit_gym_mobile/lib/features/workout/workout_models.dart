@@ -116,15 +116,26 @@ class SessionSummary {
 }
 
 class WeekVolume {
-  const WeekVolume(this.weekStart, this.sessions, this.volumeKg);
+  const WeekVolume(
+    this.weekStart,
+    this.sessions,
+    this.volumeKg, {
+    this.reps = 0,
+    this.seconds = 0,
+  });
   factory WeekVolume.fromJson(Map<String, dynamic> json) => WeekVolume(
     DateTime.parse(json['weekStart'] as String),
     json['sessions'] as int,
     (json['volumeKg'] as num).toDouble(),
+    reps: json['reps'] as int? ?? 0,
+    seconds: json['seconds'] as int? ?? 0,
   );
   final DateTime weekStart;
   final int sessions;
   final double volumeKg;
+
+  /// Reps of sets without weight and seconds of timed sets, which volumeKg leaves out.
+  final int reps, seconds;
 }
 
 class ExerciseRecord {
@@ -135,6 +146,7 @@ class ExerciseRecord {
     this.bestWeightKg,
     this.bestReps,
     this.bestSeconds,
+    this.estimated1RmKg,
   });
   factory ExerciseRecord.fromJson(Map<String, dynamic> json) => ExerciseRecord(
     exerciseId: json['exerciseId'] as int,
@@ -143,7 +155,11 @@ class ExerciseRecord {
     bestWeightKg: (json['bestWeightKg'] as num?)?.toDouble(),
     bestReps: json['bestReps'] as int?,
     bestSeconds: json['bestSeconds'] as int?,
+    estimated1RmKg: (json['estimated1RmKg'] as num?)?.toDouble(),
   );
+
+  /// Epley estimate from the record set (server side, 1–10 reps only).
+  final double? estimated1RmKg;
   final int exerciseId;
   final String name;
   final DateTime date;
@@ -194,14 +210,23 @@ class HistoryPoint {
 
 /// state: VuaTap (< 48 h), DangHoiPhuc (48–96 h), SanSang.
 class MuscleActivity {
-  const MuscleActivity(this.group, this.sets, this.state);
+  const MuscleActivity(
+    this.group,
+    this.sets,
+    this.state, {
+    this.secondaryOnly = false,
+  });
   factory MuscleActivity.fromJson(Map<String, dynamic> json) => MuscleActivity(
     json['group'] as String,
     json['sets'] as int,
     json['state'] as String,
+    secondaryOnly: json['secondaryOnly'] as bool? ?? false,
   );
   final String group, state;
   final int sets;
+
+  /// Worked only as a secondary muscle (per the exercise guides).
+  final bool secondaryOnly;
 }
 
 class BodyMetric {

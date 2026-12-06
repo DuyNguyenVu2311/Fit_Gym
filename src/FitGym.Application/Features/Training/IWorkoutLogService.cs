@@ -26,12 +26,17 @@ public sealed record SessionSummary(int SessionId, int Sets, decimal VolumeKg, i
 /// On-device squat analysis summary; no images or landmarks reach the server.
 public sealed record AnalysisInput(int ExerciseId, int Reps, decimal Confidence, string? Note, string ModelVersion);
 
-public sealed record WeekProgress(DateTime WeekStart, int Sessions, decimal VolumeKg);
-public sealed record ExerciseRecord(int ExerciseId, string Name, string Measure, decimal? BestWeightKg, int? BestReps, int? BestSeconds, DateTime Date);
+/// Reps and Seconds total the sets without weight (bodyweight reps, timed holds), which VolumeKg cannot show.
+public sealed record WeekProgress(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps, int Seconds);
+/// Weighted records are the set with the highest estimated one-rep max; Estimated1RmKg is null outside 1–10 reps.
+public sealed record ExerciseRecord(int ExerciseId, string Name, string Measure, decimal? BestWeightKg, int? BestReps, int? BestSeconds, DateTime Date,
+    decimal? Estimated1RmKg);
 public sealed record ProgressSummary(IReadOnlyList<WeekProgress> Weeks, IReadOnlyList<ExerciseRecord> Records);
 public sealed record ExerciseHistoryPoint(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int? BestReps, int? BestSeconds, decimal VolumeKg);
-/// State: VuaTap (< 48 h since the last set), DangHoiPhuc (48–96 h), SanSang (> 96 h or never).
-public sealed record MuscleActivity(string Group, int Sets, DateTime? LastTrainedUtc, string State);
+/// State: VuaTap (< 48 h since the last set), DangHoiPhuc (48–96 h), SanSang (> 96 h), ChuaTap (never).
+/// A group counts when an exercise works it as a primary or secondary muscle (guide), or as its NhomCoChinh when there is no guide;
+/// SecondaryOnly is true when no trained exercise works it as a primary muscle.
+public sealed record MuscleActivity(string Group, int Sets, DateTime? LastTrainedUtc, string State, bool SecondaryOnly);
 
 public interface IWorkoutLogService
 {

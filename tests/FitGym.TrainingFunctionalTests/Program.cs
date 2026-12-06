@@ -194,9 +194,16 @@ try
     Ensure(progress.Weeks.Count == 12 && progress.Weeks.Sum(x => x.VolumeKg) == 1550m,
         "Weekly volume must sum kg x reps of every logged set (400 + 400 + 320 + 250 + 180).");
     Ensure(progress.Weeks.Sum(x => x.Sessions) >= 2, "Completed sessions must be counted per week.");
-    Ensure(progress.Records.Single(x => x.ExerciseId == exercise.Value).BestWeightKg == 50m &&
-           progress.Records.Single(x => x.ExerciseId == plank.Value).BestSeconds == 45,
-        "Records must hold the heaviest set, or the longest hold for timed exercises.");
+    Ensure(progress.Weeks.Sum(x => x.Seconds) == 45 && progress.Weeks.Sum(x => x.Reps) == 0,
+        "Weeks must total the seconds of timed sets and the reps of sets without weight (only weighted reps here).");
+    Ensure(progress.Records.Single(x => x.ExerciseId == exercise.Value) is { BestWeightKg: 50m, BestReps: 5, Estimated1RmKg: 58.3m } &&
+           progress.Records.Single(x => x.ExerciseId == plank.Value) is { BestSeconds: 45, Estimated1RmKg: null },
+        "Records must hold the set with the highest estimated 1RM (50x5 = 58.3 beats 40x10 = 53.3), or the longest hold.");
+    Ensure(progress.Records.Select(x => x.Date).SequenceEqual(progress.Records.Select(x => x.Date).OrderByDescending(x => x)),
+        "Records must list the newest first.");
+    Ensure(WorkoutLogService.Estimated1Rm(37.5m, 10) == 50m && WorkoutLogService.Estimated1Rm(40m, 1) == 41.3m &&
+           WorkoutLogService.Estimated1Rm(40m, 11) is null && WorkoutLogService.Estimated1Rm(null, 5) is null && WorkoutLogService.Estimated1Rm(0m, 5) is null,
+        "Epley 1RM: 37.5 kg x 10 (50) must rank above 40 kg x 1 (41.3); no estimate past 10 reps or without weight.");
     var history = await log.HistoryAsync(member.MaHoiVien, exercise.Value!);
     Ensure(history.Count == 4 && history.Select(x => x.Date).SequenceEqual(history.Select(x => x.Date).OrderBy(x => x)) &&
            history.Any(x => x.BestWeightKg == 50m && x.VolumeKg == 250m) && history.Any(x => x.Sets == 2 && x.VolumeKg == 720m),
@@ -204,8 +211,21 @@ try
     Ensure((await log.HistoryAsync(member.MaHoiVien + 999999, exercise.Value!)).Count == 0, "Another member must not see this history.");
     var muscles = await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow, 7);
     Ensure(muscles.Count == MuscleGroups.All.Length && muscles.Single(x => x.Group == "Đùi trước") is { Sets: 5, State: "VuaTap" } &&
-           muscles.Single(x => x.Group == "Bụng") is { Sets: 1, State: "VuaTap" } && muscles.Single(x => x.Group == "Ngực") is { Sets: 0, State: "SanSang" },
-        "Muscle activity must count recent sets per group and mark groups trained within 48 hours.");
+           muscles.Single(x => x.Group == "Bụng") is { Sets: 1, State: "VuaTap" } && muscles.Single(x => x.Group == "Ngực") is { Sets: 0, State: "ChuaTap", LastTrainedUtc: null },
+        "Muscle activity must count recent sets per group, mark groups trained within 48 hours and never-trained groups as ChuaTap.");
+    Ensure(muscles.Single(x => x.Group == "Mông").State == "ChuaTap", "Without a guide the squat only works its NhomCoChinh.");
+    await db.BaiTap.Where(x => x.MaBaiTap == exercise.Value).ExecuteUpdateAsync(x => x.SetProperty(b => b.HuongDan,
+        """{"primary":["quadriceps","gluteusMaximus"],"secondary":["hamstrings","erectorSpinae","unknownMuscle"]}"""));
+    var guided = await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow, 7);
+    Ensure(guided.Single(x => x.Group == "Mông") is { Sets: 5, State: "VuaTap", SecondaryOnly: false } &&
+           guided.Single(x => x.Group == "Đùi sau") is { Sets: 5, State: "VuaTap", SecondaryOnly: true } &&
+           guided.Single(x => x.Group == "Lưng") is { State: "VuaTap", SecondaryOnly: true } &&
+           guided.Single(x => x.Group == "Ngực").State == "ChuaTap",
+        "With a guide the squat must mark its primary and secondary groups; unknown muscle keys are ignored.");
+    await db.BaiTap.Where(x => x.MaBaiTap == exercise.Value).ExecuteUpdateAsync(x => x.SetProperty(b => b.HuongDan, "not json"));
+    Ensure((await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow, 7)).Single(x => x.Group == "Mông").State == "ChuaTap",
+        "A broken guide must fall back to NhomCoChinh instead of failing.");
+    await db.BaiTap.Where(x => x.MaBaiTap == exercise.Value).ExecuteUpdateAsync(x => x.SetProperty(b => b.HuongDan, (string?)null));
     Ensure((await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(60), 7)).Single(x => x.Group == "Đùi trước").State == "DangHoiPhuc" &&
            (await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(100), 7)).Single(x => x.Group == "Đùi trước").State == "SanSang",
         "Recovery must move from 48-96 hours to ready after 96 hours.");

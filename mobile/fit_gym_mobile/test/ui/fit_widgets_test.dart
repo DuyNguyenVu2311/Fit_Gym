@@ -10,6 +10,14 @@ Widget _wrap(Widget child) => MaterialApp(
 );
 
 void main() {
+  test('fitKg drops float noise and trailing zeros', () {
+    expect(fitKg(40), '40');
+    expect(fitKg(42.5), '42,5');
+    expect(fitKg(41.25), '41,25');
+    expect(fitKg(70.5 - 68.4), '2,1');
+    expect(fitKg(0), '0');
+  });
+
   testWidgets('PlateRow draws total plates and marks done and flagged', (
     tester,
   ) async {
@@ -49,6 +57,36 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.byType(BodyFigure), findsNWidgets(2));
+  });
+
+  test('svgPath reads M/L/C/Z and mirrors across the centre line', () {
+    const d = 'M10,20 L30,20 C30,30 20,40 10,40 Z';
+    expect(svgPath(d).getBounds(), const Rect.fromLTRB(10, 20, 30, 40));
+    expect(
+      svgPath(d, mirror: true).getBounds(),
+      const Rect.fromLTRB(100, 20, 120, 40),
+    );
+  });
+
+  testWidgets('BodyFigure paints thumbnails and the dark card', (tester) async {
+    final fills = highlight({MuscleGroup.back}, FitColors.plateRed);
+    await tester.pumpWidget(
+      _wrap(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BodyFigure(fills: fills, side: BodySide.back, height: 50),
+            BodyFigure(
+              fills: fills,
+              height: 160,
+              base: const Color(0xFF3A3833),
+              empty: const Color(0xFF4A4741),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('FitButton busy ignores taps', (tester) async {

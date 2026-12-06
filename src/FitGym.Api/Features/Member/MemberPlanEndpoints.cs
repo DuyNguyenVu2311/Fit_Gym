@@ -109,7 +109,8 @@ public static class MemberPlanEndpoints
             weeks.Add(new MemberProgressWeekDto(week, history.Count(x => x.Status == SessionStatuses.Completed && x.Date.Date >= week && x.Date.Date < week.AddDays(7))));
         }
         return Results.Ok(new MemberProgressDto(period ?? "week", sessions.Count(x => x.Status == SessionStatuses.Completed),
-            period == "month" ? targetDays * 4 : targetDays, weeks));
+            // A month holds days/7 weeks (4.0–4.4), not a flat 4.
+            period == "month" ? (int)Math.Round(targetDays * DateTime.DaysInMonth(today.Year, today.Month) / 7.0) : targetDays, weeks));
     }
 
     private static async Task<IResult> NotificationsAsync(ClaimsPrincipal principal, FitGymDbContext db, CancellationToken ct)

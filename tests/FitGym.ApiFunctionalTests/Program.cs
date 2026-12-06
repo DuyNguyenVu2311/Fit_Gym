@@ -70,6 +70,7 @@ try
         TenBaiTap = testMarker + " SQUAT",
         NhomCoChinh = "Chân",
         MoTa = "Hạ người và đứng lên",
+        HuongDan = """{"steps":[{"text":"Đẩy hông ra sau","src":[2]}],"refs":[{"n":2,"text":"ACE"}]}""",
         LinkVideo = "https://example.test/squat",
         HoTroAI = true
     };
@@ -185,7 +186,15 @@ try
     using var loginJson = JsonDocument.Parse(await loginResponse.Content.ReadAsStringAsync());
     var token = loginJson.RootElement.GetProperty("accessToken").GetString();
     Ensure(!string.IsNullOrWhiteSpace(token), "Login must return an access token.");
+    var firstRefresh = loginJson.RootElement.GetProperty("refreshToken").GetString()!;
+    var refreshed = await http.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = firstRefresh });
+    refreshed.EnsureSuccessStatusCode();
+    using (var refreshedJson = JsonDocument.Parse(await refreshed.Content.ReadAsStringAsync()))
+        token = refreshedJson.RootElement.GetProperty("accessToken").GetString();
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = "not-a-token" })).StatusCode == 401,
+        "A forged refresh token must be rejected.");
     http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+    Ensure((await http.GetAsync("/api/member/me")).IsSuccessStatusCode, "A refreshed access token must work on member endpoints.");
 
     Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 204,
         "A member without a training profile must receive no content.");
@@ -234,8 +243,9 @@ try
                x.GetProperty("hoTroAI").GetBoolean()), "Exercise search must expose matching AI capability.");
     using (var detail = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}")))
         Ensure(detail.RootElement.GetProperty("moTa").GetString() == "Hạ người và đứng lên" &&
-               detail.RootElement.GetProperty("linkVideo").GetString() == "https://example.test/squat",
-            "Exercise detail must expose its description and video link.");
+               detail.RootElement.GetProperty("linkVideo").GetString() == "https://example.test/squat" &&
+               detail.RootElement.GetProperty("guide").GetProperty("steps")[0].GetProperty("text").GetString() == "Đẩy hông ra sau",
+            "Exercise detail must expose its description, video link and guide.");
     Ensure((int)(await http.GetAsync("/api/member/exercises/2147483647")).StatusCode == 404,
         "An unknown exercise must return 404.");
 
@@ -294,15 +304,18 @@ try
                 "The stored analysis must be listed for the session.");
         using (var progress = JsonDocument.Parse(await http.GetStringAsync("/api/member/progress/summary?weeks=8")))
             Ensure(progress.RootElement.GetProperty("weeks").GetArrayLength() == 8 &&
-                   progress.RootElement.GetProperty("records").EnumerateArray().Any(x => x.GetProperty("exerciseId").GetInt32() == exercise.MaBaiTap),
-                "Progress summary must return 8 weeks and a record for the logged exercise.");
+                   progress.RootElement.GetProperty("records").EnumerateArray().Any(x => x.GetProperty("exerciseId").GetInt32() == exercise.MaBaiTap
+                       && x.GetProperty("estimated1RmKg").GetDecimal() == 38m) &&
+                   progress.RootElement.GetProperty("weeks").EnumerateArray().All(x => x.TryGetProperty("reps", out _) && x.TryGetProperty("seconds", out _)),
+                "Progress summary must return 8 weeks with reps and seconds, and a record with the estimated 1RM (30 kg x 8 = 38).");
         Ensure((int)(await http.GetAsync("/api/member/progress/summary?weeks=0")).StatusCode == 400, "Zero weeks must be rejected.");
         using (var history = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}/history")))
             Ensure(history.RootElement.GetArrayLength() == 1 && history.RootElement[0].GetProperty("bestWeightKg").GetDecimal() == 30m,
                 "Exercise history must show the logged session.");
         Ensure((int)(await http.GetAsync("/api/member/exercises/2147483647/history")).StatusCode == 404, "Unknown exercise history must return 404.");
         using (var muscles = JsonDocument.Parse(await http.GetStringAsync("/api/member/muscle-activity?days=7")))
-            Ensure(muscles.RootElement.GetArrayLength() == 10, "Muscle activity must list the 10 fixed groups.");
+            Ensure(muscles.RootElement.GetArrayLength() == 10 && muscles.RootElement.EnumerateArray().All(x => x.TryGetProperty("secondaryOnly", out _)),
+                "Muscle activity must list the 10 fixed groups with the secondaryOnly flag.");
         using (var summary = JsonDocument.Parse(await (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish",
                    new { startedAtUtc = DateTime.UtcNow.AddMinutes(-20) })).Content.ReadAsStringAsync()))
             Ensure(summary.RootElement.GetProperty("sets").GetInt32() == (loggedExercise == exercise.MaBaiTap ? 1 : 2) && summary.RootElement.GetProperty("minutes").GetInt32() == 20,
@@ -347,6 +360,8 @@ try
     { currentPassword = memberPassword, newPassword = changedPassword, confirmPassword = changedPassword })).EnsureSuccessStatusCode();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401,
         "Changing password must revoke the previous bearer token.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = firstRefresh })).StatusCode == 401,
+        "Changing password must also revoke refresh tokens issued before it.");
     var relogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = memberUserName, password = changedPassword });
     relogin.EnsureSuccessStatusCode();
     using (var reloginPayload = JsonDocument.Parse(await relogin.Content.ReadAsStringAsync()))
@@ -583,6 +598,15 @@ try
     var staffRole = await db.Roles.SingleAsync(x => x.Name == "NhanVien");
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = memberUser.Id, RoleId = staffRole.Id }); await db.SaveChangesAsync();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Role changes must invalidate previously issued claims.");
+
+    // Five wrong passwords lock the account; the app must be told it is locked, not that the password is wrong.
+    // Fixture users skip UserManager.CreateAsync, so lockout is not on by default as it is for real accounts.
+    await db.Users.Where(x => x.UserName == "fitgym_api_other_member_test").ExecuteUpdateAsync(set => set.SetProperty(x => x.LockoutEnabled, true));
+    for (var i = 0; i < 5; i++)
+        await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "fitgym_api_other_member_test", password = "wrong-" + i });
+    var locked = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "fitgym_api_other_member_test", password = memberPassword });
+    Ensure((int)locked.StatusCode == 423 && (await locked.Content.ReadAsStringAsync()).Contains("tạm khóa"),
+        "A locked-out account must get 423 with a lockout message.");
 
     Console.WriteLine("member API functional scenarios: PASS");
 }
