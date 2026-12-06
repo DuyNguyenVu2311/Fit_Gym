@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 class PlanExercise {
   const PlanExercise(
     this.id,
@@ -26,6 +28,21 @@ class PlanExercise {
   /// Seconds per set for timed exercises; null means reps.
   final int? seconds;
   final String name, group;
+
+  /// One set's target: "30 giây" for timed exercises, "12 lần" otherwise.
+  String get perSet => seconds != null ? '$seconds giây' : '$reps lần';
+}
+
+/// Mirrors the server rule: a session is logged on its day or up to 6 days later, never ahead.
+const sessionWindowDays = 7;
+
+/// Today at the gym (UTC+7), the day the server checks against, whatever the phone's time zone.
+DateTime gymToday() =>
+    DateUtils.dateOnly(DateTime.now().toUtc().add(const Duration(hours: 7)));
+bool sessionOpen(DateTime date, DateTime today) {
+  final d = DateUtils.dateOnly(date), t = DateUtils.dateOnly(today);
+  return !d.isAfter(t) &&
+      d.isAfter(t.subtract(const Duration(days: sessionWindowDays)));
 }
 
 class MemberPlan {
@@ -60,19 +77,24 @@ class MemberSession {
     this.planId,
     this.date,
     this.minutes,
-    this.status,
-  );
+    this.status, {
+    this.loggedSets = 0,
+  });
   factory MemberSession.fromJson(Map<String, dynamic> json) => MemberSession(
     json['maBuoiTap'] as int,
     json['maKeHoach'] as int,
     DateTime.parse(json['ngayTap'] as String),
     json['thoiLuongPhut'] as int,
     json['trangThai'] as String,
+    loggedSets: json['loggedSets'] as int? ?? 0,
   );
-  final int id, planId, minutes;
+  final int id, planId, minutes, loggedSets;
   final DateTime date;
   final String status;
   bool get completed => status == 'HoanThanh';
+
+  /// Sets saved but the session not finished yet.
+  bool get inProgress => !completed && loggedSets > 0;
 }
 
 class MemberProgress {

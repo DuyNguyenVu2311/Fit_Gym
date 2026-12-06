@@ -581,7 +581,7 @@ List<({String label, List<T> items})> fitGroupByDay<T>(
   return groups;
 }
 
-enum FitDayMark { trained, visited }
+enum FitDayMark { trained, visited, started }
 
 /// Month grid: trained days filled with the accent, visit-only days soft,
 /// today outlined, the selected day dark.
@@ -630,12 +630,20 @@ class FitMonthCalendar extends StatelessWidget {
         : switch (mark) {
             FitDayMark.trained => (FitColors.accent, FitColors.onAccent),
             FitDayMark.visited => (FitColors.accentSoft, FitColors.accent),
+            FitDayMark.started => (Colors.transparent, FitColors.accent),
             null => (Colors.transparent, isToday ? FitColors.t1 : FitColors.t2),
           };
+    // The mark is spoken too, so the calendar does not rely on colour alone.
+    final spoken = switch (mark) {
+      FitDayMark.trained => ', đã tập',
+      FitDayMark.visited => ', có vào phòng',
+      FitDayMark.started => ', đang dở',
+      null => '',
+    };
     return Semantics(
       button: onSelect != null,
       selected: isSelected,
-      label: fitDate(d),
+      label: '${fitDate(d)}$spoken',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onSelect == null ? null : () => onSelect!(d),
@@ -645,8 +653,12 @@ class FitMonthCalendar extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(FitRadius.control),
-            border: isToday && !isSelected
+            border: isSelected
+                ? null
+                : isToday
                 ? Border.all(color: FitColors.t1, width: 2)
+                : mark == FitDayMark.started
+                ? Border.all(color: FitColors.accent, width: 1.5)
                 : null,
           ),
           child: Text('${d.day}', style: FitText.number(16, color: fg)),

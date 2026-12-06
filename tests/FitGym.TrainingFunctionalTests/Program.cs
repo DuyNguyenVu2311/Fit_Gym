@@ -141,6 +141,28 @@ try
     var log = new WorkoutLogService(db);
     var fresh = switched.Where(x => x.PlanId == replacement.Value && x.Id != loggedSession).OrderBy(x => x.Date).Select(x => x.Id).ToList();
     var (sessionA, sessionB, sessionC) = (fresh[0], fresh[1], fresh[2]);
+    // Sessions can only be logged from their day up to 6 days later (UTC+7): put the ones used below inside that window.
+    var localToday = SessionWindow.Today;
+    async Task SetDate(int id, DateTime date) => await db.BuoiTap.Where(x => x.MaBuoiTap == id).ExecuteUpdateAsync(x => x.SetProperty(b => b.NgayTap, date));
+    await SetDate(sessionA, localToday.AddDays(-2));
+    await SetDate(sessionB, localToday.AddDays(-1));
+    await SetDate(sessionC, localToday);
+    await SetDate(sessions[0].Id, localToday.AddDays(-3));
+    var (future, old) = (fresh[3], fresh[4]);
+    await SetDate(future, localToday.AddDays(1));
+    await SetDate(old, localToday.AddDays(-SessionWindow.Days));
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, future, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Error == SessionWindow.ClosedMessage,
+        "A session in the future must not be logged.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, old, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Error == SessionWindow.ClosedMessage,
+        "A session 7 days old must not be logged.");
+    Ensure((await log.FinishAsync(member.MaHoiVien, future, DateTime.UtcNow)).Error == SessionWindow.ClosedMessage &&
+           (await plans.CompleteAsync(member.MaHoiVien, future)).Error == SessionWindow.ClosedMessage,
+        "A future session must not be finished or marked done.");
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(exercise.Value!, 1, 0, null, 40))).Succeeded &&
+           !(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(plank.Value!, 1, null, 0, null))).Succeeded,
+        "A set of 0 reps or 0 seconds must be rejected.");
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(exercise.Value!, 1, 10, null, null))).Succeeded,
+        "A weighted exercise must need a weight.");
     Ensure(await log.GetLogAsync(member.MaHoiVien + 999999, sessionA) is null, "Another member must not read this session log.");
     Ensure(!(await log.SaveSetAsync(member.MaHoiVien + 999999, sessionA, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Succeeded,
         "Another member must not log into this session.");
@@ -157,9 +179,17 @@ try
     Ensure(summary.Succeeded && summary.Value!.Sets == 3 && summary.Value.VolumeKg == 720 && summary.Value.Minutes == 30 && summary.Value.NewRecords.Count == 0,
         "Summary must count sets, volume 720 kg, 30 minutes and no record at an equal weight.");
     Ensure(await db.BuoiTap.AnyAsync(x => x.MaBuoiTap == sessionA && x.TrangThai == SessionStatuses.Completed && x.ThoiLuongPhut == 30), "Finishing must complete the session.");
+    var again = await log.FinishAsync(member.MaHoiVien, sessionA, DateTime.UtcNow);
+    Ensure(!again.Succeeded && await db.BuoiTap.AnyAsync(x => x.MaBuoiTap == sessionA && x.ThoiLuongPhut == 30),
+        "Finishing a completed session again must be rejected and keep its duration.");
+    Ensure((await plans.SessionsAsync(member.MaHoiVien, localToday.AddDays(-2), localToday.AddDays(-2))).Single(x => x.Id == sessionA).LoggedSets == 3,
+        "The session list must count the logged sets.");
     Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionC, new LoggedSet(exercise.Value!, 1, 5, null, 50))).Succeeded, "Heavier set must be saved.");
-    var record = await log.FinishAsync(member.MaHoiVien, sessionC, DateTime.UtcNow.AddMinutes(-10));
-    Ensure(record.Succeeded && record.Value!.NewRecords.Contains(marker + " SQUAT"), "A heavier set must be reported as a new record.");
+    // The first set was saved 25 minutes ago and the page reopened just now: the duration starts at the first set.
+    await db.ChiTietBuoiTap.Where(x => x.MaBuoiTap == sessionC).ExecuteUpdateAsync(x => x.SetProperty(c => c.ThoiDiem, DateTime.UtcNow.AddMinutes(-25)));
+    var record = await log.FinishAsync(member.MaHoiVien, sessionC, DateTime.UtcNow);
+    Ensure(record.Succeeded && record.Value!.Minutes == 25, "The duration must start at the first saved set when the page was reopened.");
+    Ensure(record.Value!.NewRecords.Contains(marker + " SQUAT"), "A higher estimated 1RM (50 kg x 5 = 58.3 over 40 kg x 10 = 53.3) must be reported as a new record.");
     var sessionLog = await log.GetLogAsync(member.MaHoiVien, sessionC);
     var squatLog = sessionLog!.Exercises.Single(x => x.ExerciseId == exercise.Value);
     Ensure(squatLog.Sets.Count == 1 && squatLog.Previous.Count == 2 && squatLog.Previous[0].WeightKg == 40,

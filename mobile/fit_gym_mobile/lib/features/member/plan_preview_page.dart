@@ -108,7 +108,7 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
             _stat('$perDay', 'bài/buổi'),
             const SizedBox(width: 8),
             _stat(
-              first == null ? '–' : '${first.sets}×${first.reps}',
+              first == null ? '–' : '${first.sets}×${first.perSet}',
               'hiệp × lần',
             ),
           ],
@@ -205,7 +205,7 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
-                      '${x.name} · ${x.sets} × ${x.reps}',
+                      '${x.name} · ${x.sets} × ${x.perSet}',
                       style: FitText.label12.copyWith(color: FitColors.t2),
                     ),
                   ),

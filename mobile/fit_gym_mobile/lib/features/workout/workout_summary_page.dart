@@ -59,7 +59,8 @@ class WorkoutSummaryPage extends StatelessWidget {
           ],
           const SizedBox(height: 32),
           FitButton(
-            label: 'Về trang chủ',
+            // Back to wherever the session was opened (home or the schedule).
+            label: 'Xong',
             kind: FitButtonKind.dark,
             onPressed: () => Navigator.of(context).pop(),
           ),

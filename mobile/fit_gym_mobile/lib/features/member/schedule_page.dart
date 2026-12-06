@@ -27,6 +27,9 @@ class _SchedulePageState extends State<SchedulePage> {
   DateTime selected = DateUtils.dateOnly(DateTime.now());
   String? error;
   bool loading = true;
+  // Sets saved per exercise for the selected unfinished session, so its plates show real progress.
+  int? _countsFor;
+  Map<int, int> _counts = {};
 
   @override
   void initState() {
@@ -58,6 +61,7 @@ class _SchedulePageState extends State<SchedulePage> {
           checkIns = (results[2] as List<MemberCheckIn>)
               .where((x) => x.status == 'ThanhCong')
               .toList();
+          _countsFor = null;
           // No session on the selected day: jump to the next upcoming one (e.g. plan applied on a rest day).
           if (!sessions.any((x) => DateUtils.isSameDay(x.date, selected))) {
             final next = sessions
@@ -78,6 +82,7 @@ class _SchedulePageState extends State<SchedulePage> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+    if (mounted) _countsForSelected();
   }
 
   Future<void> suggestPlan() async {
@@ -100,9 +105,55 @@ class _SchedulePageState extends State<SchedulePage> {
   Map<DateTime, FitDayMark> _marks() => {
     for (final c in checkIns)
       DateUtils.dateOnly(c.checkedInAt): FitDayMark.visited,
+    for (final x in sessions.where((x) => x.inProgress))
+      DateUtils.dateOnly(x.date): FitDayMark.started,
     for (final x in sessions.where((x) => x.completed))
       DateUtils.dateOnly(x.date): FitDayMark.trained,
   };
+
+  void _select(DateTime d) {
+    setState(() => selected = d);
+    _countsForSelected();
+  }
+
+  // Per-exercise plates only matter for an unfinished session that already has sets.
+  void _countsForSelected() {
+    final session = sessions
+        .where((x) => DateUtils.isSameDay(x.date, selected))
+        .firstOrNull;
+    if (session == null || !session.inProgress) return;
+    if (_countsFor == session.id) return;
+    setState(() => _counts = {});
+    _loadCounts(session);
+  }
+
+  Future<void> _loadCounts(MemberSession session) async {
+    _countsFor = session.id;
+    try {
+      final log = await widget.apiClient.loadSessionLog(session.id);
+      if (!mounted || _countsFor != session.id) return;
+      setState(
+        () => _counts = {
+          for (final x in log.exercises) x.exerciseId: x.sets.length,
+        },
+      );
+    } catch (_) {
+      // Optional: without it the plates stay empty and the header still says how many sets are saved.
+      if (_countsFor == session.id) _countsFor = null;
+    }
+  }
+
+  Future<void> _openLog(MemberSession session) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            WorkoutLogPage(apiClient: widget.apiClient, sessionId: session.id),
+      ),
+    );
+    _countsFor = null;
+    await load();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +181,7 @@ class _SchedulePageState extends State<SchedulePage> {
         .where((x) => x.weekday == selected.weekday)
         .toList();
     final today = DateUtils.dateOnly(DateTime.now());
+    final open = daySession != null && sessionOpen(daySession.date, gymToday());
     final marks = _marks();
     final activeDays = marks.keys
         .where((d) => DateUtils.isSameMonth(d, selected))
@@ -139,7 +191,9 @@ class _SchedulePageState extends State<SchedulePage> {
           (x) =>
               DateUtils.isSameMonth(x.date, selected) &&
               x.date.isBefore(today) &&
-              !x.completed,
+              !x.completed &&
+              // Started sessions are unfinished, not missed.
+              x.loggedSets == 0,
         )
         .length;
     final visits = checkIns
@@ -176,7 +230,7 @@ class _SchedulePageState extends State<SchedulePage> {
                   today: today,
                   marks: marks,
                   selected: selected,
-                  onSelect: (d) => setState(() => selected = d),
+                  onSelect: _select,
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -185,6 +239,7 @@ class _SchedulePageState extends State<SchedulePage> {
                   children: [
                     _legend(FitColors.accent, 'Hoàn thành buổi tập'),
                     _legend(FitColors.accentSoft, 'Chỉ vào phòng'),
+                    _legend(null, 'Đang dở'),
                   ],
                 ),
               ],
@@ -218,7 +273,11 @@ class _SchedulePageState extends State<SchedulePage> {
               Text(
                 daySession == null
                     ? 'Nghỉ'
-                    : '${daySession.minutes} phút · ${daySession.completed ? 'Đã tập' : 'Chưa tập'}',
+                    : daySession.completed
+                    ? '${daySession.minutes} phút · Đã tập'
+                    : daySession.inProgress
+                    ? 'Đang dở · ${daySession.loggedSets} hiệp đã ghi'
+                    : '${daySession.minutes} phút · Chưa tập',
                 style: FitText.caption13,
               ),
             ],
@@ -238,7 +297,14 @@ class _SchedulePageState extends State<SchedulePage> {
                     children: [
                       for (final (i, x) in exercises.indexed) ...[
                         if (i > 0) const Divider(),
-                        _exerciseRow(x, daySession.completed),
+                        _exerciseRow(
+                          x,
+                          daySession.completed
+                              ? x.sets
+                              : daySession.inProgress
+                              ? _counts[x.id] ?? 0
+                              : 0,
+                        ),
                       ],
                     ],
                   ),
@@ -259,25 +325,30 @@ class _SchedulePageState extends State<SchedulePage> {
           ],
           if (daySession != null && exercises.isNotEmpty) ...[
             const SizedBox(height: 12),
-            FitButton(
-              label: daySession.completed
-                  ? 'Xem lại buổi tập'
-                  : 'Bắt đầu buổi tập',
-              icon: daySession.completed ? null : LucideIcons300.play,
-              kind: FitButtonKind.dark,
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => WorkoutLogPage(
-                      apiClient: widget.apiClient,
-                      sessionId: daySession.id,
-                    ),
-                  ),
-                );
-                await load();
-              },
-            ),
+            if (open || daySession.completed || daySession.inProgress)
+              FitButton(
+                label: daySession.completed || !open
+                    ? 'Xem lại buổi tập'
+                    : daySession.inProgress
+                    ? 'Tiếp tục buổi tập'
+                    : 'Bắt đầu buổi tập',
+                icon: daySession.completed || !open
+                    ? null
+                    : LucideIcons300.play,
+                kind: FitButtonKind.dark,
+                onPressed: () => _openLog(daySession),
+              ),
+            if (!open)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  daySession.date.isAfter(gymToday())
+                      ? 'Buổi này mở vào ${fitShortDate(daySession.date)}. Chỉ ghi được buổi đã đến ngày.'
+                      : 'Đã quá 7 ngày nên không ghi bù được nữa, chỉ xem lại.',
+                  style: FitText.caption13,
+                  textAlign: TextAlign.center,
+                ),
+              ),
           ],
           const SizedBox(height: 8),
           FitButton(
@@ -297,7 +368,8 @@ class _SchedulePageState extends State<SchedulePage> {
     icon: Icon(icon, size: 18, color: FitColors.t2),
   );
 
-  Widget _legend(Color color, String label) => Row(
+  // A null colour draws the outlined "Đang dở" swatch.
+  Widget _legend(Color? color, String label) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
@@ -305,6 +377,9 @@ class _SchedulePageState extends State<SchedulePage> {
         height: 10,
         decoration: BoxDecoration(
           color: color,
+          border: color == null
+              ? Border.all(color: FitColors.accent, width: 1.5)
+              : null,
           borderRadius: BorderRadius.circular(3),
         ),
       ),
@@ -342,7 +417,7 @@ class _SchedulePageState extends State<SchedulePage> {
     ),
   );
 
-  Widget _exerciseRow(PlanExercise x, bool completed) {
+  Widget _exerciseRow(PlanExercise x, int done) {
     final groups = muscleGroupsFor(x.group);
     return InkWell(
       onTap: () => Navigator.push(
@@ -381,13 +456,13 @@ class _SchedulePageState extends State<SchedulePage> {
                   Text(x.name, style: FitText.body15),
                   const SizedBox(height: 2),
                   Text(
-                    '${x.sets} hiệp × ${x.reps} lần · nghỉ ${x.restSeconds} giây',
+                    '${x.sets} hiệp × ${x.perSet} · nghỉ ${x.restSeconds} giây',
                     style: FitText.label12,
                   ),
                 ],
               ),
             ),
-            PlateRow(total: x.sets, done: completed ? x.sets : 0),
+            PlateRow(total: x.sets, done: done.clamp(0, x.sets)),
           ],
         ),
       ),

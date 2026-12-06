@@ -123,19 +123,23 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
                join plan in db.KeHoachTapLuyen.AsNoTracking() on session.MaKeHoach equals plan.MaKeHoach
                where plan.MaHoiVien == memberId && (plan.TrangThai == PlanStatuses.Active || plan.TrangThai == PlanStatuses.Ended) && session.NgayTap >= startDate.Date && session.NgayTap < endDate.Date.AddDays(1)
                orderby session.NgayTap, session.MaBuoiTap
-               select new TrainingSession(session.MaBuoiTap, session.MaKeHoach, session.NgayTap, session.ThoiLuongPhut, session.TrangThai, session.GhiChu)).ToListAsync(cancellationToken);
+               select new TrainingSession(session.MaBuoiTap, session.MaKeHoach, session.NgayTap, session.ThoiLuongPhut, session.TrangThai, session.GhiChu,
+                   db.ChiTietBuoiTap.Count(x => x.MaBuoiTap == session.MaBuoiTap))).ToListAsync(cancellationToken);
 
     public async Task<TrainingSession?> GetSessionAsync(int memberId, int sessionId, CancellationToken cancellationToken = default) =>
         await (from session in db.BuoiTap.AsNoTracking()
                join plan in db.KeHoachTapLuyen.AsNoTracking() on session.MaKeHoach equals plan.MaKeHoach
                where session.MaBuoiTap == sessionId && plan.MaHoiVien == memberId && (plan.TrangThai == PlanStatuses.Active || plan.TrangThai == PlanStatuses.Ended)
-               select new TrainingSession(session.MaBuoiTap, session.MaKeHoach, session.NgayTap, session.ThoiLuongPhut, session.TrangThai, session.GhiChu)).FirstOrDefaultAsync(cancellationToken);
+               select new TrainingSession(session.MaBuoiTap, session.MaKeHoach, session.NgayTap, session.ThoiLuongPhut, session.TrangThai, session.GhiChu,
+                   db.ChiTietBuoiTap.Count(x => x.MaBuoiTap == session.MaBuoiTap))).FirstOrDefaultAsync(cancellationToken);
 
     public async Task<OperationResult> CompleteAsync(int memberId, int sessionId, CancellationToken cancellationToken = default)
     {
         var session = await (from s in db.BuoiTap join p in db.KeHoachTapLuyen on s.MaKeHoach equals p.MaKeHoach
                              where s.MaBuoiTap == sessionId && p.MaHoiVien == memberId && (p.TrangThai == PlanStatuses.Active || p.TrangThai == PlanStatuses.Ended) select s).FirstOrDefaultAsync(cancellationToken);
         if (session is null) return OperationResult.Failure("Không tìm thấy buổi tập.");
+        if (session.TrangThai != SessionStatuses.Completed && !SessionWindow.IsOpen(session.NgayTap, SessionWindow.Today))
+            return OperationResult.Failure(SessionWindow.ClosedMessage);
         if (session.TrangThai != SessionStatuses.Completed) { session.TrangThai = SessionStatuses.Completed; await db.SaveChangesAsync(cancellationToken); }
         return OperationResult.Success();
     }

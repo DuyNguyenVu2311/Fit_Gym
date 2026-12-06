@@ -613,6 +613,8 @@ class _HomeTabState extends State<HomeTab> {
                     Text(
                       session.completed
                           ? 'Đã tập xong hôm nay'
+                          : session.inProgress
+                          ? 'Buổi hôm nay · đang dở, ${session.loggedSets} hiệp đã ghi'
                           : 'Buổi hôm nay',
                       style: FitText.caption13.copyWith(
                         color: FitColors.onDarkMuted,
@@ -642,7 +644,7 @@ class _HomeTabState extends State<HomeTab> {
                         ),
                       ),
                       Text(
-                        '${first.name} · ${first.sets} × ${first.reps}',
+                        '${first.name} · ${first.sets} × ${first.perSet}',
                         style: FitText.body15.copyWith(color: Colors.white),
                       ),
                     ],
@@ -662,7 +664,9 @@ class _HomeTabState extends State<HomeTab> {
           if (!session.completed) ...[
             const SizedBox(height: 16),
             FitButton(
-              label: 'Bắt đầu buổi tập',
+              label: session.inProgress
+                  ? 'Tiếp tục buổi tập'
+                  : 'Bắt đầu buổi tập',
               icon: LucideIcons300.play,
               kind: FitButtonKind.light,
               onPressed: () => _push(

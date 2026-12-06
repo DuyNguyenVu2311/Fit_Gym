@@ -64,18 +64,28 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             .OrderBy(x => x.HiepSo).ToListAsync(cancellationToken)).Select(ToSet).ToList();
     }
 
+    // Null when the session can be written to now; otherwise the reason it cannot.
+    private async Task<string?> WriteBlockAsync(int memberId, int sessionId, CancellationToken cancellationToken)
+    {
+        var date = await OwnedSessions(memberId).Where(x => x.MaBuoiTap == sessionId).Select(x => (DateTime?)x.NgayTap).FirstOrDefaultAsync(cancellationToken);
+        if (date is null) return NotFound;
+        return SessionWindow.IsOpen(date.Value, SessionWindow.Today) ? null : SessionWindow.ClosedMessage;
+    }
+
     public async Task<OperationResult> SaveSetAsync(int memberId, int sessionId, LoggedSet set, CancellationToken cancellationToken = default)
     {
-        if (!await OwnedSessions(memberId).AnyAsync(x => x.MaBuoiTap == sessionId, cancellationToken)) return OperationResult.Failure(NotFound);
+        if (await WriteBlockAsync(memberId, sessionId, cancellationToken) is { } blocked) return OperationResult.Failure(blocked);
         var exercise = await db.BaiTap.AsNoTracking().FirstOrDefaultAsync(x => x.MaBaiTap == set.ExerciseId, cancellationToken);
         if (exercise is null) return OperationResult.Failure("Không tìm thấy bài tập.");
         if (set.SetNumber is < 1 or > 20) return OperationResult.Failure("Số hiệp không hợp lệ.");
         var timed = exercise.LoaiDoLuong == "ThoiGian";
-        if (timed && (set.Seconds is null or < 0 or > 3600 || set.Reps is not null))
-            return OperationResult.Failure("Bài này ghi theo số giây.");
-        if (!timed && (set.Reps is null or < 0 or > 500 || set.Seconds is not null))
-            return OperationResult.Failure("Bài này ghi theo số lần.");
+        if (timed && (set.Seconds is null or < 1 or > 3600 || set.Reps is not null))
+            return OperationResult.Failure("Bài này ghi theo số giây (1–3600).");
+        if (!timed && (set.Reps is null or < 1 or > 500 || set.Seconds is not null))
+            return OperationResult.Failure("Bài này ghi theo số lần (1–500).");
         if (set.WeightKg is < 0 or > 1000) return OperationResult.Failure("Khối lượng không hợp lệ.");
+        // 0 kg is allowed (empty bar, bodyweight); a blank weight would drop the set from volume and records.
+        if (exercise.CoTa && set.WeightKg is null) return OperationResult.Failure("Nhập số kg của hiệp (0 nếu không thêm tạ).");
         var row = await db.ChiTietBuoiTap.FirstOrDefaultAsync(
             x => x.MaBuoiTap == sessionId && x.MaBaiTap == set.ExerciseId && x.HiepSo == set.SetNumber, cancellationToken);
         if (row is null)
@@ -93,7 +103,7 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
 
     public async Task<OperationResult> DeleteSetAsync(int memberId, int sessionId, int exerciseId, int setNumber, CancellationToken cancellationToken = default)
     {
-        if (!await OwnedSessions(memberId).AnyAsync(x => x.MaBuoiTap == sessionId, cancellationToken)) return OperationResult.Failure(NotFound);
+        if (await WriteBlockAsync(memberId, sessionId, cancellationToken) is { } blocked) return OperationResult.Failure(blocked);
         var row = await db.ChiTietBuoiTap.FirstOrDefaultAsync(
             x => x.MaBuoiTap == sessionId && x.MaBaiTap == exerciseId && x.HiepSo == setNumber, cancellationToken);
         if (row is not null)
@@ -108,9 +118,14 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
     {
         var session = await OwnedSessions(memberId).FirstOrDefaultAsync(x => x.MaBuoiTap == sessionId, cancellationToken);
         if (session is null) return OperationResult<SessionSummary>.Failure(NotFound);
+        // Finishing again would overwrite the real duration with the time spent reviewing.
+        if (session.TrangThai == SessionStatuses.Completed) return OperationResult<SessionSummary>.Failure("Buổi tập này đã kết thúc.");
+        if (!SessionWindow.IsOpen(session.NgayTap, SessionWindow.Today)) return OperationResult<SessionSummary>.Failure(SessionWindow.ClosedMessage);
         var sets = await db.ChiTietBuoiTap.AsNoTracking().Where(x => x.MaBuoiTap == sessionId).ToListAsync(cancellationToken);
         if (sets.Count == 0) return OperationResult<SessionSummary>.Failure("Chưa ghi hiệp nào.");
-        var minutes = (int)Math.Clamp(Math.Round((DateTime.UtcNow - startedUtc).TotalMinutes), 1, 300);
+        // From the first saved set or the page opening, whichever is earlier, so leaving and reopening the page keeps the time.
+        var started = sets.Min(x => x.ThoiDiem) is var first && first < startedUtc ? first : startedUtc;
+        var minutes = (int)Math.Clamp(Math.Round((DateTime.UtcNow - started).TotalMinutes), 1, 300);
         session.TrangThai = SessionStatuses.Completed;
         session.ThoiLuongPhut = minutes;
         await db.SaveChangesAsync(cancellationToken);
@@ -265,7 +280,10 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
     }
 
     // Weighted sets compare kg, bodyweight sets compare reps, timed sets compare seconds.
-    private static decimal Best(ChiTietBuoiTap x) => x.KhoiLuongKg ?? x.SoLan ?? x.ThoiGianGiay ?? 0;
+    // Same yardstick as the progress records: estimated 1RM for weighted sets (kg beyond 10 reps), else reps or seconds.
+    private static decimal Best(ChiTietBuoiTap x) =>
+        // KhoiLuongKg is only stored for weighted exercises, so one exercise never mixes kg and plain reps.
+        x.KhoiLuongKg is { } kg ? Estimated1Rm(kg, x.SoLan) ?? kg : x.SoLan ?? x.ThoiGianGiay ?? 0;
 
     private static LoggedSet ToSet(ChiTietBuoiTap x) => new(x.MaBaiTap, x.HiepSo, x.SoLan, x.ThoiGianGiay, x.KhoiLuongKg);
 }

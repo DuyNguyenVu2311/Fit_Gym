@@ -2,6 +2,15 @@ using FitGym.Application.Common;
 
 namespace FitGym.Application.Features.Training;
 
+/// A session can be logged, finished or marked done only on its day or up to 6 days later (UTC+7); later it is read-only.
+public static class SessionWindow
+{
+    public const int Days = 7;
+    public const string ClosedMessage = "Chỉ ghi được buổi tập trong 7 ngày gần nhất, không ghi trước cho ngày sau.";
+    public static DateTime Today => DateTime.UtcNow.AddHours(7).Date;
+    public static bool IsOpen(DateTime sessionDate, DateTime today) => sessionDate.Date <= today && sessionDate.Date > today.AddDays(-Days);
+}
+
 /// One logged set: exactly one of Reps and Seconds; WeightKg only for weighted exercises.
 public sealed record LoggedSet(int ExerciseId, int SetNumber, int? Reps, int? Seconds, decimal? WeightKg);
 

@@ -275,8 +275,16 @@ try
     {
         Ensure(sessionRows.RootElement.GetArrayLength() > 0, "Approved plan must create sessions.");
         var sessionId = sessionRows.RootElement[0].GetProperty("maBuoiTap").GetInt32();
-        (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).EnsureSuccessStatusCode();
-        (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).EnsureSuccessStatusCode();
+        // The plan's first session may fall on a later weekday; sessions can only be logged within 7 days up to today.
+        // Same weekday (its planned exercises depend on it), moved back to the last such day up to today.
+        var firstDate = sessionRows.RootElement[0].GetProperty("ngayTap").GetDateTime().Date;
+        var loggedDate = firstDate.AddDays(-((firstDate - planStart).Days + 6) / 7 * 7);
+        await db.BuoiTap.Where(x => x.MaBuoiTap == sessionId).ExecuteUpdateAsync(set => set.SetProperty(x => x.NgayTap, loggedDate));
+        var futureId = sessionRows.RootElement[1].GetProperty("maBuoiTap").GetInt32();
+        await db.BuoiTap.Where(x => x.MaBuoiTap == futureId).ExecuteUpdateAsync(set => set.SetProperty(x => x.NgayTap, planStart.AddDays(1)));
+        Ensure((int)(await http.PutAsJsonAsync($"/api/member/training-sessions/{futureId}/sets", new { exerciseId = exercise.MaBaiTap, setNumber = 1, reps = 8, weightKg = 30m })).StatusCode == 400 &&
+               (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{futureId}/complete", new { })).StatusCode == 400,
+            "A future session must not be logged or marked done.");
         Ensure((int)(await http.GetAsync($"/api/member/training-sessions/{sessionId}/analyses")).StatusCode == 200,
             "Member must be able to read an empty analysis list for own session.");
         int loggedExercise;
@@ -320,6 +328,12 @@ try
                    new { startedAtUtc = DateTime.UtcNow.AddMinutes(-20) })).Content.ReadAsStringAsync()))
             Ensure(summary.RootElement.GetProperty("sets").GetInt32() == (loggedExercise == exercise.MaBaiTap ? 1 : 2) && summary.RootElement.GetProperty("minutes").GetInt32() == 20,
                 "Finishing must summarise the logged sets and duration.");
+        Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish", new { startedAtUtc = DateTime.UtcNow })).StatusCode == 400,
+            "A finished session must not be finished again.");
+        (await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/complete", new { })).EnsureSuccessStatusCode();
+        using (var today = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions?from={loggedDate:yyyy-MM-dd}&to={loggedDate:yyyy-MM-dd}")))
+            Ensure(today.RootElement.EnumerateArray().Single(x => x.GetProperty("maBuoiTap").GetInt32() == sessionId).GetProperty("loggedSets").GetInt32() >= 1,
+                "The session list must carry the logged set count.");
         var otherLogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "fitgym_api_other_member_test", password = memberPassword });
         otherLogin.EnsureSuccessStatusCode();
         using (var otherLoginPayload = JsonDocument.Parse(await otherLogin.Content.ReadAsStringAsync()))

@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
+import 'package:fit_gym_mobile/features/member/plan_models.dart';
 import 'package:fit_gym_mobile/features/member/schedule_page.dart';
 import 'package:fit_gym_mobile/features/member/progress_page.dart';
 import 'package:fit_gym_mobile/features/member/notifications_page.dart';
@@ -316,6 +318,154 @@ void main() {
     expect(find.text('Khuôn mặt'), findsOneWidget); // failed scan not listed
     expect(tester.takeException(), isNull);
   });
+
+  test('sessions are writable from their day up to 6 days later', () {
+    final today = DateTime(2026, 12, 6, 15);
+    expect(sessionOpen(DateTime(2026, 12, 6), today), isTrue);
+    expect(sessionOpen(DateTime(2026, 11, 30), today), isTrue);
+    expect(sessionOpen(DateTime(2026, 11, 29), today), isFalse);
+    expect(sessionOpen(DateTime(2026, 12, 7), today), isFalse);
+  });
+
+  testWidgets(
+    'an unfinished session shows its progress, seconds and a resume button',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final today = DateUtils.dateOnly(DateTime.now());
+      final tomorrow = today.add(const Duration(days: 1));
+      String day(DateTime x) => x.toIso8601String().substring(0, 10);
+      final api = ApiClient(
+        client: MockClient((request) async {
+          switch (request.url.path) {
+            case '/api/auth/login':
+              return http.Response('{"accessToken":"test"}', 200);
+            case '/api/member/training-plans/current':
+              return jsonResponse({
+                'maKeHoach': 1,
+                'tenKeHoach': 'Kế hoạch Tăng cơ',
+                'ngayBatDau': day(today),
+                'ngayKetThuc': day(today.add(const Duration(days: 27))),
+                'baiTap': [
+                  for (final w in [today.weekday, tomorrow.weekday]) ...[
+                    {
+                      'maBaiTap': 8,
+                      'tenBaiTap': 'Squat',
+                      'nhomCoChinh': 'Đùi trước',
+                      'thuTrongTuan': w,
+                      'thuTu': 1,
+                      'soHiep': 3,
+                      'soLan': 8,
+                      'nghiGiay': 90,
+                    },
+                    {
+                      'maBaiTap': 9,
+                      'tenBaiTap': 'Plank',
+                      'nhomCoChinh': 'Bụng',
+                      'thuTrongTuan': w,
+                      'thuTu': 2,
+                      'soHiep': 2,
+                      'soLan': 0,
+                      'thoiGianGiay': 45,
+                      'nghiGiay': 30,
+                    },
+                  ],
+                ],
+              });
+            case '/api/member/training-sessions':
+              return jsonResponse([
+                {
+                  'maBuoiTap': 3,
+                  'maKeHoach': 1,
+                  'ngayTap': '${day(today)}T00:00:00',
+                  'thoiLuongPhut': 60,
+                  'trangThai': 'DaLenLich',
+                  'loggedSets': 2,
+                },
+                {
+                  'maBuoiTap': 4,
+                  'maKeHoach': 1,
+                  'ngayTap': '${day(tomorrow)}T00:00:00',
+                  'thoiLuongPhut': 60,
+                  'trangThai': 'DaLenLich',
+                  'loggedSets': 0,
+                },
+              ]);
+            case '/api/member/training-sessions/3/log':
+              return jsonResponse({
+                'sessionId': 3,
+                'date': '${day(today)}T00:00:00',
+                'status': 'DaLenLich',
+                'exercises': [
+                  {
+                    'exerciseId': 8,
+                    'name': 'Squat',
+                    'muscleGroup': 'Đùi trước',
+                    'measure': 'SoLan',
+                    'usesWeight': true,
+                    'plannedSets': 3,
+                    'plannedReps': 8,
+                    'plannedSeconds': null,
+                    'restSeconds': 90,
+                    'sets': [
+                      {
+                        'exerciseId': 8,
+                        'setNumber': 1,
+                        'reps': 8,
+                        'weightKg': 40,
+                      },
+                      {
+                        'exerciseId': 8,
+                        'setNumber': 2,
+                        'reps': 8,
+                        'weightKg': 40,
+                      },
+                    ],
+                    'previous': [],
+                  },
+                ],
+              });
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+      await api.login('member', 'password');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SchedulePage(apiClient: api)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Đang dở · 2 hiệp đã ghi'), findsOneWidget);
+      expect(find.text('Tiếp tục buổi tập'), findsOneWidget);
+      expect(find.text('2 hiệp × 45 giây · nghỉ 30 giây'), findsOneWidget);
+      expect(
+        tester.widgetList<PlateRow>(find.byType(PlateRow)).map((x) => x.done),
+        [2, 0],
+      );
+      expect(find.text('Đang dở'), findsOneWidget); // legend
+      // A day ahead can be looked at but not started yet.
+      if (DateUtils.isSameMonth(tomorrow, today)) {
+        await tester.tap(
+          find.byKey(
+            ValueKey('day-${tomorrow.year}-${tomorrow.month}-${tomorrow.day}'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Bắt đầu buổi tập'), findsNothing);
+        expect(find.textContaining('Buổi này mở vào'), findsOneWidget);
+        // Sets saved today must not leak onto the plates of another day.
+        expect(
+          tester.widgetList<PlateRow>(find.byType(PlateRow)).map((x) => x.done),
+          [0, 0],
+        );
+      }
+    },
+  );
 
   testWidgets('month chevrons move one month', (tester) async {
     tester.view.physicalSize = const Size(393, 852);

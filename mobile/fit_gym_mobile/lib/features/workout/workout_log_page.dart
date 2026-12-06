@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
+import '../member/plan_models.dart';
 import 'workout_models.dart';
 import 'workout_summary_page.dart';
 import '../ai/squat_check.dart';
@@ -17,7 +18,8 @@ class _SetRow {
       value = TextEditingController(text: value);
 
   final TextEditingController kg, value;
-  bool done, saving = false;
+  // Typed by the member but not saved with ✓ yet; leaving the page would lose it.
+  bool done, saving = false, edited = false;
 
   void dispose() {
     kg.dispose();
@@ -131,7 +133,13 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           x.exerciseId,
           setNumber,
         );
-        if (mounted) setState(() => row.done = false);
+        // The numbers stay in the row, so leaving now must warn again.
+        if (mounted) {
+          setState(() {
+            row.done = false;
+            row.edited = true;
+          });
+        }
         return;
       }
       final value = int.tryParse(row.value.text.trim());
@@ -151,7 +159,10 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         ),
       );
       if (!mounted) return;
-      setState(() => row.done = true);
+      setState(() {
+        row.done = true;
+        row.edited = false;
+      });
       _startRest(x.restSeconds);
     } on ApiException catch (e) {
       _snack(e.message);
@@ -168,7 +179,11 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     _restTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       setState(() => _restLeft--);
-      if (_restLeft <= 0) t.cancel();
+      if (_restLeft <= 0) {
+        t.cancel();
+        // The member is usually not looking at the screen between sets.
+        HapticFeedback.vibrate();
+      }
     });
   }
 
@@ -204,6 +219,14 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
   }
 
   Future<void> _finish() async {
+    // Finishing replaces this page, so typed but unticked sets would be lost without a word.
+    if (_rows.values.any((rows) => rows.any((r) => r.saving))) return;
+    if (_unsaved) {
+      _snack(
+        'Còn hiệp đã nhập số nhưng chưa bấm ✓. Bấm ✓ để lưu, hoặc xóa số đó.',
+      );
+      return;
+    }
     setState(() => _finishing = true);
     try {
       final summary = await widget.apiClient.finishSession(
@@ -241,7 +264,11 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       _addSet(x);
       index = rows.length - 1;
     }
-    setState(() => rows[index].value.text = '$reps');
+    setState(
+      () => rows[index]
+        ..value.text = '$reps'
+        ..edited = true,
+    );
     _snack('Đã điền $reps lần vào hiệp ${index + 1}. Bấm ✓ để lưu hiệp.');
   }
 
@@ -252,6 +279,35 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // A cleared field counts as dropped, so "xóa số đó" in the finish hint really clears the warning.
+  bool get _unsaved => _rows.values.any(
+    (rows) =>
+        rows.any((r) => r.edited && !r.done && r.value.text.trim().isNotEmpty),
+  );
+
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rời buổi tập?'),
+        content: const Text(
+          'Có hiệp đã nhập số nhưng chưa bấm ✓, rời trang sẽ mất số đó. Các hiệp đã ✓ vẫn được lưu.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Ở lại'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Rời đi'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
   String _clock(int seconds) =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
@@ -259,60 +315,85 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
   Widget build(BuildContext context) {
     final log = _log;
     final elapsed = DateTime.now().difference(_startedAt).inSeconds;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            FitBackHeader(
-              'Buổi tập',
-              trailing: Text(
-                _clock(elapsed),
-                style: FitText.number(22, color: FitColors.t2),
+    final canEdit = log != null && sessionOpen(log.date, gymToday());
+    return PopScope(
+      canPop: !_unsaved,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              FitBackHeader(
+                'Buổi tập',
+                trailing: Text(
+                  _clock(elapsed),
+                  style: FitText.number(22, color: FitColors.t2),
+                ),
               ),
-            ),
-            Expanded(
-              child: _error != null
-                  ? FitEmptyState(
-                      icon: LucideIcons300.cloudOff,
-                      message: _error!,
-                      onAction: _load,
-                    )
-                  : log == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-                      children: [
-                        Text(
-                          '${fitWeekdayLong(log.date.weekday)}, ${fitShortDate(log.date)}',
-                          style: FitText.caption13,
-                        ),
-                        const SizedBox(height: 16),
-                        if (log.exercises.isEmpty)
+              Expanded(
+                child: _error != null
+                    ? FitEmptyState(
+                        icon: LucideIcons300.cloudOff,
+                        message: _error!,
+                        onAction: _load,
+                      )
+                    : log == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                        children: [
                           Text(
-                            'Ngày này không có bài trong kế hoạch',
-                            style: FitText.body14,
+                            '${fitWeekdayLong(log.date.weekday)}, ${fitShortDate(log.date)}',
+                            style: FitText.caption13,
                           ),
-                        for (final x in log.exercises) ...[
-                          _exerciseCard(x),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 16),
+                          if (log.exercises.isEmpty)
+                            Text(
+                              'Ngày này không có bài trong kế hoạch',
+                              style: FitText.body14,
+                            ),
+                          if (!canEdit) ...[
+                            _note(
+                              log.date.isAfter(gymToday())
+                                  ? 'Buổi này chưa đến ngày nên chưa ghi được.'
+                                  : 'Đã quá 7 ngày nên chỉ xem lại, không sửa được.',
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          for (final x in log.exercises) ...[
+                            _exerciseCard(x, canEdit),
+                            const SizedBox(height: 12),
+                          ],
+                          const SizedBox(height: 8),
+                          if (canEdit && !log.completed)
+                            FitButton(
+                              label: 'Kết thúc buổi tập',
+                              busy: _finishing,
+                              onPressed: _finish,
+                            )
+                          else if (log.completed)
+                            _note(
+                              canEdit
+                                  ? 'Buổi đã kết thúc. Sửa hiệp vẫn được lưu, thời lượng giữ nguyên.'
+                                  : 'Buổi đã kết thúc.',
+                            ),
                         ],
-                        const SizedBox(height: 8),
-                        FitButton(
-                          label: 'Kết thúc buổi tập',
-                          busy: _finishing,
-                          onPressed: _finish,
-                        ),
-                      ],
-                    ),
-            ),
-            if (_restLeft > 0) _restBar(),
-          ],
+                      ),
+              ),
+              if (_restLeft > 0) _restBar(),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _exerciseCard(ExerciseLog x) {
+  Widget _note(String text) =>
+      Text(text, style: FitText.caption13, textAlign: TextAlign.center);
+
+  Widget _exerciseCard(ExerciseLog x, bool canEdit) {
     final rows = _rows[x.exerciseId]!;
     final header = FitText.label12.copyWith(color: FitColors.t3);
     return FitCard(
@@ -366,28 +447,29 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
               const SizedBox(width: 48),
             ],
           ),
-          for (final (i, row) in rows.indexed) _setRow(x, i, row),
-          Wrap(
-            children: [
-              TextButton.icon(
-                onPressed: () => _addSet(x),
-                icon: const Icon(LucideIcons300.plus, size: 16),
-                label: const Text('Thêm hiệp'),
-              ),
-              if (rows.length > 1)
+          for (final (i, row) in rows.indexed) _setRow(x, i, row, canEdit),
+          if (canEdit)
+            Wrap(
+              children: [
                 TextButton.icon(
-                  onPressed: () => _removeSet(x),
-                  icon: const Icon(LucideIcons300.minus, size: 16),
-                  label: const Text('Bớt hiệp'),
+                  onPressed: () => _addSet(x),
+                  icon: const Icon(LucideIcons300.plus, size: 16),
+                  label: const Text('Thêm hiệp'),
                 ),
-            ],
-          ),
+                if (rows.length > 1)
+                  TextButton.icon(
+                    onPressed: () => _removeSet(x),
+                    icon: const Icon(LucideIcons300.minus, size: 16),
+                    label: const Text('Bớt hiệp'),
+                  ),
+              ],
+            ),
         ],
       ),
     );
   }
 
-  Widget _setRow(ExerciseLog x, int i, _SetRow row) {
+  Widget _setRow(ExerciseLog x, int i, _SetRow row, bool canEdit) {
     final n = i + 1;
     final prev = x.previous.where((s) => s.setNumber == n).firstOrNull;
     final prevText = prev == null
@@ -414,14 +496,21 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           if (x.usesWeight)
             SizedBox(
               width: 64,
-              child: _field('kg-${x.exerciseId}-$n', row.kg, row.done, true),
+              child: _field(
+                'kg-${x.exerciseId}-$n',
+                row,
+                row.kg,
+                row.done || !canEdit,
+                true,
+              ),
             ),
           SizedBox(
             width: 60,
             child: _field(
               'reps-${x.exerciseId}-$n',
+              row,
               row.value,
-              row.done,
+              row.done || !canEdit,
               false,
             ),
           ),
@@ -430,7 +519,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
             child: IconButton(
               key: ValueKey('done-${x.exerciseId}-$n'),
               tooltip: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
-              onPressed: () => _toggle(x, i),
+              onPressed: canEdit ? () => _toggle(x, i) : null,
               icon: Container(
                 width: 30,
                 height: 30,
@@ -451,27 +540,36 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     );
   }
 
-  Widget _field(String key, TextEditingController c, bool done, bool decimal) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: TextField(
-          key: ValueKey(key),
-          controller: c,
-          readOnly: done,
-          textAlign: TextAlign.center,
-          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(
-              decimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
-            ),
-          ],
-          style: FitText.number(20),
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: 8),
-          ),
+  Widget _field(
+    String key,
+    _SetRow row,
+    TextEditingController c,
+    bool readOnly,
+    bool decimal,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: TextField(
+      key: ValueKey(key),
+      controller: c,
+      readOnly: readOnly,
+      // setState so the leave guard (PopScope) sees the change at once.
+      onChanged: (_) {
+        if (!row.edited) setState(() => row.edited = true);
+      },
+      textAlign: TextAlign.center,
+      keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(
+          decimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
         ),
-      );
+      ],
+      style: FitText.number(20),
+      decoration: const InputDecoration(
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(vertical: 8),
+      ),
+    ),
+  );
 
   Widget _restBar() => Container(
     color: FitColors.t1,
