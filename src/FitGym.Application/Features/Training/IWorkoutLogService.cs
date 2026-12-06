@@ -34,6 +34,7 @@ public sealed record SessionSummary(int SessionId, int Sets, decimal VolumeKg, i
 
 /// On-device squat analysis summary; no images or landmarks reach the server.
 public sealed record AnalysisInput(int ExerciseId, int Reps, decimal Confidence, string? Note, string ModelVersion);
+public sealed record AnalysisRecord(int Id, int SessionId, DateTime SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note);
 
 /// Reps and Seconds total the sets without weight (bodyweight reps, timed holds), which VolumeKg cannot show.
 public sealed record WeekProgress(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps, int Seconds);
@@ -57,4 +58,5 @@ public interface IWorkoutLogService
     Task<IReadOnlyList<ExerciseHistoryPoint>> HistoryAsync(int memberId, int exerciseId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MuscleActivity>> MuscleActivityAsync(int memberId, DateTime nowUtc, int days, CancellationToken cancellationToken = default);
     Task<OperationResult<int>> SaveAnalysisAsync(int memberId, int sessionId, AnalysisInput input, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AnalysisRecord>> AnalysesAsync(int memberId, int take, CancellationToken cancellationToken = default);
 }

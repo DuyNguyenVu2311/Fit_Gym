@@ -24,7 +24,7 @@ class WorkoutSummaryPage extends StatelessWidget {
             children: [
               _stat('${summary.sets}', 'hiệp'),
               const SizedBox(width: 8),
-              _stat('${fitNumber(summary.volumeKg)} kg', 'khối lượng'),
+              _stat('${fitNumber(summary.volumeKg)} kg', 'tổng kg × lần'),
               const SizedBox(width: 8),
               _stat('${summary.minutes} phút', 'thời gian'),
             ],

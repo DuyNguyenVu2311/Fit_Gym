@@ -1,0 +1,3 @@
+== RegistrationRulesTests 06/12/2026 20:13
+registration terms behavioral tests: PASS
+exit=0

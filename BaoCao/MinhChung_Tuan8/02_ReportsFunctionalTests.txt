@@ -1,0 +1,1 @@
+reports functional scenarios: PASS

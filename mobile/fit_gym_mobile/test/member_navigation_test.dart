@@ -96,7 +96,7 @@ void main() {
     expect(find.text('Tiến độ'), findsNothing);
     await tester.tap(find.text('Thư viện').last);
     await tester.pumpAndSettle();
-    expect(find.text('Không tìm thấy bài tập phù hợp'), findsOneWidget);
+    expect(find.text('Thư viện chưa có bài tập'), findsOneWidget);
 
     await tester.tap(find.text('Tôi').last);
     await tester.pumpAndSettle();
@@ -105,11 +105,15 @@ void main() {
     expect(find.text('Chưa có gói tập'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Lịch sử vào phòng & thanh toán'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Lịch sử vào phòng & thanh toán'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có giao dịch thanh toán'), findsOneWidget);
     expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Hồ sơ tập luyện'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hồ sơ tập luyện'));
     await tester.pumpAndSettle();

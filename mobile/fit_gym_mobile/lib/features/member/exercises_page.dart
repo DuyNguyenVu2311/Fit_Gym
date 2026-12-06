@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart';
@@ -11,6 +12,7 @@ import '../../core/ui/figure3d.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
+import '../ai/squat_check.dart';
 import '../onboarding/onboarding_models.dart';
 import '../workout/workout_models.dart';
 import 'training_models.dart';
@@ -33,11 +35,67 @@ class _ExercisesPageState extends State<ExercisesPage> {
   String? _error;
   bool _loading = true;
   int _request = 0;
+  // Exercise ids of the applied plan; null hides the "Trong kế hoạch" chip.
+  Set<int>? _planIds;
+  bool _inPlan = false;
 
   @override
   void initState() {
     super.initState();
+    // Tabs are rebuilt on every switch; the route's PageStorage keeps the member's filters.
+    final saved = PageStorage.maybeOf(context)
+        ?.readState(context, identifier: _storageId);
+    if (saved case (String text, MuscleGroup? group, String? tool, bool plan)) {
+      _search.text = text;
+      _group = group;
+      _equipment = tool;
+      _inPlan = plan;
+    }
     _load();
+    _loadPlan();
+  }
+
+  static const _storageId = 'library-filters';
+
+  void _update(VoidCallback change) {
+    setState(change);
+    PageStorage.maybeOf(context)?.writeState(context, (
+      _search.text,
+      _group,
+      _equipment,
+      _inPlan,
+    ), identifier: _storageId);
+  }
+
+  bool get _filtered =>
+      _group != null ||
+      _equipment != null ||
+      _inPlan ||
+      _search.text.isNotEmpty;
+
+  void _clearFilters() {
+    _debounce?.cancel();
+    final hadSearch = _search.text.isNotEmpty;
+    _search.clear();
+    _update(() {
+      _group = null;
+      _equipment = null;
+      _inPlan = false;
+    });
+    if (hadSearch) _load();
+  }
+
+  Future<void> _loadPlan() async {
+    try {
+      final plan = await widget.apiClient.loadCurrentPlan();
+      if (!mounted) return;
+      _update(() {
+        _planIds = plan == null ? null : {for (final x in plan.exercises) x.id};
+        if (_planIds == null) _inPlan = false;
+      });
+    } catch (_) {
+      // Optional shortcut: without the plan the chip simply stays hidden.
+    }
   }
 
   @override
@@ -93,7 +151,8 @@ class _ExercisesPageState extends State<ExercisesPage> {
           (r) =>
               (_group == null ||
                   muscleGroupsFor(r.muscleGroup).contains(_group)) &&
-              (_equipment == null || (r.equipment ?? '') == _equipment),
+              (_equipment == null || (r.equipment ?? '') == _equipment) &&
+              (!_inPlan || (_planIds?.contains(r.id) ?? false)),
         )
         .toList();
     return RefreshIndicator(
@@ -105,60 +164,94 @@ class _ExercisesPageState extends State<ExercisesPage> {
           const SizedBox(height: 16),
           TextField(
             controller: _search,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Tìm bài tập',
-              prefixIcon: Icon(
+              prefixIcon: const Icon(
                 LucideIcons300.search,
                 size: 18,
                 color: FitColors.t3,
               ),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Xóa tìm kiếm',
+                      icon: const Icon(LucideIcons300.x, size: 18),
+                      onPressed: () {
+                        _debounce?.cancel();
+                        _update(_search.clear);
+                        _load();
+                      },
+                    ),
             ),
             onChanged: (_) {
+              _update(
+                () {},
+              ); // show or hide the clear button, remember the text
               _debounce?.cancel();
               _debounce = Timer(const Duration(milliseconds: 300), _load);
             },
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              key: const ValueKey('group-chips'),
-              scrollDirection: Axis.horizontal,
-              children: [
+          // Wrapped, not a clipped scroller, so every label stays readable at large text.
+          Wrap(
+            key: const ValueKey('group-chips'),
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (_planIds?.isNotEmpty ?? false)
                 _chip(
-                  'Tất cả',
-                  _group == null,
-                  () => setState(() => _group = null),
+                  'Trong kế hoạch',
+                  _inPlan,
+                  () => _update(() => _inPlan = !_inPlan),
                 ),
-                for (final g in groups)
-                  _chip(g.label, _group == g, () => setState(() => _group = g)),
-              ],
-            ),
+              _chip(
+                'Mọi nhóm cơ',
+                _group == null,
+                () => _update(() => _group = null),
+              ),
+              for (final g in groups)
+                _chip(g.label, _group == g, () => _update(() => _group = g)),
+            ],
           ),
           if (tools.length > 1) ...[
             const SizedBox(height: 8),
-            SizedBox(
-              height: 40,
-              child: ListView(
-                key: const ValueKey('tool-chips'),
-                scrollDirection: Axis.horizontal,
-                children: [
+            Wrap(
+              key: const ValueKey('tool-chips'),
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _chip(
+                  'Mọi dụng cụ',
+                  _equipment == null,
+                  () => _update(() => _equipment = null),
+                ),
+                for (final t in tools)
                   _chip(
-                    'Mọi dụng cụ',
-                    _equipment == null,
-                    () => setState(() => _equipment = null),
+                    t.isEmpty ? 'Tay không' : equipmentLabels[t]!,
+                    _equipment == t,
+                    () => _update(() => _equipment = t),
                   ),
-                  for (final t in tools)
-                    _chip(
-                      t.isEmpty ? 'Tay không' : equipmentLabels[t]!,
-                      _equipment == t,
-                      () => setState(() => _equipment = t),
-                    ),
-                ],
-              ),
+              ],
             ),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          if (_error == null && !(_loading && _rows.isEmpty))
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text('${rows.length} bài', style: FitText.caption13),
+                  ),
+                ),
+                if (_filtered)
+                  TextButton(
+                    onPressed: _clearFilters,
+                    child: const Text('Bỏ lọc'),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 4),
           if (_loading && _rows.isEmpty)
             const Padding(
               padding: EdgeInsets.all(32),
@@ -172,9 +265,13 @@ class _ExercisesPageState extends State<ExercisesPage> {
               onAction: _load,
             )
           else if (rows.isEmpty)
-            const FitEmptyState(
+            FitEmptyState(
               icon: LucideIcons300.dumbbell,
-              message: 'Không tìm thấy bài tập phù hợp',
+              message: _filtered
+                  ? 'Không có bài nào khớp. Thử bỏ bớt bộ lọc hoặc tìm tên khác.'
+                  : 'Thư viện chưa có bài tập',
+              actionLabel: _filtered ? 'Bỏ lọc' : null,
+              onAction: _filtered ? _clearFilters : null,
             )
           else
             FitCard(
@@ -193,22 +290,19 @@ class _ExercisesPageState extends State<ExercisesPage> {
     );
   }
 
-  Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      labelStyle: FitText.caption13.copyWith(
-        color: selected ? Colors.white : FitColors.t2,
-      ),
-      selectedColor: FitColors.t1,
-      backgroundColor: FitColors.raised,
-      side: BorderSide.none,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(FitRadius.pill),
-      ),
+  Widget _chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
+    label: Text(label),
+    selected: selected,
+    onSelected: (_) => onTap(),
+    showCheckmark: false,
+    labelStyle: FitText.caption13.copyWith(
+      color: selected ? Colors.white : FitColors.t2,
+    ),
+    selectedColor: FitColors.t1,
+    backgroundColor: FitColors.raised,
+    side: BorderSide.none,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(FitRadius.pill),
     ),
   );
 
@@ -249,17 +343,34 @@ class _ExercisesPageState extends State<ExercisesPage> {
                 children: [
                   Text(row.name, style: FitText.body15),
                   const SizedBox(height: 2),
-                  Text(row.muscleGroup, style: FitText.label12),
+                  Text(
+                    [
+                      row.muscleGroup,
+                      row.equipment == null
+                          ? 'Tay không'
+                          : equipmentLabels[row.equipment] ?? row.equipment!,
+                      if (row.timed) 'tính giờ',
+                    ].join(' · '),
+                    style: FitText.label12,
+                  ),
                 ],
               ),
             ),
             if (row.supportsAi)
-              const Padding(
-                padding: EdgeInsets.only(left: 8),
-                child: Icon(
-                  LucideIcons300.scanLine,
-                  size: 18,
-                  color: FitColors.t3,
+              Semantics(
+                label: 'Hỗ trợ kiểm tra tư thế bằng AI',
+                excludeSemantics: true,
+                child: Container(
+                  margin: const EdgeInsets.only(left: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FitColors.raised,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text('AI', style: FitText.label12),
                 ),
               ),
             const SizedBox(width: 4),
@@ -280,9 +391,13 @@ class ExerciseDetailPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.id,
+    this.squatCheck,
   });
   final ApiClient apiClient;
   final int id;
+
+  /// Test seam for the camera flow; returns counted reps or null.
+  final Future<int?> Function(BuildContext context)? squatCheck;
 
   @override
   State<ExerciseDetailPage> createState() => _ExerciseDetailPageState();
@@ -367,17 +482,17 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         style: FitText.caption13,
       ),
       if (exercise.supportsAi) ...[
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: FitColors.raised,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text('Hỗ trợ kiểm tra tư thế', style: FitText.label12),
-          ),
+        const SizedBox(height: 12),
+        FitButton(
+          label: 'Kiểm tra tư thế (tập thử)',
+          icon: LucideIcons300.scanLine,
+          kind: FitButtonKind.ghost,
+          onPressed: () => _practiceCheck(exercise),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Dùng camera đếm số lần và bắt lỗi. Kết quả chỉ lưu trên máy này.',
+          style: FitText.caption13,
         ),
       ],
       const SizedBox(height: 16),
@@ -392,6 +507,8 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
             ...header,
             ..._guideSections(guide, motion),
             ..._videoAndHistory(exercise),
+            // Sources go last, like a reference list.
+            ..._references(guide),
           ],
         ),
       );
@@ -428,21 +545,67 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     const SizedBox(height: 20),
     if (exercise.videoUrl != null)
       FitButton(
-        label: 'Sao chép liên kết video',
-        icon: LucideIcons300.copy,
+        label: 'Xem video hướng dẫn',
+        icon: LucideIcons300.play,
         kind: FitButtonKind.dark,
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: exercise.videoUrl!));
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Đã sao chép liên kết video')),
-            );
-          }
-        },
+        onPressed: () => _openVideo(exercise.videoUrl!),
       )
     else
       Text('Chưa có video hướng dẫn', style: FitText.body14),
     if (_history != null) ..._historySection(exercise, _history!),
+  ];
+
+  // Only web links open; anything else, or a device without a browser, falls back to copying.
+  Future<void> _openVideo(String url) async {
+    final uri = Uri.tryParse(url);
+    var opened = false;
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+    }
+    if (opened || !mounted) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Không mở được video, đã sao chép liên kết'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _practiceCheck(ExerciseDetail exercise) async {
+    final reps =
+        await (widget.squatCheck ??
+            (context) => openSquatCheck(
+              context,
+              api: widget.apiClient,
+              exerciseId: exercise.id,
+              exerciseName: exercise.name,
+            ))(context);
+    if (reps == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Đếm được $reps lần, đã lưu trên máy. Muốn ghi vào lịch tập, hãy kiểm tra trong buổi tập.',
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _references(ExerciseGuide guide) => [
+    if (guide.refs.isNotEmpty) ...[
+      const SizedBox(height: 24),
+      const FitSectionTitle('Nguồn tham khảo'),
+      for (final e
+          in guide.refs.entries.toList()..sort((a, b) => a.key - b.key))
+        Padding(
+          key: ValueKey('ref-${e.key}'),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('[${e.key}] ${e.value}', style: FitText.caption13),
+        ),
+    ],
   ];
 
   Widget _number(int n) => Container(
@@ -709,15 +872,18 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     ExerciseDetail exercise,
     List<HistoryPoint> rows,
   ) {
+    // One scale for the whole line: kg once any session used weight, so kg and reps never mix.
+    final byKg = !exercise.timed && rows.any((x) => (x.bestWeightKg ?? 0) > 0);
+    final unit = exercise.timed ? 'giây' : (byKg ? 'kg' : 'lần');
     String best(HistoryPoint x) => exercise.timed
         ? '${x.bestSeconds ?? 0} giây'
-        : x.bestWeightKg != null && x.bestWeightKg! > 0
+        : (x.bestWeightKg ?? 0) > 0
         ? '${fitKg(x.bestWeightKg!)} kg'
         : '${x.bestReps ?? 0} lần';
     double value(HistoryPoint x) => exercise.timed
         ? (x.bestSeconds ?? 0).toDouble()
-        : x.bestWeightKg != null && x.bestWeightKg! > 0
-        ? x.bestWeightKg!
+        : byKg
+        ? x.bestWeightKg ?? 0
         : (x.bestReps ?? 0).toDouble();
     return [
       const SizedBox(height: 24),
@@ -725,8 +891,11 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       if (rows.isEmpty)
         Text('Bạn chưa ghi hiệp nào với bài này', style: FitText.body14)
       else ...[
-        if (rows.length >= 2)
+        if (rows.length >= 2) ...[
           FitCard(child: FitTrendLine([for (final x in rows) value(x)])),
+          const SizedBox(height: 4),
+          Text('Mức tốt nhất mỗi buổi ($unit)', style: FitText.caption13),
+        ],
         const SizedBox(height: 8),
         for (final x in rows.reversed.take(5))
           Padding(

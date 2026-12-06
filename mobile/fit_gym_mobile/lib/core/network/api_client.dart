@@ -334,6 +334,19 @@ class ApiClient {
       HistoryPoint.fromJson(x as Map<String, dynamic>),
   ];
 
+  Future<List<AnalysisRecord>> loadAnalyses() async => [
+    for (final x in await _get('/api/member/analyses') as List<dynamic>)
+      AnalysisRecord.fromJson(x as Map<String, dynamic>),
+  ];
+
+  /// Desk contact of the gym; null before the gym is set up.
+  Future<GymContact?> loadGym() async {
+    final row = await _get('/api/member/gym', allowNoContent: true);
+    return row == null
+        ? null
+        : GymContact.fromJson(row as Map<String, dynamic>);
+  }
+
   Future<List<MuscleActivity>> loadMuscleActivity({int days = 7}) async => [
     for (final x in await _get(
       '/api/member/muscle-activity?days=$days',

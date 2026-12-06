@@ -4,6 +4,7 @@ import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/body_figure.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
+import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
 import 'package:fit_gym_mobile/core/ui/muscle_groups.dart';
 import 'package:fit_gym_mobile/features/member/exercises_page.dart';
 import 'package:fit_gym_mobile/features/member/progress_page.dart';
@@ -140,6 +141,14 @@ Future<ApiClient> _api({
                       'bestReps': 5,
                       'volumeKg': 250,
                     },
+                    {
+                      'sessionId': 7,
+                      'date': '2026-11-27T00:00:00',
+                      'sets': 1,
+                      'bestWeightKg': 0,
+                      'bestReps': 20,
+                      'volumeKg': 0,
+                    },
                   ],
           );
       }
@@ -222,7 +231,7 @@ void main() {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Khối lượng nâng theo tuần (kg)'),
+      find.text('Khối lượng nâng theo tuần (kg) · tổng kg × số lần'),
       200,
     );
     final chip = find.widgetWithText(ChoiceChip, 'Thời gian giữ');
@@ -367,9 +376,19 @@ void main() {
   testWidgets('exercise detail shows the member history', (tester) async {
     await _pump(tester, ExerciseDetailPage(apiClient: await _api(), id: 1));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Lịch sử của bạn'), 200);
-    expect(find.textContaining('2 hiệp · tốt nhất 40 kg'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('2 hiệp · tốt nhất 40 kg'),
+      200,
+    );
     expect(find.textContaining('1 hiệp · tốt nhất 50 kg'), findsOneWidget);
+    // A bodyweight session stays on the kg line as 0, not as 20 reps.
+    expect(find.textContaining('1 hiệp · tốt nhất 20 lần'), findsOneWidget);
+    expect(tester.widget<FitTrendLine>(find.byType(FitTrendLine)).values, [
+      40,
+      50,
+      0,
+    ]);
+    expect(find.text('Mức tốt nhất mỗi buổi (kg)'), findsOneWidget);
   });
 
   testWidgets('exercise detail with no history says so', (tester) async {

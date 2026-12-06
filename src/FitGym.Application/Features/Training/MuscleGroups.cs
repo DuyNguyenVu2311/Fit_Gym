@@ -29,5 +29,7 @@ public static class MuscleGroups
         ["hamstrings"] = "Đùi sau",
         // No inner-thigh group in the fixed list; adductor magnus sits at the back of the thigh (same call as the app figure).
         ["adductorMagnus"] = "Đùi sau",
+        ["gastrocnemius"] = "Bắp chân",
+        ["soleus"] = "Bắp chân",
     };
 }

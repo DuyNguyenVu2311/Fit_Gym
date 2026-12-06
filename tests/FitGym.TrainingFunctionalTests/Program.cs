@@ -78,8 +78,9 @@ try
         < day.Where(x => !byId[x.ExerciseId].LaBaiChinh).Select(x => x.Order).DefaultIfEmpty(99).Min()), "Main lifts must come before accessories.");
     Ensure(hypertrophy.GroupBy(x => x.Weekday).All(day => day.GroupBy(x => byId[x.ExerciseId].NhomCoChinh).All(g => g.Count() <= 2)),
         "A session must hold at most two exercises per muscle group.");
-    Ensure(hypertrophy.Where(x => byId[x.ExerciseId].LoaiDoLuong == "SoLan").All(x => x is { Sets: 3, Reps: 10, RestSeconds: 90, Seconds: null }),
-        "Muscle gain must use 3 x 10 with 90 s rest.");
+    Ensure(hypertrophy.Where(x => byId[x.ExerciseId] is { LoaiDoLuong: "SoLan", LaBaiChinh: true }).All(x => x is { Sets: 3, Reps: 8, RestSeconds: 120, Seconds: null })
+        && hypertrophy.Where(x => byId[x.ExerciseId] is { LoaiDoLuong: "SoLan", LaBaiChinh: false }).All(x => x is { Sets: 3, Reps: 12, RestSeconds: 75 }),
+        "Muscle gain must use 3 x 8 / 120 s on main lifts and 3 x 12 / 75 s on accessories.");
     Ensure(hypertrophy.Where(x => x.ExerciseId == 207).All(x => x.Seconds == 45), "Timed exercises for non-beginners must hold 45 s.");
     Ensure(hypertrophy.SequenceEqual(PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 3, SoPhutBuoi = 60 }, catalog)),
         "New rules must stay deterministic.");
@@ -90,6 +91,42 @@ try
         "A beginner Plank must hold 30 s for one set fewer.");
     var preferred = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Duy trì thể lực", TrinhDo = "Nâng cao", SoNgayTuan = 1, SoPhutBuoi = 45, NhomCoUuTien = "Tay trước" }, catalog);
     Ensure(preferred.Count == 4 && preferred.Any(x => x.ExerciseId == 208), "Preferred muscle groups must be included.");
+
+    // Split by days a week (ACSM 2009): total body up to 3 days, upper/lower at 4, push/pull/legs at 6; 7 days keeps one rest day.
+    var full = catalog.Concat(new[]
+    {
+        new BaiTap { MaBaiTap = 211, TenBaiTap = "Shoulder Press", NhomCoChinh = "Vai", DungCu = "Dumbbell", LaBaiChinh = true },
+        new BaiTap { MaBaiTap = 212, TenBaiTap = "RDL", NhomCoChinh = "Đùi sau", DungCu = "Barbell", LaBaiChinh = true },
+        new BaiTap { MaBaiTap = 213, TenBaiTap = "Pushdown", NhomCoChinh = "Tay sau", DungCu = "Cable" },
+        new BaiTap { MaBaiTap = 214, TenBaiTap = "Calf Raise", NhomCoChinh = "Bắp chân", DungCu = "Machine" },
+        new BaiTap { MaBaiTap = 215, TenBaiTap = "Leg Press", NhomCoChinh = "Đùi trước", DungCu = "Machine", LaBaiChinh = true }
+    }).ToArray();
+    var groupOf = full.ToDictionary(x => x.MaBaiTap, x => x.NhomCoChinh);
+    string[] upperGroups = ["Ngực", "Lưng", "Vai", "Tay trước", "Tay sau"];
+    for (var n = 1; n <= 7; n++)
+    {
+        var plan = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = n, SoPhutBuoi = 90 }, full);
+        var weekdays = plan.Select(x => x.Weekday).Distinct().Order().ToArray();
+        Ensure(weekdays.Length == Math.Min(n, 6), $"{n} days a week must train on {Math.Min(n, 6)} days.");
+        // Same muscle group never on back-to-back days, Sunday to next Monday included (48 h recovery, Garber 2011).
+        foreach (var g in plan.GroupBy(x => groupOf[x.ExerciseId]))
+        {
+            var d = g.Select(x => x.Weekday).Distinct().Order().ToArray();
+            Ensure(d.Zip(d.Skip(1).Append(d[0] + 7), (a, b) => b - a).All(gap => d.Length == 1 || gap >= 2), $"{n} days: {g.Key} must rest 48 h between sessions.");
+        }
+        Ensure(plan.GroupBy(x => x.Weekday).All(day => day.Select(x => x.Order).Order().SequenceEqual(Enumerable.Range(1, day.Count()))), "Order must run 1..n each day.");
+    }
+    var upperLower = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 4, SoPhutBuoi = 60 }, full);
+    Ensure(upperLower.Where(x => x.Weekday is 1 or 4).All(x => upperGroups.Contains(groupOf[x.ExerciseId]))
+        && upperLower.Where(x => x.Weekday is 2 or 6).All(x => !upperGroups.Contains(groupOf[x.ExerciseId])), "Four days must alternate upper and lower body.");
+    Ensure(upperLower.Where(x => x.Weekday == 1).OrderBy(x => x.Order).Select(x => x.ExerciseId).SequenceEqual(upperLower.Where(x => x.Weekday == 4).OrderBy(x => x.Order).Select(x => x.ExerciseId)) is false,
+        "The second upper day must rotate to other exercises.");
+    var fullBody = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Mới bắt đầu", SoNgayTuan = 3, SoPhutBuoi = 30 }, full);
+    Ensure(fullBody.GroupBy(x => x.Weekday).All(day => day.Select(x => groupOf[x.ExerciseId]).Order().SequenceEqual(new[] { "Lưng", "Ngực", "Đùi trước" }.Order())),
+        "A 30-minute total-body day must hold one lower, one push and one pull lift.");
+    Ensure(fullBody.All(x => x is { Sets: 2, Reps: 10 }), "Beginners must do one set fewer and at least 10 reps.");
+    var advancedPlan = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Nâng cao", SoNgayTuan = 4, SoPhutBuoi = 60 }, full);
+    Ensure(advancedPlan.Where(x => full.Single(b => b.MaBaiTap == x.ExerciseId).LaBaiChinh).All(x => x.Sets == 4), "Advanced members must do one more set on main lifts.");
 
     var plans = new PlanSuggestionService(db);
     var monday = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));

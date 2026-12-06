@@ -21,7 +21,7 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         var stale = await db.KeHoachTapLuyen.Where(x => x.MaHoiVien == memberId && x.TrangThai == PlanStatuses.Suggested).Select(x => x.MaKeHoach).ToListAsync(cancellationToken);
         db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => stale.Contains(x.MaKeHoach)));
         db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => stale.Contains(x.MaKeHoach)));
-        var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested };
+        var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu} · {PlanSuggestionRules.Split(profile.SoNgayTuan).Name}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested };
         db.KeHoachTapLuyen.Add(plan);
         await db.SaveChangesAsync(cancellationToken);
         db.ChiTietKeHoach.AddRange(details.Select(x => new ChiTietKeHoach { MaKeHoach = plan.MaKeHoach, MaBaiTap = x.ExerciseId, ThuTrongTuan = x.Weekday, ThuTu = x.Order, SoHiep = x.Sets, SoLan = x.Reps, NghiGiay = x.RestSeconds, ThoiGianGiay = x.Seconds }));

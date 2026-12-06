@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
+import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
 import 'package:fit_gym_mobile/features/home/member_home_page.dart';
 import 'package:fit_gym_mobile/features/member/change_password_page.dart';
 import 'package:fit_gym_mobile/features/member/history_page.dart';
@@ -36,6 +37,7 @@ Future<ApiClient> _api(Map<String, Object> routes) async {
 }
 
 void main() {
+  _accountTabTests();
   testWidgets('notifications group by day, split by topic and mark as read', (
     tester,
   ) async {
@@ -301,7 +303,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('HV-000012 · 0900000000'), findsOneWidget);
+    expect(find.text('HV-00012 · Chưa có gói'), findsOneWidget);
+    expect(find.text('0900000000'), findsOneWidget);
+    // Pull to refresh keeps the tab on screen instead of a full-page spinner.
+    await tester.fling(
+      find.text('HV-00012 · Chưa có gói'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('HV-00012 · Chưa có gói'), findsOneWidget);
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Đăng xuất'), 200);
     await tester.tap(find.text('Đăng xuất'));
     await tester.pumpAndSettle();
@@ -311,6 +324,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(loggedOut, 1);
   });
+}
+
+void _accountTabTests() {
+  testWidgets(
+    'account tab shows the package, warns near expiry, the gym and AI history',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final end = DateUtils.dateOnly(DateTime.now())
+          .add(const Duration(days: 5));
+      final api = await _api({
+        '/api/member/me': {
+          'memberId': 12,
+          'fullName': 'Hội viên A',
+          'phoneNumber': '0900000000',
+          'joinedDate': '2026-11-01T00:00:00',
+          'status': 'HoatDong',
+          'hasActiveBiometricConsent': false,
+          'hasActiveFaceData': false,
+        },
+        '/api/member/payments': [],
+        '/api/member/check-ins': [],
+        '/api/member/subscriptions': [],
+        '/api/member/notifications': [],
+        '/api/member/subscriptions/current': {
+          'registrationId': 3,
+          'packageName': 'Gói 3 tháng',
+          'startDate': '2026-09-11T00:00:00',
+          'endDate': end.toIso8601String(),
+          'totalAmount': 1500000,
+          'registrationStatus': 'HoatDong',
+        },
+        '/api/member/training-profile': http.Response('', 204),
+        '/api/member/gym': {
+          'name': 'Fit_Gym',
+          'siteName': 'Fit_Gym Q9',
+          'siteAddress': '129 Tây Hòa, Phước Long A',
+          'phone': '0281234567',
+          'email': null,
+        },
+        '/api/member/analyses': [
+          {
+            'id': 5,
+            'sessionId': 9,
+            'sessionDate': '2026-12-05T00:00:00',
+            'analyzedUtc': '2026-12-05T10:00:00',
+            'exerciseId': 1,
+            'exerciseName': 'Squat',
+            'reps': 8,
+            'confidence': 0.86,
+            'note': 'Xuống chưa đủ sâu ở 2 lần cuối',
+          },
+        ],
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildFitTheme(),
+          home: MemberHomePage(apiClient: api, onLogout: () {}, initialTab: 4),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('HV-00012 · Gói 3 tháng'), findsOneWidget);
+      final package = tester.widget<Text>(
+        find.text('Gói 3 tháng · còn 5 ngày'),
+      );
+      expect(package.style?.color, FitColors.warn);
+
+      await tester.scrollUntilVisible(find.text('Gọi quầy'), 200);
+      expect(find.text('Fit_Gym Q9'), findsOneWidget);
+      expect(find.text('129 Tây Hòa, Phước Long A'), findsOneWidget);
+      expect(find.text('0281234567'), findsOneWidget);
+      expect(find.text('Gửi email'), findsNothing); // no email on file
+
+      await tester.scrollUntilVisible(
+        find.text('Lịch sử kiểm tra tư thế'),
+        -200,
+      );
+      await tester.tap(find.text('Lịch sử kiểm tra tư thế'));
+      await tester.pumpAndSettle();
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('8 lần'), findsOneWidget);
+      expect(find.text('Buổi 05/12/2026'), findsOneWidget);
+      expect(find.text('Độ tin cậy 0,86'), findsOneWidget);
+    },
+  );
 }
 
 class _MemoryNoticeStore implements NoticeReadStore {

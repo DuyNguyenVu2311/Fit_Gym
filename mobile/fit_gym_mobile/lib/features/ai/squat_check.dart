@@ -9,7 +9,6 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
-import '../workout/workout_models.dart';
 import 'ai_store.dart';
 import 'pose_frame.dart';
 import 'pose_source.dart';
@@ -34,8 +33,10 @@ class LiveRun {
 Future<int?> openSquatCheck(
   BuildContext context, {
   required ApiClient api,
-  required int sessionId,
-  required ExerciseLog exercise,
+  // Null when opened from the library: a practice run kept on this device only.
+  int? sessionId,
+  required int exerciseId,
+  required String exerciseName,
   PoseSource? source,
   AiLocalStore store = const DeviceAiStore(),
   SquatConfig? config,
@@ -60,18 +61,21 @@ Future<int?> openSquatCheck(
     MaterialPageRoute(
       builder: (_) => SquatResultPage(
         run: run,
-        exerciseName: exercise.name,
+        exerciseName: exerciseName,
+        saveLabel: sessionId == null ? 'Lưu trên máy' : 'Lưu vào buổi tập',
         onClear: store.clear,
         onSave: (manual) async {
           final a = run.analysis;
-          await api.saveAnalysis(
-            sessionId,
-            exerciseId: exercise.exerciseId,
-            reps: a.reps.length,
-            confidence: a.confidence,
-            note: a.note,
-            modelVersion: 'mediapipe-pose-lite + ${rules.version}',
-          );
+          if (sessionId != null) {
+            await api.saveAnalysis(
+              sessionId,
+              exerciseId: exerciseId,
+              reps: a.reps.length,
+              confidence: a.confidence,
+              note: a.note,
+              modelVersion: 'mediapipe-pose-lite + ${rules.version}',
+            );
+          }
           await store.saveRun(a);
           await store.appendEval(evalRow(a, manual, run.fps, rules));
         },
@@ -360,7 +364,10 @@ class SquatResultPage extends StatefulWidget {
     required this.exerciseName,
     required this.onSave,
     required this.onClear,
+    this.saveLabel = 'Lưu vào buổi tập',
   });
+
+  final String saveLabel;
 
   final LiveRun run;
   final String exerciseName;
@@ -492,7 +499,7 @@ class _SquatResultPageState extends State<SquatResultPage> {
                     ),
                   const SizedBox(height: 8),
                   FitButton(
-                    label: 'Lưu vào buổi tập',
+                    label: widget.saveLabel,
                     busy: _saving,
                     onPressed: counted == 0 ? null : _save,
                   ),

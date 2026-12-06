@@ -1,0 +1,30 @@
+C:\Users\Admin\AppData\Local\Temp\claude\76af6f518266bf01\116b632b-9a42-4045-b67b-76a155b3c0b0\scratchpad\e2e_api.py:37: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  s, b = call("POST", f"/api/member/training-sessions/{sid}/finish", {"startedAtUtc": datetime.datetime.utcnow().isoformat() + "Z"})
+C:\Users\Admin\AppData\Local\Temp\claude\76af6f518266bf01\116b632b-9a42-4045-b67b-76a155b3c0b0\scratchpad\e2e_api.py:52: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  s, b = call("POST", f"/api/member/training-sessions/{sid}/finish", {"startedAtUtc": (datetime.datetime.utcnow() - datetime.timedelta(minutes=25)).isoformat() + "Z"})
+[TC-LOGIN-FAIL] Sai mật khẩu: HTTP 401 
+[TC-LOGIN-OK] Đăng nhập đúng: HTTP 200 có accessToken
+[E2E-2a] Hồ sơ lần đầu: HTTP 200 hasProfile=False missing=9
+[E2E-2b] Lưu 12 câu trả lời: HTTP 200 tdee=2507 missing=[]
+[E2E-2c] Đề xuất kế hoạch: HTTP 200 plan=196 buổi/tuần=3 bài/buổi={1: 5, 3: 5, 5: 5}
+[E2E-2d] Áp dụng kế hoạch: HTTP 200 DangApDung
+[E2E-4a] Mã vào cửa: HTTP 200 hạn=2026-12-01T13:28:46.7617212Z
+[E2E-5a] Buổi tập sắp tới: HTTP 200 buổi đầu=2141 ngày=2026-12-02
+[E2E-5b] Mở màn ghi buổi: HTTP 200 5 bài: Squat, Dumbbell Bench Press, Pull-up, Romanian Deadlift, Push-up
+[TC-FINISH-EMPTY] Kết thúc khi chưa ghi hiệp: HTTP 400 Chưa ghi hiệp nào.
+[TC-TIMED-REPS] Ghi Squat bằng số giây: HTTP 400 Bài này ghi theo số lần.
+[E2E-5c] Ghi 2 hiệp Squat 40 kg × 10 (gửi lại hiệp 2 một lần): HTTP 204 
+[TC-SET-IDEMPOTENT] Số hiệp đã lưu sau khi gửi lại: HTTP 200 2
+[E2E-5d] Kết thúc buổi: HTTP 200 {"sessionId": 2141, "sets": 2, "volumeKg": 800.0, "minutes": 25, "newRecords": []}
+[E2E-6a] Tiến bộ: HTTP 200 khối lượng tuần này=800.0 kỷ lục=1
+[E2E-6b] Chỉ số cơ thể: HTTP 200 1 lần đo
+CODE=FG1.CfDJ8Hy8aJT6TPFGjvthOHTB9WkUlaTec0ddlb2Tfkd_y-r-Hf2qTE6sOMF_-29eX6B6saPgcnFOuNvwX-1O-WoXf9WDPmS9KgZQueCLUaa_nlIEzz1HX6IfHDqOKOXkqNmYsN0t7wkv63vOsJ3ClAqHvAyCvXAfUYEfrC5dWms25RSDxoc7-KqlD42mpF0HLQg9G4hQdZNcP8mD0eX1wMlbONM
+[E2E-3a] Báo giá gia hạn: HTTP 200 2027-01-01 → 2027-01-31 · 300000.0
+[E2E-3b] Tạo yêu cầu gia hạn QR: HTTP 400 {"message": "Mã yêu cầu gia hạn không hợp lệ."}
+[TC-RENEW-DUP] Gửi lại cùng requestKey: HTTP 400 cùng đăng ký=True
+[TC-RENEW-PENDING] Yêu cầu gia hạn thứ hai khi đang chờ QR: HTTP 400 Mã yêu cầu gia hạn không hợp lệ.
+[E2E-3b] Tạo yêu cầu gia hạn QR: HTTP 200 {"registrationId": 1376, "paymentId": 1738, "paymentRequestCode": "ACEB1197F4BE4796AAFB51696FB11D26"}
+[TC-RENEW-DUP] Gửi lại cùng requestKey: HTTP 200 cùng kết quả=True
+[TC-RENEW-PENDING] Yêu cầu thứ hai khi đang chờ QR: HTTP 400 Hội viên đang có một giao dịch chờ thanh toán.
+[E2E-3c] Gói hiện tại vẫn là kỳ đang dùng: HTTP 200 2026-12-01 → 2026-12-31 HieuLuc
+[E2E-3d] Lịch sử gói sau xác nhận: 2027-01-01→2027-01-31 HieuLuc/ThanhCong; 2026-12-01→2026-12-31 HieuLuc/ThanhCong

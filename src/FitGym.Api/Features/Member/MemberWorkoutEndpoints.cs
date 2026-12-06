@@ -15,6 +15,7 @@ public sealed record MemberWeekProgressDto(DateTime WeekStart, int Sessions, dec
 public sealed record MemberExerciseRecordDto(int ExerciseId, string Name, string Measure, decimal? BestWeightKg, int? BestReps, int? BestSeconds, DateTime Date,
     decimal? Estimated1RmKg);
 public sealed record MemberProgressSummaryDto(IReadOnlyList<MemberWeekProgressDto> Weeks, IReadOnlyList<MemberExerciseRecordDto> Records);
+public sealed record MemberAnalysisRecordDto(int Id, int SessionId, DateTime SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note);
 public sealed record MemberExerciseHistoryDto(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int? BestReps, int? BestSeconds, decimal VolumeKg);
 public sealed record MemberMuscleActivityDto(string Group, int Sets, DateTime? LastTrainedUtc, string State, bool SecondaryOnly);
 public sealed record MemberAnalysisRequest(int ExerciseId, int Reps, decimal Confidence, string? Note, string? ModelVersion);
@@ -33,6 +34,7 @@ public static class MemberWorkoutEndpoints
         group.MapGet("/api/member/progress/summary", SummaryAsync);
         group.MapGet("/api/member/exercises/{id:int}/history", HistoryAsync);
         group.MapGet("/api/member/muscle-activity", MuscleActivityAsync);
+        group.MapGet("/api/member/analyses", AnalysesAsync);
         return group;
     }
 
@@ -81,6 +83,14 @@ public static class MemberWorkoutEndpoints
         if (!result.Succeeded)
             return result.Error == NotFound ? Results.NotFound(new { message = NotFound }) : Results.BadRequest(new { message = result.Error });
         return Results.Created($"/api/member/training-sessions/{id}/analyses", new { maPhanTich = result.Value });
+    }
+
+    private static async Task<IResult> AnalysesAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var rows = await log.AnalysesAsync(member.MaHoiVien, 50, ct);
+        return Results.Ok(rows.Select(x => new MemberAnalysisRecordDto(x.Id, x.SessionId, x.SessionDate, x.AnalyzedUtc, x.ExerciseId, x.ExerciseName, x.Reps, x.Confidence, x.Note)));
     }
 
     private static async Task<IResult> SummaryAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, int? weeks, CancellationToken ct)

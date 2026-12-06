@@ -5,6 +5,7 @@ using FitGym.Application.Features.Registrations;
 using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Packages;
 using FitGym.Application.Features.Payments;
+using FitGym.Application.Features.Organization;
 using QRCoder;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
@@ -35,6 +36,7 @@ public static class MemberEndpoints
         memberApi.MapGet("/api/member/payments", GetPaymentsAsync);
         memberApi.MapGet("/api/member/payments/{paymentId:int}/qr", GetPaymentQrAsync);
         memberApi.MapGet("/api/member/check-ins", GetCheckInsAsync);
+        memberApi.MapGet("/api/member/gym", GetGymAsync);
         memberApi.MapGet("/api/member/check-in-code", GetCheckInCodeAsync);
         memberApi.MapMemberTrainingEndpoints();
         memberApi.MapMemberPlanEndpoints();
@@ -308,6 +310,15 @@ public static class MemberEndpoints
         return (null, $"Gói đang bảo lưu đến {frozenUntil:dd/MM/yyyy}.");
     }
 
+    // Desk contact for signed-in members only; the public brand endpoint stays limited to name and logo.
+    private static async Task<IResult> GetGymAsync(IOrganizationService organization, CancellationToken cancellationToken)
+    {
+        var gym = await organization.GetAsync(cancellationToken);
+        return gym is null
+            ? Results.NoContent()
+            : Results.Ok(new MemberGymDto(gym.OrganizationName, gym.SiteName, gym.SiteAddress, gym.Phone, gym.Email));
+    }
+
     private static async Task<IResult> GetCheckInsAsync(
         ClaimsPrincipal principal,
         FitGymDbContext db,
@@ -350,3 +361,4 @@ public static class MemberEndpoints
     }
 }
 
+public sealed record MemberGymDto(string Name, string SiteName, string SiteAddress, string? Phone, string? Email);

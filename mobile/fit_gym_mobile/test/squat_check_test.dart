@@ -112,8 +112,9 @@ Future<int? Function()> _launch(
   WidgetTester tester,
   ApiClient api,
   PoseSource source,
-  AiLocalStore store,
-) async {
+  AiLocalStore store, {
+  int? sessionId = 3,
+}) async {
   int? result;
   await tester.pumpWidget(
     MaterialApp(
@@ -124,8 +125,9 @@ Future<int? Function()> _launch(
             onPressed: () async => result = await openSquatCheck(
               context,
               api: api,
-              sessionId: 3,
-              exercise: _squat,
+              sessionId: sessionId,
+              exerciseId: _squat.exerciseId,
+              exerciseName: _squat.name,
               source: source,
               store: store,
               config: _config,
@@ -185,6 +187,33 @@ void main() {
     expect(store.evalRows.single, contains(',3,3,'));
     expect(store.lastRun, isNotNull);
     expect(result(), 3);
+  });
+
+  testWidgets('a practice run from the library stays on this device', (
+    tester,
+  ) async {
+    _size(tester);
+    final posts = <Map<String, dynamic>>[];
+    final store = _FakeStore();
+    final source = _FakeSource(squatFrames(List.filled(2, const RepSpec())));
+    final result = await _launch(
+      tester,
+      await _api(posts),
+      source,
+      store,
+      sessionId: null,
+    );
+    await tester.tap(find.text('Cho phép và bắt đầu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dừng và xem kết quả'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lưu vào buổi tập'), findsNothing);
+    await tester.ensureVisible(find.text('Lưu trên máy'));
+    await tester.tap(find.text('Lưu trên máy'));
+    await tester.pumpAndSettle();
+    expect(posts, isEmpty);
+    expect(store.lastRun, isNotNull);
+    expect(result(), 2);
   });
 
   testWidgets('remembered consent goes straight to the camera', (tester) async {

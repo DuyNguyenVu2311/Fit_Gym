@@ -171,6 +171,14 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         return OperationResult<int>.Success(row.MaPhanTich);
     }
 
+    public async Task<IReadOnlyList<AnalysisRecord>> AnalysesAsync(int memberId, int take, CancellationToken cancellationToken = default) =>
+        await (from a in db.KetQuaPhanTichAI.AsNoTracking()
+               join s in OwnedSessions(memberId) on a.MaBuoiTap equals s.MaBuoiTap
+               join e in db.BaiTap.AsNoTracking() on a.MaBaiTap equals e.MaBaiTap
+               orderby a.NgayPhanTich descending, a.MaPhanTich descending
+               select new AnalysisRecord(a.MaPhanTich, s.MaBuoiTap, s.NgayTap, a.NgayPhanTich, a.MaBaiTap, e.TenBaiTap, a.SoLanDemDuoc, a.DoTinCay, a.NhanXet))
+            .Take(Math.Clamp(take, 1, 100)).ToListAsync(cancellationToken);
+
     private sealed record SetRow(int SessionId, DateTime Date, int ExerciseId, string Name, string Group, string Measure, bool UsesWeight,
         int? Reps, int? Seconds, decimal? Kg, DateTime At);
 

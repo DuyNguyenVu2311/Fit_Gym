@@ -255,7 +255,8 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
               context,
               api: widget.apiClient,
               sessionId: widget.sessionId,
-              exercise: x,
+              exerciseId: x.exerciseId,
+              exerciseName: x.name,
             ))(context, x);
     if (reps == null || !mounted) return;
     final rows = _rows[x.exerciseId]!;

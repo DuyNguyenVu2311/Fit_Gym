@@ -1,0 +1,6 @@
+Unhandled exception. System.Exception: Use an unconfigured test database for setup scenarios; existing organization was not changed.
+   at Program.<Main>$(String[] args) in d:\flutter_projects\Fit_Gym\tests\FitGym.OrganizationTests\Program.cs:line 21
+   at Program.<Main>$(String[] args) in d:\flutter_projects\Fit_Gym\tests\FitGym.OrganizationTests\Program.cs:line 46
+   at Program.<Main>$(String[] args) in d:\flutter_projects\Fit_Gym\tests\FitGym.OrganizationTests\Program.cs:line 46
+   at Program.<Main>$(String[] args) in d:\flutter_projects\Fit_Gym\tests\FitGym.OrganizationTests\Program.cs:line 46
+   at Program.<Main>(String[] args)

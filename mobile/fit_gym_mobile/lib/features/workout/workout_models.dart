@@ -239,3 +239,28 @@ class BodyMetric {
   final DateTime date;
   final double heightCm, weightKg;
 }
+
+/// One saved AI form check, newest first from `/api/member/analyses`.
+class AnalysisRecord {
+  const AnalysisRecord({
+    required this.id,
+    required this.sessionDate,
+    required this.exerciseName,
+    required this.reps,
+    required this.confidence,
+    this.note,
+  });
+  factory AnalysisRecord.fromJson(Map<String, dynamic> json) => AnalysisRecord(
+    id: json['id'] as int,
+    sessionDate: DateTime.parse(json['sessionDate'] as String),
+    exerciseName: json['exerciseName'] as String,
+    reps: json['reps'] as int,
+    confidence: (json['confidence'] as num).toDouble(),
+    note: json['note'] as String?,
+  );
+  final int id, reps;
+  final DateTime sessionDate;
+  final String exerciseName;
+  final double confidence;
+  final String? note;
+}

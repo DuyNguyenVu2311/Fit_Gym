@@ -25,6 +25,9 @@ const _states = [
 /// Groups never trained keep the figure's neutral fill.
 const _untrained = Color(0xFFD9D3C7);
 
+// Volume is the sum over every set, so 30 kg × 12 lần reads as 360 kg.
+const _kgHint = 'tổng kg × số lần';
+
 enum _Metric {
   kg('Khối lượng nâng', 'kg'),
   reps('Số lần không tạ', 'lần'),
@@ -392,7 +395,16 @@ class _ProgressPageState extends State<ProgressPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Flexible(child: Text(m.label, style: FitText.body14)),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.label, style: FitText.body14),
+                            if (m == _Metric.kg)
+                              Text(_kgHint, style: FitText.caption13),
+                          ],
+                        ),
+                      ),
                       // Both sides loose and pushed apart, so long text wraps instead of overflowing.
                       Flexible(
                         child: Column(
@@ -503,7 +515,8 @@ class _ProgressPageState extends State<ProgressPage> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${metric.label} theo tuần (${metric.unit})',
+          '${metric.label} theo tuần (${metric.unit})'
+          '${metric == _Metric.kg ? ' · $_kgHint' : ''}',
           style: FitText.caption13,
         ),
       ],

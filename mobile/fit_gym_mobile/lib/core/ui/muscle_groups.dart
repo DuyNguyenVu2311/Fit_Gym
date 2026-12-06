@@ -46,6 +46,8 @@ const guideMuscleGroups = <String, MuscleGroup>{
   'hamstrings': MuscleGroup.hamstrings,
   // The figure has no inner-thigh region; adductor magnus sits at the back of the thigh.
   'adductorMagnus': MuscleGroup.hamstrings,
+  'gastrocnemius': MuscleGroup.calves,
+  'soleus': MuscleGroup.calves,
 };
 
 /// Maps `BaiTap.NhomCoChinh` to muscle groups; unknown names map to none.

@@ -153,3 +153,23 @@ class CheckInCode {
   final DateTime expiresAtUtc;
   final int registrationId;
 }
+
+/// Desk contact shown on the account tab.
+class GymContact {
+  const GymContact({
+    required this.name,
+    required this.siteName,
+    required this.address,
+    this.phone,
+    this.email,
+  });
+  factory GymContact.fromJson(Map<String, dynamic> json) => GymContact(
+    name: json['name'] as String,
+    siteName: json['siteName'] as String,
+    address: json['siteAddress'] as String,
+    phone: json['phone'] as String?,
+    email: json['email'] as String?,
+  );
+  final String name, siteName, address;
+  final String? phone, email;
+}

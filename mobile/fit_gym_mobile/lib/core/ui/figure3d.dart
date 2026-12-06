@@ -86,7 +86,8 @@ class Pose {
   );
 }
 
-enum Seg { trunk, thigh, shin, upperArm, forearm }
+/// [heel]: the back of the heel bone, [t] × 6 cm behind the ankle (opposite the toes); it rises when the heel lifts.
+enum Seg { trunk, thigh, shin, heel, upperArm, forearm }
 
 /// Joint positions of one pose. Side index 0 = left (+x), 1 = right.
 class Skeleton {
@@ -159,6 +160,7 @@ class Skeleton {
           Seg.trunk => pelvis + axis * (t * 0.56) + this.front * front,
           Seg.thigh => _limb(hip[side], knee[side], legFront[side], t, front),
           Seg.shin => _limb(knee[side], ankle[side], legFront[side], t, front),
+          Seg.heel => ankle[side] + (ankle[side] - toe[side]).unit * (0.06 * t),
           Seg.upperArm => _limb(
             shoulder[side],
             elbow[side],
@@ -246,6 +248,18 @@ const muscleAttachments = <String, List<Att>>{
     (Seg.upperArm, 0.5, 0.035, 0.0),
     (Seg.forearm, 0.08, 0.02, 0.0),
   ],
+  'gastrocnemius': [
+    (Seg.thigh, 0.95, -0.05, 0.0),
+    (Seg.shin, 0.35, -0.065, 0.0),
+    (Seg.shin, 0.9, -0.04, 0.0),
+    (Seg.heel, 1.0, 0.0, 0.0),
+  ],
+  'soleus': [
+    (Seg.shin, 0.2, -0.05, 0.02),
+    (Seg.shin, 0.6, -0.055, 0.02),
+    (Seg.shin, 0.9, -0.04, 0.0),
+    (Seg.heel, 1.0, 0.0, 0.0),
+  ],
   'tricepsBrachii': [
     (Seg.upperArm, 0.05, -0.045, 0.0),
     (Seg.upperArm, 1.0, -0.05, 0.0),
@@ -292,6 +306,9 @@ class Motion {
     this.dumbbells = const {},
     this.armSides = const {0, 1},
     this.yaw = 1.05,
+    this.handBar = false,
+    this.cable,
+    this.footPlate = false,
   });
 
   final List<Pose> poses;
@@ -299,6 +316,15 @@ class Motion {
   final (V3, V3)? bar;
   final Set<int> dumbbells, armSides;
   final double yaw;
+
+  /// A bar held in both hands (barbell, cable handle bar), moving with them.
+  final bool handBar;
+
+  /// Pulley the cable runs to from between the hands.
+  final V3? cable;
+
+  /// Machine foot plate under both feet, moving with them (leg press).
+  final bool footPlate;
 }
 
 /// One phase of the guide: muscles that shorten (co) or lengthen (giãn) during it.
@@ -707,6 +733,32 @@ class _FigurePainter extends CustomPainter {
           );
         }
       }
+    }
+    final hands = [
+      for (final i in [0, 1])
+        s.wrist[i] + (s.wrist[i] - s.elbow[i]).unit * 0.035,
+    ];
+    final between = hands[0].lerp(hands[1], 0.5);
+    if (motion.cable case final pulley?) {
+      capsule(between, pulley, 0.006, color: const Color(0xFF9A948A));
+      capsule(pulley, pulley + const V3(0, 0.001, 0), 0.03, color: _prop);
+    }
+    if (motion.handBar) {
+      final along = (hands[0] - hands[1]).unit;
+      final a = hands[0] + along * 0.12, b = hands[1] - along * 0.12;
+      capsule(a, b, 0.015, color: const Color(0xFFB5AFA4));
+      if (motion.cable == null) {
+        // Not a cable handle: a barbell, so plates at both ends.
+        for (final (end, dir) in [(a, along), (b, along * -1)]) {
+          capsule(end, end + dir * 0.05, 0.12, color: const Color(0xFF3A3733));
+        }
+      }
+    }
+    if (motion.footPlate) {
+      final feet = s.ankle[0].lerp(s.ankle[1], 0.5);
+      final toe = s.toe[0].lerp(s.toe[1], 0.5);
+      final face = feet.lerp(toe, 0.5) + (toe - s.knee[0]).unit * 0.06;
+      capsule(face - _lat * 0.25, face + _lat * 0.25, 0.14, color: _prop);
     }
     final (hp, hd) = project(s.head);
     items.add((

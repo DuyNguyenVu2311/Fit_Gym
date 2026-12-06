@@ -1,0 +1,1 @@
+warehouse and counter sales scenarios: PASS

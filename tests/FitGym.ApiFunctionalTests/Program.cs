@@ -167,6 +167,7 @@ try
     Ensure(brand.RootElement.EnumerateObject().All(x => allowedBrandFields.Contains(x.Name)), "Public branding exposes only the approved public fields.");
     Ensure(brandResponse.Headers.CacheControl?.NoStore == true, "Brand changes must not be retained by shared caches.");
 
+    Ensure((int)(await http.GetAsync("/api/member/gym")).StatusCode == 401, "Gym contact must require a signed-in member.");
     var anonymous = await http.GetAsync("/api/member/me");
     Ensure((int)anonymous.StatusCode == 401, "Protected member endpoint must reject anonymous access.");
     Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 401, "Training profile must reject anonymous access.");
@@ -195,6 +196,8 @@ try
         "A forged refresh token must be rejected.");
     http.DefaultRequestHeaders.Authorization = new("Bearer", token);
     Ensure((await http.GetAsync("/api/member/me")).IsSuccessStatusCode, "A refreshed access token must work on member endpoints.");
+    var gymStatus = (int)(await http.GetAsync("/api/member/gym")).StatusCode;
+    Ensure(gymStatus is 200 or 204, "A signed-in member must be able to read the gym contact.");
 
     Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 204,
         "A member without a training profile must receive no content.");
@@ -310,6 +313,12 @@ try
         using (var analyses = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions/{sessionId}/analyses")))
             Ensure(analyses.RootElement.GetArrayLength() == 1 && analyses.RootElement[0].GetProperty("soLanDemDuoc").GetInt32() == 8,
                 "The stored analysis must be listed for the session.");
+        using (var memberAnalyses = JsonDocument.Parse(await http.GetStringAsync("/api/member/analyses")))
+            Ensure(memberAnalyses.RootElement.GetArrayLength() >= 1 &&
+                   memberAnalyses.RootElement[0].GetProperty("reps").GetInt32() == 8 &&
+                   memberAnalyses.RootElement[0].GetProperty("sessionId").GetInt32() == sessionId &&
+                   memberAnalyses.RootElement[0].GetProperty("exerciseName").GetString() == exercise.TenBaiTap,
+                "The member's AI history must list the newest analysis with its exercise name.");
         using (var progress = JsonDocument.Parse(await http.GetStringAsync("/api/member/progress/summary?weeks=8")))
             Ensure(progress.RootElement.GetProperty("weeks").GetArrayLength() == 8 &&
                    progress.RootElement.GetProperty("records").EnumerateArray().Any(x => x.GetProperty("exerciseId").GetInt32() == exercise.MaBaiTap
@@ -349,6 +358,9 @@ try
                (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/finish", new { startedAtUtc = DateTime.UtcNow })).StatusCode == 404 &&
                (int)(await http.PostAsJsonAsync($"/api/member/training-sessions/{sessionId}/analyses", new { exerciseId = exercise.MaBaiTap, reps = 1, confidence = 0.5m, modelVersion = "x" })).StatusCode == 404,
             "Another member must not read or log this session.");
+        using (var otherAnalyses = JsonDocument.Parse(await http.GetStringAsync("/api/member/analyses")))
+            Ensure(otherAnalyses.RootElement.EnumerateArray().All(x => x.GetProperty("sessionId").GetInt32() != sessionId),
+                "Another member must not see this member's AI history.");
         using (var otherHistory = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}/history")))
             Ensure(otherHistory.RootElement.GetArrayLength() == 0, "Another member must not see this member's history.");
         http.DefaultRequestHeaders.Authorization = new("Bearer", token);

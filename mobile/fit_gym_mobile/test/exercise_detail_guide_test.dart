@@ -51,7 +51,8 @@ void main() {
                 ) as Map<String, dynamic>)['exercises']
                 as Map<String, dynamic>)
             .keys;
-    expect(names, hasLength(10));
+    // 10 original exercises + 16 added with the catalog (Leg Extension has no ACE steps, so no guide).
+    expect(names, hasLength(26));
     for (final name in names) {
       final g = ExerciseGuide.fromJson(_guide(name));
       expect(exerciseMotions[g.motion], isNotNull, reason: name);
@@ -137,8 +138,6 @@ void main() {
       expect(find.byType(ExerciseFigure3D), findsOneWidget);
       expect(find.text('Tư thế cần giữ'), findsOneWidget);
       expect(find.text('Lưng phẳng, ngực mở suốt động tác'), findsOneWidget);
-      // Sources stay in docs/exercise-guides, not in the app.
-      expect(find.textContaining('[2]', findRichText: true), findsNothing);
       // The guide replaces the plain description.
       expect(find.text('Hạ người rồi đứng lên'), findsNothing);
 
@@ -158,7 +157,10 @@ void main() {
       expect(tester.getRect(figure).top, inInclusiveRange(0, 780));
 
       await tester.scrollUntilVisible(find.text('An toàn'), 300);
-      expect(find.text('Nguồn tham khảo'), findsNothing);
+      // Sources the guide cites are listed last, numbered as in the steps' citations.
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('ref-2')), 300);
+      expect(find.text('Nguồn tham khảo'), findsOneWidget);
+      expect(find.textContaining('ACE Exercise Library'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );
