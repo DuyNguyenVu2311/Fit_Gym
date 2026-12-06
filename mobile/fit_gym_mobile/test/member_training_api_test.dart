@@ -8,6 +8,92 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test(
+    'an expired access token is refreshed once and the request retried',
+    () async {
+      final store = _MemoryTokenStore();
+      var refreshes = 0, expired = 0;
+      final client = ApiClient(
+        tokenStore: store,
+        client: MockClient((request) async {
+          switch (request.url.path) {
+            case '/api/auth/login':
+              return http.Response(
+                '{"accessToken":"old","refreshToken":"r1"}',
+                200,
+              );
+            case '/api/auth/refresh':
+              refreshes++;
+              expect(jsonDecode(request.body), {'refreshToken': 'r1'});
+              return http.Response(
+                '{"accessToken":"new","refreshToken":"r2"}',
+                200,
+              );
+          }
+          return request.headers['Authorization'] == 'Bearer new'
+              ? http.Response('[]', 200)
+              : http.Response('', 401);
+        }),
+      )..onSessionExpired = () => expired++;
+      await client.login('member', 'secret');
+      // Two calls at once share one refresh.
+      await Future.wait([client.loadExercises(), client.loadExercises()]);
+      expect(refreshes, 1);
+      expect(expired, 0);
+      expect(jsonDecode(store.value!), {'access': 'new', 'refresh': 'r2'});
+    },
+  );
+
+  test('a refused refresh signs the member out', () async {
+    var expired = 0;
+    final client = ApiClient(
+      client: MockClient(
+        (request) async => switch (request.url.path) {
+          '/api/auth/login' => http.Response(
+            '{"accessToken":"a","refreshToken":"r"}',
+            200,
+          ),
+          _ => http.Response('', 401),
+        },
+      ),
+    )..onSessionExpired = () => expired++;
+    await client.login('member', 'secret');
+    await expectLater(client.loadExercises(), throwsA(isA<ApiException>()));
+    expect(expired, 1);
+  });
+
+  test('a locked account shows the lockout message', () async {
+    final client = ApiClient(
+      client: MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode('{"message":"Tài khoản tạm khóa. Thử lại sau 15 phút."}'),
+          423,
+        ),
+      ),
+    );
+    await expectLater(
+      client.login('member', 'wrong'),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, 'status', 423)
+            .having((e) => e.message, 'message', contains('tạm khóa')),
+      ),
+    );
+  });
+
+  test('a session saved before refresh tokens still restores', () async {
+    final store = _MemoryTokenStore()..value = 'legacy-token';
+    final client = ApiClient(
+      tokenStore: store,
+      client: MockClient((request) async {
+        expect(request.headers['Authorization'], 'Bearer legacy-token');
+        return http.Response('[]', 200);
+      }),
+    );
+    expect(await client.restoreSession(), isTrue);
+    expect(await client.loadExercises(), isEmpty);
+  });
+
   test('stores, restores and clears a member token', () async {
     final store = _MemoryTokenStore();
     final transport = MockClient((request) async {
@@ -19,7 +105,7 @@ void main() {
     });
     final first = ApiClient(client: transport, tokenStore: store);
     await first.login('member', 'secret');
-    expect(store.value, 'member-token');
+    expect(jsonDecode(store.value!), {'access': 'member-token'});
     final restored = ApiClient(client: transport, tokenStore: store);
     expect(await restored.restoreSession(), isTrue);
     expect(await restored.loadExercises(), isEmpty);

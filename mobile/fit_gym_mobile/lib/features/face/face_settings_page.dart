@@ -114,45 +114,81 @@ class _FaceSettingsPageState extends State<FaceSettingsPage> {
     }
     final s = _status;
     if (s == null) return const Center(child: CircularProgressIndicator());
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+    return Column(
       children: [
-        FitCard(
-          child: Row(
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
             children: [
-              Icon(
-                s.enrolled ? LucideIcons300.scanFace : LucideIcons300.qrCode,
-                color: s.enrolled ? FitColors.positive : FitColors.t3,
+              FitCard(
+                child: Row(
+                  children: [
+                    Icon(
+                      s.enrolled
+                          ? LucideIcons300.scanFace
+                          : LucideIcons300.qrCode,
+                      color: s.enrolled ? FitColors.positive : FitColors.t3,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('Trạng thái', style: FitText.body15)),
+                    s.enrolled
+                        ? const FitStatusChip('Đã đăng ký')
+                        : const FitStatusChip(
+                            'Chưa đăng ký',
+                            tone: FitTone.off,
+                          ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 12),
-              Expanded(child: Text('Trạng thái', style: FitText.body15)),
-              s.enrolled
-                  ? const FitStatusChip('Đã đăng ký')
-                  : const FitStatusChip('Chưa đăng ký', tone: FitTone.off),
+              const SizedBox(height: 12),
+              FitCard(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    for (final (i, (icon, title)) in const [
+                      (LucideIcons300.doorOpen, 'Nhìn vào máy ở cửa là vào'),
+                      (LucideIcons300.shieldCheck, 'Không lưu ảnh của bạn'),
+                      (LucideIcons300.trash2, 'Xóa bất cứ lúc nào'),
+                    ].indexed) ...[
+                      if (i > 0) const Divider(),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Row(
+                          children: [
+                            Icon(icon, size: 20, color: FitColors.accent),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(title, style: FitText.body15)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          s.enrolled
-              ? 'Bạn vào cửa bằng máy quét khuôn mặt. Hệ thống chỉ lưu dãy số đặc trưng, không lưu ảnh.'
-              : 'Bạn đang vào cửa bằng mã QR. Đăng ký khuôn mặt để vào nhanh hơn.',
-          style: FitText.body14,
-        ),
-        const SizedBox(height: 20),
-        FitButton(
-          label: s.enrolled ? 'Đăng ký lại' : 'Đăng ký khuôn mặt',
-          kind: FitButtonKind.dark,
-          onPressed: _enrol,
-        ),
-        if (s.enrolled) ...[
-          const SizedBox(height: 8),
-          FitButton(
-            label: 'Xóa dữ liệu khuôn mặt',
-            kind: FitButtonKind.ghost,
-            onPressed: _delete,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FitButton(
+                label: s.enrolled ? 'Đăng ký lại' : 'Đăng ký khuôn mặt',
+                kind: FitButtonKind.dark,
+                onPressed: _enrol,
+              ),
+              if (s.enrolled) ...[
+                const SizedBox(height: 8),
+                FitButton(
+                  label: 'Xóa dữ liệu khuôn mặt',
+                  kind: FitButtonKind.danger,
+                  onPressed: _delete,
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ],
     );
   }

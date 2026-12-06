@@ -8,6 +8,7 @@ import 'package:fit_gym_mobile/features/face/door_scanner_page.dart';
 import 'package:fit_gym_mobile/features/face/face_enroll_page.dart';
 import 'package:fit_gym_mobile/features/face/face_settings_page.dart';
 import 'package:fit_gym_mobile/features/face/face_source.dart';
+import 'package:fit_gym_mobile/features/home/check_in_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -164,6 +165,36 @@ void main() {
     );
   });
 
+  group('FaceGuide', () {
+    test('only a close face in the oval counts', () {
+      // Person at the door, centred.
+      expect(FaceGuide.holds(0.38, 0.62, 0.25, 0.7), isTrue);
+      // Bystander at the edge of the frame.
+      expect(FaceGuide.holds(0.02, 0.2, 0.3, 0.6), isFalse);
+      // Someone far behind, centred but small.
+      expect(FaceGuide.holds(0.46, 0.54, 0.4, 0.52), isFalse);
+    });
+
+    test('crop keeps the pixels inside the guide box', () {
+      const w = 40, h = 30, row = w * 4 + 8; // padded rows like a real camera
+      final frame = Uint8List(row * h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          frame[y * row + x * 4] = x;
+          frame[y * row + x * 4 + 1] = y;
+        }
+      }
+      final b = FaceGuide.box(w, h);
+      final out = FaceGuide.cropBgra(frame, w, h, row);
+      expect(out.length, b.width * b.height * 4);
+      expect(out[0], b.left);
+      expect(out[1], b.top);
+      final last = out.length - 4;
+      expect(out[last], b.left + b.width - 1);
+      expect(out[last + 1], b.top + b.height - 1);
+    });
+  });
+
   testWidgets('declining face consent never opens the camera', (tester) async {
     _size(tester);
     final source = _FakeFaceSource();
@@ -223,10 +254,15 @@ void main() {
     _size(tester);
     final source = _FakeFaceSource();
     final server = _Server(enrollError: 'Ảnh 2: không thấy khuôn mặt.');
-    await _open(
+    final result = await _open(
       tester,
-      FaceEnrollPage(apiClient: await server.client(), source: source),
+      FaceEnrollPage(
+        apiClient: await server.client(),
+        source: source,
+        firstRun: true,
+      ),
     );
+    expect(find.byKey(const ValueKey('face-guide')), findsNothing);
     await tester.tap(find.text('Đồng ý và đăng ký khuôn mặt'));
     await tester.pump();
     source.blink();
@@ -235,6 +271,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ảnh 2: không thấy khuôn mặt.'), findsOneWidget);
     expect(find.text('Chụp lại'), findsOneWidget);
+    expect(find.byKey(const ValueKey('face-guide')), findsOneWidget);
+    // Even on the first run the member can leave after a failure.
+    await tester.tap(find.text('Để sau, dùng mã QR'));
+    await tester.pumpAndSettle();
+    expect(result(), isFalse);
   });
 
   testWidgets('face settings delete the data after confirmation', (
@@ -258,6 +299,47 @@ void main() {
     expect(find.text('Chưa đăng ký'), findsOneWidget);
   });
 
+  for (final enrolled in [true, false]) {
+    testWidgets(
+      'check-in chooser → face scan opens the simulator (enrolled: $enrolled)',
+      (tester) async {
+        _size(tester);
+        final api = await (_Server()..enrolled = enrolled).client();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildFitTheme(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => showCheckInChooser(
+                    context,
+                    api,
+                    sourceFactory: _FakeFaceSource.new,
+                    gateKey: 'k' * 32,
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.text('Mã QR'), findsOneWidget);
+        await tester.tap(find.text('Quét khuôn mặt'));
+        await tester.pumpAndSettle();
+        if (enrolled) {
+          expect(find.text('Máy check-in (mô phỏng)'), findsOneWidget);
+        } else {
+          // Not enrolled yet: the face screen, to enrol first.
+          expect(find.text('Chưa đăng ký'), findsOneWidget);
+          expect(find.text('Đăng ký khuôn mặt'), findsOneWidget);
+        }
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets('door scanner lets a recognised member in', (tester) async {
     _size(tester);
     final source = _FakeFaceSource();
@@ -274,6 +356,8 @@ void main() {
     );
     await tester.pump();
     expect(source.started, isTrue);
+    expect(find.byKey(const ValueKey('face-guide')), findsOneWidget);
+    expect(find.text('Đưa khuôn mặt vào khung rồi nháy mắt'), findsOneWidget);
     source.blink();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

@@ -30,7 +30,8 @@ class FaceEnrollPage extends StatefulWidget {
 }
 
 class _FaceEnrollPageState extends State<FaceEnrollPage> {
-  late final FaceSource _source = widget.source ?? WebcamFaceSource();
+  late final FaceSource _source =
+      widget.source ?? WebcamFaceSource(guided: true);
   final _detector = BlinkDetector();
   StreamSubscription<FaceSignal>? _sub;
   FaceSignal? _last;
@@ -103,7 +104,8 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !widget.firstRun || _step == _Step.done,
+    // Leaving is always allowed except while the photos are being saved.
+    canPop: _step != _Step.saving,
     child: Scaffold(
       body: SafeArea(
         child: Column(
@@ -177,14 +179,23 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
         : s == null || s.faces == 0
         ? 'Đưa khuôn mặt vào khung, nhìn thẳng rồi nháy mắt một lần'
         : s.faces > 1
-        ? 'Chỉ một người trước camera'
+        ? 'Chỉ một người trong khung'
         : 'Nhìn thẳng vào camera rồi nháy mắt một lần';
     return [
       ClipRRect(
         borderRadius: BorderRadius.circular(FitRadius.card),
         child: AspectRatio(
           aspectRatio: 4 / 3,
-          child: preview ?? const ColoredBox(color: FitColors.t1),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              preview ?? const ColoredBox(color: FitColors.t1),
+              FaceGuideOverlay(
+                key: const ValueKey('face-guide'),
+                held: s != null && s.faces == 1,
+              ),
+            ],
+          ),
         ),
       ),
       const SizedBox(height: 16),
@@ -198,6 +209,12 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
           label: 'Chụp lại',
           kind: FitButtonKind.dark,
           onPressed: _scan,
+        ),
+        const SizedBox(height: 8),
+        FitButton(
+          label: 'Để sau, dùng mã QR',
+          kind: FitButtonKind.ghost,
+          onPressed: () => Navigator.pop(context, false),
         ),
       ] else
         Text(hint, style: FitText.body15),

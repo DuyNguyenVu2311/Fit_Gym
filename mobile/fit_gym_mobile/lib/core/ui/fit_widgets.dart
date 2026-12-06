@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import 'fit_tokens.dart';
 
-enum FitButtonKind { primary, dark, ghost, light }
+enum FitButtonKind { primary, dark, ghost, light, danger }
 
 class FitButton extends StatefulWidget {
   const FitButton({
@@ -37,6 +37,8 @@ class _FitButtonState extends State<FitButton> {
       // For dark surfaces, where the dark primary would vanish.
       FitButtonKind.light => (Colors.white, FitColors.t1),
       FitButtonKind.ghost => (Colors.transparent, FitColors.t2),
+      // Ghost with a red label, for destructive actions.
+      FitButtonKind.danger => (Colors.transparent, FitColors.negative),
     };
     return Semantics(
       button: true,
@@ -56,7 +58,11 @@ class _FitButtonState extends State<FitButton> {
             opacity: enabled || widget.busy ? 1 : 0.4,
             duration: FitMotion.press,
             child: Container(
-              height: widget.kind == FitButtonKind.ghost ? 44 : 52,
+              height:
+                  widget.kind == FitButtonKind.ghost ||
+                      widget.kind == FitButtonKind.danger
+                  ? 44
+                  : 52,
               width: double.infinity,
               decoration: BoxDecoration(
                 color: bg,
@@ -337,10 +343,11 @@ String fitNumber(num value) => value
     .toStringAsFixed(0)
     .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
 
-/// Vietnamese kg text: 40 → "40", 42.5 → "42,5".
-String fitKg(double v) => v == v.roundToDouble()
-    ? v.toInt().toString()
-    : v.toString().replaceAll('.', ',');
+/// Vietnamese kg text: 40 → "40", 42.5 → "42,5", 70.5 − 68.4 → "2,1" (two decimals at most, so float noise never shows).
+String fitKg(double v) => v
+    .toStringAsFixed(2)
+    .replaceFirst(RegExp(r'\.?0+$'), '')
+    .replaceAll('.', ',');
 
 String fitMoney(num value) => '${fitNumber(value)} ₫';
 

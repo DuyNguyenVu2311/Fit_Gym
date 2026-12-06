@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
@@ -6,11 +7,100 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mediapipe_vision/mediapipe_vision.dart';
 
+import '../../core/ui/fit_tokens.dart';
+
 /// What the camera sees right now: how many faces, and how closed the eyes are (0 open, 1 shut).
 class FaceSignal {
   const FaceSignal(this.faces, this.blink);
   final int faces;
   final double blink;
+}
+
+/// Oval the member puts their face in at the door. Only a face inside it counts, and only
+/// the area around it is sent, so people walking behind do not block the scan.
+/// Values are fractions of the camera frame; the oval is centred, so a mirrored preview matches.
+class FaceGuide {
+  static const cx = 0.5, cy = 0.48, rx = 0.2, ry = 0.36;
+
+  /// A face narrower than this is someone further back, not the person at the door.
+  static const minWidth = 0.16;
+
+  /// Whether a face spanning these bounds sits in the oval and is close enough.
+  static bool holds(double minX, double maxX, double minY, double maxY) {
+    final dx = ((minX + maxX) / 2 - cx) / rx;
+    final dy = ((minY + maxY) / 2 - cy) / ry;
+    return dx * dx + dy * dy <= 1 && maxX - minX >= minWidth;
+  }
+
+  /// Pixel box around the oval (with a 15% margin) for a frame of this size.
+  static ({int left, int top, int width, int height}) box(
+    int width,
+    int height,
+  ) {
+    final left = ((cx - rx * 1.15) * width).floor().clamp(0, width);
+    final right = ((cx + rx * 1.15) * width).ceil().clamp(0, width);
+    final top = ((cy - ry * 1.15) * height).floor().clamp(0, height);
+    final bottom = ((cy + ry * 1.15) * height).ceil().clamp(0, height);
+    return (left: left, top: top, width: right - left, height: bottom - top);
+  }
+
+  /// Copies the guide box out of a BGRA frame; rows of the result are tightly packed.
+  static Uint8List cropBgra(
+    Uint8List bgra,
+    int width,
+    int height,
+    int rowBytes,
+  ) {
+    final b = box(width, height);
+    final out = Uint8List(b.width * b.height * 4);
+    for (var y = 0; y < b.height; y++) {
+      final from = (b.top + y) * rowBytes + b.left * 4;
+      out.setRange(y * b.width * 4, (y + 1) * b.width * 4, bgra, from);
+    }
+    return out;
+  }
+}
+
+/// Draws the [FaceGuide] oval over a camera preview: dims the outside, outline turns
+/// green once a face is in it.
+class FaceGuideOverlay extends StatelessWidget {
+  const FaceGuideOverlay({super.key, required this.held});
+  final bool held;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _GuidePainter(held));
+}
+
+class _GuidePainter extends CustomPainter {
+  const _GuidePainter(this.held);
+  final bool held;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final oval = Rect.fromCenter(
+      center: Offset(FaceGuide.cx * size.width, FaceGuide.cy * size.height),
+      width: FaceGuide.rx * 2 * size.width,
+      height: FaceGuide.ry * 2 * size.height,
+    );
+    canvas.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Offset.zero & size)
+        ..addOval(oval),
+      Paint()..color = const Color(0x73000000),
+    );
+    canvas.drawOval(
+      oval,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = held ? FitColors.positive : const Color(0xFFFFFFFF),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GuidePainter old) => old.held != held;
 }
 
 /// Basic liveness: eyes open, then shut, then open again, with exactly one face in view.
@@ -46,6 +136,9 @@ abstract interface class FaceSource {
 
 /// Webcam + MediaPipe Face Landmarker (blendshapes give eyeBlinkLeft/Right).
 class WebcamFaceSource implements FaceSource {
+  /// [guided]: count only the face inside [FaceGuide] and send only that area (door scanner).
+  WebcamFaceSource({this.guided = false});
+  final bool guided;
   final _out = StreamController<FaceSignal>.broadcast();
   final _clock = Stopwatch();
   CameraController? _camera;
@@ -73,7 +166,8 @@ class WebcamFaceSource implements FaceSource {
         model: VisionModels.faceLandmarker,
         runningMode: RunningMode.liveStream,
         delegate: Delegate.cpu,
-        numFaces: 2,
+        // Guided mode looks past a few bystanders to find the face in the oval.
+        numFaces: guided ? 4 : 2,
         outputFaceBlendshapes: true,
       ),
     );
@@ -105,12 +199,26 @@ class WebcamFaceSource implements FaceSource {
     final pending = _capture;
     if (pending != null && !pending.isCompleted) {
       _capture = null;
-      _encode(
-        Uint8List.fromList(plane.bytes),
-        frame.width,
-        frame.height,
-        plane.bytesPerRow,
-      ).then(pending.complete, onError: pending.completeError);
+      final b = guided ? FaceGuide.box(frame.width, frame.height) : null;
+      final shot = b != null
+          ? _encode(
+              FaceGuide.cropBgra(
+                plane.bytes,
+                frame.width,
+                frame.height,
+                plane.bytesPerRow,
+              ),
+              b.width,
+              b.height,
+              b.width * 4,
+            )
+          : _encode(
+              Uint8List.fromList(plane.bytes),
+              frame.width,
+              frame.height,
+              plane.bytesPerRow,
+            );
+      shot.then(pending.complete, onError: pending.completeError);
     }
     final task = _landmarker;
     if (task == null) return;
@@ -154,16 +262,28 @@ class WebcamFaceSource implements FaceSource {
   }
 
   void _onResult(FaceLandmarkerResult result) {
+    // Indexes of the faces that count: all of them, or only those in the oval.
+    final counted = [
+      for (final (i, points) in result.faceLandmarks.indexed)
+        if (!guided ||
+            FaceGuide.holds(
+              points.map((p) => p.x).reduce(min),
+              points.map((p) => p.x).reduce(max),
+              points.map((p) => p.y).reduce(min),
+              points.map((p) => p.y).reduce(max),
+            ))
+          i,
+    ];
     var blink = 0.0;
-    if (result.faceBlendshapes.isNotEmpty) {
-      for (final c in result.faceBlendshapes.first) {
+    if (counted.isNotEmpty && counted.first < result.faceBlendshapes.length) {
+      for (final c in result.faceBlendshapes[counted.first]) {
         if (c.categoryName == 'eyeBlinkLeft' ||
             c.categoryName == 'eyeBlinkRight') {
           if (c.score > blink) blink = c.score;
         }
       }
     }
-    _out.add(FaceSignal(result.faceLandmarks.length, blink));
+    _out.add(FaceSignal(counted.length, blink));
   }
 
   @override

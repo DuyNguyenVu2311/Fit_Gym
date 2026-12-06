@@ -40,6 +40,8 @@ class ApiClient {
   final TokenStore? tokenStore;
   Future<void> _storageTask = Future.value();
   String? _accessToken;
+  String? _refreshToken;
+  Future<bool>? _refreshing;
   void Function()? onSessionExpired;
 
   Future<OrganizationBrand> loadBrand() async {
@@ -71,6 +73,13 @@ class ApiClient {
           }),
         )
         .timeout(const Duration(seconds: 12));
+    if (response.statusCode == 423) {
+      throw ApiException(
+        _message(response) ??
+            'Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần.',
+        statusCode: 423,
+      );
+    }
     if (response.statusCode != 200) {
       throw ApiException(
         'Tài khoản hoặc mật khẩu không đúng.',
@@ -84,30 +93,85 @@ class ApiClient {
       throw const ApiException('Máy chủ không trả về access token.');
     }
     try {
-      if (tokenStore != null) {
-        await _enqueueStorage(() => tokenStore!.write(token));
-      }
+      await _saveSession(token, json['refreshToken'] as String?);
     } catch (_) {
       throw const ApiException('Không thể lưu phiên đăng nhập an toàn.');
     }
-    _accessToken = token;
   }
 
   Future<bool> restoreSession() async {
     if (tokenStore == null) return false;
     try {
       await _storageTask;
-      final token = await tokenStore!.read();
-      if (token == null || token.isEmpty) return false;
-      _accessToken = token;
-      return true;
+      final stored = await tokenStore!.read();
+      if (stored == null || stored.isEmpty) return false;
+      // Sessions saved before refresh tokens were a bare access token.
+      if (stored.startsWith('{')) {
+        final json = jsonDecode(stored) as Map<String, dynamic>;
+        _accessToken = json['access'] as String?;
+        _refreshToken = json['refresh'] as String?;
+      } else {
+        _accessToken = stored;
+      }
+      return _accessToken != null;
     } catch (_) {
       return false;
     }
   }
 
+  Future<void> _saveSession(String access, String? refresh) async {
+    if (tokenStore != null) {
+      await _enqueueStorage(
+        () => tokenStore!.write(
+          jsonEncode({'access': access, 'refresh': ?refresh}),
+        ),
+      );
+    }
+    _accessToken = access;
+    _refreshToken = refresh;
+  }
+
+  /// Trades the refresh token for a new access token once; concurrent 401s share it.
+  /// False when the server refuses it; network errors propagate so being offline never signs out.
+  Future<bool> _refresh() =>
+      _refreshing ??= _requestRefresh().whenComplete(() => _refreshing = null);
+
+  Future<bool> _requestRefresh() async {
+    final refresh = _refreshToken;
+    if (refresh == null) return false;
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/api/auth/refresh'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'refreshToken': refresh}),
+        )
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) return false;
+    final json =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    await _saveSession(
+      json['accessToken'] as String,
+      json['refreshToken'] as String?,
+    );
+    return true;
+  }
+
+  /// Sends an authorised request; on 401 refreshes the session once and retries.
+  Future<http.Response> _send(
+    Future<http.Response> Function(Map<String, String> headers) request,
+  ) async {
+    var response = await request(_authorizedHeaders())
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode == 401 && await _refresh()) {
+      response = await request(_authorizedHeaders())
+          .timeout(const Duration(seconds: 12));
+    }
+    return response;
+  }
+
   Future<void> clearSession() async {
     _accessToken = null;
+    _refreshToken = null;
     if (tokenStore != null) {
       await _enqueueStorage(() => tokenStore!.clear());
     }
@@ -442,12 +506,12 @@ class ApiClient {
   }
 
   Future<List<int>> loadPaymentQr(int paymentId) async {
-    final response = await _client
-        .get(
-          Uri.parse('$baseUrl/api/member/payments/$paymentId/qr'),
-          headers: _authorizedHeaders(),
-        )
-        .timeout(const Duration(seconds: 12));
+    final response = await _send(
+      (headers) => _client.get(
+        Uri.parse('$baseUrl/api/member/payments/$paymentId/qr'),
+        headers: headers,
+      ),
+    );
     _ensureSuccess(response);
     if (response.headers['content-type']?.startsWith('image/png') != true) {
       throw const ApiException('Không thể tải mã QR thanh toán.');
@@ -460,16 +524,13 @@ class ApiClient {
     Map<String, dynamic> body, {
     bool allowNoContent = false,
   }) async {
-    final response = await _client
-        .post(
-          Uri.parse('$baseUrl$path'),
-          headers: {
-            ..._authorizedHeaders(),
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 12));
+    final response = await _send(
+      (headers) => _client.post(
+        Uri.parse('$baseUrl$path'),
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ),
+    );
     _ensureSuccess(response);
     if (allowNoContent && response.statusCode == 204) return null;
     return jsonDecode(utf8.decode(response.bodyBytes));
@@ -480,25 +541,22 @@ class ApiClient {
     Map<String, dynamic> body, {
     bool allowNoContent = false,
   }) async {
-    final response = await _client
-        .put(
-          Uri.parse('$baseUrl$path'),
-          headers: {
-            ..._authorizedHeaders(),
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 12));
+    final response = await _send(
+      (headers) => _client.put(
+        Uri.parse('$baseUrl$path'),
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ),
+    );
     _ensureSuccess(response);
     if (allowNoContent && response.statusCode == 204) return null;
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
   Future<void> _delete(String path) async {
-    final response = await _client
-        .delete(Uri.parse('$baseUrl$path'), headers: _authorizedHeaders())
-        .timeout(const Duration(seconds: 12));
+    final response = await _send(
+      (headers) => _client.delete(Uri.parse('$baseUrl$path'), headers: headers),
+    );
     _ensureSuccess(response);
   }
 
@@ -516,35 +574,27 @@ class ApiClient {
       throw const ApiException('Phiên đăng nhập đã hết hạn.', statusCode: 401);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      String? message;
-      try {
-        final body =
-            jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        message = body['message'] as String?;
-      } catch (_) {
-        /* The server may return a non-JSON error. */
-      }
       throw ApiException(
-        message ?? 'Không thể xử lý yêu cầu.',
+        _message(response) ?? 'Không thể xử lý yêu cầu.',
         statusCode: response.statusCode,
       );
     }
   }
 
-  Future<dynamic> _get(String path, {bool allowNoContent = false}) async {
-    final token = _accessToken;
-    if (token == null) {
-      throw const ApiException('Phiên đăng nhập đã kết thúc.', statusCode: 401);
+  String? _message(http.Response response) {
+    try {
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return body['message'] as String?;
+    } catch (_) {
+      return null; // The server may return a non-JSON error.
     }
-    final response = await _client
-        .get(
-          Uri.parse('$baseUrl$path'),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Accept': 'application/json',
-          },
-        )
-        .timeout(const Duration(seconds: 12));
+  }
+
+  Future<dynamic> _get(String path, {bool allowNoContent = false}) async {
+    final response = await _send(
+      (headers) => _client.get(Uri.parse('$baseUrl$path'), headers: headers),
+    );
     if (allowNoContent && response.statusCode == 204) return null;
     _ensureSuccess(response);
     return jsonDecode(utf8.decode(response.bodyBytes));

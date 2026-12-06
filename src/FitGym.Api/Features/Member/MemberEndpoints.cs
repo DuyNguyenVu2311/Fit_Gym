@@ -6,8 +6,10 @@ using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Packages;
 using FitGym.Application.Features.Payments;
 using QRCoder;
+using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FitGym.Api.Features.Member;
 
@@ -16,6 +18,7 @@ public static class MemberEndpoints
     public static IEndpointRouteBuilder MapMemberEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/auth/login", LoginAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/refresh", RefreshAsync).AllowAnonymous();
 
         var memberApi = endpoints.MapGroup(string.Empty).RequireAuthorization();
         memberApi.AddEndpointFilter(async (context, next) =>
@@ -55,10 +58,35 @@ public static class MemberEndpoints
             : await userManager.FindByNameAsync(value);
         if (user is null || user.TrangThai != "HoatDong") return Results.Unauthorized();
         var passwordResult = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        if (passwordResult.IsLockedOut)
+        {
+            var end = await userManager.GetLockoutEndDateAsync(user);
+            var minutes = end is null ? 15 : Math.Max(1, (int)Math.Ceiling((end.Value - DateTimeOffset.UtcNow).TotalMinutes));
+            return Results.Json(
+                new { message = $"Tài khoản tạm khóa do nhập sai mật khẩu nhiều lần. Thử lại sau {minutes} phút." },
+                statusCode: StatusCodes.Status423Locked);
+        }
         if (!passwordResult.Succeeded) return Results.Unauthorized();
 
         var principal = await principalFactory.CreateAsync(user);
         return Results.SignIn(principal, authenticationScheme: IdentityConstants.BearerScheme);
+    }
+
+    /// Trades a refresh token (issued with every sign-in) for a new access token, so members are not signed out every hour.
+    private static async Task<IResult> RefreshAsync(
+        ApiRefreshRequest request,
+        IOptionsMonitor<BearerTokenOptions> bearerOptions,
+        UserManager<AppUser> userManager,
+        IUserClaimsPrincipalFactory<AppUser> principalFactory)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken)) return Results.Unauthorized();
+        var ticket = bearerOptions.Get(IdentityConstants.BearerScheme).RefreshTokenProtector.Unprotect(request.RefreshToken);
+        // Same checks as every member request: active account, unchanged password stamp and roles.
+        if (ticket?.Properties.ExpiresUtc is not { } expires || expires <= DateTimeOffset.UtcNow ||
+            !await AccountSession.IsCurrentAsync(ticket.Principal, userManager))
+            return Results.Unauthorized();
+        var user = (await userManager.GetUserAsync(ticket.Principal))!;
+        return Results.SignIn(await principalFactory.CreateAsync(user), authenticationScheme: IdentityConstants.BearerScheme);
     }
 
     private static async Task<IResult> GetProfileAsync(

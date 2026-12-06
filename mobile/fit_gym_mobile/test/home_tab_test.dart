@@ -235,6 +235,11 @@ void main() {
       expect(find.text('3 bài'), findsOneWidget);
       expect(find.text('6 hiệp'), findsOneWidget);
       expect(find.text('Bắt đầu buổi tập'), findsOneWidget);
+      expect(find.text('AI Squat'), findsNothing);
+      // Without the door-device key (a member release) Check-in opens the QR code directly.
+      await tester.tap(find.text('Check-in'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Mã vào cửa'), findsOneWidget);
     },
   );
@@ -248,7 +253,7 @@ void main() {
     expect(find.text('Đang hiệu lực'), findsOneWidget);
     expect(find.text('2'), findsOneWidget); // failed face scans do not count
     expect(find.text('80'), findsOneWidget);
-    for (final label in ['Khuôn mặt', 'Gia hạn', 'AI Squat', 'Lịch sử']) {
+    for (final label in ['Check-in', 'Khuôn mặt', 'Gia hạn', 'Lịch sử']) {
       expect(find.text(label), findsOneWidget);
     }
     await tester.scrollUntilVisible(

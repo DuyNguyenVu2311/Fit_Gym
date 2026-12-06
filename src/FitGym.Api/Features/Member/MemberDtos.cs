@@ -62,4 +62,5 @@ public sealed record MemberCheckInDto(
     string Status);
 
 public sealed record ApiLoginRequest(string UserNameOrEmail, string Password);
+public sealed record ApiRefreshRequest(string RefreshToken);
 

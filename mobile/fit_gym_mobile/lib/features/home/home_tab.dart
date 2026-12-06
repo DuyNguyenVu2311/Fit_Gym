@@ -187,7 +187,7 @@ class _HomeTabState extends State<HomeTab> {
     List<MemberSession> upcoming,
     List<MemberSession> weekSessions,
   ) => [
-    _utilities(todaySession),
+    _utilities(),
     if (_invite case final card?) ...[const SizedBox(height: 16), card],
     const SizedBox(height: 20),
     _todayCard(todaySession, upcoming),
@@ -470,12 +470,12 @@ class _HomeTabState extends State<HomeTab> {
     ),
   );
 
-  Widget _utilities(MemberSession? todaySession) {
+  Widget _utilities() {
     final tiles = [
       FitUtilityTile(
-        icon: LucideIcons300.qrCode,
-        label: 'Mã vào cửa',
-        onTap: () => showCheckInSheet(context, widget.apiClient),
+        icon: LucideIcons300.doorOpen,
+        label: 'Check-in',
+        onTap: () => showCheckInChooser(context, widget.apiClient),
       ),
       FitUtilityTile(
         icon: LucideIcons300.scanFace,
@@ -486,25 +486,6 @@ class _HomeTabState extends State<HomeTab> {
         icon: LucideIcons300.refreshCw,
         label: 'Gia hạn',
         onTap: () => _push(RenewalPage(apiClient: widget.apiClient)),
-      ),
-      FitUtilityTile(
-        icon: LucideIcons300.activity,
-        label: 'AI Squat',
-        // The squat check runs inside a logged session, next to its set.
-        onTap: () => todaySession != null && !todaySession.completed
-            ? _push(
-                WorkoutLogPage(
-                  apiClient: widget.apiClient,
-                  sessionId: todaySession.id,
-                ),
-              )
-            : ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Kiểm tra tư thế squat nằm trong buổi tập có bài squat.',
-                  ),
-                ),
-              ),
       ),
       FitUtilityTile(
         icon: LucideIcons300.history,

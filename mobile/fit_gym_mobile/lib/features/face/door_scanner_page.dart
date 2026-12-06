@@ -28,7 +28,8 @@ class DoorScannerPage extends StatefulWidget {
 }
 
 class _DoorScannerPageState extends State<DoorScannerPage> {
-  late final FaceSource _source = widget.source ?? WebcamFaceSource();
+  late final FaceSource _source =
+      widget.source ?? WebcamFaceSource(guided: true);
   final _detector = BlinkDetector();
   StreamSubscription<FaceSignal>? _sub;
   Timer? _clear;
@@ -123,16 +124,11 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
     body: SafeArea(
       child: Column(
         children: [
-          const FitBackHeader('Máy quét cửa'),
+          const FitBackHeader('Máy check-in (mô phỏng)'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
               children: [
-                Text(
-                  'Mô phỏng máy quét khuôn mặt đặt ở cửa phòng tập. Khi triển khai thật, thiết bị chuyên dụng gọi cùng API này.',
-                  style: FitText.caption13,
-                ),
-                const SizedBox(height: 12),
                 if (!_configured)
                   FitCard(
                     child: Text(
@@ -150,6 +146,10 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
                         children: [
                           _source.preview() ??
                               const ColoredBox(color: FitColors.t1),
+                          FaceGuideOverlay(
+                            key: const ValueKey('face-guide'),
+                            held: _last != null && _last!.faces == 1,
+                          ),
                           if (_result != null) _banner(_result!),
                         ],
                       ),
@@ -161,9 +161,9 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
                         (_busy
                             ? 'Đang kiểm tra…'
                             : _last == null || _last!.faces == 0
-                            ? 'Mời bạn nhìn vào camera và nháy mắt'
+                            ? 'Đưa khuôn mặt vào khung rồi nháy mắt'
                             : _last!.faces > 1
-                            ? 'Mỗi lần chỉ một người'
+                            ? 'Mỗi lần chỉ một người trong khung'
                             : 'Nháy mắt một lần để vào'),
                     style: FitText.body15,
                   ),

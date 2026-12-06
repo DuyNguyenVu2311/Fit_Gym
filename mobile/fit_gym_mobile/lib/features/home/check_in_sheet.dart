@@ -1,12 +1,129 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
+import '../face/door_scanner_page.dart';
+import '../face/face_settings_page.dart';
+import '../face/face_source.dart';
 import '../member/member_models.dart';
+
+/// Home "Check-in": pick the QR code or the face scan at the door.
+/// The face scan is the door-device simulator; it needs the device key, so a
+/// build without `FITGYM_GATE_KEY` (any release for members) opens the QR code directly.
+Future<void> showCheckInChooser(
+  BuildContext context,
+  ApiClient apiClient, {
+  FaceSource Function()? sourceFactory,
+  String gateKey = const String.fromEnvironment('FITGYM_GATE_KEY'),
+}) => gateKey.isEmpty
+    ? showCheckInSheet(context, apiClient)
+    : showModalBottomSheet<void>(
+        context: context,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Check-in',
+                  style: FitText.title22,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                FitCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      _option(LucideIcons300.qrCode, 'Mã QR', () {
+                        Navigator.pop(sheet);
+                        showCheckInSheet(context, apiClient);
+                      }),
+                      const Divider(),
+                      _option(LucideIcons300.scanFace, 'Quét khuôn mặt', () {
+                        Navigator.pop(sheet);
+                        _openFaceScan(
+                          context,
+                          apiClient,
+                          sourceFactory,
+                          gateKey,
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+Widget _option(IconData icon, String title, VoidCallback onTap) => InkWell(
+  onTap: onTap,
+  child: ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
+    child: Row(
+      children: [
+        Icon(icon, size: 22, color: FitColors.accent),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            title,
+            style: FitText.body15.copyWith(fontWeight: FontWeight.w500),
+          ),
+        ),
+        const Icon(LucideIcons300.chevronRight, size: 18, color: FitColors.t3),
+      ],
+    ),
+  ),
+);
+
+/// Not enrolled yet → the face screen to enrol first; the scanner would never match.
+Future<void> _openFaceScan(
+  BuildContext context,
+  ApiClient apiClient,
+  FaceSource Function()? sourceFactory,
+  String gateKey,
+) async {
+  final bool enrolled;
+  try {
+    enrolled = (await apiClient.loadFaceStatus()).enrolled;
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is ApiException
+                ? e.message
+                : 'Không tải được trạng thái khuôn mặt, hãy thử lại',
+          ),
+        ),
+      );
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => enrolled
+          ? DoorScannerPage(
+              apiClient: apiClient,
+              source: sourceFactory?.call(),
+              gateKey: gateKey,
+            )
+          : FaceSettingsPage(
+              apiClient: apiClient,
+              sourceFactory: sourceFactory,
+            ),
+    ),
+  );
+}
 
 /// Bottom sheet with the signed check-in code the desk scanner reads.
 Future<void> showCheckInSheet(
