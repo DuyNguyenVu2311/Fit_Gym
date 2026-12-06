@@ -6,6 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart';
+import '../../core/ui/exercise_motions.dart';
+import '../../core/ui/figure3d.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
@@ -227,14 +229,17 @@ class _ExercisesPageState extends State<ExercisesPage> {
               width: 48,
               height: 60,
               decoration: BoxDecoration(
-                color: FitColors.raised,
+                color: FitColors.t1,
                 borderRadius: BorderRadius.circular(FitRadius.control),
               ),
               alignment: Alignment.center,
+              // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
               child: BodyFigure(
                 fills: highlight(groups, FitColors.plateRed),
                 side: preferredSide(groups),
                 height: 54,
+                base: const Color(0xFF3A3833),
+                empty: const Color(0xFF4A4741),
               ),
             ),
             const SizedBox(width: 12),
@@ -288,6 +293,10 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   List<HistoryPoint>? _history;
   String? _error;
   bool _loading = true;
+
+  /// Muscle whose origin and insertion the 3D figure labels.
+  String? _focus;
+  final _figureKey = GlobalKey();
 
   @override
   void initState() {
@@ -346,29 +355,53 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       );
     }
     final exercise = _exercise!;
+    final guide = exercise.guide;
+    final motion = guide == null ? null : exerciseMotions[guide.motion];
+    final header = [
+      Text(exercise.name, style: FitText.title28),
+      const SizedBox(height: 4),
+      Text(
+        guide == null
+            ? exercise.muscleGroup
+            : '${exercise.muscleGroup} · ${guide.equipment}',
+        style: FitText.caption13,
+      ),
+      if (exercise.supportsAi) ...[
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: FitColors.raised,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text('Hỗ trợ kiểm tra tư thế', style: FitText.label12),
+          ),
+        ),
+      ],
+      const SizedBox(height: 16),
+    ];
+    if (guide != null && motion != null) {
+      // Not a ListView: the figure must stay mounted so tapping a muscle far below can scroll back to it.
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ...header,
+            ..._guideSections(guide, motion),
+            ..._videoAndHistory(exercise),
+          ],
+        ),
+      );
+    }
     final groups = muscleGroupsFor(exercise.muscleGroup);
     final fills = highlight(groups, FitColors.plateRed);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
-        Text(exercise.name, style: FitText.title28),
-        const SizedBox(height: 4),
-        Text(exercise.muscleGroup, style: FitText.caption13),
-        if (exercise.supportsAi) ...[
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: FitColors.raised,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text('Hỗ trợ kiểm tra tư thế', style: FitText.label12),
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
+        ...header,
         FitCard(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -386,25 +419,289 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
               : 'Chưa có hướng dẫn cho bài tập này',
           style: FitText.body15,
         ),
-        const SizedBox(height: 20),
-        if (exercise.videoUrl != null)
-          FitButton(
-            label: 'Sao chép liên kết video',
-            icon: LucideIcons300.copy,
-            kind: FitButtonKind.dark,
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: exercise.videoUrl!));
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Đã sao chép liên kết video')),
-                );
-              }
-            },
-          )
-        else
-          Text('Chưa có video hướng dẫn', style: FitText.body14),
-        if (_history != null) ..._historySection(exercise, _history!),
+        ..._videoAndHistory(exercise),
       ],
+    );
+  }
+
+  List<Widget> _videoAndHistory(ExerciseDetail exercise) => [
+    const SizedBox(height: 20),
+    if (exercise.videoUrl != null)
+      FitButton(
+        label: 'Sao chép liên kết video',
+        icon: LucideIcons300.copy,
+        kind: FitButtonKind.dark,
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: exercise.videoUrl!));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Đã sao chép liên kết video')),
+            );
+          }
+        },
+      )
+    else
+      Text('Chưa có video hướng dẫn', style: FitText.body14),
+    if (_history != null) ..._historySection(exercise, _history!),
+  ];
+
+  Widget _number(int n) => Container(
+    width: 24,
+    height: 24,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(
+      color: FitColors.t1,
+      shape: BoxShape.circle,
+    ),
+    child: Text(
+      '$n',
+      style: FitText.label12.copyWith(color: FitColors.onAccent),
+    ),
+  );
+
+  List<Widget> _numbered(String title, List<GuideItem> items) => [
+    if (items.isNotEmpty) ...[
+      const SizedBox(height: 24),
+      FitSectionTitle(title),
+      for (final (i, x) in items.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _number(i + 1),
+              const SizedBox(width: 12),
+              Expanded(child: Text(x.text, style: FitText.body15)),
+            ],
+          ),
+        ),
+    ],
+  ];
+
+  List<Widget> _paragraphs(String title, List<GuideItem> items) => [
+    if (items.isNotEmpty) ...[
+      const SizedBox(height: 24),
+      FitSectionTitle(title),
+      for (final x in items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(x.text, style: FitText.body15),
+        ),
+    ],
+  ];
+
+  void _pickMuscle(String key) {
+    setState(() => _focus = _focus == key ? null : key);
+    final target = _figureKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : FitMotion.enter,
+        curve: FitMotion.curve,
+      );
+    }
+  }
+
+  List<Widget> _guideSections(ExerciseGuide guide, Motion motion) {
+    final primary = guide.primary.toSet();
+    return [
+      _worked(guide),
+      const SizedBox(height: 16),
+      ExerciseFigure3D(
+        key: _figureKey,
+        motion: motion,
+        phases: guide.phases,
+        primary: guide.primary,
+        secondary: guide.secondary,
+        names: {for (final m in guide.muscles) m.key: m.name},
+        marks: [for (final p in guide.posture) p.at ?? ''],
+        focus: _focus,
+      ),
+      ..._numbered('Tư thế cần giữ', guide.posture),
+      ..._numbered('Chuẩn bị', guide.setup),
+      ..._numbered('Các bước', guide.steps),
+      if (guide.force != null) ..._paragraphs('Phát lực', [guide.force!]),
+      if (guide.breathing != null) ...[
+        ..._paragraphs('Hít thở', [guide.breathing!]),
+        if (guide.generalBreathing)
+          Text(
+            'Bài này không có nhịp thở riêng; đây là nguyên tắc thở chung khi tập sức mạnh.',
+            style: FitText.caption13,
+          ),
+      ],
+      if (guide.mistakes.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        const FitSectionTitle('Lỗi thường gặp'),
+        for (final m in guide.mistakes)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FitCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _mark(LucideIcons300.x, FitColors.negative, 'Sai', m.error),
+                  const SizedBox(height: 8),
+                  _mark(LucideIcons300.check, FitColors.positive, 'Sửa', m.fix),
+                ],
+              ),
+            ),
+          ),
+      ],
+      if (guide.muscles.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        const FitSectionTitle('Cơ tham gia'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            'Chạm vào một cơ để xem nguyên ủy và bám tận trên mô hình.',
+            style: FitText.caption13,
+          ),
+        ),
+        for (final m in guide.muscles) _muscleCard(m, primary.contains(m.key)),
+      ],
+      ..._paragraphs('Ghi chú', guide.notes),
+      ..._paragraphs('An toàn', guide.safety),
+    ];
+  }
+
+  /// Front and back body maps: primary groups solid red, secondary pale red.
+  Widget _worked(ExerciseGuide guide) {
+    Set<MuscleGroup> groups(List<String> keys) => {
+      for (final k in keys) ?guideMuscleGroups[k],
+    };
+    final main = groups(guide.primary);
+    final helper = groups(guide.secondary).difference(main);
+    final pale = FitColors.plateRed.withValues(alpha: 0.35);
+    final fills = {
+      ...highlight(helper, pale),
+      ...highlight(main, FitColors.plateRed),
+    };
+    String names(Set<MuscleGroup> g) => g.map((x) => x.label).join(', ');
+    Widget legend(Color color, String label, Set<MuscleGroup> g) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            margin: const EdgeInsets.only(top: 3),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '$label: ', style: FitText.label12),
+                  TextSpan(text: names(g), style: FitText.body14),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return FitCard(
+      key: const ValueKey('worked-muscles'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Nhóm cơ chịu tác động', style: FitText.section15),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _figure(fills, BodySide.front, 'Mặt trước'),
+              _figure(fills, BodySide.back, 'Mặt sau'),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (main.isNotEmpty) legend(FitColors.plateRed, 'Cơ chính', main),
+          if (helper.isNotEmpty) legend(pale, 'Cơ phụ', helper),
+        ],
+      ),
+    );
+  }
+
+  Widget _mark(IconData icon, Color color, String label, String text) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Icon(icon, size: 18, color: color, semanticLabel: label),
+      ),
+      const SizedBox(width: 10),
+      Expanded(child: Text(text, style: FitText.body15)),
+    ],
+  );
+
+  Widget _muscleCard(GuideMuscle m, bool isPrimary) {
+    final selected = _focus == m.key;
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: '$label: ', style: FitText.label12),
+            TextSpan(text: value, style: FitText.body14),
+          ],
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: FitColors.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(FitRadius.card),
+            side: BorderSide(
+              color: selected ? FitColors.plateRed : FitColors.line,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('muscle-${m.key}'),
+            onTap: () => _pickMuscle(m.key),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(m.name, style: FitText.section15)),
+                      FitStatusChip(
+                        isPrimary ? 'Cơ chính' : 'Cơ phụ',
+                        tone: isPrimary ? FitTone.ok : FitTone.off,
+                      ),
+                    ],
+                  ),
+                  if (m.latin.isNotEmpty)
+                    Text(
+                      m.latin,
+                      style: FitText.caption13.copyWith(
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  row('Nguyên ủy', m.origin),
+                  row('Bám tận', m.insertion),
+                  row('Chức năng', m.action),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

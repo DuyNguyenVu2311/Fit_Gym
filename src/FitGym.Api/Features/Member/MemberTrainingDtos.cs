@@ -32,7 +32,8 @@ public sealed record MemberExerciseDetailDto(
     string? LinkVideo,
     bool HoTroAI,
     string LoaiDoLuong,
-    bool CoTa);
+    bool CoTa,
+    System.Text.Json.JsonElement? Guide);
 
 public sealed record MemberChangePasswordRequest(
     string? CurrentPassword,

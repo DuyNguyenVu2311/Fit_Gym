@@ -1,0 +1,385 @@
+{
+  "refs": {
+    "1": "J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e",
+    "2": "American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/",
+    "3": "American Council on Exercise, \"Forward Lunge,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/94/forward-lunge/",
+    "4": "American Council on Exercise, \"Push-up,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/",
+    "5": "American Council on Exercise, \"Chest Press,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/",
+    "6": "American Council on Exercise, \"Single-arm Row,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/",
+    "7": "American Council on Exercise, \"Pull-ups,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/",
+    "8": "American Council on Exercise, \"Seated Overhead Press,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/45/seated-overhead-press/",
+    "9": "American Council on Exercise, \"Romanian Deadlift,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/317/romanian-deadlift/",
+    "10": "American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/",
+    "11": "American Council on Exercise, \"Seated Biceps Curl,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/",
+    "12": "American Council on Exercise, \"Bicep Curl,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/70/bicep-curl/",
+    "13": "A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/",
+    "14": "J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995.",
+    "15": "\"Pectoralis major,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Pectoralis_major",
+    "16": "\"Deltoid muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Deltoid_muscle",
+    "17": "\"Latissimus dorsi muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Latissimus_dorsi_muscle",
+    "18": "\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps",
+    "19": "\"Triceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Triceps",
+    "20": "\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle",
+    "21": "\"Erector spinae muscles,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Erector_spinae_muscles",
+    "22": "\"Gluteus maximus,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_maximus",
+    "23": "\"Gluteus medius,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_medius",
+    "24": "\"Biceps femoris muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps_femoris_muscle",
+    "25": "\"Semitendinosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semitendinosus_muscle",
+    "26": "\"Semimembranosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semimembranosus_muscle",
+    "27": "\"Adductor magnus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Adductor_magnus_muscle"
+  },
+  "muscles": {
+    "pectoralisMajor": { "name": "Cơ ngực lớn", "latin": "pectoralis major", "group": "chest", "origin": "Xương đòn, xương ức, sụn sườn 1–6 (hoặc 1–7), cân cơ chéo bụng ngoài", "insertion": "Mép ngoài rãnh gian củ xương cánh tay", "action": "Đưa cánh tay ra trước, khép hai khuỷu lại gần nhau", "src": [1, 15] },
+    "deltoid": { "name": "Cơ delta", "latin": "deltoid", "group": "shoulders", "origin": "1/3 ngoài xương đòn, mỏm cùng vai, gai vai", "insertion": "Lồi củ delta xương cánh tay", "action": "Nâng (dạng) cánh tay; phần trước gập vai, phần sau duỗi vai", "src": [1, 16] },
+    "latissimusDorsi": { "name": "Cơ lưng rộng (lưng xô)", "latin": "latissimus dorsi", "group": "back", "origin": "Gai đốt sống ngực T7–T12, các đốt dưới, xương sườn 9–12, mào chậu", "insertion": "Đáy rãnh gian củ xương cánh tay", "action": "Kéo khuỷu ra sau và xuống, khép cánh tay vào thân", "src": [1, 17] },
+    "trapezius": { "name": "Cơ thang", "latin": "trapezius", "group": "back", "origin": "Xương chẩm, cột sống cổ – ngực", "insertion": "1/3 ngoài xương đòn, mỏm cùng vai, gai vai", "action": "Nhún vai, kéo hai bả vai lại gần nhau, hạ bả vai", "src": [1] },
+    "rhomboidMajor": { "name": "Cơ trám lớn", "latin": "rhomboid major", "group": "back", "origin": "Gai đốt sống T2–T5", "insertion": "Bờ trong xương bả vai", "action": "Kéo bả vai vào trong, giữ vững bả vai", "src": [1] },
+    "bicepsBrachii": { "name": "Cơ nhị đầu cánh tay", "latin": "biceps brachii", "group": "biceps", "origin": "Mỏm quạ và củ trên ổ chảo xương bả vai", "insertion": "Lồi củ xương quay và cân cơ nhị đầu", "action": "Gập khuỷu, ngửa cẳng tay, phụ gập vai", "src": [1, 18] },
+    "brachialis": { "name": "Cơ cánh tay", "latin": "brachialis", "group": "biceps", "origin": "Mặt trước đầu dưới xương cánh tay", "insertion": "Mỏm vẹt và lồi củ xương trụ", "action": "Gập khuỷu, tăng lực khi gập", "src": [1, 20] },
+    "tricepsBrachii": { "name": "Cơ tam đầu cánh tay", "latin": "triceps brachii", "group": "triceps", "origin": "Củ dưới ổ chảo xương bả vai, mặt sau thân xương cánh tay", "insertion": "Mỏm khuỷu xương trụ", "action": "Duỗi khuỷu", "src": [1, 19] },
+    "rectusAbdominis": { "name": "Cơ thẳng bụng", "latin": "rectus abdominis", "group": "abs", "origin": "Mào mu và khớp mu", "insertion": "Xương ức, sụn sườn 5–7", "action": "Gập thân (cột sống)", "src": [1] },
+    "transversusAbdominis": { "name": "Cơ ngang bụng", "latin": "transversus abdominis", "group": "abs", "origin": "Xương chậu, sụn sườn 5–10", "insertion": "Xương ức, đường trắng giữa bụng, xương mu", "action": "Ép ổ bụng, giữ thân cứng", "src": [1] },
+    "obliques": { "name": "Cơ chéo bụng ngoài và trong", "latin": "obliquus externus / internus", "group": "abs", "origin": "Xương sườn 5–12, xương chậu", "insertion": "Xương sườn 7–10, đường trắng, xương chậu", "action": "Xoay thân, nghiêng thân sang bên", "src": [1] },
+    "erectorSpinae": { "name": "Cơ dựng sống", "latin": "erector spinae", "group": "back", "origin": "Gai đốt sống T9–T12, dốc trong mào chậu mặt sau", "insertion": "Gai đốt sống T1–T2 và các đốt sống cổ", "action": "Duỗi cột sống, kiểm soát gập và xoay, giữ đường cong thắt lưng", "src": [1, 21] },
+    "gluteusMaximus": { "name": "Cơ mông lớn", "latin": "gluteus maximus", "group": "glutes", "origin": "Mặt sau xương chậu, xương cùng, xương cụt", "insertion": "Lồi củ mông xương đùi và dải chậu chày", "action": "Duỗi hông, đưa đùi ra sau", "src": [1, 22] },
+    "gluteusMedius": { "name": "Cơ mông nhỡ", "latin": "gluteus medius", "group": "glutes", "origin": "Mặt ngoài xương chậu", "insertion": "Mấu chuyển lớn xương đùi", "action": "Dạng đùi (đưa đùi sang bên)", "src": [1, 23] },
+    "quadriceps": { "name": "Cơ tứ đầu đùi", "latin": "quadriceps femoris", "group": "quads", "origin": "Thẳng đùi: gai chậu trước dưới, bờ trên ổ cối. Rộng ngoài: mấu chuyển lớn, đường gian mấu, đường ráp. Rộng trong: đường ráp, đường gian mấu. Rộng giữa: đầu trên thân xương đùi", "insertion": "Gân chung bám xương bánh chè, tiếp bằng dây chằng bánh chè xuống lồi củ xương chày", "action": "Duỗi gối; phần thẳng đùi phụ gập hông", "src": [1] },
+    "hamstrings": { "name": "Nhóm cơ đùi sau", "latin": "biceps femoris, semitendinosus, semimembranosus", "group": "hamstrings", "origin": "Ụ ngồi; nhị đầu đùi có thêm đầu ở đường ráp và đầu dưới xương đùi", "insertion": "Nhị đầu đùi: chỏm xương mác. Bán gân: mặt trong đầu trên xương chày. Bán màng: lồi cầu trong xương chày", "action": "Gập gối, duỗi hông", "src": [1, 24, 25, 26] },
+    "adductorMagnus": { "name": "Cơ khép lớn", "latin": "adductor magnus", "group": "hamstrings", "origin": "Ngành ngồi, ngành mu, ụ ngồi", "insertion": "Đường ráp và củ cơ khép xương đùi", "action": "Khép đùi, phụ duỗi hông", "src": [1, 27] }
+  },
+  "safety": [
+    { "text": "Dừng tập nếu đau khớp hoặc đau thắt lưng.", "src": [10] },
+    { "text": "Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.", "src": [13, 14] },
+    { "text": "Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.", "src": [] }
+  ],
+  "exercises": {
+    "Squat": {
+      "motion": "squat",
+      "equipment": "Không cần dụng cụ",
+      "primary": ["gluteusMaximus", "quadriceps"],
+      "secondary": ["hamstrings", "erectorSpinae"],
+      "setup": [
+        { "text": "Đứng hai chân rộng hơn hông một chút, mũi chân hơi xoay ra ngoài, tay để hai bên.", "src": [2] },
+        { "text": "Kéo hai bả vai xuống và ra sau.", "src": [2] }
+      ],
+      "steps": [
+        { "text": "Gồng chặt bụng, ngực mở, đầu hơi ngẩng, dồn trọng lượng về phía gót.", "src": [2] },
+        { "text": "Đẩy hông ra sau rồi hạ xuống, để gối tiến ra trước từ từ, kiểm soát cẳng chân không đổ về trước quá mức.", "src": [2] },
+        { "text": "Hạ tới khi đùi song song hoặc gần song song với sàn. Dừng sớm hơn nếu gót bắt đầu nhấc hoặc lưng bắt đầu cong.", "src": [2] },
+        { "text": "Đứng lên: đạp chân xuống sàn bằng gót, duỗi hông và gối cùng lúc, hông và thân đi lên cùng nhau.", "src": [2] }
+      ],
+      "posture": [
+        { "at": "spine", "text": "Lưng phẳng, ngực mở suốt động tác", "src": [2] },
+        { "at": "knee", "text": "Gối hướng theo ngón chân thứ hai, không đổ vào trong", "src": [2] },
+        { "at": "heel", "text": "Gót luôn chạm sàn", "src": [2] },
+        { "at": "shin", "text": "Ở điểm thấp nhất, cẳng chân và thân gần song song", "src": [2] }
+      ],
+      "force": { "text": "Đạp sàn qua gót; hông và thân đi lên cùng tốc độ.", "src": [2] },
+      "breathing": { "text": "Hít vào khi hạ xuống, thở ra khi đứng lên.", "src": [2], "general": false },
+      "phases": [
+        { "name": "Hạ xuống", "contract": [], "lengthen": ["gluteusMaximus", "quadriceps"] },
+        { "name": "Đứng lên", "contract": ["gluteusMaximus", "quadriceps"], "lengthen": [] }
+      ],
+      "mistakes": [
+        { "error": "Lưng cong khi xuống sâu", "fix": "Chỉ xuống tới độ sâu còn giữ được lưng phẳng", "src": [2] },
+        { "error": "Gót nhấc lên", "fix": "Dồn trọng lượng về gót, giảm độ sâu", "src": [2] },
+        { "error": "Gối đổ vào trong", "fix": "Giữ gối hướng theo ngón chân thứ hai", "src": [2] }
+      ],
+      "notes": []
+    },
+    "Lunge": {
+      "motion": "lunge",
+      "equipment": "Không cần dụng cụ",
+      "primary": ["gluteusMaximus", "quadriceps", "hamstrings"],
+      "secondary": ["gluteusMedius", "obliques", "transversusAbdominis"],
+      "setup": [
+        { "text": "Đứng hai chân sát nhau.", "src": [3] },
+        { "text": "Kéo bả vai xuống và ra sau nhưng không ưỡn thắt lưng; gồng bụng giữ cột sống cứng.", "src": [3] }
+      ],
+      "steps": [
+        { "text": "Nhấc một chân lên, đứng thăng bằng trên chân kia một nhịp.", "src": [3] },
+        { "text": "Bước chân ra trước, gót chạm sàn trước, rồi dồn trọng lượng sang chân trước.", "src": [3] },
+        { "text": "Hạ hông thẳng xuống sàn, không đẩy hông về trước. Hạ tới độ sâu thoải mái hoặc tới khi đùi trước song song với sàn; thân có thể hơi gập ở hông nhưng lưng vẫn phẳng.", "src": [3] },
+        { "text": "Đạp mạnh chân trước để trở về tư thế đứng.", "src": [3] }
+      ],
+      "posture": [
+        { "at": "torso", "text": "Thân không nghiêng hay lắc sang bên", "src": [3] },
+        { "at": "heel", "text": "Chân đứng yên tại chỗ", "src": [3] },
+        { "at": "spine", "text": "Lưng phẳng", "src": [3] }
+      ],
+      "force": { "text": "Đạp chân trước để về, lực từ tứ đầu đùi và cơ mông.", "src": [3] },
+      "breathing": { "text": "Hít vào khi hạ xuống, thở ra khi đạp về (nguyên tắc chung, trang ACE của bài không ghi).", "src": [2], "general": true },
+      "phases": [
+        { "name": "Hạ xuống", "contract": [], "lengthen": ["gluteusMaximus", "quadriceps"] },
+        { "name": "Đạp về", "contract": ["gluteusMaximus", "quadriceps"], "lengthen": [] }
+      ],
+      "mistakes": [
+        { "error": "Đẩy hông về trước làm gối vượt xa", "fix": "Nghĩ tới việc hạ hông thẳng xuống", "src": [3] },
+        { "error": "Lắc người sang bên", "fix": "Tập đứng một chân cho vững trước", "src": [3] }
+      ],
+      "notes": []
+    },
+    "Push-up": {
+      "motion": "pushUp",
+      "equipment": "Không cần dụng cụ",
+      "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
+      "secondary": ["rectusAbdominis", "gluteusMaximus", "quadriceps"],
+      "setup": [
+        { "text": "Quỳ trên thảm, cúi người đặt hai lòng bàn tay xuống sàn rộng bằng vai, ngón tay hướng ra trước hoặc hơi xoay vào.", "src": [4] },
+        { "text": "Dồn người tới khi vai nằm ngay trên bàn tay.", "src": [4] },
+        { "text": "Duỗi thẳng người, hông và gối không gập; gồng bụng, mông, đùi; đầu thẳng hàng cột sống; hai chân khép, mũi chân chống sàn.", "src": [4] }
+      ],
+      "steps": [
+        { "text": "Hạ người xuống với thân cứng như tấm ván, tới khi ngực hoặc cằm chạm sàn.", "src": [4] },
+        { "text": "Đẩy người lên như đang đẩy mặt sàn ra xa, tới khi khuỷu duỗi hẳn.", "src": [4] }
+      ],
+      "posture": [
+        { "at": "spine", "text": "Thắt lưng không võng xuống", "src": [4] },
+        { "at": "hip", "text": "Hông không nhô lên", "src": [4] },
+        { "at": "head", "text": "Đầu thẳng hàng cột sống", "src": [4] }
+      ],
+      "force": { "text": "\"Đẩy sàn ra xa\"; dồn lực qua gót bàn tay và mép ngoài lòng bàn tay để vai vững hơn.", "src": [4] },
+      "breathing": { "text": "Hít vào khi hạ xuống, thở ra khi đẩy lên (nguyên tắc chung, trang ACE của bài không ghi).", "src": [2], "general": true },
+      "phases": [
+        { "name": "Hạ xuống", "contract": [], "lengthen": ["pectoralisMajor", "deltoid", "tricepsBrachii"] },
+        { "name": "Đẩy lên", "contract": ["pectoralisMajor", "deltoid", "tricepsBrachii"], "lengthen": [] }
+      ],
+      "mistakes": [
+        { "error": "Võng lưng", "fix": "Gồng bụng và mông suốt hiệp", "src": [4] },
+        { "error": "Nhô hông", "fix": "Giữ người thẳng một đường từ đầu tới gót", "src": [4] }
+      ],
+      "notes": [
+        { "text": "Biến thể: bàn tay hướng thẳng ra trước, khuỷu khép sát thân sẽ dồn tải sang tam đầu và có thể giảm áp lực lên vai.", "src": [4] }
+      ]
+    },
+    "Dumbbell Bench Press": {
+      "motion": "benchPress",
+      "equipment": "Ghế phẳng, 2 tạ đơn",
+      "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
+      "secondary": [],
+      "setup": [
+        { "text": "Cầm hai tạ, nằm ngửa trên ghế phẳng, hai bàn chân đặt chắc trên sàn.", "src": [5] },
+        { "text": "Kéo bả vai xuống và ra sau, ép vào ghế; đầu, vai, mông chạm ghế, chân chạm sàn suốt bài.", "src": [5] },
+        { "text": "Nắm tạ lòng bàn tay hướng về phía chân, ngón cái quấn quanh tay cầm; đẩy tạ lên tới khi khuỷu duỗi hẳn, tạ ngang hoặc hơi thấp hơn tầm mắt, cổ tay thẳng.", "src": [5] },
+        { "text": "Cần người hỗ trợ khi tạ nặng.", "src": [5] }
+      ],
+      "steps": [
+        { "text": "Hạ tạ có kiểm soát về giữa ngực, hơi mở ra về phía nách, chạm ngực nhẹ, không nảy.", "src": [5] },
+        { "text": "Đẩy tạ lên tới khi khuỷu duỗi hẳn.", "src": [5] },
+        { "text": "Hết hiệp thì ra hiệu cho người hỗ trợ đỡ tạ.", "src": [5] }
+      ],
+      "posture": [
+        { "at": "spine", "text": "Thắt lưng không ưỡn khỏi ghế", "src": [5] },
+        { "at": "wrist", "text": "Cổ tay thẳng hàng cẳng tay", "src": [5] },
+        { "at": "shoulder", "text": "Đầu, vai, mông luôn chạm ghế", "src": [5] }
+      ],
+      "force": { "text": "Đẩy thẳng lên từ ngực. Khép khuỷu gần thân dồn nhiều vào tam đầu; mở khuỷu dồn nhiều vào ngực.", "src": [5] },
+      "breathing": { "text": "Hít vào khi hạ tạ, thở ra khi đẩy lên.", "src": [5], "general": false },
+      "phases": [
+        { "name": "Hạ tạ", "contract": [], "lengthen": ["pectoralisMajor", "tricepsBrachii"] },
+        { "name": "Đẩy lên", "contract": ["pectoralisMajor", "tricepsBrachii"], "lengthen": [] }
+      ],
+      "mistakes": [
+        { "error": "Nảy tạ khỏi ngực", "fix": "Chạm nhẹ rồi mới đẩy", "src": [5] },
+        { "error": "Ưỡn lưng để đẩy", "fix": "Giảm tạ, giữ mông chạm ghế", "src": [5] },
+        { "error": "Gập cổ tay", "fix": "Giữ cổ tay thẳng", "src": [5] }
+      ],
+      "notes": []
+    },
+    "One-arm Dumbbell Row": {
+      "motion": "row",
+      "equipment": "Ghế phẳng, 1 tạ đơn",
+      "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
+      "secondary": ["bicepsBrachii", "brachialis"],
+      "setup": [
+        { "text": "Tay phải cầm tạ. Gối trái và tay trái chống lên ghế, tay trái ngay dưới vai, gối trái ngay dưới hông.", "src": [6] },
+        { "text": "Gồng bụng; lưng phẳng, đầu thẳng hàng cột sống.", "src": [6] },
+        { "text": "Kéo bả vai xuống và ra sau nhưng không ưỡn thắt lưng, giữ nguyên tư thế đó.", "src": [6] },
+        { "text": "Thả tay phải duỗi thẳng xuống sàn, không xoay thân, không xệ vai.", "src": [6] }
+      ],
+      "steps": [
+        { "text": "Kéo tạ lên bằng cách gập khuỷu, đưa cánh tay ra sau, tay sát thân. Dừng ở điểm cao nhất mà thân chưa phải xoay.", "src": [6] },
+        { "text": "Hạ tạ chậm về vị trí đầu, giữ lưng phẳng và bả vai không trượt ra.", "src": [6] },
+        { "text": "Làm xong một bên rồi đổi tay.", "src": [] }
+      ],
+      "posture": [
+        { "at": "spine", "text": "Lưng phẳng", "src": [6] },
+        { "at": "torso", "text": "Thân không xoay khi kéo", "src": [6] },
+        { "at": "shoulder", "text": "Bả vai giữ ở tư thế kéo về sau", "src": [6] }
+      ],
+      "force": { "text": "Đưa khuỷu ra sau, không giật bằng cổ tay. Có thể nhìn gương để kiểm tra lưng, vai và độ xoay thân.", "src": [6] },
+      "breathing": { "text": "Thở ra khi kéo lên, hít vào khi hạ xuống.", "src": [6], "general": false },
+      "phases": [
+        { "name": "Kéo lên", "contract": ["latissimusDorsi", "rhomboidMajor", "bicepsBrachii"], "lengthen": [] },
+        { "name": "Hạ xuống", "contract": [], "lengthen": ["latissimusDorsi", "rhomboidMajor", "bicepsBrachii"] }
+      ],
+      "mistakes": [
+        { "error": "Xoay thân để kéo cao hơn", "fix": "Dừng ở điểm cao nhất mà thân vẫn yên", "src": [6] },
+        { "error": "Lưng cong", "fix": "Gồng bụng, giữ lưng phẳng", "src": [6] }
+      ],
+      "notes": [
+        { "text": "ACE chỉ ghi vùng cơ là lưng; tên các cơ tham gia được suy từ chức năng cơ.", "src": [1] }
+      ]
+    },
+    "Pull-up": {
+      "motion": "pullUp",
+      "equipment": "Xà đơn",
+      "primary": ["latissimusDorsi"],
+      "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius"],
+      "setup": [
+        { "text": "Đứng dưới xà, nắm xà lòng bàn tay hướng ra trước, ngón cái quấn quanh xà.", "src": [7] },
+        { "text": "Bắt chéo hai chân, gồng bụng, đầu thẳng hàng với thân, cổ tay thẳng.", "src": [7] },
+        { "text": "Kéo bả vai ra sau và xuống, giữ nguyên suốt bài.", "src": [7] }
+      ],
+      "steps": [
+        { "text": "Kéo người lên bằng cách gập khuỷu và kéo khuỷu xuống về phía hông.", "src": [7] },
+        { "text": "Lên tới khi cằm ngang xà, dừng một nhịp.", "src": [7] },
+        { "text": "Hạ chậm tới khi tay duỗi thẳng hẳn.", "src": [7] }
+      ],
+      "posture": [
+        { "at": "torso", "text": "Thân thẳng đứng, không đu người", "src": [7] },
+        { "at": "shoulder", "text": "Bả vai kéo xuống và ra sau", "src": [7] },
+        { "at": "wrist", "text": "Cổ tay thẳng", "src": [7] }
+      ],
+      "force": { "text": "Nghĩ tới việc kéo khuỷu xuống sàn, khuỷu ở khoảng vị trí 3 giờ và 9 giờ.", "src": [7] },
+      "breathing": { "text": "Thở ra chậm khi kéo lên; hít vào khi hạ xuống (pha hạ theo nguyên tắc chung).", "src": [7, 2], "general": false },
+      "phases": [
+        { "name": "Kéo lên", "contract": ["latissimusDorsi", "bicepsBrachii"], "lengthen": [] },
+        { "name": "Hạ xuống", "contract": [], "lengthen": ["latissimusDorsi", "bicepsBrachii"] }
+      ],
+      "mistakes": [
+        { "error": "Đu người lấy đà", "fix": "Bắt chéo chân, gồng bụng", "src": [7] },
+        { "error": "Thả rơi khi hạ", "fix": "Hạ chậm", "src": [7] }
+      ],
+      "notes": []
+    },
+    "Dumbbell Shoulder Press": {
+      "motion": "shoulderPress",
+      "equipment": "Ghế có tựa lưng, 2 tạ đơn",
+      "primary": ["deltoid", "tricepsBrachii"],
+      "secondary": [],
+      "setup": [
+        { "text": "Ngồi tựa lưng sao cho đầu, vai, mông chạm ghế, bàn chân đặt chắc trên sàn; gồng bụng.", "src": [8] },
+        { "text": "Đưa tạ lên ngang vai, lòng bàn tay hướng ra trước, hai tay rộng bằng hoặc hơn vai một chút, cổ tay thẳng.", "src": [8] },
+        { "text": "Kéo bả vai xuống và ra sau, giữ suốt bài.", "src": [8] }
+      ],
+      "steps": [
+        { "text": "Đẩy tạ lên qua đầu tới khi khuỷu duỗi hẳn; khuỷu có thể hơi hướng ra trước cho thoải mái.", "src": [8] },
+        { "text": "Hạ tạ có kiểm soát về ngang vai, chủ động kéo tạ xuống bằng cơ lưng, không để tạ rơi theo trọng lực.", "src": [8] }
+      ],
+      "posture": [
+        { "at": "spine", "text": "Thắt lưng không ưỡn", "src": [8] },
+        { "at": "wrist", "text": "Cổ tay thẳng", "src": [8] },
+        { "at": "shoulder", "text": "Đầu, vai, mông luôn chạm ghế", "src": [8] }
+      ],
+      "force": { "text": "Đẩy thẳng lên, thân giữ cứng.", "src": [8] },
+      "breathing": { "text": "Thở ra khi đẩy lên, hít vào khi hạ xuống.", "src": [8], "general": false },
+      "phases": [
+        { "name": "Đẩy lên", "contract": ["deltoid", "tricepsBrachii"], "lengthen": [] },
+        { "name": "Hạ xuống", "contract": [], "lengthen": ["deltoid", "tricepsBrachii"] }
+      ],
+      "mistakes": [
+        { "error": "Ưỡn lưng để đẩy tạ nặng", "fix": "Giảm tạ, giữ lưng chạm ghế", "src": [8] },
+        { "error": "Thả tạ rơi", "fix": "Hạ chậm, chủ động kéo xuống", "src": [8] }
+      ],
+      "notes": []
+    },
+    "Romanian Deadlift": {
+      "motion": "romanianDeadlift",
+      "equipment": "Tạ đơn hoặc thanh đòn",
+      "primary": ["gluteusMaximus", "hamstrings"],
+      "secondary": ["erectorSpinae", "adductorMagnus"],
+      "setup": [
+        { "text": "Cầm tạ bằng hai tay, tạ đặt trước đùi.", "src": [9] },
+        { "text": "Gối hơi chùng, lưng thẳng.", "src": [9] }
+      ],
+      "steps": [
+        { "text": "Đẩy hông ra sau, hạ tạ dọc theo chân xuống phía sàn tới khi thấy căng dọc mặt sau đùi.", "src": [9] },
+        { "text": "Đạp gót xuống sàn, kéo gối về sau để đứng thẳng lên, tạ vẫn sát người.", "src": [9] }
+      ],
+      "posture": [
+        { "at": "spine", "text": "Lưng thẳng suốt động tác", "src": [9] },
+        { "at": "knee", "text": "Gối giữ độ chùng cố định", "src": [9] },
+        { "at": "shin", "text": "Tạ đi sát chân", "src": [9] }
+      ],
+      "force": { "text": "Đạp gót xuống sàn và kéo gối ra sau.", "src": [9] },
+      "breathing": { "text": "Hít vào khi hạ, thở ra khi đứng lên (nguyên tắc chung, trang ACE của bài không ghi). Không nín thở.", "src": [2, 13], "general": true },
+      "phases": [
+        { "name": "Hạ tạ", "contract": [], "lengthen": ["gluteusMaximus", "hamstrings"] },
+        { "name": "Đứng lên", "contract": ["gluteusMaximus", "hamstrings"], "lengthen": [] }
+      ],
+      "mistakes": [
+        { "error": "Cong lưng khi hạ", "fix": "Chỉ hạ tới khi thấy căng sau đùi", "src": [9] },
+        { "error": "Tạ rời xa chân", "fix": "Giữ tạ sát đùi và ống chân", "src": [9] }
+      ],
+      "notes": [
+        { "text": "Trang ACE hướng dẫn với thanh đòn; với tạ đơn cách thực hiện giống nhau, tạ đi sát chân.", "src": [9] }
+      ]
+    },
+    "Plank": {
+      "motion": "plank",
+      "equipment": "Không cần dụng cụ",
+      "primary": ["rectusAbdominis", "transversusAbdominis", "erectorSpinae"],
+      "secondary": [],
+      "setup": [
+        { "text": "Nằm sấp trên thảm, khuỷu sát thân và ngay dưới vai, lòng bàn tay úp, tay hướng ra trước.", "src": [10] },
+        { "text": "Gồng đùi để duỗi thẳng chân, mũi chân chống sàn; gồng bụng cho thân cứng lại.", "src": [10] }
+      ],
+      "steps": [
+        { "text": "Nâng cả thân lên khỏi sàn, thân và chân giữ cứng.", "src": [10] },
+        { "text": "Giữ tư thế theo thời gian đặt ra (từ 5 giây trở lên).", "src": [10] },
+        { "text": "Hạ người xuống sàn, vẫn giữ thân cứng và gối thẳng, rồi thả lỏng.", "src": [10] }
+      ],
+      "posture": [
+        { "at": "spine", "text": "Thắt lưng không võng", "src": [10] },
+        { "at": "hip", "text": "Hông không nhô cao", "src": [10] },
+        { "at": "knee", "text": "Gối thẳng", "src": [10] },
+        { "at": "shoulder", "text": "Không nhún vai, vai ngay trên khuỷu", "src": [10] }
+      ],
+      "force": { "text": "Bài giữ tĩnh: lực đến từ gồng bụng, gồng đùi và giữ vai vững.", "src": [10] },
+      "breathing": { "text": "Tiếp tục thở đều trong lúc giữ, không nín thở.", "src": [10], "general": false },
+      "phases": [
+        { "name": "Giữ", "contract": ["rectusAbdominis", "transversusAbdominis", "erectorSpinae"], "lengthen": [], "isometric": true }
+      ],
+      "mistakes": [
+        { "error": "Võng lưng", "fix": "Gồng bụng và mông", "src": [10] },
+        { "error": "Nhún vai", "fix": "Đẩy sàn ra xa bằng cẳng tay, vai ngay trên khuỷu", "src": [10] }
+      ],
+      "notes": [
+        { "text": "Đau thắt lưng thì dừng ngay và hỏi bác sĩ.", "src": [10] }
+      ]
+    },
+    "Dumbbell Biceps Curl": {
+      "motion": "bicepsCurl",
+      "equipment": "2 tạ đơn",
+      "primary": ["bicepsBrachii"],
+      "secondary": ["brachialis"],
+      "setup": [
+        { "text": "Đứng thẳng, khuỷu sát hai bên thân (hoặc ngồi tựa lưng, đầu, vai, mông chạm ghế, bàn chân phẳng trên sàn).", "src": [12, 11] },
+        { "text": "Nắm tạ lòng bàn tay ngửa ra trước, tay buông sát thân.", "src": [11] },
+        { "text": "Kéo bả vai xuống và ra sau.", "src": [11] }
+      ],
+      "steps": [
+        { "text": "Gập hai khuỷu cùng lúc, đưa tạ lên về phía ngực.", "src": [11] },
+        { "text": "Hạ chậm về vị trí ban đầu.", "src": [11, 12] }
+      ],
+      "posture": [
+        { "at": "elbow", "text": "Khuỷu ghim sát thân, không đưa ra trước", "src": [11, 12] },
+        { "at": "spine", "text": "Không ưỡn lưng, ngực giữ yên", "src": [11, 12] },
+        { "at": "wrist", "text": "Cổ tay thẳng hàng cẳng tay", "src": [11] },
+        { "at": "shoulder", "text": "Không nhún vai", "src": [11] }
+      ],
+      "force": { "text": "Chỉ dùng cánh tay, thân không đánh đà.", "src": [12] },
+      "breathing": { "text": "Thở ra khi cuốn lên, hít vào khi hạ xuống.", "src": [11], "general": false },
+      "phases": [
+        { "name": "Cuốn lên", "contract": ["bicepsBrachii", "brachialis"], "lengthen": [] },
+        { "name": "Hạ xuống", "contract": [], "lengthen": ["bicepsBrachii", "brachialis"] }
+      ],
+      "mistakes": [
+        { "error": "Đánh đà bằng lưng", "fix": "Giữ ngực yên, giảm tạ", "src": [12] },
+        { "error": "Khuỷu trôi ra trước", "fix": "Ghim khuỷu sát thân", "src": [11] }
+      ],
+      "notes": []
+    }
+  }
+}

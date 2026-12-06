@@ -1,3 +1,5 @@
+import '../../core/ui/figure3d.dart';
+
 class TrainingProfileInput {
   const TrainingProfileInput({
     required this.goal,
@@ -94,6 +96,7 @@ class ExerciseDetail extends ExerciseSummary {
     super.usesWeight,
     this.description,
     this.videoUrl,
+    this.guide,
   });
 
   factory ExerciseDetail.fromJson(Map<String, dynamic> json) => ExerciseDetail(
@@ -105,8 +108,136 @@ class ExerciseDetail extends ExerciseSummary {
     usesWeight: json['coTa'] as bool? ?? true,
     description: json['moTa'] as String?,
     videoUrl: json['linkVideo'] as String?,
+    guide: json['guide'] is Map<String, dynamic>
+        ? ExerciseGuide.fromJson(json['guide'] as Map<String, dynamic>)
+        : null,
   );
 
   final String? description;
   final String? videoUrl;
+
+  /// Step-by-step guide with sources (BAI_TAP.HuongDan); null when the exercise has only a description.
+  final ExerciseGuide? guide;
+}
+
+List<int> _src(Object? v) => [
+  for (final n in v as List? ?? const []) (n as num).toInt(),
+];
+
+/// A sentence of the guide and the sources it comes from; [at] places posture cues on the figure.
+class GuideItem {
+  const GuideItem(this.text, {this.src = const [], this.at});
+
+  factory GuideItem.fromJson(Map<String, dynamic> j) => GuideItem(
+    j['text'] as String,
+    src: _src(j['src']),
+    at: j['at'] as String?,
+  );
+
+  final String text;
+  final List<int> src;
+  final String? at;
+}
+
+class GuideMuscle {
+  const GuideMuscle({
+    required this.key,
+    required this.name,
+    required this.latin,
+    required this.origin,
+    required this.insertion,
+    required this.action,
+    this.src = const [],
+  });
+
+  factory GuideMuscle.fromJson(Map<String, dynamic> j) => GuideMuscle(
+    key: j['key'] as String,
+    name: j['name'] as String,
+    latin: j['latin'] as String? ?? '',
+    origin: j['origin'] as String,
+    insertion: j['insertion'] as String,
+    action: j['action'] as String,
+    src: _src(j['src']),
+  );
+
+  final String key, name, latin, origin, insertion, action;
+  final List<int> src;
+}
+
+class GuideMistake {
+  const GuideMistake(this.error, this.fix, {this.src = const []});
+
+  factory GuideMistake.fromJson(Map<String, dynamic> j) => GuideMistake(
+    j['error'] as String,
+    j['fix'] as String,
+    src: _src(j['src']),
+  );
+
+  final String error, fix;
+  final List<int> src;
+}
+
+class ExerciseGuide {
+  const ExerciseGuide({
+    required this.motion,
+    required this.equipment,
+    required this.primary,
+    required this.secondary,
+    required this.setup,
+    required this.steps,
+    required this.posture,
+    required this.force,
+    required this.breathing,
+    required this.generalBreathing,
+    required this.phases,
+    required this.mistakes,
+    required this.notes,
+    required this.muscles,
+    required this.safety,
+    required this.refs,
+  });
+
+  factory ExerciseGuide.fromJson(Map<String, dynamic> j) {
+    List<T> list<T>(String k, T Function(Map<String, dynamic>) f) => [
+      for (final x in j[k] as List? ?? const []) f(x as Map<String, dynamic>),
+    ];
+    List<String> keys(String k) => [
+      for (final x in j[k] as List? ?? const []) x as String,
+    ];
+    final breathing = j['breathing'] as Map<String, dynamic>?;
+    return ExerciseGuide(
+      motion: j['motion'] as String? ?? '',
+      equipment: j['equipment'] as String? ?? '',
+      primary: keys('primary'),
+      secondary: keys('secondary'),
+      setup: list('setup', GuideItem.fromJson),
+      steps: list('steps', GuideItem.fromJson),
+      posture: list('posture', GuideItem.fromJson),
+      force: j['force'] == null
+          ? null
+          : GuideItem.fromJson(j['force'] as Map<String, dynamic>),
+      breathing: breathing == null ? null : GuideItem.fromJson(breathing),
+      generalBreathing: breathing?['general'] == true,
+      phases: list('phases', MotionPhase.fromJson),
+      mistakes: list('mistakes', GuideMistake.fromJson),
+      notes: list('notes', GuideItem.fromJson),
+      muscles: list('muscles', GuideMuscle.fromJson),
+      safety: list('safety', GuideItem.fromJson),
+      refs: {
+        for (final x in j['refs'] as List? ?? const [])
+          ((x as Map<String, dynamic>)['n'] as num).toInt():
+              x['text'] as String,
+      },
+    );
+  }
+
+  final String motion, equipment;
+  final List<String> primary, secondary;
+  final List<GuideItem> setup, steps, posture, notes, safety;
+  final GuideItem? force, breathing;
+  final bool generalBreathing;
+  final List<MotionPhase> phases;
+  final List<GuideMistake> mistakes;
+  final List<GuideMuscle> muscles;
+  final Map<int, String> refs;
 }

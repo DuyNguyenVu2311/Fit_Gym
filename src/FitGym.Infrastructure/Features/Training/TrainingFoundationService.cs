@@ -110,7 +110,7 @@ public sealed class TrainingFoundationService(FitGymDbContext dbContext) : ITrai
             .OrderBy(x => x.NhomCoChinh)
             .ThenBy(x => x.TenBaiTap)
             .Select(x => new ExerciseSummary(
-                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu, x.LaBaiChinh))
+                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu, x.LaBaiChinh, null))
             .ToListAsync(cancellationToken);
     }
 
@@ -118,7 +118,7 @@ public sealed class TrainingFoundationService(FitGymDbContext dbContext) : ITrai
         await dbContext.BaiTap.AsNoTracking()
             .Where(x => x.MaBaiTap == id)
             .Select(x => new ExerciseSummary(
-                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu, x.LaBaiChinh))
+                x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.MoTa, x.LinkVideo, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu, x.LaBaiChinh, x.HuongDan))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<OperationResult<int>> CreateExerciseAsync(

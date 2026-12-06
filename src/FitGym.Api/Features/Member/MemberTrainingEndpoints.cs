@@ -122,7 +122,8 @@ public static class MemberTrainingEndpoints
         return exercise is null
             ? Results.NotFound(new { message = "Không tìm thấy bài tập." })
             : Results.Ok(new MemberExerciseDetailDto(exercise.MaBaiTap, exercise.TenBaiTap,
-                exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI, exercise.LoaiDoLuong, exercise.CoTa));
+                exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI, exercise.LoaiDoLuong, exercise.CoTa,
+                exercise.HuongDan is null ? null : System.Text.Json.JsonDocument.Parse(exercise.HuongDan).RootElement.Clone()));
     }
 
     private static async Task<IResult> ChangePasswordAsync(

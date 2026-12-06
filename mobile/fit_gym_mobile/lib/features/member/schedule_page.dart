@@ -360,14 +360,17 @@ class _SchedulePageState extends State<SchedulePage> {
               width: 44,
               height: 56,
               decoration: BoxDecoration(
-                color: FitColors.raised,
+                color: FitColors.t1,
                 borderRadius: BorderRadius.circular(FitRadius.control),
               ),
               alignment: Alignment.center,
+              // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
               child: BodyFigure(
                 fills: highlight(groups, FitColors.plateRed),
                 side: preferredSide(groups),
                 height: 50,
+                base: const Color(0xFF3A3833),
+                empty: const Color(0xFF4A4741),
               ),
             ),
             const SizedBox(width: 12),

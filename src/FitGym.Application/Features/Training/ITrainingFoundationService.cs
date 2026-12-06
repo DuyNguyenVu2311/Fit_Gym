@@ -31,7 +31,8 @@ public sealed record ExerciseSummary(
     string LoaiDoLuong,
     bool CoTa,
     string? DungCu,
-    bool LaBaiChinh);
+    bool LaBaiChinh,
+    string? HuongDan);
 
 public sealed record ExerciseRequest(
     int MaBaiTap,

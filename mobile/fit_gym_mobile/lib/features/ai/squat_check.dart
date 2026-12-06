@@ -340,7 +340,8 @@ class _LivePainter extends CustomPainter {
       joints[i].y * size.height,
     );
     final bone = Paint()
-      ..color = FitColors.plateRed // data over the camera image
+      ..color = FitColors
+          .plateRed // data over the camera image
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     for (final (a, b) in poseBones) {

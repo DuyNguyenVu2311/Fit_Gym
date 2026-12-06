@@ -318,6 +318,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
         modelBuilder.Entity<GoiTap>().Property(x => x.MoTa).HasMaxLength(2000);
         modelBuilder.Entity<BaiTap>().Property(x => x.MoTa).HasMaxLength(2000);
         modelBuilder.Entity<BaiTap>().Property(x => x.LinkVideo).HasMaxLength(1000);
+        modelBuilder.Entity<BaiTap>().Property(x => x.HuongDan).HasColumnType("nvarchar(max)").Metadata.SetMaxLength(null);
         modelBuilder.Entity<KetQuaPhanTichAI>().Property(x => x.NhanXet).HasMaxLength(2000);
     }
 }

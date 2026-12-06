@@ -42,6 +42,9 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.Property<bool>("HoTroAI")
                         .HasColumnType("bit");
 
+                    b.Property<string>("HuongDan")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("LaBaiChinh")
                         .HasColumnType("bit");
 

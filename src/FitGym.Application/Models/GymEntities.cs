@@ -206,6 +206,8 @@ public sealed class BaiTap
     public bool CoTa { get; set; } = true;
     public string? DungCu { get; set; }
     public bool LaBaiChinh { get; set; }
+    /// <summary>Exercise guide as JSON (steps, posture, breathing, muscles with origin/insertion, sources); null = only MoTa.</summary>
+    public string? HuongDan { get; set; }
 }
 
 public sealed class KeHoachTapLuyen

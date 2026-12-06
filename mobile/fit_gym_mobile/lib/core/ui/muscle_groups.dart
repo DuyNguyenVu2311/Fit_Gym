@@ -26,6 +26,28 @@ const _legacy = <String, Set<MuscleGroup>>{
   'tay': {MuscleGroup.biceps, MuscleGroup.triceps},
 };
 
+/// Guide muscle keys (docs/exercise-guides/guides.json) → the group drawn on the body figure.
+const guideMuscleGroups = <String, MuscleGroup>{
+  'pectoralisMajor': MuscleGroup.chest,
+  'deltoid': MuscleGroup.shoulders,
+  'latissimusDorsi': MuscleGroup.back,
+  'trapezius': MuscleGroup.back,
+  'rhomboidMajor': MuscleGroup.back,
+  'erectorSpinae': MuscleGroup.back,
+  'bicepsBrachii': MuscleGroup.biceps,
+  'brachialis': MuscleGroup.biceps,
+  'tricepsBrachii': MuscleGroup.triceps,
+  'rectusAbdominis': MuscleGroup.abs,
+  'transversusAbdominis': MuscleGroup.abs,
+  'obliques': MuscleGroup.abs,
+  'gluteusMaximus': MuscleGroup.glutes,
+  'gluteusMedius': MuscleGroup.glutes,
+  'quadriceps': MuscleGroup.quads,
+  'hamstrings': MuscleGroup.hamstrings,
+  // The figure has no inner-thigh region; adductor magnus sits at the back of the thigh.
+  'adductorMagnus': MuscleGroup.hamstrings,
+};
+
 /// Maps `BaiTap.NhomCoChinh` to muscle groups; unknown names map to none.
 Set<MuscleGroup> muscleGroupsFor(String nhomCoChinh) {
   final key = nhomCoChinh.trim().toLowerCase();
