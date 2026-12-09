@@ -89,7 +89,9 @@ public sealed class AccountAdministrationService(
         var user = new AppUser
         {
             UserName = model.UserName.Trim(),
-            TrangThai = ActiveStatus
+            TrangThai = ActiveStatus,
+            // The manager chose this password ("Mật khẩu tạm thời"), so the employee replaces it at the first sign-in.
+            PhaiDoiMatKhau = true
         };
 
         var createResult = await userManager.CreateAsync(user, model.Password);

@@ -268,7 +268,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
               SizedBox(
                 width: 72,
                 child: _multi && optionalSteps.contains(_step)
-                    ? TextButton(onPressed: _skip, child: const Text('Bỏ qua'))
+                    ? TextButton(
+                        onPressed: _skip,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                        ),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Bỏ qua'),
+                        ),
+                      )
                     : null,
               ),
             ],

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net;
 using System.Globalization;
 using System.Text.Json;
@@ -96,6 +96,11 @@ try
         var token = WebUtility.HtmlDecode(Regex.Match(Regex.Match(staffLogin, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
         var staffAuth = await staffHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["UserNameOrEmail"] = staffNoEmailName, ["Password"] = password, ["Role"] = "NhanVien" }));
         Ensure(staffAuth.StatusCode == HttpStatusCode.Redirect, "Staff test account must log in.");
+        // The manager typed the first password ("Mật khẩu tạm thời"), so the employee must replace it before working.
+        var firstDesk = await staffHttp.GetAsync("/CheckIns");
+        Ensure(firstDesk.StatusCode == HttpStatusCode.Redirect && firstDesk.Headers.Location!.ToString().Contains("/Account/ChangePassword")
+            && await db.Users.AsNoTracking().AnyAsync(x => x.UserName == staffNoEmailName && x.PhaiDoiMatKhau),
+            "A newly created employee must change the temporary password at the first sign-in.");
         var staffReportResponse = await staffHttp.GetAsync("/Reports");
         Ensure(staffReportResponse.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Redirect, "Staff must not access manager reports.");
     }

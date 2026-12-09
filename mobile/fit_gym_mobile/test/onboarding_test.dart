@@ -7,6 +7,7 @@ import 'package:fit_gym_mobile/features/onboarding/onboarding_models.dart';
 import 'package:fit_gym_mobile/features/onboarding/onboarding_page.dart';
 import 'package:fit_gym_mobile/features/onboarding/training_profile_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -95,6 +96,14 @@ Future<void> _next(WidgetTester tester, [String label = 'Tiếp']) async {
   await tester.pumpAndSettle();
 }
 
+void _expectOneLine(WidgetTester tester, String text) {
+  final p = tester.renderObject<RenderParagraph>(find.text(text));
+  expect(
+    p.size.width,
+    greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5),
+  );
+}
+
 void main() {
   testWidgets('first run walks 12 steps, saves once and shows TDEE', (
     tester,
@@ -129,6 +138,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('minutes-60')));
     await _next(tester);
+    await tester.pump();
+    _expectOneLine(tester, 'Bỏ qua'); // the 72 px slot must not wrap it
     await _next(tester, 'Bỏ qua'); // conditions
     expect(find.text('Hoàn tất'), findsOneWidget);
     await _next(tester, 'Bỏ qua'); // target weight is the last step

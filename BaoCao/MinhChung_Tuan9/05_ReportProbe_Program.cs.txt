@@ -1,0 +1,19 @@
+// Gọi ReportService.GetAsync trên FitGymDev và in số liệu tổng hợp để so với truy vấn SQL độc lập.
+using System.Text.Json;
+using FitGym.Infrastructure.Features.Reports;
+using FitGym.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+var from = DateTime.Parse(args[0]); var to = DateTime.Parse(args[1]); var low = int.Parse(args[2]);
+var options = new DbContextOptionsBuilder<FitGymDbContext>()
+    .UseSqlServer(@"Server=.\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True").Options;
+await using var db = new FitGymDbContext(options);
+var r = await new ReportService(db).GetAsync(from, to, "day", low);
+Console.WriteLine(JsonSerializer.Serialize(new
+{
+    r.From, r.To, r.PaidTransactions, r.Revenue, r.PendingQrRequests, r.SuccessfulCheckIns, r.FailedCheckIns,
+    r.NewRegistrations, r.Renewals, r.ExpiringRegistrations, r.ExpiredRegistrations, r.LowStockItems,
+    r.GoodsRevenue, r.GoodsTransactions, r.Sources, r.Methods, r.CheckInMethods,
+    CheckInHours = r.CheckInHours.Where(x => x.Count > 0), r.RenewalBase, r.Renewed, r.RenewalRate, r.MaintenanceCost
+}, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));

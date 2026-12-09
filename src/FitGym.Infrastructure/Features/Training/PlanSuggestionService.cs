@@ -78,7 +78,11 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         var existing = await db.ChiTietKeHoach.Where(x => x.MaKeHoach == id).ToListAsync(cancellationToken);
         if (exercises.Any(x => x.Id != 0 && existing.All(y => y.MaChiTietKeHoach != x.Id)) || exercises.GroupBy(x => (x.Weekday, x.Order)).Any(x => x.Count() > 1))
             return OperationResult.Failure("Chi tiết hoặc thứ tự bài tập không hợp lệ.");
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.ChiTietKeHoach.RemoveRange(existing.Where(x => exercises.All(y => y.Id != x.MaChiTietKeHoach)));
+        // Park kept rows on unique negative slots first, so reordering never collides on (MaKeHoach, ThuTrongTuan, ThuTu).
+        foreach (var row in existing.Where(x => exercises.Any(y => y.Id == x.MaChiTietKeHoach))) row.ThuTu = -row.MaChiTietKeHoach;
+        await db.SaveChangesAsync(cancellationToken);
         foreach (var edit in exercises)
         {
             var row = existing.FirstOrDefault(x => x.MaChiTietKeHoach == edit.Id);
@@ -87,6 +91,7 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
             row.SoHiep = edit.Sets; row.SoLan = edit.Reps; row.NghiGiay = edit.RestSeconds;
         }
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return OperationResult.Success();
     }
 

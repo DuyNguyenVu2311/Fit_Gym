@@ -5,6 +5,7 @@ import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/home/check_in_sheet.dart';
 import 'package:fit_gym_mobile/features/home/home_tab.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -252,7 +253,7 @@ void main() {
     expect(find.text('Chào 7'), findsOneWidget); // last word of the name
     expect(find.text('Đang hiệu lực'), findsOneWidget);
     expect(find.text('2'), findsOneWidget); // failed face scans do not count
-    expect(find.text('80'), findsOneWidget);
+    expect(find.text('81'), findsOneWidget); // end day counts, like the web
     for (final label in ['Check-in', 'Khuôn mặt', 'Gia hạn', 'Lịch sử']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -263,6 +264,18 @@ void main() {
     );
     expect(find.text('Gói đang dùng'), findsNWidgets(2));
     expect(find.text('850.000 ₫'), findsOneWidget);
+  });
+
+  testWidgets('package card labels stay whole at 360 px', (tester) async {
+    await _pumpHome(tester, _Fixture(), size: const Size(360, 732));
+    for (final label in ['Lượt vào', 'Ngày còn lại', 'Ngày hết hạn']) {
+      final p = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(
+        p.size.width,
+        greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5),
+        reason: label,
+      );
+    }
   });
 
   testWidgets('completed today shows done state', (tester) async {

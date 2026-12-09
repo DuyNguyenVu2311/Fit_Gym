@@ -252,7 +252,7 @@ void main() {
     for (final label in ['Còn hiệu lực', 'Chưa bắt đầu', 'Hết hạn']) {
       expect(find.text(label), findsWidgets);
     }
-    expect(find.text('Còn 28 ngày'), findsOneWidget);
+    expect(find.text('Còn 29 ngày'), findsOneWidget);
     expect(find.text('Đã thanh toán · Tiền mặt'), findsOneWidget);
     expect(find.text('Mở mã QR thanh toán'), findsOneWidget);
 

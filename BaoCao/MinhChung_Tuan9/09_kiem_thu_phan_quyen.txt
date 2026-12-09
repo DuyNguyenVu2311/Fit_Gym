@@ -1,0 +1,16 @@
+﻿Ma|MoTa|MongDoi|ThucTe|KetQua
+--|----|-------|------|------
+PQ01|ứng dụng đọc HOI_VIEN|được|được|PASS
+PQ02|ứng dụng ghi/xóa dữ liệu (rollback)|được|được|PASS
+PQ03|ứng dụng gọi sp_getapplock|được|được|PASS
+PQ04|ứng dụng tạo bảng|bị chặn|bị chặn|PASS
+PQ05|ứng dụng sửa cấu trúc bảng|bị chặn|bị chặn|PASS
+PQ06|ứng dụng xóa bảng|bị chặn|bị chặn|PASS
+PQ07|báo cáo đọc 3 view|được|được|PASS
+PQ08|báo cáo đọc DU_LIEU_KHUON_MAT|bị chặn|bị chặn|PASS
+PQ09|báo cáo đọc AspNetUsers|bị chặn|bị chặn|PASS
+PQ10|báo cáo đọc bảng HOI_VIEN|bị chặn|bị chặn|PASS
+PQ11|báo cáo sửa GOI_TAP|bị chặn|bị chặn|PASS
+Dat|Tong
+---|----
+11|11

@@ -1,4 +1,4 @@
-using FitGym.Application.Features.Training;
+﻿using FitGym.Application.Features.Training;
 using FitGym.Application.Models;
 using FitGym.Infrastructure.Features.Training;
 using FitGym.Infrastructure.Persistence;
@@ -146,6 +146,16 @@ try
     Ensure((await plans.CompleteAsync(member.MaHoiVien, sessions[0].Id)).Succeeded, "First completion must succeed.");
     Ensure((await plans.CompleteAsync(member.MaHoiVien, sessions[0].Id)).Succeeded, "Second completion must be idempotent.");
     Ensure(!(await plans.CompleteAsync(member.MaHoiVien + 999999, sessions[0].Id)).Succeeded, "Other member must not complete this session.");
+
+    // Swapping two exercises on the same day must pass the unique (MaKeHoach, ThuTrongTuan, ThuTu) index.
+    var toEdit = (await plans.GetAsync((await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27))).Value!))!;
+    var day = toEdit.Exercises.GroupBy(x => x.Weekday).First(g => g.Count() >= 2).OrderBy(x => x.Order).Take(2).ToArray();
+    var swapped = toEdit.Exercises.Select(x => new PlanExerciseEdit(x.Id, x.ExerciseId, x.Weekday,
+        x.Id == day[0].Id ? day[1].Order : x.Id == day[1].Id ? day[0].Order : x.Order, x.Sets, x.Reps, x.RestSeconds, x.Seconds)).ToList();
+    Ensure((await plans.EditAsync(toEdit.Id, swapped)).Succeeded, "Swapping the order of two exercises must be saved.");
+    var afterSwap = (await plans.GetAsync(toEdit.Id))!.Exercises;
+    Ensure(afterSwap.Single(x => x.Id == day[0].Id).Order == day[1].Order && afterSwap.Single(x => x.Id == day[1].Id).Order == day[0].Order,
+        "Swapped exercises must keep their new order.");
 
     var discarded = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));
     var replacement = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));
@@ -311,9 +321,9 @@ try
         "A member without a profile must see every required answer as missing.");
     var partial = await onboarding.SaveAsync(newbie.MaHoiVien, new OnboardingUpdate(Gender: "Nam"), today);
     Ensure(!partial.Succeeded && partial.Error == "Cần trả lời mục tiêu, kinh nghiệm và lịch tập.", "A first save must include the core plan answers.");
-    var full = new OnboardingUpdate("Nam", today.Year - 28, 170, 68, "Trung bình", "PhongGym", ["Dumbbell", "Barbell"], "Tăng cơ",
+    var complete = new OnboardingUpdate("Nam", today.Year - 28, 170, 68, "Trung bình", "PhongGym", ["Dumbbell", "Barbell"], "Tăng cơ",
         ["Ngực", "Đùi trước"], 3, 60, "Đau gối", 72);
-    Ensure((await onboarding.SaveAsync(newbie.MaHoiVien, full, today)).Succeeded, "A complete questionnaire must be saved.");
+    Ensure((await onboarding.SaveAsync(newbie.MaHoiVien, complete, today)).Succeeded, "A complete questionnaire must be saved.");
     var saved = await onboarding.GetAsync(newbie.MaHoiVien, today);
     Ensure(saved is { HasProfile: true, Gender: "Nam", HeightCm: 170, WeightKg: 68, Place: "PhongGym", Goal: "Tăng cơ", DaysPerWeek: 3, TargetWeightKg: 72, Tdee: 2492 } &&
            saved.BirthYear == today.Year - 28 && saved.Missing.Count == 0 && saved.Equipment!.SequenceEqual(["Dumbbell", "Barbell"]) &&

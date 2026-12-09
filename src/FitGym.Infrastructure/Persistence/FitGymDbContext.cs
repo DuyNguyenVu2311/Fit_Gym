@@ -1,4 +1,4 @@
-using FitGym.Application.Models;
+﻿using FitGym.Application.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -83,7 +83,8 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
         {
             e.ToTable("GOI_TAP", t =>
             {
-                t.HasCheckConstraint("CK_GOI_TAP_ThoiHan", "[ThoiHanThang] > 0 OR [ThoiHanNgay] > 0");
+                // ISNULL: with ThoiHanNgay NULL the old check was UNKNOWN and let a 0-month package through.
+                t.HasCheckConstraint("CK_GOI_TAP_ThoiHan", "[ThoiHanThang] > 0 OR ISNULL([ThoiHanNgay], 0) > 0");
                 t.HasCheckConstraint("CK_GOI_TAP_Gia", "[GiaTien] >= 0");
             });
             e.HasKey(x => x.MaGoiTap);
@@ -113,6 +114,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.HasIndex(x => x.MaDangKy).IsUnique().HasFilter("[TrangThai] <> N'TuChoi'");
             e.HasOne<DangKyGoiTap>().WithMany().HasForeignKey(x => x.MaDangKy).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNguoiTao).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNguoiDuyet).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<CaLam>(e =>
         {
@@ -201,6 +203,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
                 t.HasCheckConstraint("CK_CHI_TIET_PHIEU_DonGia", "[DonGia] >= 0");
             });
             e.HasKey(x => x.MaChiTiet);
+            e.HasIndex(x => new { x.MaPhieu, x.MaHangHoa }).IsUnique();
             e.HasOne<PhieuNhapXuatKho>().WithMany().HasForeignKey(x => x.MaPhieu).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<HangHoa>().WithMany().HasForeignKey(x => x.MaHangHoa).OnDelete(DeleteBehavior.Restrict);
         });
@@ -254,6 +257,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
                 t.HasCheckConstraint("CK_CHI_TIET_KE_HOACH_SoLan", "[SoLan] > 0");
             });
             e.HasKey(x => x.MaChiTietKeHoach);
+            e.HasIndex(x => new { x.MaKeHoach, x.ThuTrongTuan, x.ThuTu }).IsUnique();
             e.HasOne<KeHoachTapLuyen>().WithMany().HasForeignKey(x => x.MaKeHoach).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
         });

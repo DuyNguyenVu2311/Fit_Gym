@@ -379,7 +379,9 @@ class _HomeTabState extends State<HomeTab> {
     final data = _data!;
     final sub = data.subscription;
     if (sub != null) {
-      final left = DateUtils.dateOnly(sub.endDate).difference(_today).inDays;
+      final left =
+          DateUtils.dateOnly(sub.endDate).difference(_today).inDays +
+          1; // end day inclusive, same as the web
       final visits = data.checkIns
           .where(
             (x) =>
@@ -460,11 +462,9 @@ class _HomeTabState extends State<HomeTab> {
           child: Text(value, style: FitText.number(26)),
         ),
         const SizedBox(height: 2),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: FitText.label12,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, style: FitText.label12),
         ),
       ],
     ),

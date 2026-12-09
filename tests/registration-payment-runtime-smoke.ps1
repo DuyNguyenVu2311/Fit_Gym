@@ -56,6 +56,17 @@ try {
     if ($accountStatus -ne '302') { throw "Operator creation returned HTTP $accountStatus." }
 
     Login $OperatorUser $OperatorPassword $operatorCookie $OperatorRole
+    # A new account starts with the manager-chosen password and must replace it before any other page opens.
+    $changeForm = curl.exe -k -s -b $operatorCookie "$BaseUrl/Account/ChangePassword"
+    $token = Get-Token $changeForm
+    $operatorNewPassword = "$OperatorPassword-N1"
+    $changeStatus = curl.exe -k -s -o NUL -w '%{http_code}' -b $operatorCookie -c $operatorCookie `
+        -X POST "$BaseUrl/Account/ChangePassword" `
+        --data-urlencode "__RequestVerificationToken=$token" `
+        --data-urlencode "CurrentPassword=$OperatorPassword" `
+        --data-urlencode "NewPassword=$operatorNewPassword" `
+        --data-urlencode "ConfirmPassword=$operatorNewPassword"
+    if ($changeStatus -ne '302') { throw "Operator first password change returned HTTP $changeStatus." }
 
     $run = (Get-Date).ToString('HHmmss') # unique per run so the smoke can be repeated on one database
     $packageForm = curl.exe -k -s -b $operatorCookie "$BaseUrl/Packages/Create"

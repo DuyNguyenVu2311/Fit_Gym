@@ -125,6 +125,8 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[TrangThai] <> N'TuChoi'");
 
+                    b.HasIndex("MaNguoiDuyet");
+
                     b.HasIndex("MaNguoiTao");
 
                     b.ToTable("BAO_LUU", null, t =>
@@ -330,7 +332,8 @@ namespace FitGym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MaBaiTap");
 
-                    b.HasIndex("MaKeHoach");
+                    b.HasIndex("MaKeHoach", "ThuTrongTuan", "ThuTu")
+                        .IsUnique();
 
                     b.ToTable("CHI_TIET_KE_HOACH", null, t =>
                         {
@@ -366,7 +369,8 @@ namespace FitGym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("MaHangHoa");
 
-                    b.HasIndex("MaPhieu");
+                    b.HasIndex("MaPhieu", "MaHangHoa")
+                        .IsUnique();
 
                     b.ToTable("CHI_TIET_PHIEU_KHO", null, t =>
                         {
@@ -603,7 +607,7 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_GOI_TAP_Gia", "[GiaTien] >= 0");
 
-                            t.HasCheckConstraint("CK_GOI_TAP_ThoiHan", "[ThoiHanThang] > 0 OR [ThoiHanNgay] > 0");
+                            t.HasCheckConstraint("CK_GOI_TAP_ThoiHan", "[ThoiHanThang] > 0 OR ISNULL([ThoiHanNgay], 0) > 0");
                         });
                 });
 
@@ -1401,6 +1405,11 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MaDangKy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("FitGym.Application.Models.NhanVien", null)
+                        .WithMany()
+                        .HasForeignKey("MaNguoiDuyet")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("FitGym.Application.Models.NhanVien", null)
                         .WithMany()
