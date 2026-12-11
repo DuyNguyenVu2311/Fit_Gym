@@ -28,6 +28,14 @@ void main() {
     expect(fitDayLabel(DateTime(2026, 11, 28), today), '28/11/2026');
   });
 
+  test('days left count the end day, as the web does', () {
+    final today = DateTime(2026, 12, 9, 15);
+    expect(fitDaysLeft(DateTime(2026, 12, 9), today), 1);
+    expect(fitDaysLeft(DateTime(2026, 12, 14, 23), today), 6);
+    expect(fitDaysLeft(DateTime(2027, 1, 29), today), 52);
+    expect(fitDaysLeft(DateTime(2026, 12, 8), today), 0);
+  });
+
   test('items group by day in their given order', () {
     final today = DateTime(2026, 12, 3);
     final items = [

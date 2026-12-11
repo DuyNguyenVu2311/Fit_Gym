@@ -391,7 +391,7 @@ void _accountTabTests() {
       await tester.pumpAndSettle();
       expect(find.text('HV-00012 · Gói 3 tháng'), findsOneWidget);
       final package = tester.widget<Text>(
-        find.text('Gói 3 tháng · còn 5 ngày'),
+        find.text('Gói 3 tháng · còn 6 ngày'),
       );
       expect(package.style?.color, FitColors.warn);
 

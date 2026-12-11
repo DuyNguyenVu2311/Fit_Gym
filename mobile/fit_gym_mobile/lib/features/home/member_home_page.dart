@@ -93,10 +93,7 @@ class _AccountTab extends StatelessWidget {
     final sub = data.subscription;
     final remaining = sub == null
         ? 0
-        : DateUtils.dateOnly(sub.endDate)
-              .difference(DateUtils.dateOnly(DateTime.now()))
-              .inDays
-              .clamp(0, 9999);
+        : fitDaysLeft(sub.endDate, DateTime.now());
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
@@ -186,7 +183,7 @@ class _AccountTab extends StatelessWidget {
               onOpenPackage,
               sub == null
                   ? 'Chưa có gói dùng được'
-                  : remaining == 0
+                  : remaining == 1
                   ? '${sub.packageName} · hết hạn hôm nay'
                   : '${sub.packageName} · còn $remaining ngày',
               // A week out is when renewing still avoids a gap at the door.
@@ -475,10 +472,22 @@ class _MemberHomePageState extends State<MemberHomePage> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_data == null) {
-      return FitEmptyState(
-        icon: Icons.cloud_off_outlined,
-        message: _error ?? 'Không thể tải dữ liệu hội viên.',
-        onAction: _load,
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FitEmptyState(
+              icon: Icons.cloud_off_outlined,
+              message: _error ?? 'Không thể tải dữ liệu hội viên.',
+              onAction: _load,
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: widget.onLogout,
+              child: const Text('Đăng xuất'),
+            ),
+          ],
+        ),
       );
     }
     final data = _data!;

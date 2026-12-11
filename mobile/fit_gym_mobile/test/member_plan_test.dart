@@ -448,6 +448,7 @@ void main() {
         [2, 0],
       );
       expect(find.text('Đang dở'), findsOneWidget); // legend
+      expect(find.text('Hôm nay'), findsOneWidget); // legend
       // A day ahead can be looked at but not started yet.
       if (DateUtils.isSameMonth(tomorrow, today)) {
         await tester.tap(

@@ -397,15 +397,9 @@ try
         "The previous password must no longer sign in after a change.");
     var employeeLogin = await http.PostAsJsonAsync("/api/auth/login", new
     { userNameOrEmail = "fitgym_api_employee_test", password = memberPassword });
-    employeeLogin.EnsureSuccessStatusCode();
-    using (var employeeLoginPayload = JsonDocument.Parse(await employeeLogin.Content.ReadAsStringAsync()))
-        http.DefaultRequestHeaders.Authorization = new("Bearer", employeeLoginPayload.RootElement.GetProperty("accessToken").GetString());
-    Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 404 &&
-           (int)(await http.GetAsync("/api/member/exercises")).StatusCode == 404 &&
-           (int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 404 &&
-           (int)(await http.PostAsJsonAsync("/api/auth/change-password", new
-           { currentPassword = memberPassword, newPassword = "FitGym@New2026!", confirmPassword = "FitGym@New2026!" })).StatusCode == 404,
-        "An account without a member record must not access member training or change-password APIs.");
+    Ensure((int)employeeLogin.StatusCode == 403 &&
+           (await employeeLogin.Content.ReadAsStringAsync()).Contains("Tài khoản nhân viên hoặc quản lý đăng nhập trên trang web."),
+        "An employee account must not sign in to the member app.");
     await LoginMemberAsync(changedPassword);
 
     foreach (var endpoint in new[]
@@ -624,6 +618,9 @@ try
     var staffRole = await db.Roles.SingleAsync(x => x.Name == "NhanVien");
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = memberUser.Id, RoleId = staffRole.Id }); await db.SaveChangesAsync();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Role changes must invalidate previously issued claims.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/login", new
+    { userNameOrEmail = memberUserName, password = changedPassword + "Changed" })).StatusCode == 403,
+        "A member promoted to NhanVien must no longer sign in to the member app.");
 
     // Five wrong passwords lock the account; the app must be told it is locked, not that the password is wrong.
     // Fixture users skip UserManager.CreateAsync, so lockout is not on by default as it is for real accounts.

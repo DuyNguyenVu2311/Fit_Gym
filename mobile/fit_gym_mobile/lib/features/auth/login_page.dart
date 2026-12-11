@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -66,17 +67,25 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: PopupMenuButton<String>(
-      tooltip: 'Công cụ thử nghiệm',
-      icon: const Icon(LucideIcons300.ellipsis, color: FitColors.t3, size: 18),
-      // The door check-in simulator lives in the app (Tôi → Khuôn mặt vào cửa), after sign-in.
-      onSelected: (_) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const PoseCameraTestPage()),
-      ),
-      itemBuilder: (_) => [
-        const PopupMenuItem(value: 'camera', child: Text('Thử camera')),
-      ],
-    ),
+    floatingActionButton: kDebugMode
+        ? PopupMenuButton<String>(
+            tooltip: 'Công cụ thử nghiệm',
+            icon: const Icon(
+              LucideIcons300.ellipsis,
+              color: FitColors.t3,
+              size: 18,
+            ),
+            // The door check-in simulator lives in the app (Tôi → Khuôn mặt vào cửa), after sign-in.
+            onSelected: (_) => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PoseCameraTestPage(),
+              ),
+            ),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'camera', child: Text('Thử camera')),
+            ],
+          )
+        : null,
     body: SafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
@@ -106,10 +115,12 @@ class _LoginPageState extends State<LoginPage> {
                                     const SizedBox.shrink(),
                               ),
                             ),
-                          const PlateRow(
-                            total: 3,
-                            done: 3,
-                            size: PlateSize.large,
+                          const ExcludeSemantics(
+                            child: PlateRow(
+                              total: 3,
+                              done: 3,
+                              size: PlateSize.large,
+                            ),
                           ),
                         ],
                       ),
@@ -122,41 +133,48 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 40),
                       _label('Tên đăng nhập hoặc email'),
-                      TextFormField(
-                        controller: _account,
-                        autofillHints: const [AutofillHints.username],
-                        textInputAction: TextInputAction.next,
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                            ? 'Nhập tên đăng nhập hoặc email'
-                            : null,
+                      Semantics(
+                        label: 'Tên đăng nhập hoặc email',
+                        child: TextFormField(
+                          controller: _account,
+                          autofillHints: const [AutofillHints.username],
+                          textInputAction: TextInputAction.next,
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
+                              ? 'Nhập tên đăng nhập hoặc email'
+                              : null,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       _label('Mật khẩu'),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: !_showPassword,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          suffixIcon: IconButton(
-                            tooltip: _showPassword
-                                ? 'Ẩn mật khẩu'
-                                : 'Hiện mật khẩu',
-                            onPressed: () =>
-                                setState(() => _showPassword = !_showPassword),
-                            icon: Icon(
-                              _showPassword
-                                  ? LucideIcons300.eyeOff
-                                  : LucideIcons300.eye,
-                              size: 18,
-                              color: FitColors.t3,
+                      Semantics(
+                        label: 'Mật khẩu',
+                        child: TextFormField(
+                          controller: _password,
+                          obscureText: !_showPassword,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            suffixIcon: IconButton(
+                              tooltip: _showPassword
+                                  ? 'Ẩn mật khẩu'
+                                  : 'Hiện mật khẩu',
+                              onPressed: () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                              icon: Icon(
+                                _showPassword
+                                    ? LucideIcons300.eyeOff
+                                    : LucideIcons300.eye,
+                                size: 18,
+                                color: FitColors.t3,
+                              ),
                             ),
                           ),
+                          validator: (value) => value == null || value.isEmpty
+                              ? 'Nhập mật khẩu'
+                              : null,
                         ),
-                        validator: (value) => value == null || value.isEmpty
-                            ? 'Nhập mật khẩu'
-                            : null,
                       ),
                       const SizedBox(height: 32),
                       FitButton(

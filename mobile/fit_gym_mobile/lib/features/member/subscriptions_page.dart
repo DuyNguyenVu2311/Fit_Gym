@@ -144,8 +144,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
     final start = DateUtils.dateOnly(r.startDate);
     final end = DateUtils.dateOnly(r.endDate);
     final total = end.difference(start).inDays + 1;
-    final left =
-        end.difference(today).inDays + 1; // end day inclusive, same as the web
+    final left = fitDaysLeft(end, today);
     final pendingQr =
         payment != null &&
         payment.status == 'ChoThanhToan' &&

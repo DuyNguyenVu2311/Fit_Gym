@@ -73,6 +73,13 @@ class ApiClient {
           }),
         )
         .timeout(const Duration(seconds: 12));
+    if (response.statusCode == 403) {
+      throw ApiException(
+        _message(response) ??
+            'Tài khoản nhân viên hoặc quản lý đăng nhập trên trang web.',
+        statusCode: 403,
+      );
+    }
     if (response.statusCode == 423) {
       throw ApiException(
         _message(response) ??

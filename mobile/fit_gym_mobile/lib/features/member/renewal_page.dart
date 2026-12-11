@@ -201,6 +201,15 @@ class _RenewalPageState extends State<RenewalPage> {
                               _quoteRow('Bắt đầu', fitDate(_quote!.startDate)),
                               const SizedBox(height: 10),
                               _quoteRow('Kết thúc', fitDate(_quote!.endDate)),
+                              if (_selected != null &&
+                                  _selected!.price > _quote!.totalAmount) ...[
+                                const SizedBox(height: 10),
+                                // The quote already has the promotion applied.
+                                _quoteRow(
+                                  'Khuyến mãi',
+                                  '−${fitMoney(_selected!.price - _quote!.totalAmount)}',
+                                ),
+                              ],
                               const Divider(height: 24),
                               _quoteRow(
                                 'Tổng tiền',
@@ -260,10 +269,7 @@ class _RenewalPageState extends State<RenewalPage> {
         ),
       );
     }
-    final left = DateUtils.dateOnly(source.endDate)
-        .difference(DateUtils.dateOnly(DateTime.now()))
-        .inDays
-        .clamp(0, 9999);
+    final left = fitDaysLeft(source.endDate, DateTime.now());
     return FitCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

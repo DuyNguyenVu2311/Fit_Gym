@@ -6,6 +6,7 @@ using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Packages;
 using FitGym.Application.Features.Payments;
 using FitGym.Application.Features.Organization;
+using FitGym.Application.Security;
 using QRCoder;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
@@ -49,7 +50,8 @@ public static class MemberEndpoints
         ApiLoginRequest request,
         UserManager<AppUser> userManager,
         SignInManager<AppUser> signInManager,
-        IUserClaimsPrincipalFactory<AppUser> principalFactory)
+        IUserClaimsPrincipalFactory<AppUser> principalFactory,
+        FitGymDbContext db)
     {
         if (string.IsNullOrWhiteSpace(request.UserNameOrEmail) || string.IsNullOrWhiteSpace(request.Password))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["credentials"] = ["Vui lòng nhập tài khoản và mật khẩu."] });
@@ -69,6 +71,10 @@ public static class MemberEndpoints
                 statusCode: StatusCodes.Status423Locked);
         }
         if (!passwordResult.Succeeded) return Results.Unauthorized();
+        if (!await IsMemberOnlyAsync(user, userManager, db))
+            return Results.Json(
+                new { message = "Tài khoản nhân viên hoặc quản lý đăng nhập trên trang web." },
+                statusCode: StatusCodes.Status403Forbidden);
 
         var principal = await principalFactory.CreateAsync(user);
         return Results.SignIn(principal, authenticationScheme: IdentityConstants.BearerScheme);
@@ -79,7 +85,8 @@ public static class MemberEndpoints
         ApiRefreshRequest request,
         IOptionsMonitor<BearerTokenOptions> bearerOptions,
         UserManager<AppUser> userManager,
-        IUserClaimsPrincipalFactory<AppUser> principalFactory)
+        IUserClaimsPrincipalFactory<AppUser> principalFactory,
+        FitGymDbContext db)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken)) return Results.Unauthorized();
         var ticket = bearerOptions.Get(IdentityConstants.BearerScheme).RefreshTokenProtector.Unprotect(request.RefreshToken);
@@ -88,7 +95,16 @@ public static class MemberEndpoints
             !await AccountSession.IsCurrentAsync(ticket.Principal, userManager))
             return Results.Unauthorized();
         var user = (await userManager.GetUserAsync(ticket.Principal))!;
+        if (!await IsMemberOnlyAsync(user, userManager, db)) return Results.Unauthorized();
         return Results.SignIn(await principalFactory.CreateAsync(user), authenticationScheme: IdentityConstants.BearerScheme);
+    }
+
+    /// The app is for members only: staff and managers sign in on the web, and every app account needs a HOI_VIEN record.
+    private static async Task<bool> IsMemberOnlyAsync(AppUser user, UserManager<AppUser> userManager, FitGymDbContext db)
+    {
+        var roles = await userManager.GetRolesAsync(user);
+        if (roles.Contains(FitGymRoles.QuanLy) || roles.Contains(FitGymRoles.NhanVien)) return false;
+        return await db.HoiVien.AsNoTracking().AnyAsync(x => x.MaTaiKhoan == user.Id);
     }
 
     private static async Task<IResult> GetProfileAsync(

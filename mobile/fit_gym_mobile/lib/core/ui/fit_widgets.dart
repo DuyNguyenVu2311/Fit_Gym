@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
@@ -552,6 +554,10 @@ List<DateTime?> fitMonthCells(DateTime month) {
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// Days a package can still be used, counting its end day as the web does.
+int fitDaysLeft(DateTime endDate, DateTime today) =>
+    max(0, _day(endDate).difference(_day(today)).inDays + 1);
+
 /// "Hôm nay", "Hôm qua" or dd/MM/yyyy.
 String fitDayLabel(DateTime date, DateTime today) {
   final gap = _day(today).difference(_day(date)).inDays;
@@ -625,14 +631,15 @@ class FitMonthCalendar extends StatelessWidget {
     final mark = marks[d];
     final isSelected = selected != null && _day(selected!) == d;
     final isToday = _day(today) == d;
-    final (bg, fg) = isSelected
-        ? (FitColors.t1, Colors.white)
-        : switch (mark) {
-            FitDayMark.trained => (FitColors.accent, FitColors.onAccent),
-            FitDayMark.visited => (FitColors.accentSoft, FitColors.accent),
-            FitDayMark.started => (Colors.transparent, FitColors.accent),
-            null => (Colors.transparent, isToday ? FitColors.t1 : FitColors.t2),
-          };
+    final (bg, fg) = switch (mark) {
+      FitDayMark.trained => (FitColors.accent, FitColors.onAccent),
+      FitDayMark.visited => (FitColors.accentSoft, FitColors.accent),
+      FitDayMark.started => (Colors.transparent, FitColors.accent),
+      null => (
+        isSelected ? FitColors.bg : Colors.transparent,
+        isToday || isSelected ? FitColors.t1 : FitColors.t2,
+      ),
+    };
     // The mark is spoken too, so the calendar does not rely on colour alone.
     final spoken = switch (mark) {
       FitDayMark.trained => ', đã tập',
@@ -654,7 +661,7 @@ class FitMonthCalendar extends StatelessWidget {
             color: bg,
             borderRadius: BorderRadius.circular(FitRadius.control),
             border: isSelected
-                ? null
+                ? Border.all(color: FitColors.plateRed, width: 2)
                 : isToday
                 ? Border.all(color: FitColors.t1, width: 2)
                 : mark == FitDayMark.started

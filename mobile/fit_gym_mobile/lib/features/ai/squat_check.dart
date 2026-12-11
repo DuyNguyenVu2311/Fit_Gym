@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
@@ -98,7 +99,7 @@ String evalRow(
     a.allFaults.where((f) => f.code == rule.code).firstOrNull?.reps.length ?? 0,
   a.confidence.toStringAsFixed(3),
   fps.toStringAsFixed(1),
-  Platform.localHostname,
+  kIsWeb ? 'web' : Platform.localHostname,
 ].join(',');
 
 class AiConsentPage extends StatelessWidget {
