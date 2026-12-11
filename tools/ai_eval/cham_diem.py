@@ -14,29 +14,44 @@ import sys
 PER_REP = ["SQ-DEPTH", "SQ-TORSO", "SQ-HEEL", "SQ-TEMPO"]
 PER_SET = "SQ-FATIGUE"
 
+EXERCISES = {
+    "squat": ("Squat", PER_REP, PER_SET),
+    "pushup": ("Push-up", ["PU-DEPTH", "PU-SAG", "PU-PIKE", "PU-TEMPO"], "PU-FATIGUE"),
+}
 
-def cham(eval_rows, label_rows, vong=None):
+
+def _prf(tp, fn, fp):
+    p = tp / (tp + fp) if (tp + fp) else None
+    r = tp / (tp + fn) if (tp + fn) else None
+    f1 = (2 * p * r / (p + r)) if (p is not None and r is not None and (p + r)) else None
+    return {"precision": p, "recall": r, "f1": f1}
+
+
+def cham(eval_rows, label_rows, vong=None, bai="squat"):
+    if bai not in EXERCISES:
+        raise ValueError(f"Bài không hỗ trợ: {bai} (chọn: {', '.join(EXERCISES)})")
+    _, per_rep, per_set = EXERCISES[bai]
     if len(eval_rows) != len(label_rows):
         raise ValueError(f"ai_eval.csv có {len(eval_rows)} dòng, nhan_tay.csv có {len(label_rows)} dòng")
     pairs = []
     for i, (e, l) in enumerate(zip(eval_rows, label_rows), 1):
-        blank = [c for c in ["soLanDemTay", *PER_REP, PER_SET] if not (l.get(c) or "").strip()]
+        blank = [c for c in ["soLanDemTay", *per_rep, per_set] if not (l.get(c) or "").strip()]
         if blank:
             raise ValueError(f"dòng {i} của nhan_tay.csv chưa điền: {', '.join(blank)}")
         n = int(l["soLanDemTay"])
         if e["soLanDemTay"] and int(e["soLanDemTay"]) != n:
             raise ValueError(f"dòng {i}: số lần đếm tay trong app ({e['soLanDemTay']}) khác nhan_tay.csv ({n})")
-        for code in PER_REP:
+        for code in per_rep:
             if not 0 <= int(l[code]) <= n:
                 raise ValueError(f"dòng {i}: nhãn {code}={l[code]} ngoài khoảng 0..{n}")
-        if l[PER_SET] not in ("0", "1"):
-            raise ValueError(f"dòng {i}: nhãn {PER_SET} phải là 0 hoặc 1")
+        if l[per_set] not in ("0", "1"):
+            raise ValueError(f"dòng {i}: nhãn {per_set} phải là 0 hoặc 1")
         if vong is None or int(l["vong"]) == vong:
             pairs.append((e, l, n))
 
-    loi = {c: {"dung": 0, "boSot": 0, "baoNham": 0, "khongCham": 0} for c in PER_REP + [PER_SET]}
+    loi = {c: {"dung": 0, "boSot": 0, "baoNham": 0, "khongCham": 0} for c in per_rep + [per_set]}
     for e, l, n in pairs:
-        for code in PER_REP:
+        for code in per_rep:
             that, app, k = int(l[code]), int(e[code]), loi[code]
             if that == 0:
                 k["baoNham"] += app
@@ -46,7 +61,7 @@ def cham(eval_rows, label_rows, vong=None):
                 k["baoNham"] += max(0, app - n)
             else:
                 k["khongCham"] += 1
-        that, app, k = l[PER_SET] == "1", e[PER_SET] != "0", loi[PER_SET]
+        that, app, k = l[per_set] == "1", e[per_set] != "0", loi[per_set]
         if that and app:
             k["dung"] += 1
         elif that:
@@ -58,27 +73,45 @@ def cham(eval_rows, label_rows, vong=None):
     app = [int(e["soLanApp"]) for e, _, _ in pairs]
     conf = [float(e["doTinCay"]) for e, _, _ in pairs]
     fps = [float(e["fps"]) for e, _, _ in pairs]
+    sai_lech = sum(abs(a - r) for a, r in zip(app, real))
     return {
+        "bai": bai,
         "dem": {"soHiep": len(pairs), "hiepDemDung": sum(a == r for a, r in zip(app, real)),
-                "tongThat": sum(real), "tongApp": sum(app), "saiLechTuyetDoi": sum(abs(a - r) for a, r in zip(app, real))},
+                "tongThat": sum(real), "tongApp": sum(app), "saiLechTuyetDoi": sai_lech},
         "loi": loi,
+        "chiSo": {
+            "mae": sai_lech / len(pairs) if pairs else None,
+            "loi": {c: _prf(k["dung"], k["boSot"], k["baoNham"]) for c, k in loi.items()},
+        },
         "doTinCay": {"tb": sum(conf) / len(conf) if conf else None, "min": min(conf, default=None)},
         "fps": {"tb": sum(fps) / len(fps) if fps else None, "min": min(fps, default=None),
                 "may": sorted({e["may"] for e, _, _ in pairs})},
     }
 
 
+def _fmt_metric(v):
+    return "—" if v is None else f"{v:.2f}"
+
+
 def markdown(kq, vong):
+    bai = kq.get("bai", "squat")
+    ten, _, per_set = EXERCISES[bai]
     d = kq["dem"]
-    out = [f"## Kết quả chấm AI Squat{f' vòng {vong}' if vong else ''} (thử nghiệm)", "",
+    chi_so = kq.get("chiSo", {})
+    mae = chi_so.get("mae")
+    mae_str = f"; MAE: {mae:.2f} lần/hiệp" if mae is not None else ""
+    out = [f"## Kết quả chấm AI {ten}{f' vòng {vong}' if vong else ''} (thử nghiệm)", "",
            f"- Số hiệp: {d['soHiep']}. Hiệp app đếm đúng số lần: {d['hiepDemDung']}/{d['soHiep']}.",
-           f"- Tổng số lần thật (đếm tay): {d['tongThat']}; app đếm: {d['tongApp']}; tổng sai lệch tuyệt đối: {d['saiLechTuyetDoi']}."]
+           f"- Tổng số lần thật (đếm tay): {d['tongThat']}; app đếm: {d['tongApp']}; tổng sai lệch tuyệt đối: {d['saiLechTuyetDoi']}{mae_str}."]
     if d["soHiep"]:
         out += [f"- Độ tin cậy khớp trung bình: {kq['doTinCay']['tb']:.3f} (thấp nhất {kq['doTinCay']['min']:.3f}).",
                 f"- FPS trung bình: {kq['fps']['tb']:.1f} (thấp nhất {kq['fps']['min']:.1f}); máy: {', '.join(kq['fps']['may'])}."]
-    out += ["", "| Mã lỗi | Đơn vị | Bắt đúng | Bỏ sót | Báo nhầm | Hiệp không chấm |", "|---|---|---|---|---|---|"]
+    out += ["", "| Mã lỗi | Đơn vị | Bắt đúng | Bỏ sót | Báo nhầm | Hiệp không chấm | Precision | Recall | F1 |", "|---|---|---|---|---|---|---|---|---|"]
+    loi_cs = chi_so.get("loi", {})
     for code, k in kq["loi"].items():
-        out.append(f"| {code} | {'hiệp' if code == PER_SET else 'lần'} | {k['dung']} | {k['boSot']} | {k['baoNham']} | {k['khongCham']} |")
+        m = loi_cs.get(code) or _prf(k["dung"], k["boSot"], k["baoNham"])
+        p, r, f1 = _fmt_metric(m["precision"]), _fmt_metric(m["recall"]), _fmt_metric(m["f1"])
+        out.append(f"| {code} | {'hiệp' if code == per_set else 'lần'} | {k['dung']} | {k['boSot']} | {k['baoNham']} | {k['khongCham']} | {p} | {r} | {f1} |")
     return "\n".join(out) + "\n"
 
 
@@ -93,9 +126,10 @@ def main():
     p.add_argument("ai_eval")
     p.add_argument("nhan_tay")
     p.add_argument("--vong", type=int)
+    p.add_argument("--bai", choices=list(EXERCISES), default="squat")
     p.add_argument("--out")
     a = p.parse_args()
-    text = markdown(cham(doc(a.ai_eval), doc(a.nhan_tay), a.vong), a.vong)
+    text = markdown(cham(doc(a.ai_eval), doc(a.nhan_tay), a.vong, a.bai), a.vong)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
             f.write(text)

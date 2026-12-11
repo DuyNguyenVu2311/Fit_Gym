@@ -12,7 +12,9 @@ abstract interface class AiLocalStore {
   Future<bool> hasConsent();
   Future<void> saveConsent();
   Future<void> saveRun(SquatAnalysis analysis);
-  Future<void> appendEval(String row);
+
+  /// Appends [row] to the exercise's evaluation log, writing [header] first in a new file.
+  Future<void> appendEval(String exerciseName, String header, String row);
   Future<void> clear();
 }
 
@@ -21,8 +23,10 @@ class DeviceAiStore implements AiLocalStore {
 
   static const _storage = FlutterSecureStorage();
   static const _consentKey = 'fitgym.ai.cameraConsentAt';
-  static const evalHeader =
-      'thoiDiem,soLanApp,soLanDemTay,SQ-DEPTH,SQ-TORSO,SQ-HEEL,SQ-TEMPO,SQ-FATIGUE,doTinCay,fps,may';
+  // Each exercise has its own fault columns, so each gets its own file.
+  static const _evalFiles = ['ai_eval.csv', 'ai_eval_pushup.csv'];
+  static String _evalFile(String exerciseName) =>
+      exerciseName == 'Push-up' ? _evalFiles[1] : _evalFiles[0];
 
   Future<File> _file(String name) async =>
       File('${(await getApplicationSupportDirectory()).path}/$name');
@@ -49,16 +53,20 @@ class DeviceAiStore implements AiLocalStore {
   }
 
   @override
-  Future<void> appendEval(String row) async {
-    final file = await _file('ai_eval.csv');
-    final header = await file.exists() ? '' : '$evalHeader\n';
-    await file.writeAsString('$header$row\n', mode: FileMode.append);
+  Future<void> appendEval(
+    String exerciseName,
+    String header,
+    String row,
+  ) async {
+    final file = await _file(_evalFile(exerciseName));
+    final head = await file.exists() ? '' : '$header\n';
+    await file.writeAsString('$head$row\n', mode: FileMode.append);
   }
 
   @override
   Future<void> clear() async {
     await _storage.delete(key: _consentKey);
-    for (final name in ['ai_last_squat.json', 'ai_eval.csv']) {
+    for (final name in ['ai_last_squat.json', ..._evalFiles]) {
       final file = await _file(name);
       if (await file.exists()) await file.delete();
     }

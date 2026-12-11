@@ -62,7 +62,11 @@ class _FakeStore implements AiLocalStore {
   @override
   Future<void> saveRun(SquatAnalysis analysis) async => lastRun = analysis;
   @override
-  Future<void> appendEval(String row) async => evalRows.add(row);
+  Future<void> appendEval(
+    String exerciseName,
+    String header,
+    String row,
+  ) async => evalRows.add(row);
   @override
   Future<void> clear() async => cleared = true;
 }

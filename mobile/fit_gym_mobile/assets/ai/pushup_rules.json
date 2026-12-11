@@ -1,0 +1,64 @@
+{
+  "version": "luat-1.0",
+  "note": "Ngưỡng khởi đầu theo NSCA, ACE và Cogley et al. (2005), chưa được huấn luyện viên xác nhận, chờ hiệu chỉnh ở vòng 1.",
+  "minVisibility": 0.5,
+  "smoothWindow": 3,
+  "missingSeconds": 1.0,
+  "standAboveDeg": 155,
+  "downBelowDeg": 110,
+  "rules": [
+    {
+      "code": "PU-DEPTH",
+      "name": "Xuống chưa đủ sâu",
+      "metric": "minElbowDeg",
+      "unit": "°",
+      "pass": { "max": 100 },
+      "severity": 2,
+      "advice": "Hạ ngực đến gần sàn, khuỷu tay gập khoảng 90 độ.",
+      "good": "Độ sâu đạt ở mọi lần."
+    },
+    {
+      "code": "PU-SAG",
+      "name": "Hông võng xuống",
+      "metric": "sagLineDeg",
+      "unit": "°",
+      "pass": { "min": 160 },
+      "severity": 2,
+      "advice": "Siết bụng và mông, giữ vai, hông, cổ chân trên một đường thẳng.",
+      "good": "Thân người giữ thẳng, hông không võng."
+    },
+    {
+      "code": "PU-PIKE",
+      "name": "Mông đẩy cao",
+      "metric": "pikeLineDeg",
+      "unit": "°",
+      "pass": { "min": 160 },
+      "severity": 2,
+      "advice": "Hạ hông xuống ngang vai, giữ thân thẳng như tấm ván.",
+      "good": "Hông không đẩy cao."
+    },
+    {
+      "code": "PU-TEMPO",
+      "name": "Hạ người quá nhanh",
+      "metric": "descentSeconds",
+      "unit": " giây",
+      "pass": { "min": 0.7 },
+      "severity": 1,
+      "advice": "Hạ người chậm hơn, kiểm soát nhịp khoảng 1 đến 2 giây.",
+      "good": "Nhịp hạ người có kiểm soát."
+    },
+    {
+      "code": "PU-FATIGUE",
+      "name": "Độ sâu giảm dần",
+      "metric": "depthLossDeg",
+      "of": "minElbowDeg",
+      "window": 2,
+      "minReps": 6,
+      "unit": "°",
+      "pass": { "max": 12 },
+      "severity": 1,
+      "advice": "Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.",
+      "good": "Độ sâu đều trong cả hiệp."
+    }
+  ]
+}

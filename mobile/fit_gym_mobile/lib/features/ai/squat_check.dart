@@ -13,15 +13,28 @@ import '../../core/ui/fit_widgets.dart';
 import 'ai_store.dart';
 import 'pose_frame.dart';
 import 'pose_source.dart';
+import 'pushup_analyzer.dart';
 import 'squat_analyzer.dart';
 import 'squat_replay_page.dart';
 
 const _trialNote = 'Kết quả thử nghiệm, chỉ để tham khảo.';
 
-Future<SquatConfig> loadSquatConfig() async => SquatConfig.fromJson(
-  jsonDecode(await rootBundle.loadString('assets/ai/squat_rules.json'))
-      as Map<String, dynamic>,
-);
+bool _isPushup(String exerciseName) => exerciseName == 'Push-up';
+
+/// The rules of the exercise's check: Push-up has its own, everything else is a squat.
+Future<SquatConfig> loadFormConfig(String exerciseName) async =>
+    SquatConfig.fromJson(
+      jsonDecode(
+        await rootBundle.loadString(
+          _isPushup(exerciseName)
+              ? 'assets/ai/pushup_rules.json'
+              : 'assets/ai/squat_rules.json',
+        ),
+      ) as Map<String, dynamic>,
+    );
+
+FormAnalyzer analyzerFor(String exerciseName, SquatConfig config) =>
+    _isPushup(exerciseName) ? PushupAnalyzer(config) : SquatAnalyzer(config);
 
 /// A finished live run and the inference rate it ran at.
 class LiveRun {
@@ -50,11 +63,14 @@ Future<int?> openSquatCheck(
     if (ok != true) return null;
     await store.saveConsent();
   }
-  final rules = config ?? await loadSquatConfig();
+  final rules = config ?? await loadFormConfig(exerciseName);
   final run = await nav.push<LiveRun>(
     MaterialPageRoute(
-      builder: (_) =>
-          SquatLivePage(source: source ?? WebcamPoseSource(), config: rules),
+      builder: (_) => SquatLivePage(
+        source: source ?? WebcamPoseSource(),
+        config: rules,
+        exerciseName: exerciseName,
+      ),
     ),
   );
   if (run == null) return null;
@@ -78,21 +94,39 @@ Future<int?> openSquatCheck(
             );
           }
           await store.saveRun(a);
-          await store.appendEval(evalRow(a, manual, run.fps, rules));
+          await store.appendEval(
+            exerciseName,
+            evalHeader(rules),
+            evalRow(exerciseName, a, manual, run.fps, rules),
+          );
         },
       ),
     ),
   );
 }
 
-/// One CSV line for the accuracy table (see DeviceAiStore.evalHeader).
+/// Columns of the accuracy table read by tools/ai_eval/cham_diem.py: one per rule code.
+String evalHeader(SquatConfig config) => [
+  'thoiDiem',
+  'exercise',
+  'soLanApp',
+  'soLanDemTay',
+  for (final rule in config.rules) rule.code,
+  'doTinCay',
+  'fps',
+  'may',
+].join(',');
+
+/// One CSV line for the accuracy table (see [evalHeader]).
 String evalRow(
+  String exerciseName,
   SquatAnalysis a,
   int? manual,
   double fps,
   SquatConfig config,
 ) => [
   DateTime.now().toIso8601String(),
+  exerciseName,
   a.reps.length,
   manual ?? '',
   for (final rule in config.rules)
@@ -174,17 +208,26 @@ class AiConsentPage extends StatelessWidget {
 }
 
 class SquatLivePage extends StatefulWidget {
-  const SquatLivePage({super.key, required this.source, required this.config});
+  const SquatLivePage({
+    super.key,
+    required this.source,
+    required this.config,
+    this.exerciseName = 'Squat',
+  });
 
   final PoseSource source;
   final SquatConfig config;
+  final String exerciseName;
 
   @override
   State<SquatLivePage> createState() => _SquatLivePageState();
 }
 
 class _SquatLivePageState extends State<SquatLivePage> {
-  late final SquatAnalyzer _analyzer = SquatAnalyzer(widget.config);
+  late final FormAnalyzer _analyzer = analyzerFor(
+    widget.exerciseName,
+    widget.config,
+  );
   StreamSubscription<PoseFrame>? _sub;
   PoseFrame? _last;
   String? _error;
@@ -239,7 +282,8 @@ class _SquatLivePageState extends State<SquatLivePage> {
   }
 
   String get _status => switch (_analyzer.status) {
-    SquatStatus.waiting => 'Đứng nghiêng, lùi ra xa để thấy toàn thân',
+    SquatStatus.waiting =>
+      'Nghiêng người so với camera, lùi ra xa để thấy toàn thân',
     SquatStatus.notVisible => 'Chưa thấy toàn thân, hãy lùi ra xa',
     SquatStatus.tracking => 'Đang theo dõi',
   };
@@ -252,7 +296,7 @@ class _SquatLivePageState extends State<SquatLivePage> {
       body: SafeArea(
         child: Column(
           children: [
-            const FitBackHeader('Kiểm tra Squat'),
+            FitBackHeader('Kiểm tra ${widget.exerciseName}'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),

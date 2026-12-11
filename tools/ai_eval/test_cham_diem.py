@@ -1,7 +1,7 @@
 """Test cho cham_diem.py. Chạy: cd tools/ai_eval && python -m unittest -v"""
 import unittest
 
-from cham_diem import cham
+from cham_diem import cham, markdown
 
 
 def ev(app, manual, depth=0, torso=0, heel=0, tempo=0, fatigue=0, conf="0.900", fps="24.0"):
@@ -69,6 +69,70 @@ class ChamDiemTest(unittest.TestCase):
         row["SQ-HEEL"] = ""
         with self.assertRaisesRegex(ValueError, "dòng 1.*chưa điền"):
             cham([ev(5, 5)], [row])
+
+
+PU = ["PU-DEPTH", "PU-SAG", "PU-PIKE", "PU-TEMPO", "PU-FATIGUE"]
+
+
+def ev_pu(app, manual, **codes):
+    row = {"thoiDiem": "2026-12-11T10:00:00", "exercise": "Push-up", "soLanApp": str(app),
+           "soLanDemTay": str(manual), "doTinCay": "0.900", "fps": "24.0", "may": "PC"}
+    row.update({c: str(codes.get(c.replace("PU-", "").lower(), 0)) for c in PU})
+    return row
+
+
+def lb_pu(vong, hiep, n, **codes):
+    row = {"vong": str(vong), "hiep": str(hiep), "kichBan": "x", "soLanDemTay": str(n), "ghiChu": ""}
+    row.update({c: str(codes.get(c.replace("PU-", "").lower(), 0)) for c in PU})
+    return row
+
+
+class ChamDiemPushupTest(unittest.TestCase):
+    def setUp(self):
+        # Hiệp 1: mỗi mã lỗi rơi vào một trường hợp chấm khác nhau; hiệp 2: đúng chuẩn, app đếm dư 1 lần.
+        self.kq = cham(
+            [ev_pu(5, 5, depth=4, sag=2, pike=5, tempo=1, fatigue=1), ev_pu(6, 5)],
+            [lb_pu(1, 1, 5, depth=5, pike=5, tempo=2, fatigue=1), lb_pu(1, 2, 5)],
+            bai="pushup",
+        )
+
+    def test_cham_du_5_ma_loi_push_up(self):
+        self.assertEqual(list(self.kq["loi"]), PU)
+        self.assertEqual(self.kq["loi"]["PU-DEPTH"], {"dung": 4, "boSot": 1, "baoNham": 0, "khongCham": 0})
+        self.assertEqual(self.kq["loi"]["PU-SAG"], {"dung": 0, "boSot": 0, "baoNham": 2, "khongCham": 0})
+        self.assertEqual(self.kq["loi"]["PU-PIKE"], {"dung": 5, "boSot": 0, "baoNham": 0, "khongCham": 0})
+        self.assertEqual(self.kq["loi"]["PU-TEMPO"], {"dung": 0, "boSot": 0, "baoNham": 0, "khongCham": 1})
+        self.assertEqual(self.kq["loi"]["PU-FATIGUE"], {"dung": 1, "boSot": 0, "baoNham": 0, "khongCham": 0})
+
+    def test_mae_va_precision_recall_f1(self):
+        cs = self.kq["chiSo"]
+        self.assertAlmostEqual(cs["mae"], 0.5)
+        depth = cs["loi"]["PU-DEPTH"]
+        self.assertAlmostEqual(depth["precision"], 1.0)
+        self.assertAlmostEqual(depth["recall"], 0.8)
+        self.assertAlmostEqual(depth["f1"], 2 * 0.8 / 1.8)
+        # Chỉ báo nhầm, không có lỗi thật: precision 0, recall và F1 không xác định.
+        self.assertEqual(cs["loi"]["PU-SAG"], {"precision": 0.0, "recall": None, "f1": None})
+        self.assertEqual(cs["loi"]["PU-PIKE"], {"precision": 1.0, "recall": 1.0, "f1": 1.0})
+
+    def test_bang_markdown_co_ten_bai_va_cot_chi_so(self):
+        text = markdown(self.kq, None)
+        self.assertIn("Push-up", text)
+        self.assertIn("| Precision | Recall | F1 |", text)
+        self.assertIn("MAE: 0.50", text)
+        self.assertIn("| PU-DEPTH | lần | 4 | 1 | 0 | 0 | 1.00 | 0.80 | 0.89 |", text)
+        self.assertIn("| PU-SAG | lần | 0 | 0 | 2 | 0 | 0.00 | — | — |", text)
+        self.assertIn("| PU-FATIGUE | hiệp |", text)
+
+    def test_nhan_push_up_con_trong_bao_loi(self):
+        row = lb_pu(1, 1, 5)
+        row["PU-PIKE"] = ""
+        with self.assertRaisesRegex(ValueError, "dòng 1.*PU-PIKE"):
+            cham([ev_pu(5, 5)], [row], bai="pushup")
+
+    def test_bai_khong_ho_tro_bao_loi(self):
+        with self.assertRaisesRegex(ValueError, "Bài không hỗ trợ"):
+            cham([ev_pu(5, 5)], [lb_pu(1, 1, 5)], bai="lunge")
 
 
 if __name__ == "__main__":

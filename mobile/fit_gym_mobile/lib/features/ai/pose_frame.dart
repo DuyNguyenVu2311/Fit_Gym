@@ -44,9 +44,11 @@ class PoseFrame {
   );
 }
 
-/// MediaPipe landmark indices used by the squat check (left, right).
+/// MediaPipe landmark indices used by the form checks (left, right).
 abstract final class PoseIds {
   static const shoulder = (11, 12);
+  static const elbow = (13, 14);
+  static const wrist = (15, 16);
   static const hip = (23, 24);
   static const knee = (25, 26);
   static const ankle = (27, 28);
