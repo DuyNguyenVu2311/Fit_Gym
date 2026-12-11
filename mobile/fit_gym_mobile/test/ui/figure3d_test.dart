@@ -157,7 +157,8 @@ void main() {
       find.textContaining('Giãn: Cơ mông lớn, Cơ tứ đầu đùi'),
       findsOneWidget,
     );
-    await tester.pump(const Duration(milliseconds: 2600));
+    // Lowering lasts 1.5 × 2.4 s (slowPhaseFactor), so standing up starts after 3.6 s.
+    await tester.pump(const Duration(milliseconds: 3700));
     expect(find.text('Đứng lên'), findsOneWidget);
     expect(find.textContaining('Co: Cơ mông lớn'), findsOneWidget);
     await tester.tap(find.byTooltip('Tạm dừng'));
