@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart';
+import '../../core/ui/exercise_infographic.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
@@ -240,6 +241,7 @@ class _SchedulePageState extends State<SchedulePage> {
                     _legend(FitColors.accent, 'Hoàn thành buổi tập'),
                     _legend(FitColors.accentSoft, 'Chỉ vào phòng'),
                     _legend(null, 'Đang dở'),
+                    _legend(null, 'Hôm nay', border: FitColors.t1, width: 2),
                   ],
                 ),
               ],
@@ -368,8 +370,13 @@ class _SchedulePageState extends State<SchedulePage> {
     icon: Icon(icon, size: 18, color: FitColors.t2),
   );
 
-  // A null colour draws the outlined "Đang dở" swatch.
-  Widget _legend(Color? color, String label) => Row(
+  // A null colour draws an outlined swatch ("Đang dở", "Hôm nay").
+  Widget _legend(
+    Color? color,
+    String label, {
+    Color border = FitColors.accent,
+    double width = 1.5,
+  }) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
@@ -378,7 +385,7 @@ class _SchedulePageState extends State<SchedulePage> {
         decoration: BoxDecoration(
           color: color,
           border: color == null
-              ? Border.all(color: FitColors.accent, width: 1.5)
+              ? Border.all(color: border, width: width)
               : null,
           borderRadius: BorderRadius.circular(3),
         ),
@@ -431,21 +438,26 @@ class _SchedulePageState extends State<SchedulePage> {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 56,
-              decoration: BoxDecoration(
-                color: FitColors.t1,
-                borderRadius: BorderRadius.circular(FitRadius.control),
-              ),
-              alignment: Alignment.center,
-              // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
-              child: BodyFigure(
-                fills: highlight(groups, FitColors.plateRed),
-                side: preferredSide(groups),
-                height: 50,
-                base: const Color(0xFF3A3833),
-                empty: const Color(0xFF4A4741),
+            ExerciseVisualThumb(
+              exerciseName: x.name,
+              size: 52,
+              radius: FitRadius.control,
+              fallback: Container(
+                width: 44,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: FitColors.t1,
+                  borderRadius: BorderRadius.circular(FitRadius.control),
+                ),
+                alignment: Alignment.center,
+                // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
+                child: BodyFigure(
+                  fills: highlight(groups, FitColors.plateRed),
+                  side: preferredSide(groups),
+                  height: 50,
+                  base: const Color(0xFF3A3833),
+                  empty: const Color(0xFF4A4741),
+                ),
               ),
             ),
             const SizedBox(width: 12),

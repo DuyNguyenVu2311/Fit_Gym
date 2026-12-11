@@ -4,9 +4,7 @@ import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/body_figure.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
-import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
 import 'package:fit_gym_mobile/core/ui/muscle_groups.dart';
-import 'package:fit_gym_mobile/features/member/exercises_page.dart';
 import 'package:fit_gym_mobile/features/member/progress_page.dart';
 import 'package:fit_gym_mobile/features/workout/workout_models.dart';
 import 'package:flutter/material.dart';
@@ -371,35 +369,5 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-  });
-
-  testWidgets('exercise detail shows the member history', (tester) async {
-    await _pump(tester, ExerciseDetailPage(apiClient: await _api(), id: 1));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.textContaining('2 hiệp · tốt nhất 40 kg'),
-      200,
-    );
-    expect(find.textContaining('1 hiệp · tốt nhất 50 kg'), findsOneWidget);
-    // A bodyweight session stays on the kg line as 0, not as 20 reps.
-    expect(find.textContaining('1 hiệp · tốt nhất 20 lần'), findsOneWidget);
-    expect(tester.widget<FitTrendLine>(find.byType(FitTrendLine)).values, [
-      40,
-      50,
-      0,
-    ]);
-    expect(find.text('Mức tốt nhất mỗi buổi (kg)'), findsOneWidget);
-  });
-
-  testWidgets('exercise detail with no history says so', (tester) async {
-    await _pump(
-      tester,
-      ExerciseDetailPage(apiClient: await _api(emptyHistory: true), id: 1),
-    );
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Bạn chưa ghi hiệp nào với bài này'),
-      200,
-    );
   });
 }

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart';
+import '../../core/ui/exercise_infographic.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
@@ -379,9 +380,7 @@ class _HomeTabState extends State<HomeTab> {
     final data = _data!;
     final sub = data.subscription;
     if (sub != null) {
-      final left =
-          DateUtils.dateOnly(sub.endDate).difference(_today).inDays +
-          1; // end day inclusive, same as the web
+      final left = fitDaysLeft(sub.endDate, _today);
       final visits = data.checkIns
           .where(
             (x) =>
@@ -652,12 +651,16 @@ class _HomeTabState extends State<HomeTab> {
                 ),
               ),
               const SizedBox(width: 12),
-              BodyFigure(
-                fills: highlight(groups, FitColors.plateRed),
-                side: preferredSide(groups),
-                height: 160,
-                base: const Color(0xFF3A3833),
-                empty: const Color(0xFF4A4741),
+              ExerciseVisualThumb(
+                exerciseName: first?.name ?? '',
+                size: 104,
+                fallback: BodyFigure(
+                  fills: highlight(groups, FitColors.plateRed),
+                  side: preferredSide(groups),
+                  height: 160,
+                  base: const Color(0xFF3A3833),
+                  empty: const Color(0xFF4A4741),
+                ),
               ),
             ],
           ),
