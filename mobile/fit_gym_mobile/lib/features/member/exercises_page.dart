@@ -653,15 +653,24 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
                 child: _worked(guide),
               ),
       ),
-      ExerciseFigure3D(
-        key: _figureKey,
-        motion: motion,
-        phases: guide.phases,
-        primary: guide.primary,
-        secondary: guide.secondary,
-        names: {for (final m in guide.muscles) m.key: m.name},
-        marks: [for (final p in guide.posture) p.at ?? ''],
-        focus: _focus,
+      // A shipped motion clip replaces the 3D figure; the key keeps muscle taps scrolling to it.
+      FutureBuilder<Set<String>>(
+        future: exerciseVisualAssets(),
+        builder: (context, snap) {
+          final clip = motionWebpAsset(guide.motion, snap.data ?? const {});
+          return clip != null
+              ? ExerciseMotionVisual(key: _figureKey, path: clip)
+              : ExerciseFigure3D(
+                  key: _figureKey,
+                  motion: motion,
+                  phases: guide.phases,
+                  primary: guide.primary,
+                  secondary: guide.secondary,
+                  names: {for (final m in guide.muscles) m.key: m.name},
+                  marks: [for (final p in guide.posture) p.at ?? ''],
+                  focus: _focus,
+                );
+        },
       ),
       ExerciseInfographicSection(
         guide: guide,

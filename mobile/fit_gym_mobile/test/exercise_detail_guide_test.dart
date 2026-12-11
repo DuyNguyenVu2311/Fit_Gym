@@ -43,7 +43,63 @@ Map<String, dynamic> _guide(String name) {
   return ex;
 }
 
+/// A member API serving the cited Squat guide as exercise 1.
+Future<ApiClient> _squatClient() async {
+  final guide = _guide('Squat');
+  final client = ApiClient(
+    client: MockClient((request) async {
+      if (request.url.path == '/api/auth/login') {
+        return http.Response('{"accessToken":"member-token"}', 200);
+      }
+      if (request.url.path == '/api/member/exercises/1') {
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'maBaiTap': 1,
+              'tenBaiTap': 'Squat',
+              'nhomCoChinh': 'Chân',
+              'hoTroAI': true,
+              'moTa': 'Hạ người rồi đứng lên',
+              'guide': guide,
+            }),
+          ),
+          200,
+        );
+      }
+      return http.Response('not found', 404);
+    }),
+  );
+  await client.login('member', 'secret');
+  return client;
+}
+
 void main() {
+  test('a motion clip is found only as <motion>.webp', () {
+    const clip = 'assets/exercise_motions/squat.webp';
+    expect(motionWebpAsset('squat', {clip}), clip);
+    expect(motionWebpAsset('plank', {clip}), isNull);
+    expect(
+      motionWebpAsset('squat', {'assets/exercise_visuals/squat.png'}),
+      isNull,
+    );
+  });
+
+  testWidgets('a shipped motion clip replaces the 3D figure', (tester) async {
+    final client = await _squatClient();
+    debugExerciseVisualAssets = {'assets/exercise_motions/squat.webp'};
+    addTearDown(() => debugExerciseVisualAssets = null);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: ExerciseDetailPage(apiClient: client, id: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ExerciseMotionVisual), findsOneWidget);
+    expect(find.byType(ExerciseFigure3D), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   test('every catalog guide parses and has a 3D motion', () {
     final names =
         ((jsonDecode(
@@ -80,34 +136,7 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
-      final guide = _guide('Squat');
-      final client = ApiClient(
-        client: MockClient((request) async {
-          if (request.url.path == '/api/auth/login') {
-            return http.Response('{"accessToken":"member-token"}', 200);
-          }
-          if (request.url.path == '/api/member/exercises/1') {
-            return http.Response.bytes(
-              utf8.encode(
-                jsonEncode({
-                  'maBaiTap': 1,
-                  'tenBaiTap': 'Squat',
-                  'nhomCoChinh': 'Chân',
-                  'hoTroAI': true,
-                  'moTa': 'Hạ người rồi đứng lên',
-                  'guide': guide,
-                }),
-              ),
-              200,
-            );
-          }
-          if (request.url.path == '/api/member/exercises/1/history') {
-            return http.Response('[]', 200);
-          }
-          return http.Response('not found', 404);
-        }),
-      );
-      await client.login('member', 'secret');
+      final client = await _squatClient();
       // The manifest is real file I/O that never settles under FakeAsync; inject what Squat ships.
       debugExerciseVisualAssets = {'assets/exercise_visuals/squat_stretch.png'};
       addTearDown(() => debugExerciseVisualAssets = null);
@@ -128,7 +157,9 @@ void main() {
       expect(find.byKey(const ValueKey('worked-muscles')), findsNothing);
       expect(find.byKey(const ValueKey('muscle-visual')), findsOneWidget);
       expect(find.text('Lịch sử của bạn'), findsNothing);
+      // No motion clip ships for Squat here, so the 3D figure stays.
       expect(find.byType(ExerciseFigure3D), findsOneWidget);
+      expect(find.byType(ExerciseMotionVisual), findsNothing);
       // Summary badges: group, single- or multi-joint, equipment.
       expect(find.text('Nhóm cơ chính'), findsOneWidget);
       expect(find.text('Compound'), findsOneWidget);

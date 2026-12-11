@@ -140,6 +140,81 @@ class ExerciseVisualThumb extends StatelessWidget {
   }
 }
 
+/// The animated clip of [motion] (`assets/exercise_motions/<motion>.webp`), if one ships.
+String? motionWebpAsset(String motion, Set<String> assets) {
+  final path = 'assets/exercise_motions/$motion.webp';
+  return assets.contains(path) ? path : null;
+}
+
+/// Full-screen black view of an asset image with pinch zoom.
+void _zoomVisual(BuildContext context, String path, String label) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InteractiveViewer(
+                maxScale: 5,
+                child: Center(
+                  child: Image.asset(
+                    path,
+                    semanticLabel: label,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: SafeArea(
+                child: IconButton(
+                  key: const ValueKey('visual-close'),
+                  tooltip: 'Đóng',
+                  color: Colors.white,
+                  icon: const Icon(LucideIcons300.x),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+/// The exercise's looping motion clip in a 4:3 dark frame; tap to zoom.
+class ExerciseMotionVisual extends StatelessWidget {
+  const ExerciseMotionVisual({super.key, required this.path});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Chuyển động mẫu, chạm để phóng to',
+    child: GestureDetector(
+      onTap: () => _zoomVisual(context, path, 'Chuyển động mẫu'),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(FitRadius.card),
+        child: ColoredBox(
+          color: const Color(0xFF141518),
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Image.asset(
+              path,
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Anatomy render of the exercise with a "Pha duỗi cơ | Pha co cơ" switch; tap to zoom.
 class ExerciseMuscleVisual extends StatefulWidget {
   const ExerciseMuscleVisual({
@@ -166,41 +241,7 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
       : exerciseVisualAssets();
   int _phase = 0;
 
-  void _zoom(String path, String label) => showDialog<void>(
-    context: context,
-    builder: (context) => Dialog.fullscreen(
-      backgroundColor: Colors.black,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              maxScale: 5,
-              child: Center(
-                child: Image.asset(
-                  path,
-                  semanticLabel: label,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 8,
-            right: 8,
-            child: SafeArea(
-              child: IconButton(
-                key: const ValueKey('visual-close'),
-                tooltip: 'Đóng',
-                color: Colors.white,
-                icon: const Icon(LucideIcons300.x),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+  void _zoom(String path, String label) => _zoomVisual(context, path, label);
 
   Widget _legend(Color color, String label, List<String> names) => Padding(
     padding: const EdgeInsets.only(top: 8),
