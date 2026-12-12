@@ -1,4 +1,4 @@
-import '../../core/ui/figure3d.dart';
+import 'package:flutter/foundation.dart';
 
 class TrainingProfileInput {
   const TrainingProfileInput({
@@ -240,4 +240,26 @@ class ExerciseGuide {
   final List<GuideMistake> mistakes;
   final List<GuideMuscle> muscles;
   final Map<int, String> refs;
+}
+
+/// One phase of the guide: muscles that shorten (co) or lengthen (giãn) during it.
+@immutable
+class MotionPhase {
+  const MotionPhase(
+    this.name, {
+    this.contract = const [],
+    this.lengthen = const [],
+    this.isometric = false,
+  });
+
+  factory MotionPhase.fromJson(Map<String, dynamic> j) => MotionPhase(
+    j['name'] as String,
+    contract: [for (final k in j['contract'] as List? ?? const []) k as String],
+    lengthen: [for (final k in j['lengthen'] as List? ?? const []) k as String],
+    isometric: j['isometric'] == true,
+  );
+
+  final String name;
+  final List<String> contract, lengthen;
+  final bool isometric;
 }

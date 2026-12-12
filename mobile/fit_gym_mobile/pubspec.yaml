@@ -44,15 +44,9 @@ dependencies:
   qr_flutter: 4.1.0
   lucide_icons_flutter: 4.0.5
   url_launcher: ^6.3.3
-  three_js: ^0.3.0
 
 dev_dependencies:
   flutter_test:
-    sdk: flutter
-  # Frame timing of the 3D figure on a real device: flutter drive --profile (integration_test/).
-  integration_test:
-    sdk: flutter
-  flutter_driver:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
@@ -88,8 +82,6 @@ flutter:
   assets:
     - assets/mediapipe/
     - assets/ai/
-    # human-muscle-rig.lite.glb: CC BY 4.0, github.com/robin38n/human-muscle-rig (exercise 3D person, credit in its NOTICE).
-    - assets/models/
     # Anatomy renders per exercise motion: <motion>_stretch.png, <motion>_contract.png or <motion>.png.
     - assets/exercise_visuals/
     # Looping motion clip per exercise motion: <motion>.webp (replaces the 3D figure when present).

@@ -8,8 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart';
 import '../../core/ui/exercise_infographic.dart';
-import '../../core/ui/exercise_motions.dart';
-import '../../core/ui/figure3d.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
@@ -415,10 +413,6 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   String? _error;
   bool _loading = true;
 
-  /// Muscle whose origin and insertion the 3D figure labels.
-  String? _focus;
-  final _figureKey = GlobalKey();
-
   @override
   void initState() {
     super.initState();
@@ -468,7 +462,6 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     }
     final exercise = _exercise!;
     final guide = exercise.guide;
-    final motion = guide == null ? null : exerciseMotions[guide.motion];
     final header = [
       Text(exercise.name, style: FitText.title28),
       const SizedBox(height: 4),
@@ -494,15 +487,14 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       ],
       const SizedBox(height: 16),
     ];
-    if (guide != null && motion != null) {
-      // Not a ListView: the figure must stay mounted so tapping a muscle far below can scroll back to it.
+    if (guide != null) {
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ...header,
-            ..._guideSections(exercise, guide, motion),
+            ..._guideSections(exercise, guide),
             ..._video(exercise),
             // Sources go last, like a reference list.
             ..._references(guide),
@@ -620,25 +612,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     ],
   ];
 
-  void _pickMuscle(String key) {
-    setState(() => _focus = _focus == key ? null : key);
-    final target = _figureKey.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(
-        target,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : FitMotion.enter,
-        curve: FitMotion.curve,
-      );
-    }
-  }
-
-  List<Widget> _guideSections(
-    ExerciseDetail exercise,
-    ExerciseGuide guide,
-    Motion motion,
-  ) {
+  List<Widget> _guideSections(ExerciseDetail exercise, ExerciseGuide guide) {
     final primary = guide.primary.toSet();
     return [
       // The AI render card below already shows the worked muscles; the 2D map is only a fallback.
@@ -653,23 +627,14 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
                 child: _worked(guide),
               ),
       ),
-      // A shipped motion clip replaces the 3D figure; the key keeps muscle taps scrolling to it.
+      // The motion clip shows only for exercises that ship one.
       FutureBuilder<Set<String>>(
         future: exerciseVisualAssets(),
         builder: (context, snap) {
           final clip = motionWebpAsset(guide.motion, snap.data ?? const {});
-          return clip != null
-              ? ExerciseMotionVisual(key: _figureKey, path: clip)
-              : ExerciseFigure3D(
-                  key: _figureKey,
-                  motion: motion,
-                  phases: guide.phases,
-                  primary: guide.primary,
-                  secondary: guide.secondary,
-                  names: {for (final m in guide.muscles) m.key: m.name},
-                  marks: [for (final p in guide.posture) p.at ?? ''],
-                  focus: _focus,
-                );
+          return clip == null
+              ? const SizedBox.shrink()
+              : ExerciseMotionVisual(path: clip);
         },
       ),
       ExerciseInfographicSection(
@@ -680,13 +645,6 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       if (guide.muscles.isNotEmpty) ...[
         const SizedBox(height: 24),
         const FitSectionTitle('Cơ tham gia'),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            'Chạm vào một cơ để xem nguyên ủy và bám tận trên mô hình.',
-            style: FitText.caption13,
-          ),
-        ),
         for (final m in guide.muscles) _muscleCard(m, primary.contains(m.key)),
       ],
     ];
@@ -756,7 +714,6 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   }
 
   Widget _muscleCard(GuideMuscle m, bool isPrimary) {
-    final selected = _focus == m.key;
     Widget row(String label, String value) => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Text.rich(
@@ -769,51 +726,30 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       ),
     );
     return Padding(
+      key: ValueKey('muscle-${m.key}'),
       padding: const EdgeInsets.only(bottom: 10),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: Material(
-          color: FitColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(FitRadius.card),
-            side: BorderSide(
-              color: selected ? FitColors.plateRed : FitColors.line,
-              width: selected ? 2 : 1,
+      child: FitCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(m.name, style: FitText.section15)),
+                FitStatusChip(
+                  isPrimary ? 'Cơ chính' : 'Cơ phụ',
+                  tone: isPrimary ? FitTone.ok : FitTone.off,
+                ),
+              ],
             ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('muscle-${m.key}'),
-            onTap: () => _pickMuscle(m.key),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(m.name, style: FitText.section15)),
-                      FitStatusChip(
-                        isPrimary ? 'Cơ chính' : 'Cơ phụ',
-                        tone: isPrimary ? FitTone.ok : FitTone.off,
-                      ),
-                    ],
-                  ),
-                  if (m.latin.isNotEmpty)
-                    Text(
-                      m.latin,
-                      style: FitText.caption13.copyWith(
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  row('Nguyên ủy', m.origin),
-                  row('Bám tận', m.insertion),
-                  row('Chức năng', m.action),
-                ],
+            if (m.latin.isNotEmpty)
+              Text(
+                m.latin,
+                style: FitText.caption13.copyWith(fontStyle: FontStyle.italic),
               ),
-            ),
-          ),
+            row('Nguyên ủy', m.origin),
+            row('Bám tận', m.insertion),
+            row('Chức năng', m.action),
+          ],
         ),
       ),
     );

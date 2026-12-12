@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/exercise_infographic.dart';
-import 'package:fit_gym_mobile/core/ui/exercise_motions.dart';
-import 'package:fit_gym_mobile/core/ui/figure3d.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/muscle_groups.dart';
 import 'package:fit_gym_mobile/features/member/exercises_page.dart';
@@ -84,7 +82,7 @@ void main() {
     );
   });
 
-  testWidgets('a shipped motion clip replaces the 3D figure', (tester) async {
+  testWidgets('a shipped motion clip plays at the top of the guide', (tester) async {
     final client = await _squatClient();
     debugExerciseVisualAssets = {'assets/exercise_motions/squat.webp'};
     addTearDown(() => debugExerciseVisualAssets = null);
@@ -96,11 +94,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(ExerciseMotionVisual), findsOneWidget);
-    expect(find.byType(ExerciseFigure3D), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  test('every catalog guide parses and has a 3D motion', () {
+  test('every catalog guide parses and has a known motion', () {
     final names =
         ((jsonDecode(
                   File('../../docs/exercise-guides/guides.json')
@@ -108,11 +105,12 @@ void main() {
                 ) as Map<String, dynamic>)['exercises']
                 as Map<String, dynamic>)
             .keys;
-    // 10 original exercises + 17 added with the catalog (Leg Extension cites Motra; ACE has no steps).
+    // 27 exercises: five bodyweight ones were swapped for gym lifts (refs 56 to 60).
     expect(names, hasLength(27));
+    expect(exerciseMotionByName.keys.toSet(), names.toSet());
     for (final name in names) {
       final g = ExerciseGuide.fromJson(_guide(name));
-      expect(exerciseMotions[g.motion], isNotNull, reason: name);
+      expect(exerciseMotionByName[name], g.motion, reason: name);
       expect(g.steps, isNotEmpty, reason: name);
       expect(g.muscles, isNotEmpty, reason: name);
       for (final m in g.muscles) {
@@ -127,8 +125,17 @@ void main() {
     }
   });
 
+  test('the swapped-in exercises get their joint type', () {
+    expect(exerciseKind('deadlift'), 'Compound');
+    expect(exerciseKind('barbellRow'), 'Compound');
+    for (final m in ['cableFly', 'facePull', 'overheadTriceps', 'calfRaise']) {
+      expect(exerciseKind(m), 'Isolation', reason: m);
+    }
+    expect(exerciseKind('plank'), 'Core');
+  });
+
   testWidgets(
-    'a guided exercise shows the worked groups, the 3D figure, steps and focuses a tapped muscle',
+    'a guided exercise without a clip shows the render, badges, muscles and collapsed sources',
     (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1;
@@ -143,11 +150,6 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildFitTheme(),
-          // The figure loops forever; reduced motion holds one pose so pumpAndSettle can finish.
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: child!,
-          ),
           home: ExerciseDetailPage(apiClient: client, id: 1),
         ),
       );
@@ -157,8 +159,7 @@ void main() {
       expect(find.byKey(const ValueKey('worked-muscles')), findsNothing);
       expect(find.byKey(const ValueKey('muscle-visual')), findsOneWidget);
       expect(find.text('Lịch sử của bạn'), findsNothing);
-      // No motion clip ships for Squat here, so the 3D figure stays.
-      expect(find.byType(ExerciseFigure3D), findsOneWidget);
+      // No motion clip ships for Squat here: nothing takes its place.
       expect(find.byType(ExerciseMotionVisual), findsNothing);
       // Summary badges: group, single- or multi-joint, equipment.
       expect(find.text('Nhóm cơ chính'), findsOneWidget);
@@ -174,14 +175,19 @@ void main() {
         find.descendant(of: quads, matching: find.text('Cơ chính')),
         findsOneWidget,
       );
-      await tester.ensureVisible(quads);
-      await tester.pumpAndSettle();
-      await tester.tap(quads);
-      await tester.pumpAndSettle();
-      final figure = find.byType(ExerciseFigure3D);
-      expect(tester.widget<ExerciseFigure3D>(figure).focus, 'quadriceps');
-      // The page scrolls back up so the labelled origin and insertion are in view.
-      expect(tester.getRect(figure).top, inInclusiveRange(0, 780));
+      for (final label in ['Nguyên ủy: ', 'Bám tận: ', 'Chức năng: ']) {
+        expect(
+          find.descendant(
+            of: quads,
+            matching: find.textContaining(label, findRichText: true),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      // The cards are plain text now: no hint about a model to tap.
+      expect(find.textContaining('trên mô hình'), findsNothing);
+      expect(find.descendant(of: quads, matching: find.byType(InkWell)), findsNothing);
 
       await tester.scrollUntilVisible(find.text('Lưu ý an toàn'), 300);
       await tester.scrollUntilVisible(

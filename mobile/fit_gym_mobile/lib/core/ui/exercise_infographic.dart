@@ -21,9 +21,11 @@ const _isolation = {
   'tricepsPushdown',
   'lateralRaise',
   'calfRaise',
-  'singleLegCalfRaise',
+  'cableFly',
+  'facePull',
+  'overheadTriceps',
 };
-const _core = {'plank', 'deadBug'};
+const _core = {'plank'};
 
 String exerciseKind(String motion) => _core.contains(motion)
     ? 'Core'
@@ -76,18 +78,18 @@ const exerciseMotionByName = <String, String>{
   'Lat Pulldown': 'latPulldown',
   'Seated Cable Row': 'seatedRow',
   'Leg Press': 'legPress',
-  'Goblet Squat': 'gobletSquat',
   'Barbell Hip Thrust': 'hipThrust',
-  'Glute Bridge': 'gluteBridge',
   'Lying Leg Curl': 'lyingLegCurl',
   'Leg Extension': 'legExtension',
   'Standing Calf Raise': 'calfRaise',
-  'Single-leg Calf Raise': 'singleLegCalfRaise',
   'Dumbbell Lateral Raise': 'lateralRaise',
   'Cable Triceps Pushdown': 'tricepsPushdown',
-  'Bench Dip': 'benchDip',
   'Hammer Curl': 'hammerCurl',
-  'Dead Bug': 'deadBug',
+  'Conventional Deadlift': 'deadlift',
+  'Barbell Row': 'barbellRow',
+  'Cable Chest Fly': 'cableFly',
+  'Face Pull': 'facePull',
+  'Cable Overhead Triceps Extension': 'overheadTriceps',
 };
 
 /// The one render that stands for [motion]: contract phase, else stretch, else the single image.
