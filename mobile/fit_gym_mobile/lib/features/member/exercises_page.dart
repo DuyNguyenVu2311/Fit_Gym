@@ -629,16 +629,6 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
                 child: _worked(guide),
               ),
       ),
-      // The motion clip shows only for exercises that ship one.
-      FutureBuilder<Set<String>>(
-        future: exerciseVisualAssets(),
-        builder: (context, snap) {
-          final clip = motionWebpAsset(guide.motion, snap.data ?? const {});
-          return clip == null
-              ? const SizedBox.shrink()
-              : ExerciseMotionVisual(path: clip);
-        },
-      ),
       ExerciseInfographicSection(
         guide: guide,
         muscleGroup: exercise.muscleGroup,

@@ -74,40 +74,28 @@ Future<ApiClient> _squatClient() async {
 }
 
 void main() {
-  test('a motion clip is found only as <motion>.webp', () {
-    const clip = 'assets/exercise_motions/squat.webp';
-    expect(motionWebpAsset('squat', {clip}), clip);
-    expect(motionWebpAsset('plank', {clip}), isNull);
+  test('the separate motion clips are no longer bundled', () {
     expect(
-      motionWebpAsset('squat', {'assets/exercise_visuals/squat.png'}),
-      isNull,
+      File('pubspec.yaml').readAsStringSync(),
+      isNot(contains('exercise_motions')),
     );
+    expect(Directory('assets/exercise_motions').existsSync(), isFalse);
   });
 
-  testWidgets('a shipped motion clip plays at the top of the guide', (
-    tester,
-  ) async {
-    final client = await _squatClient();
-    debugExerciseVisualAssets = {'assets/exercise_motions/squat.webp'};
-    addTearDown(() => debugExerciseVisualAssets = null);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildFitTheme(),
-        home: ExerciseDetailPage(apiClient: client, id: 1),
-      ),
+  test('alternatives are listed for barbell, machine and cable lifts only', () {
+    expect(
+      exerciseAlternativesByMotion['squat'],
+      'Bodyweight Squat, Dumbbell Goblet Squat, Leg Press',
     );
-    await tester.pumpAndSettle();
-    expect(find.byType(ExerciseMotionVisual), findsOneWidget);
-    // A small corner tag says it is an illustration; frames swap without a blank flash.
-    expect(find.text('Chuyển động minh họa'), findsOneWidget);
-    final clip = tester.widget<Image>(
-      find.descendant(
-        of: find.byType(ExerciseMotionVisual),
-        matching: find.byType(Image),
+    expect(exerciseAlternativesByMotion, hasLength(18));
+    expect(exerciseAlternativesByMotion['plank'], isNull);
+    // Every key is a real catalog motion.
+    expect(
+      exerciseMotionByName.values.toSet().containsAll(
+        exerciseAlternativesByMotion.keys,
       ),
+      isTrue,
     );
-    expect(clip.gaplessPlayback, isTrue);
-    expect(tester.takeException(), isNull);
   });
 
   test('every catalog guide parses and has a known motion', () {
@@ -174,8 +162,6 @@ void main() {
       expect(find.byKey(const ValueKey('worked-muscles')), findsNothing);
       expect(find.byKey(const ValueKey('muscle-visual')), findsOneWidget);
       expect(find.text('Lịch sử của bạn'), findsNothing);
-      // No motion clip ships for Squat here: nothing takes its place.
-      expect(find.byType(ExerciseMotionVisual), findsNothing);
       // Summary badges: group, single- or multi-joint, equipment.
       expect(find.text('Nhóm cơ chính'), findsOneWidget);
       expect(find.text('Compound'), findsOneWidget);
@@ -209,6 +195,19 @@ void main() {
         findsNothing,
       );
 
+      // One alternatives line inside the tips section, no extra card.
+      final alt = find.byKey(const ValueKey('alternatives'));
+      await tester.scrollUntilVisible(alt, 300);
+      expect(
+        find.descendant(
+          of: alt,
+          matching: find.text(
+            'Bài thay thế: Bodyweight Squat, Dumbbell Goblet Squat, Leg Press',
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(find.text('Lưu ý an toàn'), 300);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('rep-table')),
@@ -229,30 +228,39 @@ void main() {
 
   group('muscle render phases', () {
     const dir = 'assets/exercise_visuals/';
-    test('both phases, one phase, single image, none', () {
+    const stretch = ('Stretch (Duỗi)', '${dir}squat_stretch.png');
+    const mid = ('Mid-range (Giữa)', '${dir}squat_mid.png');
+    const contract = ('Contract (Co)', '${dir}squat_contract.png');
+
+    test('three phases, two, one, single image, none', () {
       expect(
         musclePhaseImages('squat', {
-          '${dir}squat_stretch.png',
-          '${dir}squat_contract.png',
+          stretch.$2,
+          mid.$2,
+          contract.$2,
           '${dir}squat.png',
         }),
-        [
-          ('Pha duỗi cơ', '${dir}squat_stretch.png'),
-          ('Pha co cơ', '${dir}squat_contract.png'),
-        ],
+        [stretch, mid, contract],
       );
-      // A missing phase falls back to the one that exists, not to the generic image.
+      // A phase not rendered yet is skipped, not shown as a broken image.
       expect(
-        musclePhaseImages('squat', {
-          '${dir}squat_contract.png',
-          '${dir}squat.png',
-        }),
-        [('Pha co cơ', '${dir}squat_contract.png')],
+        musclePhaseImages('squat', {stretch.$2, contract.$2}),
+        [stretch, contract],
+      );
+      expect(
+        musclePhaseImages('squat', {contract.$2, '${dir}squat.png'}),
+        [contract],
       );
       expect(musclePhaseImages('squat', {'${dir}squat.png'}), [
         ('', '${dir}squat.png'),
       ]);
       expect(musclePhaseImages('plank', {'${dir}squat.png'}), isEmpty);
+    });
+
+    test('the loop runs contract, mid, stretch, mid; two phases alternate', () {
+      expect(phaseCycle(3), [2, 1, 0, 1]);
+      expect(phaseCycle(2), [1, 0]);
+      expect(phaseCycle(1), [0]);
     });
 
     test(
@@ -305,10 +313,19 @@ void main() {
       expect(find.byKey(const ValueKey('fallback')), findsOneWidget);
     });
 
-    Future<void> pump(WidgetTester tester, Set<String> assets) =>
-        tester.pumpWidget(
+    Future<void> pump(
+      WidgetTester tester,
+      Set<String> assets, {
+      bool reduceMotion = false,
+    }) => tester.pumpWidget(
           MaterialApp(
             theme: buildFitTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reduceMotion),
+              child: child!,
+            ),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: ExerciseMuscleVisual(
@@ -322,37 +339,89 @@ void main() {
           ),
         );
 
+    // The incoming image is the last one while the cross-fade runs.
     String shown(WidgetTester tester) =>
         ((tester
-                    .widget<Image>(
+                    .widgetList<Image>(
                       find.descendant(
                         of: find.byKey(const ValueKey('muscle-visual')),
                         matching: find.byType(Image),
                       ),
                     )
+                    .last
                     .image)
                 as AssetImage)
             .assetName;
 
-    testWidgets('the switch flips between stretch and contract', (
+    final three = {stretch.$2, mid.$2, contract.$2};
+    const tick = Duration(milliseconds: 900);
+
+    testWidgets('three phases loop on their own: contract, mid, stretch, mid', (
       tester,
     ) async {
-      await pump(tester, {
-        '${dir}squat_stretch.png',
-        '${dir}squat_contract.png',
-      });
+      await pump(tester, three);
       await tester.pump();
-      expect(shown(tester), '${dir}squat_stretch.png');
-      await tester.tap(find.text('Pha co cơ'));
-      await tester.pump();
-      expect(shown(tester), '${dir}squat_contract.png');
+      expect(find.text('Đang phát · Contract (Co)'), findsOneWidget);
+      expect(shown(tester), contract.$2);
+      for (final p in [mid, stretch, mid, contract]) {
+        await tester.pump(tick);
+        expect(shown(tester), p.$2);
+        expect(find.text('Đang phát · ${p.$1}'), findsOneWidget);
+      }
+      // Frames swap without a blank flash.
+      expect(
+        tester
+            .widgetList<Image>(
+              find.descendant(
+                of: find.byKey(const ValueKey('muscle-visual')),
+                matching: find.byType(Image),
+              ),
+            )
+            .every((i) => i.gaplessPlayback),
+        isTrue,
+      );
       expect(
         find.text('Cơ chính: Đùi trước', findRichText: true),
         findsOneWidget,
       );
       expect(find.text('Cơ phụ: Đùi sau', findRichText: true), findsOneWidget);
+    });
 
-      // Tapping the render opens it full screen with pinch zoom.
+    testWidgets('picking a phase pauses the loop on that phase', (
+      tester,
+    ) async {
+      await pump(tester, three);
+      await tester.pump();
+      await tester.tap(find.text('Stretch (Duỗi)'));
+      await tester.pump();
+      await tester.pump(tick * 3);
+      expect(shown(tester), stretch.$2);
+      expect(find.text('Đang dừng · Stretch (Duỗi)'), findsOneWidget);
+
+      // Play resumes from the picked phase.
+      await tester.tap(find.byTooltip('Phát lại'));
+      await tester.pump();
+      expect(find.text('Đang phát · Stretch (Duỗi)'), findsOneWidget);
+      await tester.pump(tick);
+      expect(shown(tester), mid.$2);
+
+      // Pause holds the current phase.
+      await tester.tap(find.byTooltip('Tạm dừng'));
+      await tester.pump();
+      await tester.pump(tick * 3);
+      expect(shown(tester), mid.$2);
+      expect(find.text('Đang dừng · Mid-range (Giữa)'), findsOneWidget);
+    });
+
+    testWidgets('reduce motion starts paused and lets pumpAndSettle finish', (
+      tester,
+    ) async {
+      await pump(tester, three, reduceMotion: true);
+      await tester.pumpAndSettle();
+      expect(find.text('Đang dừng · Contract (Co)'), findsOneWidget);
+      expect(find.byTooltip('Phát lại'), findsOneWidget);
+
+      // Tapping the render opens the shown phase full screen with pinch zoom.
       await tester.tap(find.bySemanticsLabel(RegExp('chạm để phóng to')));
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsOneWidget);
@@ -361,17 +430,34 @@ void main() {
       expect(find.byType(InteractiveViewer), findsNothing);
     });
 
-    testWidgets('the phase switch is at least 44 px tall on desktop density', (
+    testWidgets('two phases alternate', (tester) async {
+      await pump(tester, {stretch.$2, contract.$2});
+      await tester.pump();
+      expect(shown(tester), contract.$2);
+      expect(find.text('Mid-range (Giữa)'), findsNothing);
+      await tester.pump(tick);
+      expect(shown(tester), stretch.$2);
+      await tester.pump(tick);
+      expect(shown(tester), contract.$2);
+    });
+
+    testWidgets('phase buttons and play button are at least 44 px on a 360 px phone', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await pump(tester, {
-        '${dir}squat_stretch.png',
-        '${dir}squat_contract.png',
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        debugDefaultTargetPlatformOverride = null;
       });
+      await pump(tester, three, reduceMotion: true);
       await tester.pump();
-      for (final label in ['Pha duỗi cơ', 'Pha co cơ']) {
+      final play = tester.getSize(find.byTooltip('Phát lại'));
+      expect(play.width, greaterThanOrEqualTo(44));
+      expect(play.height, greaterThanOrEqualTo(44));
+      for (final label in [stretch.$1, mid.$1, contract.$1]) {
         final segment = find
             .ancestor(
               of: find.text(label),
@@ -386,17 +472,19 @@ void main() {
           reason: label,
         );
       }
+      expect(tester.takeException(), isNull);
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('one phase shows without a switch; none hides the card', (
+    testWidgets('one phase shows without a switch or player; none hides the card', (
       tester,
     ) async {
-      await pump(tester, {'${dir}squat_stretch.png'});
+      await pump(tester, {stretch.$2});
       await tester.pump();
       expect(find.byType(SegmentedButton<int>), findsNothing);
-      expect(find.text('Pha duỗi cơ'), findsOneWidget);
-      expect(shown(tester), '${dir}squat_stretch.png');
+      expect(find.byTooltip('Tạm dừng'), findsNothing);
+      expect(find.text('Stretch (Duỗi)'), findsOneWidget);
+      expect(shown(tester), stretch.$2);
 
       await tester.pumpWidget(const SizedBox());
       await pump(tester, {});

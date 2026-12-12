@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
@@ -32,20 +34,50 @@ String exerciseKind(String motion) => _core.contains(motion)
     ? 'Isolation'
     : 'Compound';
 
-/// The muscle renders shipped for [motion]: both phases when present, else whichever phase exists,
-/// else the single `<motion>.png`. An empty list hides the card.
+/// The muscle renders shipped for [motion], in stretch, mid-range, contract order, skipping phases
+/// not rendered yet; else the single `<motion>.png`. An empty list hides the card.
 List<(String label, String path)> musclePhaseImages(
   String motion,
   Set<String> assets,
 ) {
   final phases = [
-    ('Pha duỗi cơ', '$_visualDir${motion}_stretch.png'),
-    ('Pha co cơ', '$_visualDir${motion}_contract.png'),
+    ('Stretch (Duỗi)', '$_visualDir${motion}_stretch.png'),
+    ('Mid-range (Giữa)', '$_visualDir${motion}_mid.png'),
+    ('Contract (Co)', '$_visualDir${motion}_contract.png'),
   ].where((p) => assets.contains(p.$2)).toList();
   if (phases.isNotEmpty) return phases;
   final single = '$_visualDir$motion.png';
   return assets.contains(single) ? [('', single)] : const [];
 }
+
+/// Loop order over [n] phases: from contract back to stretch and up again (3 phases: 2, 1, 0, 1).
+List<int> phaseCycle(int n) => [
+  for (var i = n - 1; i >= 0; i--) i,
+  for (var i = 1; i < n - 1; i++) i,
+];
+
+/// Swaps for barbell, machine and cable lifts when the gear is busy; gym names stay in English.
+const exerciseAlternativesByMotion = <String, String>{
+  'squat': 'Bodyweight Squat, Dumbbell Goblet Squat, Leg Press',
+  'deadlift':
+      'Dumbbell Romanian Deadlift, Kettlebell Deadlift, Barbell Hip Thrust',
+  'barbellBenchPress': 'Dumbbell Bench Press, Push-up',
+  'barbellRow': 'One-arm Dumbbell Row, Seated Cable Row',
+  'romanianDeadlift': 'Dumbbell Romanian Deadlift, Lying Leg Curl',
+  'hipThrust': 'Dumbbell Hip Thrust, Glute Bridge',
+  'inclinePress': 'Incline Push-up, Cable Chest Fly',
+  'latPulldown': 'Pull-up, Band Assisted Pull-up',
+  'pullUp': 'Lat Pulldown, Inverted Row',
+  'seatedRow': 'One-arm Dumbbell Row, Barbell Row',
+  'legPress': 'Squat, Lunge',
+  'legExtension': 'Squat, Lunge',
+  'lyingLegCurl': 'Romanian Deadlift, Swiss Ball Leg Curl',
+  'calfRaise': 'Single-leg Bodyweight Calf Raise',
+  'cableFly': 'Dumbbell Fly, Push-up',
+  'facePull': 'Dumbbell Rear Delt Raise, Band Pull-Apart',
+  'tricepsPushdown': 'Close-grip Push-up, Dumbbell Triceps Kickback',
+  'overheadTriceps': 'Dumbbell Overhead Triceps Extension, Close-grip Push-up',
+};
 
 Future<Set<String>>? _bundled;
 
@@ -141,12 +173,6 @@ class ExerciseVisualThumb extends StatelessWidget {
   }
 }
 
-/// The animated clip of [motion] (`assets/exercise_motions/<motion>.webp`), if one ships.
-String? motionWebpAsset(String motion, Set<String> assets) {
-  final path = 'assets/exercise_motions/$motion.webp';
-  return assets.contains(path) ? path : null;
-}
-
 /// Full-screen black view of an asset image with pinch zoom.
 void _zoomVisual(BuildContext context, String path, String label) =>
     showDialog<void>(
@@ -185,65 +211,8 @@ void _zoomVisual(BuildContext context, String path, String label) =>
       ),
     );
 
-/// The exercise's looping motion clip in a 4:3 dark frame; tap to zoom.
-class ExerciseMotionVisual extends StatelessWidget {
-  const ExerciseMotionVisual({super.key, required this.path});
-
-  final String path;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'Chuyển động minh họa, chạm để phóng to',
-    excludeSemantics: true,
-    child: GestureDetector(
-      onTap: () => _zoomVisual(context, path, 'Chuyển động minh họa'),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(FitRadius.card),
-        child: ColoredBox(
-          color: const Color(0xFF141518),
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset(
-                  path,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  excludeFromSemantics: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0xB3000000),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        'Chuyển động minh họa',
-                        style: FitText.label12.copyWith(color: Colors.white),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Anatomy render of the exercise with a "Pha duỗi cơ | Pha co cơ" switch; tap to zoom.
+/// Anatomy render of the exercise. With 2 or 3 phases it loops on its own (paused under reduce
+/// motion), has a play/pause button and a phase bar; picking a phase pauses on it. Tap to zoom.
 class ExerciseMuscleVisual extends StatefulWidget {
   const ExerciseMuscleVisual({
     super.key,
@@ -267,7 +236,49 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
   late final Future<Set<String>> _assets = widget.assets != null
       ? Future.value(widget.assets)
       : exerciseVisualAssets();
-  int _phase = 0;
+  Timer? _timer;
+  bool _loopInit = false;
+  bool _playing = false;
+  int _step = 0;
+  int _phaseCount = 0;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 900), (_) {
+      if (!mounted || !_playing || _phaseCount < 2) return;
+      final cycle = phaseCycle(_phaseCount);
+      setState(() => _step = (_step + 1) % cycle.length);
+    });
+  }
+
+  void _togglePlay(int count) {
+    _phaseCount = count;
+    setState(() {
+      _playing = !_playing;
+      if (_playing) {
+        _startTimer();
+      } else {
+        _timer?.cancel();
+      }
+    });
+  }
+
+  void _pickPhase(int phaseIndex, int count) {
+    _phaseCount = count;
+    final cycle = phaseCycle(count);
+    final idx = cycle.indexOf(phaseIndex);
+    _timer?.cancel();
+    setState(() {
+      _playing = false;
+      _step = idx >= 0 ? idx : 0;
+    });
+  }
 
   void _zoom(String path, String label) => _zoomVisual(context, path, label);
 
@@ -303,7 +314,16 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
     builder: (context, snap) {
       final images = musclePhaseImages(widget.motion, snap.data ?? const {});
       if (images.isEmpty) return const SizedBox.shrink();
-      final (label, path) = images[_phase.clamp(0, images.length - 1)];
+      final count = images.length;
+      _phaseCount = count;
+      if (count > 1 && !_loopInit) {
+        _loopInit = true;
+        _playing = !MediaQuery.disableAnimationsOf(context);
+        if (_playing) _startTimer();
+      }
+      final cycle = phaseCycle(count);
+      final phaseIndex = count > 1 ? cycle[_step % cycle.length] : 0;
+      final (label, path) = images[phaseIndex.clamp(0, count - 1)];
       final caption = label.isEmpty ? 'Cơ hoạt động' : label;
       return Padding(
         padding: const EdgeInsets.only(top: 16),
@@ -313,27 +333,7 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Cơ bắp khi tập', style: FitText.section15),
-              if (images.length > 1) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    // 44 px even where desktop density would shrink it to 32.
-                    style: const ButtonStyle(
-                      minimumSize: WidgetStatePropertyAll(Size(0, 44)),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                      visualDensity: VisualDensity.standard,
-                    ),
-                    segments: [
-                      for (final (i, p) in images.indexed)
-                        ButtonSegment(value: i, label: Text(p.$1)),
-                    ],
-                    selected: {_phase},
-                    onSelectionChanged: (s) => setState(() => _phase = s.first),
-                  ),
-                ),
-              ] else if (label.isNotEmpty) ...[
+              if (count == 1 && label.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(label, style: FitText.caption13),
               ],
@@ -356,13 +356,61 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
                               Positioned.fill(
                                 child: Image.asset(
                                   path,
-                                  key: ValueKey(path),
+                                  key: const ValueKey('muscle-phase-image'),
                                   fit: BoxFit.cover,
+                                  gaplessPlayback: true,
                                   excludeFromSemantics: true,
                                   errorBuilder: (_, _, _) =>
                                       const SizedBox.shrink(),
                                 ),
                               ),
+                              if (count > 1)
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xB3000000),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      child: Text(
+                                        '${_playing ? 'Đang phát' : 'Đang dừng'} · $caption',
+                                        style: FitText.label12.copyWith(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (count > 1)
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: IconButton(
+                                    tooltip: _playing ? 'Tạm dừng' : 'Phát lại',
+                                    onPressed: () => _togglePlay(count),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 44,
+                                      minHeight: 44,
+                                    ),
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: const Color(0xB3000000),
+                                      foregroundColor: Colors.white,
+                                      minimumSize: const Size(44, 44),
+                                    ),
+                                    icon: Icon(
+                                      _playing
+                                          ? LucideIcons300.pause
+                                          : LucideIcons300.play,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
                               const Positioned(
                                 right: 8,
                                 bottom: 8,
@@ -380,6 +428,34 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
                   ),
                 ),
               ),
+              if (count > 1) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    // 44 px even where desktop density would shrink it to 32.
+                    style: const ButtonStyle(
+                      minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      visualDensity: VisualDensity.standard,
+                    ),
+                    segments: [
+                      for (final (i, p) in images.indexed)
+                        ButtonSegment(
+                          value: i,
+                          label: Text(
+                            p.$1,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                          ),
+                        ),
+                    ],
+                    selected: {phaseIndex},
+                    onSelectionChanged: (s) => _pickPhase(s.first, count),
+                  ),
+                ),
+              ],
               if (widget.primary.isNotEmpty)
                 _legend(_primaryGlow, 'Cơ chính', widget.primary),
               if (widget.secondary.isNotEmpty)
@@ -536,6 +612,7 @@ class ExerciseInfographicSection extends StatelessWidget {
       for (final k in keys) names[k] ?? k,
     ];
     final tips = [?guide.force, ...guide.notes];
+    final alternatives = exerciseAlternativesByMotion[guide.motion];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -627,7 +704,7 @@ class ExerciseInfographicSection extends StatelessWidget {
             ),
           ),
         ],
-        if (tips.isNotEmpty) ...[
+        if (tips.isNotEmpty || alternatives != null) ...[
           const SizedBox(height: 24),
           const FitSectionTitle('Mẹo kỹ thuật'),
           for (final x in tips)
@@ -636,6 +713,39 @@ class ExerciseInfographicSection extends StatelessWidget {
               FitColors.positive,
               'Mẹo',
               x.text,
+            ),
+          if (alternatives != null)
+            Padding(
+              key: const ValueKey('alternatives'),
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Icon(
+                      LucideIcons300.repeat,
+                      size: 18,
+                      color: FitColors.t2,
+                      semanticLabel: 'Bài thay thế',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Bài thay thế: ',
+                            style: FitText.label12,
+                          ),
+                          TextSpan(text: alternatives, style: FitText.body15),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
         ],
         if (guide.safety.isNotEmpty) ...[
