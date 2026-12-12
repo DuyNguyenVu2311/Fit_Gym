@@ -13,12 +13,14 @@ import '../member/member_models.dart';
 import '../member/notifications_page.dart';
 import '../member/plan_models.dart';
 import '../member/plan_preview_page.dart';
+import '../member/progress_page.dart';
 import '../member/renewal_models.dart';
 import '../member/renewal_page.dart';
 import '../onboarding/onboarding_models.dart';
 import '../onboarding/onboarding_page.dart';
 import '../organization/organization_brand.dart';
 import '../workout/workout_log_page.dart';
+import '../workout/workout_models.dart';
 import 'check_in_sheet.dart';
 
 class HomeTab extends StatefulWidget {
@@ -664,8 +666,22 @@ class _HomeTabState extends State<HomeTab> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 44),
+                padding: EdgeInsets.zero,
+              ),
+              icon: const Icon(LucideIcons300.activity, size: 18),
+              label: const Text('Xem hồi phục nhóm cơ'),
+              onPressed: _showRecovery,
+            ),
+          ),
           if (!session.completed) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             FitButton(
               label: session.inProgress
                   ? 'Tiếp tục buổi tập'
@@ -684,6 +700,36 @@ class _HomeTabState extends State<HomeTab> {
       ),
     );
   }
+
+  void _showRecovery() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: FutureBuilder<List<MuscleActivity>>(
+          future: widget.apiClient.loadMuscleActivity(days: 7),
+          builder: (context, snap) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Hồi phục nhóm cơ 7 ngày', style: FitText.title22),
+              const SizedBox(height: 12),
+              if (snap.hasError)
+                Text(
+                  'Không tải được dữ liệu hồi phục. Kiểm tra kết nối rồi mở lại.',
+                  style: FitText.body14,
+                )
+              else if (snap.data case final rows?)
+                MuscleRecoveryCard(rows)
+              else
+                const Center(child: CircularProgressIndicator()),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   // Number and unit as one text run so the pair reads (and is found) as "3 bài".
   Widget _fact(String value, String unit) => Text.rich(

@@ -3,6 +3,13 @@ import 'dart:math';
 import 'pose_frame.dart';
 
 /// Thresholds and rules read from assets/ai/squat_rules.json.
+/// Placement and retry hints for a rules file that has none (the squat's side view).
+const defaultSetupHint =
+    'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, '
+    'thấy cả người từ đầu đến bàn chân, đủ sáng.';
+const defaultRetryHint =
+    'Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân rồi thử lại.';
+
 class SquatConfig {
   const SquatConfig({
     required this.version,
@@ -12,6 +19,8 @@ class SquatConfig {
     required this.standAboveDeg,
     required this.downBelowDeg,
     required this.rules,
+    this.setupHint = defaultSetupHint,
+    this.retryHint = defaultRetryHint,
   });
 
   factory SquatConfig.fromJson(Map<String, dynamic> json) => SquatConfig(
@@ -25,12 +34,15 @@ class SquatConfig {
       for (final r in json['rules'] as List<dynamic>)
         SquatRule.fromJson(r as Map<String, dynamic>),
     ],
+    setupHint: json['setupHint'] as String? ?? defaultSetupHint,
+    retryHint: json['retryHint'] as String? ?? defaultRetryHint,
   );
 
   final String version;
   final double minVisibility, missingSeconds, standAboveDeg, downBelowDeg;
   final int smoothWindow;
   final List<SquatRule> rules;
+  final String setupHint, retryHint;
 }
 
 class SquatRule {

@@ -1,6 +1,8 @@
 {
   "version": "luat-1.0",
   "note": "Ngưỡng khởi đầu theo NSCA, ACE và Cogley et al. (2005), chưa được huấn luyện viên xác nhận, chờ hiệu chỉnh ở vòng 1.",
+  "setupHint": "Đặt máy sát sàn (cao khoảng 20 đến 40 cm), cách khoảng 2 mét. Nằm nghiêng ngang so với camera, thấy rõ toàn thân từ vai, khuỷu tay, hông đến cổ chân, đủ sáng.",
+  "retryHint": "Chưa đếm được lần nào. Đặt máy sát sàn nhìn ngang người, thấy rõ từ vai đến cổ chân rồi thử lại.",
   "minVisibility": 0.5,
   "smoothWindow": 3,
   "missingSeconds": 1.0,

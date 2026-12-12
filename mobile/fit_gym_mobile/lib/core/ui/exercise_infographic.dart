@@ -22,7 +22,6 @@ const _isolation = {
   'lateralRaise',
   'calfRaise',
   'cableFly',
-  'facePull',
   'overheadTriceps',
 };
 const _core = {'plank'};
@@ -195,20 +194,47 @@ class ExerciseMotionVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Chuyển động mẫu, chạm để phóng to',
+    label: 'Chuyển động minh họa, chạm để phóng to',
+    excludeSemantics: true,
     child: GestureDetector(
-      onTap: () => _zoomVisual(context, path, 'Chuyển động mẫu'),
+      onTap: () => _zoomVisual(context, path, 'Chuyển động minh họa'),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(FitRadius.card),
         child: ColoredBox(
           color: const Color(0xFF141518),
           child: AspectRatio(
             aspectRatio: 4 / 3,
-            child: Image.asset(
-              path,
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  path,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xB3000000),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'Chuyển động minh họa',
+                        style: FitText.label12.copyWith(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -293,6 +319,12 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
                   width: double.infinity,
                   child: SegmentedButton<int>(
                     showSelectedIcon: false,
+                    // 44 px even where desktop density would shrink it to 32.
+                    style: const ButtonStyle(
+                      minimumSize: WidgetStatePropertyAll(Size(0, 44)),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      visualDensity: VisualDensity.standard,
+                    ),
                     segments: [
                       for (final (i, p) in images.indexed)
                         ButtonSegment(value: i, label: Text(p.$1)),
@@ -367,11 +399,15 @@ class ExerciseInfographicSection extends StatelessWidget {
     super.key,
     required this.guide,
     required this.muscleGroup,
+    required this.equipmentLabel,
     this.timed = false,
   });
 
   final ExerciseGuide guide;
   final String muscleGroup;
+
+  /// Short catalog label for the equipment badge ("Cáp kéo"); the guide's long text sits under the title.
+  final String equipmentLabel;
 
   /// Held for seconds (Plank): the rep table does not apply.
   final bool timed;
@@ -390,7 +426,7 @@ class ExerciseInfographicSection extends StatelessWidget {
           Icon(icon, size: 16, color: FitColors.t2),
           const SizedBox(height: 6),
           Text(label, style: FitText.label12),
-          Text(value, style: FitText.body14, maxLines: 2),
+          Text(value, style: FitText.body14, softWrap: true),
         ],
       ),
     ),
@@ -515,7 +551,7 @@ class ExerciseInfographicSection extends StatelessWidget {
               exerciseKind(guide.motion),
             ),
             const SizedBox(width: 8),
-            _badge(LucideIcons300.dumbbell, 'Dụng cụ', guide.equipment),
+            _badge(LucideIcons300.dumbbell, 'Dụng cụ', equipmentLabel),
           ],
         ),
         ExerciseMuscleVisual(

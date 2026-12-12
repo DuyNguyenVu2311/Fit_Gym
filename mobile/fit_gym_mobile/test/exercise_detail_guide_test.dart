@@ -7,6 +7,7 @@ import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/muscle_groups.dart';
 import 'package:fit_gym_mobile/features/member/exercises_page.dart';
 import 'package:fit_gym_mobile/features/member/training_models.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -57,6 +58,7 @@ Future<ApiClient> _squatClient() async {
               'tenBaiTap': 'Squat',
               'nhomCoChinh': 'Chân',
               'hoTroAI': true,
+              'dungCu': 'Barbell',
               'moTa': 'Hạ người rồi đứng lên',
               'guide': guide,
             }),
@@ -82,7 +84,9 @@ void main() {
     );
   });
 
-  testWidgets('a shipped motion clip plays at the top of the guide', (tester) async {
+  testWidgets('a shipped motion clip plays at the top of the guide', (
+    tester,
+  ) async {
     final client = await _squatClient();
     debugExerciseVisualAssets = {'assets/exercise_motions/squat.webp'};
     addTearDown(() => debugExerciseVisualAssets = null);
@@ -94,6 +98,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(ExerciseMotionVisual), findsOneWidget);
+    // A small corner tag says it is an illustration; frames swap without a blank flash.
+    expect(find.text('Chuyển động minh họa'), findsOneWidget);
+    final clip = tester.widget<Image>(
+      find.descendant(
+        of: find.byType(ExerciseMotionVisual),
+        matching: find.byType(Image),
+      ),
+    );
+    expect(clip.gaplessPlayback, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -128,7 +141,9 @@ void main() {
   test('the swapped-in exercises get their joint type', () {
     expect(exerciseKind('deadlift'), 'Compound');
     expect(exerciseKind('barbellRow'), 'Compound');
-    for (final m in ['cableFly', 'facePull', 'overheadTriceps', 'calfRaise']) {
+    // Face Pull moves the shoulder and the elbow.
+    expect(exerciseKind('facePull'), 'Compound');
+    for (final m in ['cableFly', 'overheadTriceps', 'calfRaise']) {
       expect(exerciseKind(m), 'Isolation', reason: m);
     }
     expect(exerciseKind('plank'), 'Core');
@@ -164,6 +179,8 @@ void main() {
       // Summary badges: group, single- or multi-joint, equipment.
       expect(find.text('Nhóm cơ chính'), findsOneWidget);
       expect(find.text('Compound'), findsOneWidget);
+      // The equipment badge uses the short catalog label; the long text stays under the title.
+      expect(find.text('Tạ đòn'), findsOneWidget);
       expect(find.text('Tư thế cần giữ'), findsOneWidget);
       expect(find.text('Lưng phẳng, ngực mở suốt động tác'), findsOneWidget);
       // The guide replaces the plain description.
@@ -187,7 +204,10 @@ void main() {
       }
       // The cards are plain text now: no hint about a model to tap.
       expect(find.textContaining('trên mô hình'), findsNothing);
-      expect(find.descendant(of: quads, matching: find.byType(InkWell)), findsNothing);
+      expect(
+        find.descendant(of: quads, matching: find.byType(InkWell)),
+        findsNothing,
+      );
 
       await tester.scrollUntilVisible(find.text('Lưu ý an toàn'), 300);
       await tester.scrollUntilVisible(
@@ -339,6 +359,34 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('visual-close')));
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsNothing);
+    });
+
+    testWidgets('the phase switch is at least 44 px tall on desktop density', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pump(tester, {
+        '${dir}squat_stretch.png',
+        '${dir}squat_contract.png',
+      });
+      await tester.pump();
+      for (final label in ['Pha duỗi cơ', 'Pha co cơ']) {
+        final segment = find
+            .ancestor(
+              of: find.text(label),
+              matching: find.byWidgetPredicate(
+                (w) => w is InkWell || w is TextButton,
+              ),
+            )
+            .first;
+        expect(
+          tester.getSize(segment).height,
+          greaterThanOrEqualTo(44),
+          reason: label,
+        );
+      }
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('one phase shows without a switch; none hides the card', (

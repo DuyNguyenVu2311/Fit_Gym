@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FitGym.Application.Features.Training;
@@ -72,7 +72,8 @@ try
         MoTa = "Hạ người và đứng lên",
         HuongDan = """{"steps":[{"text":"Đẩy hông ra sau","src":[2]}],"refs":[{"n":2,"text":"ACE"}]}""",
         LinkVideo = "https://example.test/squat",
-        HoTroAI = true
+        HoTroAI = true,
+        DungCu = "Barbell"
     };
     var package = new GoiTap
     {
@@ -247,8 +248,9 @@ try
     using (var detail = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}")))
         Ensure(detail.RootElement.GetProperty("moTa").GetString() == "Hạ người và đứng lên" &&
                detail.RootElement.GetProperty("linkVideo").GetString() == "https://example.test/squat" &&
+               detail.RootElement.GetProperty("dungCu").GetString() == "Barbell" &&
                detail.RootElement.GetProperty("guide").GetProperty("steps")[0].GetProperty("text").GetString() == "Đẩy hông ra sau",
-            "Exercise detail must expose its description, video link and guide.");
+            "Exercise detail must expose its description, video link, equipment code and guide.");
     Ensure((int)(await http.GetAsync("/api/member/exercises/2147483647")).StatusCode == 404,
         "An unknown exercise must return 404.");
 

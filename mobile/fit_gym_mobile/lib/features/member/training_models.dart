@@ -94,6 +94,7 @@ class ExerciseDetail extends ExerciseSummary {
     required super.supportsAi,
     super.timed,
     super.usesWeight,
+    super.equipment,
     this.description,
     this.videoUrl,
     this.guide,
@@ -106,6 +107,7 @@ class ExerciseDetail extends ExerciseSummary {
     supportsAi: json['hoTroAI'] as bool,
     timed: json['loaiDoLuong'] == 'ThoiGian',
     usesWeight: json['coTa'] as bool? ?? true,
+    equipment: json['dungCu'] as String?,
     description: json['moTa'] as String?,
     videoUrl: json['linkVideo'] as String?,
     guide: json['guide'] is Map<String, dynamic>

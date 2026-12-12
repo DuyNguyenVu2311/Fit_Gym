@@ -21,10 +21,25 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
   bool loading = true;
   bool applying = false;
 
+  /// The profile lists no equipment at all (bodyweight only).
+  bool bodyweightOnly = false;
+
   @override
   void initState() {
     super.initState();
     suggest();
+    _loadEquipment();
+  }
+
+  // Best effort: without the profile the note is simply not shown.
+  Future<void> _loadEquipment() async {
+    try {
+      final profile = await widget.apiClient.loadOnboarding();
+      final equipment = profile.answers['equipment'];
+      if (mounted && equipment is List && equipment.isEmpty) {
+        setState(() => bodyweightOnly = true);
+      }
+    } catch (_) {}
   }
 
   Future<void> suggest() async {
@@ -126,6 +141,27 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
                   child: Text(
                     'Bạn đã ghi điều kiện tập: "${plan.conditions!.trim()}". '
                     'Kế hoạch không tự bỏ bài theo điều kiện này, hãy hỏi huấn luyện viên trước khi tập bài bạn thấy không phù hợp.',
+                    style: FitText.body14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (bodyweightOnly) ...[
+          const SizedBox(height: 12),
+          FitCard(
+            key: const ValueKey('bodyweight-note'),
+            color: FitColors.raised,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(LucideIcons300.info, size: 18, color: FitColors.t2),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Hồ sơ của bạn chọn tập tay không. Thư viện 27 bài hiện thiên về thiết bị phòng gym, '
+                    'chỉ có Push-up và Plank tập được hoàn toàn tay không, nên kế hoạch có thể ít bài.',
                     style: FitText.body14,
                   ),
                 ),

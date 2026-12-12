@@ -215,7 +215,10 @@ void main() {
     expect(fills[MuscleGroup.back], const Color(0xFFD9603A));
     expect(fills[MuscleGroup.chest], const Color(0xFFE9997B));
     expect(fills.containsKey(MuscleGroup.glutes), isFalse);
-    expect(find.text('Chưa tập: Mông', findRichText: true), findsOneWidget);
+    expect(
+      find.text('Chưa ghi nhận: Mông', findRichText: true),
+      findsOneWidget,
+    );
 
     await tester.scrollUntilVisible(find.text('12 lần'), 200);
     expect(find.text('50 kg × 5'), findsOneWidget);

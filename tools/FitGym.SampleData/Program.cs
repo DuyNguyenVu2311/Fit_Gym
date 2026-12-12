@@ -165,10 +165,11 @@ sealed class Lift
     {
         ["Squat"] = 50, ["Romanian Deadlift"] = 50, ["Barbell Bench Press"] = 45, ["Barbell Hip Thrust"] = 60,
         ["Dumbbell Bench Press"] = 16, ["Incline Dumbbell Press"] = 14, ["One-arm Dumbbell Row"] = 18,
-        ["Dumbbell Shoulder Press"] = 12, ["Goblet Squat"] = 20, ["Lunge"] = 10, ["Dumbbell Lateral Raise"] = 6,
+        ["Dumbbell Shoulder Press"] = 12, ["Lunge"] = 10, ["Dumbbell Lateral Raise"] = 6,
         ["Dumbbell Biceps Curl"] = 10, ["Hammer Curl"] = 10, ["Lat Pulldown"] = 40, ["Seated Cable Row"] = 40,
         ["Cable Triceps Pushdown"] = 20, ["Leg Press"] = 90, ["Leg Extension"] = 30, ["Lying Leg Curl"] = 25,
-        ["Standing Calf Raise"] = 40
+        ["Standing Calf Raise"] = 40, ["Conventional Deadlift"] = 60, ["Barbell Row"] = 40,
+        ["Cable Chest Fly"] = 15, ["Face Pull"] = 15, ["Cable Overhead Triceps Extension"] = 15
     };
 
     public static Lift Start(BaiTap x, ChiTietKeHoach d)

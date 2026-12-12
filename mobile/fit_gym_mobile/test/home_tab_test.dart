@@ -163,6 +163,12 @@ class _Fixture {
             'focusGroups': [],
             'missing': missing,
           });
+        case '/api/member/muscle-activity':
+          return _json([
+            {'group': 'Ngực', 'sets': 6, 'state': 'VuaTap'},
+            {'group': 'Lưng', 'sets': 4, 'state': 'DangHoiPhuc'},
+            {'group': 'Mông', 'sets': 0, 'state': 'ChuaTap'},
+          ]);
         case '/api/member/check-in-code':
           final index = codeRequests++;
           return codeResponses[index.clamp(0, codeResponses.length - 1)]();
@@ -229,6 +235,30 @@ Future<void> _pumpSheet(
 }
 
 void main() {
+  testWidgets('today card opens the muscle recovery map in a sheet', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture());
+    await tester.ensureVisible(find.text('Xem hồi phục nhóm cơ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem hồi phục nhóm cơ'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recovery')), findsOneWidget);
+    expect(
+      find.text('Cần nghỉ ngơi (vừa chịu tải): Ngực', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Đang hồi phục: Lưng', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Chưa ghi nhận: Mông', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Không đo độ mỏi thật'), findsOneWidget);
+  });
+
   testWidgets(
     'today session shows exercise count, set count and start button',
     (tester) async {

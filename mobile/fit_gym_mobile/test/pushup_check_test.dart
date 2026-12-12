@@ -6,6 +6,8 @@ import 'package:fit_gym_mobile/features/ai/pose_frame.dart';
 import 'package:fit_gym_mobile/features/ai/pushup_analyzer.dart';
 import 'package:fit_gym_mobile/features/ai/squat_analyzer.dart';
 import 'package:fit_gym_mobile/features/ai/squat_check.dart';
+import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _config = SquatConfig.fromJson(
@@ -168,5 +170,51 @@ void main() {
       'thoiDiem,exercise,soLanApp,soLanDemTay,'
       'PU-DEPTH,PU-SAG,PU-PIKE,PU-TEMPO,PU-FATIGUE,doTinCay,fps,may',
     );
+  });
+
+  group('camera setup and retry hints follow the exercise', () {
+    Map<String, dynamic> json(String path) =>
+        jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
+
+    test(
+      'each rules file carries its own hints, missing keys fall back to squat',
+      () {
+        final squat = SquatConfig.fromJson(json('assets/ai/squat_rules.json'));
+        expect(_config.setupHint, contains('sát sàn'));
+        expect(_config.retryHint, contains('sát sàn'));
+        expect(squat.setupHint, contains('Đứng nghiêng'));
+        final bare = json('assets/ai/pushup_rules.json')
+          ..remove('setupHint')
+          ..remove('retryHint');
+        final fallback = SquatConfig.fromJson(bare);
+        expect(fallback.setupHint, defaultSetupHint);
+        expect(fallback.retryHint, defaultRetryHint);
+      },
+    );
+
+    Future<void> pump(WidgetTester tester, Widget page) =>
+        tester.pumpWidget(MaterialApp(theme: buildFitTheme(), home: page));
+
+    testWidgets('the consent page shows the push-up placement', (tester) async {
+      await pump(tester, AiConsentPage(setupHint: _config.setupHint));
+      expect(find.text(_config.setupHint), findsOneWidget);
+      expect(find.textContaining('Đứng nghiêng'), findsNothing);
+    });
+
+    testWidgets('a run with no reps shows the push-up retry hint', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        SquatResultPage(
+          run: LiveRun(PushupAnalyzer(_config).finish(), 20),
+          exerciseName: 'Push-up',
+          retryHint: _config.retryHint,
+          onSave: (_) async {},
+          onClear: () async {},
+        ),
+      );
+      expect(find.text(_config.retryHint), findsOneWidget);
+    });
   });
 }

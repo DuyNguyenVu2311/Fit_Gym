@@ -13,6 +13,15 @@ import 'plan_models.dart';
 import 'plan_preview_page.dart';
 import '../workout/workout_log_page.dart';
 
+/// Exercises a session of [minutes] should hold; mirrors PlanRuleSettings.ExercisesFor on the server.
+int exercisesForMinutes(int minutes) => minutes <= 30
+    ? 3
+    : minutes <= 45
+    ? 4
+    : minutes <= 60
+    ? 5
+    : 6;
+
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key, required this.apiClient});
   final ApiClient apiClient;
@@ -200,6 +209,7 @@ class _SchedulePageState extends State<SchedulePage> {
     final visits = checkIns
         .where((x) => DateUtils.isSameDay(x.checkedInAt, selected))
         .toList();
+    final short = _shortDay();
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
@@ -352,10 +362,73 @@ class _SchedulePageState extends State<SchedulePage> {
                 ),
               ),
           ],
-          const SizedBox(height: 8),
+          // The warning card replaces the plain button: same action, with the reason.
+          if (short != null) ...[
+            const SizedBox(height: 16),
+            _shortCard(short),
+          ] else ...[
+            const SizedBox(height: 8),
+            FitButton(
+              label: 'Đề xuất kế hoạch mới',
+              kind: FitButtonKind.ghost,
+              onPressed: suggestPlan,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// First plan weekday holding fewer exercises than its session length calls for, as
+  /// (weekday, count, expected); exercises dropped from the catalog leave such gaps.
+  /// shortcut: also fires when the library has too few exercises for the member's equipment, so a new
+  /// suggestion cannot fill the day either; tell those apart once the API reports why a day is short.
+  (int, int, int)? _shortDay() {
+    final minutes = sessions.firstOrNull?.minutes;
+    if (minutes == null) return null;
+    final expected = exercisesForMinutes(minutes);
+    final counts = <int, int>{};
+    for (final x in plan!.exercises) {
+      counts[x.weekday] = (counts[x.weekday] ?? 0) + 1;
+    }
+    final days = counts.keys.toList()..sort();
+    for (final d in days) {
+      if (counts[d]! < expected) return (d, counts[d]!, expected);
+    }
+    return null;
+  }
+
+  Widget _shortCard((int, int, int) short) {
+    final (weekday, count, expected) = short;
+    return FitCard(
+      key: const ValueKey('plan-short'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                LucideIcons300.listChecks,
+                size: 18,
+                color: FitColors.accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Kế hoạch thiếu bài', style: FitText.section15),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Buổi ${fitWeekdayLong(weekday)} chỉ còn $count bài, ít hơn $expected bài '
+            'của một buổi ${sessions.first.minutes} phút. Danh mục bài tập vừa thay đổi, '
+            'tạo đề xuất mới để đủ bài.',
+            style: FitText.body14,
+          ),
+          const SizedBox(height: 12),
           FitButton(
             label: 'Đề xuất kế hoạch mới',
-            kind: FitButtonKind.ghost,
+            kind: FitButtonKind.dark,
             onPressed: suggestPlan,
           ),
         ],

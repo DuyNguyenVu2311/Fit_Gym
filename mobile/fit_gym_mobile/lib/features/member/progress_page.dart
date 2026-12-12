@@ -17,9 +17,9 @@ import 'plan_models.dart';
 // Recovery is ordinal (recent → recovering → ready), so one hue light→dark. The old red/yellow/green set failed
 // the dataviz palette check (red–green ΔE 5.6 under deuteranopia); this ramp passes it against the white card.
 const _states = [
-  ('VuaTap', 'Vừa tập', Color(0xFFA82A09)),
+  ('VuaTap', 'Cần nghỉ ngơi (vừa chịu tải)', Color(0xFFA82A09)),
   ('DangHoiPhuc', 'Đang hồi phục', Color(0xFFD9603A)),
-  ('SanSang', 'Sẵn sàng', Color(0xFFE9997B)),
+  ('SanSang', 'Sẵn sàng tập', Color(0xFFE9997B)),
 ];
 
 /// Groups never trained keep the figure's neutral fill.
@@ -220,7 +220,7 @@ class _ProgressPageState extends State<ProgressPage> {
           if (_muscles != null) ...[
             const SizedBox(height: 20),
             const FitSectionTitle('Hồi phục nhóm cơ'),
-            _recovery(_muscles!),
+            MuscleRecoveryCard(_muscles!),
           ],
           const SizedBox(height: 20),
           const FitSectionTitle('Kỷ lục cá nhân'),
@@ -523,94 +523,6 @@ class _ProgressPageState extends State<ProgressPage> {
     );
   }
 
-  Widget _recovery(List<MuscleActivity> muscles) {
-    final colour = {for (final (k, _, c) in _states) k: c};
-    final fills = <MuscleGroup, Color>{
-      for (final m in muscles)
-        if (colour[m.state] case final c?)
-          for (final g in muscleGroupsFor(m.group)) g: c,
-    };
-    // Each colour is named by the groups wearing it, so the map never relies on colour alone.
-    final rows = <(Color, String, List<String>)>[
-      for (final (key, label, color) in [
-        ..._states,
-        ('ChuaTap', 'Chưa tập', _untrained),
-      ])
-        if ([
-              for (final m in muscles)
-                if (m.state == key)
-                  m.secondaryOnly ? '${m.group} (phụ)' : m.group,
-            ]
-            case final groups when groups.isNotEmpty)
-          (color, label, groups),
-    ];
-    return FitCard(
-      key: const ValueKey('recovery'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              BodyFigure(
-                fills: fills,
-                side: BodySide.front,
-                height: 180,
-                empty: _untrained,
-              ),
-              BodyFigure(
-                fills: fills,
-                side: BodySide.back,
-                height: 180,
-                empty: _untrained,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          for (final (color, label, groups) in rows)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    margin: const EdgeInsets.only(top: 3),
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: '$label: ', style: FitText.label12),
-                          TextSpan(
-                            text: groups.join(', '),
-                            style: FitText.body14,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 8),
-          Text(
-            'Tính theo thời gian từ hiệp gần nhất: dưới 48 giờ, 48 đến 96 giờ, trên 96 giờ. '
-            'Bài có hướng dẫn tính cả cơ chính và cơ phụ; "(phụ)" là nhóm chỉ được tập với vai trò cơ phụ. '
-            'Không đo độ mỏi thật.',
-            style: FitText.caption13,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _weightCard() {
     final weights = _weights ?? const <BodyMetric>[];
     final latest = weights.lastOrNull;
@@ -821,4 +733,100 @@ class _WeightSheetState extends State<_WeightSheet> {
       ],
     ),
   );
+}
+
+/// Two-sided recovery map shared by the progress page and the home tab sheet.
+class MuscleRecoveryCard extends StatelessWidget {
+  const MuscleRecoveryCard(this.muscles, {super.key});
+
+  final List<MuscleActivity> muscles;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = {for (final (k, _, c) in _states) k: c};
+    final fills = <MuscleGroup, Color>{
+      for (final m in muscles)
+        if (colour[m.state] case final c?)
+          for (final g in muscleGroupsFor(m.group)) g: c,
+    };
+    // Each colour is named by the groups wearing it, so the map never relies on colour alone.
+    final rows = <(Color, String, List<String>)>[
+      for (final (key, label, color) in [
+        ..._states,
+        ('ChuaTap', 'Chưa ghi nhận', _untrained),
+      ])
+        if ([
+              for (final m in muscles)
+                if (m.state == key)
+                  m.secondaryOnly ? '${m.group} (phụ)' : m.group,
+            ]
+            case final groups when groups.isNotEmpty)
+          (color, label, groups),
+    ];
+    return FitCard(
+      key: const ValueKey('recovery'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              BodyFigure(
+                fills: fills,
+                side: BodySide.front,
+                height: 180,
+                empty: _untrained,
+              ),
+              BodyFigure(
+                fills: fills,
+                side: BodySide.back,
+                height: 180,
+                empty: _untrained,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final (color, label, groups) in rows)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    margin: const EdgeInsets.only(top: 3),
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: '$label: ', style: FitText.label12),
+                          TextSpan(
+                            text: groups.join(', '),
+                            style: FitText.body14,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            'Tính theo thời gian từ hiệp gần nhất: dưới 48 giờ, 48 đến 96 giờ, trên 96 giờ. '
+            'Bài có hướng dẫn tính cả cơ chính và cơ phụ; "(phụ)" là nhóm chỉ được tập với vai trò cơ phụ. '
+            'Không đo độ mỏi thật.',
+            style: FitText.caption13,
+          ),
+        ],
+      ),
+    );
+  }
 }

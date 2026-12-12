@@ -33,6 +33,7 @@ public sealed record MemberExerciseDetailDto(
     bool HoTroAI,
     string LoaiDoLuong,
     bool CoTa,
+    string? DungCu,
     System.Text.Json.JsonElement? Guide);
 
 public sealed record MemberChangePasswordRequest(

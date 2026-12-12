@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
 import 'package:fit_gym_mobile/features/member/plan_models.dart';
+import 'package:fit_gym_mobile/features/member/plan_preview_page.dart';
 import 'package:fit_gym_mobile/features/member/schedule_page.dart';
 import 'package:fit_gym_mobile/features/member/progress_page.dart';
 import 'package:fit_gym_mobile/features/member/notifications_page.dart';
@@ -558,5 +559,173 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Kế hoạch tập mới đã được duyệt.'), findsOneWidget);
+  });
+
+  group('a plan day with fewer exercises than its length warns', () {
+    test('per-session counts mirror the server rule', () {
+      expect([30, 45, 60, 90].map(exercisesForMinutes), [3, 4, 5, 6]);
+    });
+
+    Future<void> pumpPlan(WidgetTester tester, int count) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final now = DateTime.now();
+      String day(DateTime x) =>
+          '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+      final api = ApiClient(
+        client: MockClient((request) async {
+          if (request.url.path == '/api/auth/login') {
+            return http.Response('{"accessToken":"test"}', 200);
+          }
+          if (request.url.path == '/api/member/training-plans/current') {
+            return jsonResponse({
+              'maKeHoach': 1,
+              'tenKeHoach': 'Kế hoạch tăng cơ',
+              'ngayBatDau': day(now),
+              'ngayKetThuc': day(now.add(const Duration(days: 27))),
+              'baiTap': [
+                for (var i = 0; i < count; i++)
+                  {
+                    'maBaiTap': 10 + i,
+                    'tenBaiTap': 'Bài $i',
+                    'nhomCoChinh': 'Chân',
+                    'thuTrongTuan': now.weekday,
+                    'thuTu': i + 1,
+                    'soHiep': 3,
+                    'soLan': 10,
+                    'nghiGiay': 60,
+                  },
+              ],
+            });
+          }
+          if (request.url.path == '/api/member/training-sessions') {
+            return jsonResponse([
+              {
+                'maBuoiTap': 3,
+                'maKeHoach': 1,
+                'ngayTap': day(now),
+                'thoiLuongPhut': 60,
+                'trangThai': 'DaLenLich',
+              },
+            ]);
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+      await api.login('member', 'password');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SchedulePage(apiClient: api)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'three of five exercises shows one card with the suggest button',
+      (tester) async {
+        await pumpPlan(tester, 3);
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('plan-short')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.byKey(const ValueKey('plan-short')), findsOneWidget);
+        expect(
+          find.textContaining(
+            'chỉ còn 3 bài, ít hơn 5 bài',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        // The card carries the action; the plain button at the bottom is not repeated.
+        expect(find.text('Đề xuất kế hoạch mới'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a full day shows no card', (tester) async {
+      await pumpPlan(tester, 5);
+      await tester.scrollUntilVisible(
+        find.text('Đề xuất kế hoạch mới'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byKey(const ValueKey('plan-short')), findsNothing);
+      expect(find.text('Đề xuất kế hoạch mới'), findsOneWidget);
+    });
+  });
+
+  group('a bodyweight-only profile is told the library leans on gym equipment', () {
+    Future<void> pumpPreview(WidgetTester tester, Object? equipment) async {
+      final now = DateTime.now();
+      String day(DateTime x) =>
+          '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+      final api = ApiClient(
+        client: MockClient((request) async {
+          switch (request.url.path) {
+            case '/api/auth/login':
+              return http.Response('{"accessToken":"test"}', 200);
+            case '/api/member/training-plans/suggest':
+              return jsonResponse({
+                'maKeHoach': 7,
+                'tenKeHoach': 'Kế hoạch Tăng cơ',
+                'ngayBatDau': day(now),
+                'ngayKetThuc': day(now.add(const Duration(days: 27))),
+                'trangThai': 'DeXuat',
+                'baiTap': [
+                  {
+                    'maBaiTap': 3,
+                    'tenBaiTap': 'Push-up',
+                    'nhomCoChinh': 'Ngực',
+                    'thuTrongTuan': now.weekday,
+                    'thuTu': 1,
+                    'soHiep': 3,
+                    'soLan': 12,
+                    'nghiGiay': 60,
+                  },
+                ],
+              });
+            case '/api/member/onboarding':
+              return equipment == 'error'
+                  ? http.Response('boom', 500)
+                  : jsonResponse({
+                      'hasProfile': true,
+                      'missing': <String>[],
+                      'equipment': equipment,
+                    });
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+      await api.login('member', 'password');
+      await tester.pumpWidget(
+        MaterialApp(home: PlanPreviewPage(apiClient: api)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final note = find.byKey(const ValueKey('bodyweight-note'));
+
+    testWidgets('no equipment shows the note naming Push-up and Plank', (
+      tester,
+    ) async {
+      await pumpPreview(tester, <String>[]);
+      expect(note, findsOneWidget);
+      expect(find.textContaining('Push-up và Plank'), findsOneWidget);
+    });
+
+    testWidgets('some equipment, or a profile that fails to load, shows none', (
+      tester,
+    ) async {
+      await pumpPreview(tester, ['Dumbbell']);
+      expect(note, findsNothing);
+      await pumpPreview(tester, 'error');
+      expect(note, findsNothing);
+      expect(find.textContaining('Push-up ·'), findsOneWidget);
+    });
   });
 }

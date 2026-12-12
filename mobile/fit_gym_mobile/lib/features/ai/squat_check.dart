@@ -56,14 +56,16 @@ Future<int?> openSquatCheck(
   SquatConfig? config,
 }) async {
   final nav = Navigator.of(context);
+  final rules = config ?? await loadFormConfig(exerciseName);
   if (!await store.hasConsent()) {
     final ok = await nav.push<bool>(
-      MaterialPageRoute(builder: (_) => const AiConsentPage()),
+      MaterialPageRoute(
+        builder: (_) => AiConsentPage(setupHint: rules.setupHint),
+      ),
     );
     if (ok != true) return null;
     await store.saveConsent();
   }
-  final rules = config ?? await loadFormConfig(exerciseName);
   final run = await nav.push<LiveRun>(
     MaterialPageRoute(
       builder: (_) => SquatLivePage(
@@ -79,6 +81,7 @@ Future<int?> openSquatCheck(
       builder: (_) => SquatResultPage(
         run: run,
         exerciseName: exerciseName,
+        retryHint: rules.retryHint,
         saveLabel: sessionId == null ? 'Lưu trên máy' : 'Lưu vào buổi tập',
         onClear: store.clear,
         onSave: (manual) async {
@@ -137,7 +140,10 @@ String evalRow(
 ].join(',');
 
 class AiConsentPage extends StatelessWidget {
-  const AiConsentPage({super.key});
+  const AiConsentPage({super.key, this.setupHint = defaultSetupHint});
+
+  /// Where to put the phone for the exercise being checked.
+  final String setupHint;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -180,13 +186,7 @@ class AiConsentPage extends StatelessWidget {
                   ),
                 const SizedBox(height: 8),
                 const FitSectionTitle('Cách đặt máy'),
-                FitCard(
-                  child: Text(
-                    'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, '
-                    'thấy cả người từ đầu đến bàn chân, đủ sáng.',
-                    style: FitText.body14,
-                  ),
-                ),
+                FitCard(child: Text(setupHint, style: FitText.body14)),
                 const SizedBox(height: 24),
                 FitButton(
                   label: 'Cho phép và bắt đầu',
@@ -410,9 +410,13 @@ class SquatResultPage extends StatefulWidget {
     required this.onSave,
     required this.onClear,
     this.saveLabel = 'Lưu vào buổi tập',
+    this.retryHint = defaultRetryHint,
   });
 
   final String saveLabel;
+
+  /// Shown when nothing was counted: how to get in view for this exercise.
+  final String retryHint;
 
   final LiveRun run;
   final String exerciseName;
@@ -490,10 +494,7 @@ class _SquatResultPageState extends State<SquatResultPage> {
                   ),
                   const SizedBox(height: 16),
                   if (counted == 0)
-                    Text(
-                      'Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân rồi thử lại.',
-                      style: FitText.body15,
-                    ),
+                    Text(widget.retryHint, style: FitText.body15),
                   if (a.faults.isNotEmpty) ...[
                     const FitSectionTitle('Cần sửa'),
                     for (final f in a.faults) ...[

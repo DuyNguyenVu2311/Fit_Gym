@@ -1,6 +1,8 @@
 {
   "version": "luat-1.0",
   "note": "Giá trị khởi đầu theo docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận.",
+  "setupHint": "Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.",
+  "retryHint": "Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân từ đầu đến bàn chân rồi thử lại.",
   "minVisibility": 0.5,
   "smoothWindow": 3,
   "missingSeconds": 1.0,

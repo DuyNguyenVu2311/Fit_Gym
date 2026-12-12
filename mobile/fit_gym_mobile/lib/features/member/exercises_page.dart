@@ -15,6 +15,10 @@ import '../ai/squat_check.dart';
 import '../onboarding/onboarding_models.dart';
 import 'training_models.dart';
 
+/// Short label for an equipment code, as the library and the detail badge show it.
+String equipmentLabelOf(String? code) =>
+    code == null ? 'Tay không' : equipmentLabels[code] ?? code;
+
 class ExercisesPage extends StatefulWidget {
   const ExercisesPage({super.key, required this.apiClient});
   final ApiClient apiClient;
@@ -351,9 +355,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
                   Text(
                     [
                       row.muscleGroup,
-                      row.equipment == null
-                          ? 'Tay không'
-                          : equipmentLabels[row.equipment] ?? row.equipment!,
+                      equipmentLabelOf(row.equipment),
                       if (row.timed) 'tính giờ',
                     ].join(' · '),
                     style: FitText.label12,
@@ -640,6 +642,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       ExerciseInfographicSection(
         guide: guide,
         muscleGroup: exercise.muscleGroup,
+        equipmentLabel: equipmentLabelOf(exercise.equipment),
         timed: exercise.timed,
       ),
       if (guide.muscles.isNotEmpty) ...[
