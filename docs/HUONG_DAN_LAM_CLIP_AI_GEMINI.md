@@ -24,7 +24,7 @@ Tài liệu này quy định quy trình tạo clip chuyển động bài tập c
 Static locked-off tripod camera, 50mm studio lens, zero pan, zero tilt, zero zoom, zero camera shake. Exact framing, lighting, dark charcoal studio background (#141518), and matte dark rubber gym floor matching the reference image. Seamless loop where the final frame returns smoothly to the exact starting pose.
 
 [SUBJECT & ANATOMY LOCK]
-Skinless matte cool-grey 3D anatomical male ecorche mannequin (no clothes, no hair, pale grey tendons) identical to the reference image. Vivid crimson-red highlight strictly locked on PRIMARY muscles ([PRIMARY_MUSCLES]) and warm amber-orange highlight strictly locked on SECONDARY muscles ([SECONDARY_MUSCLES]). Subtle muscle fiber contraction intensification at peak squeeze; zero color bleed to non-target muscles.
+Skinless matte cool-grey 3D anatomical male ecorche mannequin (no clothes, no hair, pale grey tendons, smooth featureless modest mannequin pelvis with zero genitalia) identical to the reference image. Vivid crimson-red highlight strictly locked on PRIMARY muscles ([PRIMARY_MUSCLES]) and warm amber-orange highlight strictly locked on SECONDARY muscles ([SECONDARY_MUSCLES]). Subtle muscle fiber contraction intensification at peak squeeze; zero color bleed to non-target muscles.
 
 [BIOMECHANICAL TRAJECTORY & JOINT LOCK]
 Exercise: [EXERCISE_NAME].

@@ -22,15 +22,15 @@ class AuditAssetsTest(unittest.TestCase):
         root = Path(self._tmp.name)
         self.guides = root / "guides.json"
         self.visuals = root / "visuals"
-        self.motions = root / "motions"
         self.visuals.mkdir()
-        self.motions.mkdir()
+        # One focus compound (3 phases), one other lift (2 phases), Plank (1 static phase).
         self.guides.write_text(
             json.dumps(
                 {
                     "exercises": {
                         "Squat": {"motion": "squat"},
-                        "Push-up": {"motion": "pushUp"},
+                        "Leg Extension": {"motion": "legExtension"},
+                        "Plank": {"motion": "plank"},
                     }
                 }
             ),
@@ -43,23 +43,26 @@ class AuditAssetsTest(unittest.TestCase):
     def _png(self, name: str, size: tuple[int, int] = (960, 720)) -> None:
         Image.new("RGB", size).save(self.visuals / name)
 
-    def _webp(self, name: str, size: tuple[int, int] = (640, 480)) -> None:
-        Image.new("RGB", size).save(self.motions / name, "WEBP")
-
     def _run(self) -> dict:
-        return audit_assets.audit(self.guides, self.visuals, self.motions)
+        return audit_assets.audit(self.guides, self.visuals)
 
-    def test_counts_each_motion_twice_for_png_and_once_for_webp(self) -> None:
+    def test_phase_count_per_motion(self) -> None:
+        self.assertEqual(audit_assets.phases("squat"), ("stretch", "mid", "contract"))
+        self.assertEqual(audit_assets.phases("legExtension"), ("stretch", "contract"))
+        self.assertEqual(audit_assets.phases("plank"), ("contract",))
+        self.assertEqual(len(audit_assets.THREE_PHASE), 10)
+
+    def test_targets_three_two_and_one_phase(self) -> None:
         self._png("squat_stretch.png")
         self._png("squat_contract.png")
-        self._webp("squat.webp")
+        self._png("plank_contract.png")
         report = self._run()
-        self.assertEqual((report["png"]["ok"], report["png"]["target"]), (2, 4))
-        self.assertEqual((report["webp"]["ok"], report["webp"]["target"]), (1, 2))
+        self.assertEqual((report["png"]["ok"], report["png"]["target"]), (3, 6))
         self.assertEqual(
-            report["png"]["missing"], ["pushUp_contract.png", "pushUp_stretch.png"]
+            report["png"]["missing"],
+            ["legExtension_contract.png", "legExtension_stretch.png", "squat_mid.png"],
         )
-        self.assertEqual(report["webp"]["missing"], ["pushUp.webp"])
+        self.assertNotIn("webp", report)
 
     def test_png_with_wrong_size_is_not_counted(self) -> None:
         self._png("squat_stretch.png", (1024, 768))
@@ -69,31 +72,14 @@ class AuditAssetsTest(unittest.TestCase):
             report["png"]["bad"], [{"file": "squat_stretch.png", "size": [1024, 768]}]
         )
 
-    def test_webp_not_4_by_3_is_not_counted(self) -> None:
-        self._webp("squat.webp", (640, 640))
-        report = self._run()
-        self.assertEqual(report["webp"]["ok"], 0)
-        self.assertEqual(
-            report["webp"]["bad"], [{"file": "squat.webp", "size": [640, 640]}]
-        )
-
-    def test_large_webp_is_flagged_but_still_counted(self) -> None:
-        self._webp("squat.webp")
-        with open(self.motions / "squat.webp", "ab") as f:
-            f.write(b"\0" * (audit_assets.MAX_WEBP_KB * 1024 + 1))
-        report = self._run()
-        self.assertEqual(report["webp"]["ok"], 1)
-        self.assertEqual([x["file"] for x in report["webp"]["oversize"]], ["squat.webp"])
-
     def test_cli_prints_progress_and_json_and_exits_zero(self) -> None:
         self._png("squat_stretch.png")
-        args = ["--guides", str(self.guides), "--visuals", str(self.visuals),
-                "--motions", str(self.motions)]
+        args = ["--guides", str(self.guides), "--visuals", str(self.visuals)]
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(audit_assets.main(args), 0)
-        self.assertIn("PNG 1/4", out.getvalue())
-        self.assertIn("WebP 0/2", out.getvalue())
+        self.assertIn("PNG 1/6 đạt chuẩn 960x720", out.getvalue())
+        self.assertNotIn("WebP", out.getvalue())
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(audit_assets.main(args + ["--json"]), 0)

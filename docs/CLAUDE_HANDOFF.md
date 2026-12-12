@@ -1,86 +1,103 @@
-# CLAUDE_HANDOFF — Đợt tổng lực: 6 quyết định QA + hạ tầng 27 bài (54 PNG + 27 clip AI)
+# CLAUDE_HANDOFF — Chuyển sang trình phát 3 pha (Compound) / 2 pha (Isolation) thống nhất & Bài thay thế
 
 **Skill kích hoạt bắt buộc:**
 - `ponytail` (`lite`)
 - `quy-tac-viet-nghiem-ngat`
 - `work-with-claude`
-- `gym-motion-clip` (`C:\Users\Admin\.gemini\config\skills\gym-motion-clip\SKILL.md`)
 - Superpowers: `using-superpowers`, `test-driven-development`, `verification-before-completion`
 - ECC: `terminal-ops`, `flutter-dart-code-review`, `python-testing`
 - UI/UX: `unslop`, `ui-ux-pro-max`
 
 ## TASK
 
-Chủ dự án đã chốt toàn bộ **6 quyết định QA** (qua `/grill-me`) gộp cùng đợt hoàn thiện 27 bài. Antigravity đang chạy song song việc cập nhật `squat_rules.json` / `pushup_rules.json` (`setupHint`, `retryHint`) và sinh 26 PNG pha thứ 2. Claude Code thực hiện gọn 6 hạng mục sau (Zero File Conflict):
+Người dùng đã chốt thay thế hoàn toàn phần clip/chuyển động 3D riêng bằng **1 khung `Cơ bắp khi tập` duy nhất** tự động chạy vòng lặp mượt qua 3 pha (cho 10 bài `Compound` trọng tâm) hoặc 2 pha (cho các bài `Isolation`), đồng thời thêm 1 dòng **Bài thay thế** trong thẻ `Mẹo & lưu ý` (giữ nguyên toàn bộ các phần khác của màn hình, giữ thuật ngữ gym tiếng Anh chuẩn khi dịch không sát nghĩa).
 
-1. **Mục 1 — Hướng dẫn đặt máy AI theo từng bài (`mobile/fit_gym_mobile/lib/features/ai/squat_check.dart` + parser config liên quan):**
-   - Hợp đồng JSON (Antigravity sẽ ghi vào `assets/ai/squat_rules.json` và `assets/ai/pushup_rules.json`):
-     - Khóa mới ở gốc JSON: `"setupHint": "..."`, `"retryHint": "..."` (có fallback mặc định an toàn nếu JSON chưa có khóa để test không vỡ khi chạy song song).
-   - Thay chuỗi viết cứng ở `squat_check.dart:185` (màn chuẩn bị đặt máy) và `squat_check.dart:494` (màn kết quả 0 lần) bằng `setupHint` và `retryHint` đọc từ file config của bài đang mở (`Squat` hoặc `Push-up`).
+1. **Gỡ bỏ khung clip WebP riêng (`ExerciseMotionVisual`) và tài nguyên `exercise_motions/`:**
+   - Trong `mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart` và `mobile/fit_gym_mobile/lib/features/member/exercises_page.dart`: bỏ `ExerciseMotionVisual` (không còn 2 khung trùng lặp đầu trang; màn Chi tiết mở đầu bằng tên bài, phụ đề, 3 badge tóm tắt, rồi tới ngay thẻ `Cơ bắp khi tập` duy nhất).
+   - Xóa `mobile/fit_gym_mobile/assets/exercise_motions/legExtension.webp` (và thư mục `assets/exercise_motions/` nếu trống), xóa khai báo `assets/exercise_motions/` khỏi `mobile/fit_gym_mobile/pubspec.yaml`.
+   - Giữ nguyên toàn bộ các thẻ khác (`Các giai đoạn thực hiện`, `Lỗi thường gặp`, `Hít thở`, `Mẹo & lưu ý`, `Bảng Set/Rep`, `Cơ tham gia`, `Nguồn tham khảo`).
 
-2. **Mục 2 (Phương án A) — Cảnh báo kế hoạch hụt bài ở Tab `Tập luyện` (`mobile/fit_gym_mobile/lib/features/member/schedule_page.dart`):**
-   - Khi kế hoạch `DangApDung` có buổi tập bị hụt bài (ví dụ số bài thực tế < 4 ở buổi >= 45 phút hoặc phát hiện buổi ít bài bất thường do danh mục bài tập vừa cập nhật), hiển thị 1 thẻ thông báo gọn (`unslop`, `quy-tac-viet-nghiem-ngat`) kèm nút **"Đề xuất kế hoạch mới"** gọi lại luồng đề xuất kế hoạch sẵn có. Không sửa ngầm CSDL bằng migration.
+2. **Nâng cấp thẻ `Cơ bắp khi tập` thành trình phát 2–3 pha mượt tự động (`exercise_infographic.dart`):**
+   - `musclePhaseImages(motion, assets)` đọc theo thứ tự tối đa 3 mốc (bỏ qua file chưa tồn tại để bài 1 pha, 2 pha, 3 pha đều chạy mượt không lỗi):
+     1. `('Stretch (Duỗi)', '$_visualDir${motion}_stretch.png')`
+     2. `('Mid-range (Giữa)', '$_visualDir${motion}_mid.png')`
+     3. `('Contract (Co)', '$_visualDir${motion}_contract.png')`
+     - Fallback nếu chưa có ảnh pha: `('', '$_visualDir$motion.png')`.
+   - Khi `phases.length >= 2`:
+     - Mặc định **tự động phát vòng lặp mượt** với `gaplessPlayback: true` và hiệu ứng chuyển opacity êm (`~350ms`), mỗi bước `~900ms`:
+       - Nếu đủ 3 pha (`Stretch`, `Mid-range`, `Contract`): chu kỳ `Contract (Co) → Mid-range (Giữa) → Stretch (Duỗi) → Mid-range (Giữa) → Contract (Co)`.
+       - Nếu có 2 pha: chuyển qua lại giữa 2 pha hiện có.
+     - **Quan trọng về khả năng truy cập & test:** nếu `MediaQuery.disableAnimationsOf(context)` là `true` (hoặc có tùy chọn tắt tự chạy), khởi tạo ở trạng thái tạm dừng để tôn trọng người dùng giảm chuyển động và không làm treo `pumpAndSettle()` trong widget test.
+     - Trên khung `4:3`: góc trên trái hiện nhãn trạng thái nhỏ (`Đang phát · Mid-range (Giữa)` hoặc `Đang dừng · Stretch (Duỗi)`), góc trên phải có nút **`Tạm dừng / Phát lại`** (vùng chạm `>= 44×44px`), góc dưới phải giữ nút phóng to toàn màn hình.
+     - Phía dưới khung `4:3`: thanh nút chọn pha (`Stretch (Duỗi) | Mid-range (Giữa) | Contract (Co)` — chỉ hiện các pha thực tế bài có; vùng chạm `>= 44px`). Khi người dùng bấm chọn bất kỳ nút pha nào, tự động tạm dừng vòng lặp và chuyển thẳng tới đúng pha đó để quan sát kỹ cơ chính/cơ phụ.
 
-3. **Mục 3, 4, 5, 6 — Tinh chỉnh màn Chi tiết bài tập (`mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart` & `exercises_page.dart`):**
-   - **Mục 3 + 4 (Ô `"Dụng cụ"`):** ô badge `"Dụng cụ"` ở hàng 3 badge đầu trang nhận nhãn ngắn đồng bộ từ `equipmentLabels` (`onboarding_models.dart:29`, ví dụ `"Cáp kéo"`, `"Thanh đòn"`, `"Tạ đơn"`, `"Máy tập"`, `"Tay không"`) và bỏ giới hạn `maxLines: 2` (dùng `softWrap: true`); chuỗi chi tiết đầy đủ từ `guide.equipment` (`"Máy kéo cáp, dây thừng"`) giữ ở dòng phụ đề dưới tên bài và mục `Chuẩn bị`.
-   - **Mục 5 (`Compound` / `Isolation` / `Core` & `Face Pull`):** giữ nguyên nhãn tiếng Anh chuyên ngành `Compound`, `Isolation`, `Core` theo `AGENTS.md`; chuyển `'facePull'` ra khỏi tập `_isolation` (`exercise_infographic.dart:25`) để xếp loại **`Compound`** (đa khớp vai + khuỷu, nguồn NSCA).
-   - **Mục 6 (`ExerciseMotionVisual` + Ảnh 2 pha):** giữ cả clip WebP trên đầu và thẻ ảnh 2 pha bên dưới; thêm `gaplessPlayback: true` trên `Image.asset`, gắn 1 nhãn góc nhỏ gọn (`Chuyển động minh họa`) ở góc trên trái khung clip (không che chủ thể), bổ sung `Semantics` tiếng Việt; bảo đảm nút chuyển `Pha duỗi cơ | Pha co cơ` có vùng chạm tối thiểu `44×44px` và độ tương phản `>= 4.5:1` (`ui-ux-pro-max`).
+3. **Thêm 1 dòng `Bài thay thế` gọn trong thẻ `Mẹo & lưu ý` (`exercise_infographic.dart`):**
+   - Không tạo thẻ mới để giữ nguyên bố cục hiện tại.
+   - Bổ sung map `exerciseAlternativesByMotion` (hoặc đọc nếu có) cho các bài dùng tạ đòn/máy/cáp, giữ nguyên thuật ngữ gym tiếng Anh chuẩn khi cần:
+     - `squat`: `Bodyweight Squat, Dumbbell Goblet Squat, Leg Press`
+     - `deadlift`: `Dumbbell Romanian Deadlift, Kettlebell Deadlift, Barbell Hip Thrust`
+     - `barbellBenchPress`: `Dumbbell Bench Press, Push-up`
+     - `barbellRow`: `One-arm Dumbbell Row, Seated Cable Row`
+     - `romanianDeadlift`: `Dumbbell Romanian Deadlift, Lying Leg Curl`
+     - `hipThrust`: `Dumbbell Hip Thrust, Glute Bridge`
+     - `inclinePress`: `Incline Push-up, Cable Chest Fly`
+     - `latPulldown`: `Pull-up, Band Assisted Pull-up`
+     - `pullUp`: `Lat Pulldown, Inverted Row`
+     - `seatedRow`: `One-arm Dumbbell Row, Barbell Row`
+     - `legPress`: `Squat, Lunge`
+     - `legExtension`: `Squat, Lunge`
+     - `lyingLegCurl`: `Romanian Deadlift, Swiss Ball Leg Curl`
+     - `calfRaise`: `Single-leg Bodyweight Calf Raise`
+     - `cableFly`: `Dumbbell Fly, Push-up`
+     - `facePull`: `Dumbbell Rear Delt Raise, Band Pull-Apart`
+     - `tricepsPushdown`: `Close-grip Push-up, Dumbbell Triceps Kickback`
+     - `overheadTriceps`: `Dumbbell Overhead Triceps Extension, Close-grip Push-up`
+   - Hiển thị gọn 1 dòng nhãn **`Bài thay thế`** ngay trong thẻ `Mẹo & lưu ý` (chỉ hiện khi bài có danh sách thay thế).
 
-4. **Mục 7 + Mô hình cơ trên Tab `Hôm nay` (`mobile/fit_gym_mobile/lib/features/member/plan_preview_page.dart`, `home_tab.dart`, `progress_page.dart`):**
-   - **Hồ sơ `"Chỉ tay không"`:** ở `plan_preview_page.dart`, nếu hồ sơ có danh sách dụng cụ trống (`Chỉ tay không`), hiển thị 1 dòng lưu ý trung thực rằng thư viện 27 bài hiện ưu tiên thiết bị phòng gym (chỉ có 2 bài hoàn toàn tay không là `Push-up` và `Plank`).
-   - **Tab `Hôm nay` (`home_tab.dart`) & Sơ đồ hồi phục chi tiết (dùng chung widget với `progress_page.dart`):**
-     - Trên thẻ buổi tập hôm nay ở `home_tab.dart`, hiển thị rõ **các nhóm cơ mục tiêu của buổi hôm nay** (từ danh sách bài của buổi) và thêm 1 nút gọn **"Xem hồi phục nhóm cơ"**.
-     - Khi bấm mở bottom sheet (dùng lại dữ liệu từ API `GET /api/member/progress/muscles`, không đổi DB/API), hiện sơ đồ cơ 2 mặt trước–sau phân màu theo **ngưỡng thời gian chuyên ngành** đồng bộ với `progress_page.dart`:
-       - `< 48 giờ` (`VuaTap`): **`Cần nghỉ ngơi (vừa chịu tải)`** (`#A82A09`)
-       - `48–96 giờ` (`DangHoiPhuc`): **`Đang hồi phục`** (`#D9603A`)
-       - `> 96 giờ` (`SanSang`): **`Sẵn sàng tập`** (`#E9997B`)
-       - `ChuaTap`: **`Chưa ghi nhận`** (`#D9D3C7`)
-     - Giữ nguyên câu ghi chú trung thực ở đáy sơ đồ: ước tính theo thời gian từ hiệp gần nhất, không đo độ mỏi sinh học thật.
+4. **Cập nhật `tools/visuals/audit_assets.py` và `tools/visuals/test_audit_assets.py` theo mục tiêu mới (63 PNG, bỏ WebP):**
+   - 10 bài `Compound` trọng tâm (`squat`, `deadlift`, `barbellBenchPress`, `latPulldown`, `pullUp`, `barbellRow`, `lunge`, `pushUp`, `legPress`, `romanianDeadlift`): kiểm đủ **3 pha** (`_stretch.png`, `_mid.png`, `_contract.png`).
+   - 16 bài động còn lại: kiểm đủ **2 pha** (`_stretch.png`, `_contract.png`).
+   - `plank`: giữ tĩnh **1 pha** (`_contract.png`).
+   - Tổng mục tiêu: **63 PNG** (`10×3 + 16×2 + 1`); bỏ phần kiểm WebP `exercise_motions`.
 
-5. **Công cụ kiểm toán tiến độ 54 PNG + 27 WebP (`tools/visuals/audit_assets.py` + `tools/visuals/test_audit_assets.py`):**
-   - Đọc `docs/exercise-guides/guides.json`, kiểm tra `assets/exercise_visuals/` (mục tiêu `54/54` PNG `960×720`) và `assets/exercise_motions/` (mục tiêu `27/27` WebP `4:3`, cảnh báo file > `1.800 KB`), hỗ trợ cờ `--json`, có unit test `unittest`.
-
-6. **Cập nhật 25 prompt clip Veo 6 khối chuẩn cơ sinh học trong `docs/GEMINI_VEO_VIDEO_PROMPTS.md`:**
-   - Đọc `C:\Users\Admin\.gemini\config\skills\gym-motion-clip\SKILL.md`, `docs/PHAN_TICH_CO_SINH_HOC_27_BAI_TAP.md` (Mục 4), `docs/HUONG_DAN_LAM_CLIP_AI_GEMINI.md`, `docs/exercise-guides/guides.json`.
-   - Đánh dấu `[ĐÃ XONG]` cho `Leg Extension` và `Squat`; viết đầy đủ **25 bài còn lại** theo đúng khung 6 khối (giữ đỉnh ngắn `0.3s–0.4s`, bắt buộc trả đủ 100% ROM về khung `0.0s`, kèm tên file PNG tham chiếu phía trên mỗi bài).
+5. **Cập nhật và chạy kiểm chứng đầy đủ:**
+   - Cập nhật widget test trong `mobile/fit_gym_mobile/test/exercise_detail_guide_test.dart` (kiểm 3 pha `Stretch (Duỗi) / Mid-range (Giữa) / Contract (Co)`, bấm chọn pha sẽ dừng vòng lặp, bấm nút `Phát lại`/`Tạm dừng`, không còn `ExerciseMotionVisual`, kiểm dòng `Bài thay thế` trong thẻ `Mẹo & lưu ý`).
+   - Cập nhật `tools/visuals/test_audit_assets.py`.
+   - Chạy kiểm chứng toàn bộ: `audit_assets.py`, `tools/visuals unittest`, `flutter analyze`, `flutter test --no-pub`.
 
 ## OWN
-- `mobile/fit_gym_mobile/lib/features/ai/squat_check.dart` (và file rule-loader nếu tách)
 - `mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart`
 - `mobile/fit_gym_mobile/lib/features/member/exercises_page.dart`
-- `mobile/fit_gym_mobile/lib/features/member/schedule_page.dart`
-- `mobile/fit_gym_mobile/lib/features/member/plan_preview_page.dart`
-- `mobile/fit_gym_mobile/lib/features/member/progress_page.dart`
-- `mobile/fit_gym_mobile/lib/features/home/home_tab.dart`
-- `mobile/fit_gym_mobile/test/exercise_detail_guide_test.dart`, `mobile/fit_gym_mobile/test/pushup_check_test.dart`, `mobile/fit_gym_mobile/test/progress_recovery_test.dart` (tạo mới), các test Flutter liên quan
-- `tools/visuals/audit_assets.py`, `tools/visuals/test_audit_assets.py`
-- `docs/GEMINI_VEO_VIDEO_PROMPTS.md`
+- `mobile/fit_gym_mobile/pubspec.yaml`
+- `mobile/fit_gym_mobile/assets/exercise_motions/` (xóa `legExtension.webp`)
+- `mobile/fit_gym_mobile/test/exercise_detail_guide_test.dart` (và test Flutter liên quan nếu bị ảnh hưởng bởi nhãn pha mới hoặc bỏ `ExerciseMotionVisual`)
+- `tools/visuals/audit_assets.py`
+- `tools/visuals/test_audit_assets.py`
 
 ## NO-TOUCH
-- **KHÔNG** chạm `mobile/fit_gym_mobile/assets/ai/squat_rules.json` và `pushup_rules.json` (Antigravity cập nhật).
-- **KHÔNG** chạm `mobile/fit_gym_mobile/assets/exercise_visuals/`, `mobile/fit_gym_mobile/assets/exercise_motions/`, `tools/visuals/convert_to_webp.py`, `docs/exercise-guides/guides.json`, `docs/PHAN_TICH_CO_SINH_HOC_27_BAI_TAP.md`, `context.md`, `graphify-out/`.
-- **KHÔNG** chạy `git commit`, `git push`, hoặc gọi `POST /api/member/training-plans/suggest` lên `FitGymDev`.
+- **KHÔNG** chạm `tools/visuals/align_phases.py`, `tools/visuals/test_align_phases.py`, `docs/GEMINI_VISUALS_GUIDE.md`, `mobile/fit_gym_mobile/assets/exercise_visuals/`, `context.md`, `graphify-out/`.
+- **KHÔNG** chạy `git commit` hoặc `git push`.
 
 ## VERIFY
-1. `python tools/visuals/audit_assets.py` → exit 0, in rõ tiến độ PNG/54 và WebP/27.
-2. `python -m unittest discover -s tools/visuals -p "test_*.py"` → 100% OK.
+1. `.venv-ai-eval\Scripts\python.exe -m unittest discover -s tools/visuals -p "test_*.py"` → 100% OK.
+2. `python tools/visuals/audit_assets.py` → exit 0, in rõ tiến độ `PNG 32/63 đạt chuẩn 960x720` (10 bài 3 pha + 16 bài 2 pha + Plank 1 pha).
 3. `Set-Location mobile\fit_gym_mobile; flutter analyze` → `No issues found!`.
-4. `Set-Location mobile\fit_gym_mobile; flutter test --no-pub` → 100% PASS (ghi rõ tổng số test mới).
+4. `Set-Location mobile\fit_gym_mobile; flutter test --no-pub` → 100% PASS (ghi rõ tổng số test).
 
 ## REPORT
-Ghi kết quả vào cuối file `docs/CLAUDE_HANDOFF.md` và in ra khung chat theo đúng mẫu `## CLAUDE_HANDOFF_REPORT`:
+Ghi kết quả vào cuối `docs/CLAUDE_HANDOFF.md` và in ra khung chat theo đúng mẫu `## CLAUDE_HANDOFF_REPORT`:
 
 ```markdown
 ## CLAUDE_HANDOFF_REPORT
-- **Vòng việc**: Đợt tổng lực 6 quyết định QA + hạ tầng 27 bài
+- **Vòng việc**: Chuyển sang trình phát 3 pha (Compound) / 2 pha (Isolation) thống nhất & Bài thay thế
 - **Skill đã dùng**: ...
 - **File đã sửa / tạo / xóa**:
   - ...
 - **Thay đổi hành vi chính (UI / API / CSDL)**:
   - ...
 - **Kết quả chạy thật (VERIFY)**:
-  - `python tools/visuals/audit_assets.py`: ...
   - `tools/visuals unittest`: ...
+  - `python tools/visuals/audit_assets.py`: ...
   - `flutter analyze`: ...
   - `flutter test --no-pub`: ...
 - **Cần Antigravity kiểm tra tiếp**:
