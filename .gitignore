@@ -526,3 +526,4 @@ src/FitGym.Api/models/
 tools/visuals/raw/
 tools/ai_eval/videos_*/
 .venv-ai-eval/
+graphify-out/cache/

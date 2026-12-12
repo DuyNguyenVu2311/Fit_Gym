@@ -8,7 +8,7 @@ Tài liệu này quy định quy trình tạo clip chuyển động bài tập c
 
 1. **Mỗi bài tập mở đúng 1 cuộc trò chuyện mới:** không dùng lại cuộc trò chuyện đã tạo bài trước để tránh lỗi Gemini trộn động tác hoặc biến hình ở nửa sau clip.
 2. **Đính kèm duy nhất 1 ảnh PNG gốc (`960×720`)** từ `mobile/fit_gym_mobile/assets/exercise_visuals/` làm khung tham chiếu khóa góc máy, thiết bị và màu cơ.
-3. **Chỉ yêu cầu đúng 1 lần lặp (1 rep) chậm có kiểm soát** thay vì 2–3 lần lặp nhanh. Chu kỳ `6–8 giây` với nhịp cơ sinh học `2,5s co cơ → 0,8s giữ đỉnh → 3,0s hạ có kiểm soát → 0,5s về đúng tư thế đầu` giúp mô hình nội suy khung hình mượt hơn nhiều lần, giảm nhòe chi và dễ cắt thành vòng lặp khép kín (`seamless loop`).
+3. **Chỉ yêu cầu đúng 1 lần lặp (1 rep) chậm có kiểm soát với giữ đỉnh ngắn (`0,3–0,4s`):** chu kỳ `5,5–7,0 giây` (tránh giữ đỉnh lâu `≥0,8s` vì thực nghiệm cho thấy Gemini dễ bị đứng im suốt nửa sau clip và không trả tay về hết biên độ). Bắt buộc mô tả rõ pha trả về phải duỗi/gập trọn biên độ về đúng tư thế `0,0s`.
 4. **Khóa cứng 3 yếu tố vật lý trong prompt:**
    - **Khóa trục khớp & điểm tỳ:** ghi rõ bộ phận nào đứng yên (bàn chân áp sàn, đùi khóa dưới đệm, lưng trung lập, cổ tay thẳng) và chỉ khớp mục tiêu được chuyển động.
    - **Khóa đường đi dụng cụ:** ghi rõ thanh tạ/dây cáp đi trong mặt phẳng nào (ví dụ `Lat Pulldown` kéo **trước xương đòn trên**, tuyệt đối không kéo sau gáy).
@@ -34,11 +34,11 @@ Exercise: [EXERCISE_NAME].
 
 [TEMPO & FLUID KINEMATICS]
 Perform exactly ONE slow, textbook, fluid repetition with natural sinusoidal ease-in and ease-out velocity (zero jerky transitions, smooth continuous 24fps motion):
-- 0.0s to 0.5s: stable starting posture ([START_POSITION]).
-- 0.5s to 3.0s: smooth controlled [PHASE_1_ACTION] along the exact biomechanical path.
-- 3.0s to 3.8s: brief controlled isometric hold at [PEAK_POSITION] with peak contraction on primary muscles.
-- 3.8s to 6.8s: slow controlled eccentric return ([PHASE_2_ACTION]) maintaining full tension and neutral spine.
-- 6.8s to 7.5s: settle smoothly back into the exact starting pose for a seamless loop.
+- 0.0s to 0.4s: stable starting posture ([START_POSITION]).
+- 0.4s to 2.6s: smooth controlled [PHASE_1_ACTION] along the exact biomechanical path.
+- 2.6s to 3.0s: brief 0.4s isometric squeeze at [PEAK_POSITION] with peak contraction on primary muscles (do NOT freeze longer than 0.4s).
+- 3.0s to 5.8s: continuous smooth eccentric return ([PHASE_2_ACTION]) completing 100% full ROM all the way back to the exact 0.0s starting posture without stopping early.
+- 5.8s to 6.2s: settle cleanly into the exact 0.0s starting frame for a seamless loop.
 
 [EQUIPMENT PHYSICS]
 Matte black and brushed steel [EQUIPMENT_NAME] stays completely rigid and anchored to the floor. [CABLE_WEIGHT_OR_BAR_PHYSICS].
