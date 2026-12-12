@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/ai/squat_rules.json": {
-    "mtime": 1796129626.372062,
-    "seen": 1796913033.2965283,
-    "ast_hash": "962e68746f27f4cd7d815c42001f4c85",
+    "mtime": 1797072955.2071674,
+    "seen": 1797085804.419685,
+    "ast_hash": "7c3f1d2647e9395a883ac0dcff261f2e",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/mediapipe/manifest.json": {
@@ -198,15 +198,15 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/ai/squat_analyzer.dart": {
-    "mtime": 1796992628.5294063,
-    "seen": 1796993439.0774174,
-    "ast_hash": "c4488a7f47ee8b988a89e01c663204c9",
+    "mtime": 1797073180.2577982,
+    "seen": 1797085804.424034,
+    "ast_hash": "1578432baccb5e5423f9beaa2b474e21",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/ai/squat_check.dart": {
-    "mtime": 1796992741.8625414,
-    "seen": 1796993439.0774174,
-    "ast_hash": "ac0c8d97d0585a2531b7eec52bad5e1a",
+    "mtime": 1797085677.5229383,
+    "seen": 1797085804.424034,
+    "ast_hash": "3a7dab3fefbecca180e161a7d9368505",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/ai/squat_replay_page.dart": {
@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/home/home_tab.dart": {
-    "mtime": 1796975726.9222665,
-    "seen": 1796979122.1508443,
-    "ast_hash": "4c4243334566e9c0d1f3fd687e419384",
+    "mtime": 1797073960.9461248,
+    "seen": 1797085804.4263425,
+    "ast_hash": "a06714772423c57ba3a61aca143365b9",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/home/member_home_page.dart": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/exercises_page.dart": {
-    "mtime": 1797010827.1490014,
-    "seen": 1797066184.9521015,
-    "ast_hash": "1e0edda740e0ae0fd2b2919ed76ec224",
+    "mtime": 1797073279.2861686,
+    "seen": 1797085804.4275632,
+    "ast_hash": "6d52c97b465b682644e8973e03f76c82",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/history_page.dart": {
@@ -306,15 +306,15 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/plan_preview_page.dart": {
-    "mtime": 1796536700.8500066,
-    "seen": 1796913033.2965283,
-    "ast_hash": "5ff943992cabdccf06332a1d21e29386",
+    "mtime": 1797073707.5461726,
+    "seen": 1797085804.4285772,
+    "ast_hash": "3a2cfe135f3cba3c7485412e61fbb9f3",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/progress_page.dart": {
-    "mtime": 1796538638.7377212,
-    "seen": 1796913033.2965283,
-    "ast_hash": "ff4c0735cbc12377447f87ec00b38039",
+    "mtime": 1797073960.8202615,
+    "seen": 1797085804.4285772,
+    "ast_hash": "400590283df4dcb290afb052641beca1",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/renewal_models.dart": {
@@ -330,9 +330,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/schedule_page.dart": {
-    "mtime": 1796975724.5538428,
-    "seen": 1796979122.1508443,
-    "ast_hash": "5642feb3683e3fcfd9af86c0bd7c7eb1",
+    "mtime": 1797073611.4843955,
+    "seen": 1797085804.4285772,
+    "ast_hash": "a0d5b8e8605ae3c4ad59d22e90bffc54",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/subscriptions_page.dart": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/member/training_models.dart": {
-    "mtime": 1797010827.1500003,
-    "seen": 1797066184.9542005,
-    "ast_hash": "d8f9f5d72879ffada2c7d19e7e059b72",
+    "mtime": 1797073482.1600199,
+    "seen": 1797085804.4295778,
+    "ast_hash": "b79b9bd0f8771b74a8c6d8383837c3ef",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/onboarding/onboarding_models.dart": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/exercise_detail_guide_test.dart": {
-    "mtime": 1797013441.2216773,
-    "seen": 1797066184.9551685,
-    "ast_hash": "d77e499958a5fd652ac6385577dd309f",
+    "mtime": 1797085677.554276,
+    "seen": 1797085804.4345787,
+    "ast_hash": "6c6d47bc2a96fb15518d5d0caf1a49c9",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/exercise_measure_test.dart": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/home_tab_test.dart": {
-    "mtime": 1796814125.2198842,
-    "seen": 1796913033.2965283,
-    "ast_hash": "aeb9ec74d3de8028ec1ac5ab0893ab85",
+    "mtime": 1797073993.8475497,
+    "seen": 1797085804.4355776,
+    "ast_hash": "ae176089234a0bcd6e95f59b5eadc2ab",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/latest_analysis_test.dart": {
@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/member_plan_test.dart": {
-    "mtime": 1796840299.4699109,
-    "seen": 1796913033.2965283,
-    "ast_hash": "2aec21197a499eaa98adac6991694d11",
+    "mtime": 1797085677.589162,
+    "seen": 1797085804.4355776,
+    "ast_hash": "170fcaf24309fb4e53e8039eee265578",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/member_training_api_test.dart": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/progress_page_test.dart": {
-    "mtime": 1796977129.0271351,
-    "seen": 1796979122.1508443,
-    "ast_hash": "b73f9929e6a6fa3d073f1d293696191b",
+    "mtime": 1797085677.6045687,
+    "seen": 1797085804.4365773,
+    "ast_hash": "764e925363b800ac9b44ba14c84d6334",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/renewal_api_test.dart": {
@@ -672,15 +672,15 @@
     "semantic_hash": ""
   },
   "src/FitGym.Api/Features/Member/MemberTrainingDtos.cs": {
-    "mtime": 1796481961.611173,
-    "seen": 1796913033.2965283,
-    "ast_hash": "85d33ca88e016fce4a7bb209ceb07018",
+    "mtime": 1797073419.4886603,
+    "seen": 1797085804.4433541,
+    "ast_hash": "67bff51ad6e0dc3fc069f063a7c38137",
     "semantic_hash": ""
   },
   "src/FitGym.Api/Features/Member/MemberTrainingEndpoints.cs": {
-    "mtime": 1796481963.042791,
-    "seen": 1796913033.2965283,
-    "ast_hash": "ae3c34caf1c639c62991d2610532ae34",
+    "mtime": 1797073419.4886603,
+    "seen": 1797085804.4433541,
+    "ast_hash": "dc571e0e65b77280099e9756d7e78e20",
     "semantic_hash": ""
   },
   "src/FitGym.Api/Features/Member/MemberWorkoutEndpoints.cs": {
@@ -1986,9 +1986,9 @@
     "semantic_hash": ""
   },
   "tests/FitGym.ApiFunctionalTests/Program.cs": {
-    "mtime": 1796912606.5693762,
-    "seen": 1796913033.2965283,
-    "ast_hash": "265d3536214fd13296eb86d0b6ac8586",
+    "mtime": 1797073397.0253153,
+    "seen": 1797085804.4998188,
+    "ast_hash": "14020f99c49a3f7f128d24db5376ea28",
     "semantic_hash": ""
   },
   "tests/FitGym.DataImporter/FitGym.DataImporter.csproj": {
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "tools/FitGym.SampleData/Program.cs": {
-    "mtime": 1796565197.7495098,
-    "seen": 1796913033.2965283,
-    "ast_hash": "0ab46d639a82620b1f7940eeb1066654",
+    "mtime": 1797072973.5124736,
+    "seen": 1797085804.5112925,
+    "ast_hash": "29d255e21e1c46dedf65fca78963b8d3",
     "semantic_hash": ""
   },
   "tools/FitGym.SampleData/WebSample.cs": {
@@ -2286,9 +2286,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796975236.4837387,
-    "seen": 1796979122.184563,
-    "ast_hash": "d1d51c61aa606db6515d1f49ba9d68b7",
+    "mtime": 1797073273.999035,
+    "seen": 1797085804.5112925,
+    "ast_hash": "9024108ced968c4891c9394fa16398f5",
     "semantic_hash": ""
   },
   "BaoCao/MinhChung_Tuan7/01_dotnet_build.txt": {
@@ -3462,9 +3462,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart": {
-    "mtime": 1797013462.108499,
-    "seen": 1797066184.9501007,
-    "ast_hash": "512c74844724fb1859fead097aa10fb8",
+    "mtime": 1797073482.1600199,
+    "seen": 1797085804.4219527,
+    "ast_hash": "d1567b5a3fca74674073709ae6f97bb5",
     "semantic_hash": ""
   },
   "docs/KE_HOACH_INFOGRAPHIC_BAI_TAP.md": {
@@ -3540,9 +3540,9 @@
     "semantic_hash": ""
   },
   "docs/CLAUDE_HANDOFF.md": {
-    "mtime": 1797013925.4276385,
-    "seen": 1797066184.979954,
-    "ast_hash": "86f6d9812035c95eb1a7122d85a79952",
+    "mtime": 1797072940.7138011,
+    "seen": 1797085804.531395,
+    "ast_hash": "29d62bb5a33957cad2590e6cf2fdc66b",
     "semantic_hash": ""
   },
   "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_01_home.png": {
@@ -3606,9 +3606,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/ai/pushup_rules.json": {
-    "mtime": 1796992575.2684784,
-    "seen": 1796993439.0754547,
-    "ast_hash": "6e4ebb30ab47aea1525f1f15fe22afad",
+    "mtime": 1797072955.2354925,
+    "seen": 1797085804.419685,
+    "ast_hash": "499767fe7af16f3e77567f4159317fd1",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/ai/pushup_analyzer.dart": {
@@ -3618,9 +3618,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/pushup_check_test.dart": {
-    "mtime": 1796992741.901085,
-    "seen": 1796993439.0814314,
-    "ast_hash": "d84f224f1290ca452d66dbdbae790bb9",
+    "mtime": 1797085677.6101446,
+    "seen": 1797085804.4365773,
+    "ast_hash": "f18cccfaaf0509e57c57c930b98bae8e",
     "semantic_hash": ""
   },
   "src/FitGym.Infrastructure/Persistence/Migrations/20261211130000_ExercisePushupAi.Designer.cs": {
@@ -3636,15 +3636,15 @@
     "semantic_hash": ""
   },
   "tools/visuals/convert_to_webp.py": {
-    "mtime": 1796992187.2814322,
-    "seen": 1796993439.1088734,
-    "ast_hash": "0452887d26ee50d6879e83d97682b67f",
+    "mtime": 1797070143.545408,
+    "seen": 1797085804.5112925,
+    "ast_hash": "83f9f537c2d71de57e92dd39e060e8c5",
     "semantic_hash": ""
   },
   "docs/GEMINI_VISUALS_GUIDE.md": {
-    "mtime": 1797013294.3186986,
-    "seen": 1797066184.979954,
-    "ast_hash": "82bf3bb233c422cd47a8788750a7e7bc",
+    "mtime": 1797073139.1189775,
+    "seen": 1797085804.5323973,
+    "ast_hash": "b8103515fbbb2332aba79a24319694b4",
     "semantic_hash": ""
   },
   "docs/superpowers/specs/2026-12-11-visuals-and-ai-eval-design.md": {
@@ -3714,9 +3714,9 @@
     "semantic_hash": ""
   },
   "docs/GEMINI_VEO_VIDEO_PROMPTS.md": {
-    "mtime": 1797013929.2161865,
-    "seen": 1797066184.979954,
-    "ast_hash": "7f0c973b369fb1820c624ba76ac9e277",
+    "mtime": 1797074387.8128977,
+    "seen": 1797085804.5323973,
+    "ast_hash": "3af7e851fe2f11d96fc7d946362e498a",
     "semantic_hash": ""
   },
   "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_09_legext_webp.png": {
@@ -3729,12 +3729,6 @@
     "mtime": 1796993501.521814,
     "seen": 1797066184.9946275,
     "ast_hash": "bb37f1075ae71fbb6169a49c4dcb6c4a",
-    "semantic_hash": ""
-  },
-  "mobile/fit_gym_mobile/assets/exercise_motions/latPulldown.webp": {
-    "mtime": 1797014326.4613776,
-    "seen": 1797066184.997507,
-    "ast_hash": "3c6ef1c05a8e32a25d0179c0fd1184d8",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/barbellRow_contract.png": {
@@ -3825,6 +3819,90 @@
     "mtime": 1796994603.3108544,
     "seen": 1797066184.997507,
     "ast_hash": "baefd7dbdc5f37874d35e026a0faf2a3",
+    "semantic_hash": ""
+  },
+  "tools/visuals/audit_assets.py": {
+    "mtime": 1797074084.7097898,
+    "seen": 1797085804.5112925,
+    "ast_hash": "cab244cf3a21718002d765c49697ed84",
+    "semantic_hash": ""
+  },
+  "tools/visuals/test_audit_assets.py": {
+    "mtime": 1797074054.2955792,
+    "seen": 1797085804.5112925,
+    "ast_hash": "e0204280432f98d5c8821aff15411622",
+    "semantic_hash": ""
+  },
+  "docs/HUONG_DAN_LAM_CLIP_AI_GEMINI.md": {
+    "mtime": 1797069705.3299632,
+    "seen": 1797085804.5323973,
+    "ast_hash": "c5d51f2092de310f53e7ce68a4191440",
+    "semantic_hash": ""
+  },
+  "docs/PHAN_TICH_CO_SINH_HOC_27_BAI_TAP.md": {
+    "mtime": 1797069505.6211567,
+    "seen": 1797085804.5323973,
+    "ast_hash": "451fe84eee6dd758e8f5e2d7144cf15d",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_11_legext_no3d.png": {
+    "mtime": 1797066305.2552156,
+    "seen": 1797085804.5587294,
+    "ast_hash": "feff2471c1b3a381f3395fc13ccab963",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_13_deadlift.png": {
+    "mtime": 1797066313.8568788,
+    "seen": 1797085804.5587294,
+    "ast_hash": "0e7c2a37948925c02d73a6e5f00c9274",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_14_facepull.png": {
+    "mtime": 1797066317.8235085,
+    "seen": 1797085804.5587294,
+    "ast_hash": "08618b0f6e946fb096d221bb48f7ed8c",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_15_home_recovery.png": {
+    "mtime": 1797075694.4299054,
+    "seen": 1797085804.5587294,
+    "ast_hash": "319a7bd0dc97b12118f25260dc2215fa",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_16_squat_webp.png": {
+    "mtime": 1797075700.0561097,
+    "seen": 1797085804.5587294,
+    "ast_hash": "35c4d944139bc0a1970def08ab9156b8",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_17_deadlift_2phase.png": {
+    "mtime": 1797075705.201837,
+    "seen": 1797085804.5587294,
+    "ast_hash": "e8bd5f29c3a8074e39b9d7010a50232e",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_18_facepull_fixed.png": {
+    "mtime": 1797075708.6909769,
+    "seen": 1797085804.5587294,
+    "ast_hash": "31caa34b6c7337d5935997f78b260290",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_19_pushup_ai_hint.png": {
+    "mtime": 1797075713.6753376,
+    "seen": 1797085804.5587294,
+    "ast_hash": "af14eab13c223789e04bc55fc9232b04",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_motions/squat.webp": {
+    "mtime": 1797070242.159966,
+    "seen": 1797085804.5738068,
+    "ast_hash": "31d36194de6dfa1c5fc3d7d6cf777734",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/deadlift_contract.png": {
+    "mtime": 1797072990.173909,
+    "seen": 1797085804.5747962,
+    "ast_hash": "cc3219e78ab42418c80a273aa3be8c49",
     "semantic_hash": ""
   }
 }

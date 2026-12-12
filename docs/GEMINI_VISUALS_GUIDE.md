@@ -1,6 +1,6 @@
 # Hướng dẫn tạo ảnh 2 pha (Phương án 1: 27 bài chuẩn) và clip Gemini Veo
 
-Hiện trạng `mobile/fit_gym_mobile/assets/exercise_visuals/`: đã có **28 PNG** phủ đủ **27/27 bài** (riêng `legExtension` đã đủ 2 pha). Còn **26 PNG** pha thứ 2 cho 26 bài còn lại để đạt đủ **54 PNG = 27 bài × 2 pha**.
+Hiện trạng `mobile/fit_gym_mobile/assets/exercise_visuals/`: đã có **29 PNG** phủ đủ **27/27 bài** (2 bài đã đủ 2 pha là `legExtension` và `deadlift`). Còn **25 PNG** pha thứ 2 cho 25 bài còn lại để đạt đủ **54 PNG = 27 bài × 2 pha**.
 
 ## 1. Quy ước chung khi tạo ảnh trên Gemini (Nano Banana)
 - Tỷ lệ khung hình: `4:3`, chuẩn hóa về `960×720` PNG.
@@ -11,14 +11,9 @@ Hiện trạng `mobile/fit_gym_mobile/assets/exercise_visuals/`: đã có **28 P
 python tools/visuals/convert_to_webp.py tools/visuals/raw/<motion>.mp4 mobile/fit_gym_mobile/assets/exercise_motions/<motion>.webp --width 640 --fps 18 --quality 78 --max-seconds 4.2
 ```
 
-## 3. Danh sách 26 ảnh pha thứ 2 còn thiếu (ưu tiên 5 bài mới ở đầu danh sách)
+## 3. Danh sách 25 ảnh pha thứ 2 còn thiếu (ưu tiên 4 bài mới ở đầu danh sách)
 
-### 1. `deadlift_contract.png`: Conventional Deadlift (Pha co cơ)
-```text
-3D anatomical ecorche male mannequin (NO clothes, NO hair, matte cool-grey muscle fibers, pale grey tendons) performing Conventional Deadlift at pha co cơ: standing tall upright lockout holding olympic barbell against front thighs, glutes and hamstrings engaged, shoulders back. Dark charcoal studio background (#141518) with dark rubber gym mat floor and soft studio rim lighting. Vivid glowing crimson-red on PRIMARY muscles (gluteusMaximus, hamstrings, erectorSpinae). Warm glowing amber-orange on SECONDARY muscles (quadriceps, trapezius, adductorMagnus). All other muscles remain matte cool-grey. Realistic matte black and brushed steel equipment (Thanh đòn, bánh tạ). Centered 4:3 composition (960x720). NO text, NO labels, NO arrows, NO logos, NO watermark.
-```
-
-### 2. `barbellRow_stretch.png`: Barbell Row (Pha duỗi cơ)
+### 1. `barbellRow_stretch.png`: Barbell Row (Pha duỗi cơ)
 ```text
 3D anatomical ecorche male mannequin (NO clothes, NO hair, matte cool-grey muscle fibers, pale grey tendons) performing Barbell Row at pha duỗi cơ: hinged forward 45 degrees with flat neutral spine, arms hanging straight down holding olympic barbell below knees. Dark charcoal studio background (#141518) with dark rubber gym mat floor and soft studio rim lighting. Vivid glowing crimson-red on PRIMARY muscles (latissimusDorsi, rhomboidMajor, trapezius). Warm glowing amber-orange on SECONDARY muscles (bicepsBrachii, brachialis, erectorSpinae). All other muscles remain matte cool-grey. Realistic matte black and brushed steel equipment (Thanh đòn, bánh tạ). Centered 4:3 composition (960x720). NO text, NO labels, NO arrows, NO logos, NO watermark.
 ```

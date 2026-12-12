@@ -31,19 +31,25 @@ def find_ffmpeg() -> str:
         )
 
 
-def center_crop_4_3(img: Image.Image, width: int) -> Image.Image:
+def center_crop_4_3(
+    img: Image.Image,
+    width: int,
+    shift_x: int = 0,
+    zoom: float = 1.0,
+) -> Image.Image:
     target_h = round(width * 3 / 4)
     w, h = img.size
     target_ratio = 4 / 3
     cur_ratio = w / h
     if cur_ratio > target_ratio:
-        new_w = round(h * target_ratio)
-        left = (w - new_w) // 2
-        img = img.crop((left, 0, left + new_w, h))
-    elif cur_ratio < target_ratio:
-        new_h = round(w / target_ratio)
-        top = (h - new_h) // 2
-        img = img.crop((0, top, w, top + new_h))
+        new_w = round(h * target_ratio / zoom)
+        new_h = round(h / zoom)
+    else:
+        new_w = round(w / zoom)
+        new_h = round(w / target_ratio / zoom)
+    left = max(0, min(w - new_w, (w - new_w) // 2 + shift_x))
+    top = max(0, min(h - new_h, (h - new_h) // 2))
+    img = img.crop((left, top, left + new_w, top + new_h))
     return img.resize((width, target_h), Image.Resampling.LANCZOS)
 
 
@@ -55,6 +61,8 @@ def convert(
     quality: int = 78,
     max_seconds: float = 5.0,
     pingpong: bool = False,
+    shift_x: int = 0,
+    zoom: float = 1.0,
 ) -> dict:
     if not src.exists():
         raise SystemExit(f"Không thấy file nguồn: {src}")
@@ -82,7 +90,10 @@ def convert(
         if not frame_paths:
             raise SystemExit("Không tách được khung hình nào từ video.")
 
-        frames = [center_crop_4_3(Image.open(p).convert("RGB"), width) for p in frame_paths]
+        frames = [
+            center_crop_4_3(Image.open(p).convert("RGB"), width, shift_x=shift_x, zoom=zoom)
+            for p in frame_paths
+        ]
         if pingpong and len(frames) > 2:
             frames = frames + frames[-2:0:-1]
 
@@ -117,6 +128,8 @@ def main() -> None:
     p.add_argument("--quality", type=int, default=78)
     p.add_argument("--max-seconds", type=float, default=5.0)
     p.add_argument("--pingpong", action="store_true", help="Nối ngược cuối về đầu nếu video chỉ quay 1 chiều")
+    p.add_argument("--shift-x", type=int, default=0, help="Dịch khung cắt 4:3 theo trục X (âm = sang trái, dương = sang phải)")
+    p.add_argument("--zoom", type=float, default=1.0, help="Phóng nhẹ khung cắt (>=1.0) để cắt sát chủ thể và loại bỏ logo góc")
     args = p.parse_args()
     info = convert(
         args.src,
@@ -126,6 +139,8 @@ def main() -> None:
         quality=args.quality,
         max_seconds=args.max_seconds,
         pingpong=args.pingpong,
+        shift_x=args.shift_x,
+        zoom=args.zoom,
     )
     print(f"OK: {info['output']} | {info['dimensions']} | {info['frames']} frames @ {info['fps']} fps | {info['size_kb']} KB")
 

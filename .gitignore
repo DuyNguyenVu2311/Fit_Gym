@@ -527,3 +527,4 @@ tools/visuals/raw/
 tools/ai_eval/videos_*/
 .venv-ai-eval/
 graphify-out/cache/
+.claude-live.log

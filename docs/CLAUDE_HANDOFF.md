@@ -1,89 +1,90 @@
-# CLAUDE_HANDOFF — Bước 2: Kiểm chứng toàn bộ và chốt commit cục bộ nhánh `week9-qa`
+# CLAUDE_HANDOFF — Đợt tổng lực: 6 quyết định QA + hạ tầng 27 bài (54 PNG + 27 clip AI)
 
 **Skill kích hoạt bắt buộc:**
 - `ponytail` (`lite`)
 - `quy-tac-viet-nghiem-ngat`
-- ECC: `terminal-ops`, `conventional-commit-review`
-- Superpowers: `verification-before-completion`
+- `work-with-claude`
+- `gym-motion-clip` (`C:\Users\Admin\.gemini\config\skills\gym-motion-clip\SKILL.md`)
+- Superpowers: `using-superpowers`, `test-driven-development`, `verification-before-completion`
+- ECC: `terminal-ops`, `flutter-dart-code-review`, `python-testing`
+- UI/UX: `unslop`, `ui-ux-pro-max`
 
 ## TASK
 
-Thực hiện kiểm chứng đầy đủ sau đợt Phương án 1 (gỡ 3D `three_js`, đổi 5 bài tập, phủ 27/27 PNG cơ bắp) và tách thành **3 commit cục bộ sạch** trên nhánh `week9-qa` (tuyệt đối **KHÔNG** chạy `git push`):
+Chủ dự án đã chốt toàn bộ **6 quyết định QA** (qua `/grill-me`) gộp cùng đợt hoàn thiện 27 bài. Antigravity đang chạy song song việc cập nhật `squat_rules.json` / `pushup_rules.json` (`setupHint`, `retryHint`) và sinh 26 PNG pha thứ 2. Claude Code thực hiện gọn 6 hạng mục sau (Zero File Conflict):
 
-1. Kiểm tra `.gitignore` cho `graphify-out/cache/`: nếu chưa bỏ qua thì chỉ stage các file kết quả `graphify-out/` đã được theo dõi (`GRAPH_REPORT.md`, `graph.json`, `graph.html`, `manifest.json`, `.graphify_*.json*`), **không** commit thư mục `graphify-out/cache/`.
-2. Chạy toàn bộ bộ lệnh trong `## VERIFY` trước khi commit. Nếu có lệnh nào fail, báo rõ nguyên nhân và dừng trước khi commit.
-3. Rà `git log --no-merges --format=%s -15` để giữ đúng quy ước thông điệp commit của repo (tiếng Anh mệnh lệnh viết hoa chữ đầu, không tiền tố `feat:`/`fix:`, không dấu chấm cuối) và tách thành 3 commit theo đúng thứ tự:
-   - **Commit 1 (Gỡ 3D `three_js` và file chết):**
-     `mobile/fit_gym_mobile/lib/`, `mobile/fit_gym_mobile/test/`, `mobile/fit_gym_mobile/integration_test/`, `mobile/fit_gym_mobile/test_driver/`, `mobile/fit_gym_mobile/assets/models/`, `mobile/fit_gym_mobile/pubspec.yaml`, `mobile/fit_gym_mobile/pubspec.lock`, `mobile/fit_gym_mobile/windows/flutter/generated_plugin_registrant.cc`, `mobile/fit_gym_mobile/windows/flutter/generated_plugins.cmake`.
-   - **Commit 2 (Phương án 1: thay 5 bài tập trong DB, hướng dẫn và đủ 27/27 PNG cơ bắp):**
-     `src/FitGym.Infrastructure/Persistence/Migrations/20261212090000_ExerciseSwapFive.cs`, `src/FitGym.Infrastructure/Persistence/Migrations/20261212090000_ExerciseSwapFive.Designer.cs`, `database/FitGym_schema.sql`, `docs/exercise-guides/guides.json`, toàn bộ thay đổi thêm/xóa trong `mobile/fit_gym_mobile/assets/exercise_visuals/`.
-   - **Commit 3 (Báo cáo danh mục bài tập, hướng dẫn tạo ảnh/clip Gemini, minh chứng Playwright và cập nhật đồ thị):**
-     `docs/BAO_CAO_DANH_MUC_BAI_TAP.md`, `docs/GEMINI_VEO_VIDEO_PROMPTS.md`, `docs/GEMINI_VISUALS_GUIDE.md`, `docs/HUONG_DAN_LAM_CLIP_AI_GEMINI.md`, `BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_*.png`, các file đã theo dõi trong `graphify-out/`.
-   - Lưu ý: `docs/CLAUDE_HANDOFF.md` giữ lại không cần commit hoặc commit ở Commit 3 sau khi ghi xong `## CLAUDE_HANDOFF_REPORT`.
+1. **Mục 1 — Hướng dẫn đặt máy AI theo từng bài (`mobile/fit_gym_mobile/lib/features/ai/squat_check.dart` + parser config liên quan):**
+   - Hợp đồng JSON (Antigravity sẽ ghi vào `assets/ai/squat_rules.json` và `assets/ai/pushup_rules.json`):
+     - Khóa mới ở gốc JSON: `"setupHint": "..."`, `"retryHint": "..."` (có fallback mặc định an toàn nếu JSON chưa có khóa để test không vỡ khi chạy song song).
+   - Thay chuỗi viết cứng ở `squat_check.dart:185` (màn chuẩn bị đặt máy) và `squat_check.dart:494` (màn kết quả 0 lần) bằng `setupHint` và `retryHint` đọc từ file config của bài đang mở (`Squat` hoặc `Push-up`).
+
+2. **Mục 2 (Phương án A) — Cảnh báo kế hoạch hụt bài ở Tab `Tập luyện` (`mobile/fit_gym_mobile/lib/features/member/schedule_page.dart`):**
+   - Khi kế hoạch `DangApDung` có buổi tập bị hụt bài (ví dụ số bài thực tế < 4 ở buổi >= 45 phút hoặc phát hiện buổi ít bài bất thường do danh mục bài tập vừa cập nhật), hiển thị 1 thẻ thông báo gọn (`unslop`, `quy-tac-viet-nghiem-ngat`) kèm nút **"Đề xuất kế hoạch mới"** gọi lại luồng đề xuất kế hoạch sẵn có. Không sửa ngầm CSDL bằng migration.
+
+3. **Mục 3, 4, 5, 6 — Tinh chỉnh màn Chi tiết bài tập (`mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart` & `exercises_page.dart`):**
+   - **Mục 3 + 4 (Ô `"Dụng cụ"`):** ô badge `"Dụng cụ"` ở hàng 3 badge đầu trang nhận nhãn ngắn đồng bộ từ `equipmentLabels` (`onboarding_models.dart:29`, ví dụ `"Cáp kéo"`, `"Thanh đòn"`, `"Tạ đơn"`, `"Máy tập"`, `"Tay không"`) và bỏ giới hạn `maxLines: 2` (dùng `softWrap: true`); chuỗi chi tiết đầy đủ từ `guide.equipment` (`"Máy kéo cáp, dây thừng"`) giữ ở dòng phụ đề dưới tên bài và mục `Chuẩn bị`.
+   - **Mục 5 (`Compound` / `Isolation` / `Core` & `Face Pull`):** giữ nguyên nhãn tiếng Anh chuyên ngành `Compound`, `Isolation`, `Core` theo `AGENTS.md`; chuyển `'facePull'` ra khỏi tập `_isolation` (`exercise_infographic.dart:25`) để xếp loại **`Compound`** (đa khớp vai + khuỷu, nguồn NSCA).
+   - **Mục 6 (`ExerciseMotionVisual` + Ảnh 2 pha):** giữ cả clip WebP trên đầu và thẻ ảnh 2 pha bên dưới; thêm `gaplessPlayback: true` trên `Image.asset`, gắn 1 nhãn góc nhỏ gọn (`Chuyển động minh họa`) ở góc trên trái khung clip (không che chủ thể), bổ sung `Semantics` tiếng Việt; bảo đảm nút chuyển `Pha duỗi cơ | Pha co cơ` có vùng chạm tối thiểu `44×44px` và độ tương phản `>= 4.5:1` (`ui-ux-pro-max`).
+
+4. **Mục 7 + Mô hình cơ trên Tab `Hôm nay` (`mobile/fit_gym_mobile/lib/features/member/plan_preview_page.dart`, `home_tab.dart`, `progress_page.dart`):**
+   - **Hồ sơ `"Chỉ tay không"`:** ở `plan_preview_page.dart`, nếu hồ sơ có danh sách dụng cụ trống (`Chỉ tay không`), hiển thị 1 dòng lưu ý trung thực rằng thư viện 27 bài hiện ưu tiên thiết bị phòng gym (chỉ có 2 bài hoàn toàn tay không là `Push-up` và `Plank`).
+   - **Tab `Hôm nay` (`home_tab.dart`) & Sơ đồ hồi phục chi tiết (dùng chung widget với `progress_page.dart`):**
+     - Trên thẻ buổi tập hôm nay ở `home_tab.dart`, hiển thị rõ **các nhóm cơ mục tiêu của buổi hôm nay** (từ danh sách bài của buổi) và thêm 1 nút gọn **"Xem hồi phục nhóm cơ"**.
+     - Khi bấm mở bottom sheet (dùng lại dữ liệu từ API `GET /api/member/progress/muscles`, không đổi DB/API), hiện sơ đồ cơ 2 mặt trước–sau phân màu theo **ngưỡng thời gian chuyên ngành** đồng bộ với `progress_page.dart`:
+       - `< 48 giờ` (`VuaTap`): **`Cần nghỉ ngơi (vừa chịu tải)`** (`#A82A09`)
+       - `48–96 giờ` (`DangHoiPhuc`): **`Đang hồi phục`** (`#D9603A`)
+       - `> 96 giờ` (`SanSang`): **`Sẵn sàng tập`** (`#E9997B`)
+       - `ChuaTap`: **`Chưa ghi nhận`** (`#D9D3C7`)
+     - Giữ nguyên câu ghi chú trung thực ở đáy sơ đồ: ước tính theo thời gian từ hiệp gần nhất, không đo độ mỏi sinh học thật.
+
+5. **Công cụ kiểm toán tiến độ 54 PNG + 27 WebP (`tools/visuals/audit_assets.py` + `tools/visuals/test_audit_assets.py`):**
+   - Đọc `docs/exercise-guides/guides.json`, kiểm tra `assets/exercise_visuals/` (mục tiêu `54/54` PNG `960×720`) và `assets/exercise_motions/` (mục tiêu `27/27` WebP `4:3`, cảnh báo file > `1.800 KB`), hỗ trợ cờ `--json`, có unit test `unittest`.
+
+6. **Cập nhật 25 prompt clip Veo 6 khối chuẩn cơ sinh học trong `docs/GEMINI_VEO_VIDEO_PROMPTS.md`:**
+   - Đọc `C:\Users\Admin\.gemini\config\skills\gym-motion-clip\SKILL.md`, `docs/PHAN_TICH_CO_SINH_HOC_27_BAI_TAP.md` (Mục 4), `docs/HUONG_DAN_LAM_CLIP_AI_GEMINI.md`, `docs/exercise-guides/guides.json`.
+   - Đánh dấu `[ĐÃ XONG]` cho `Leg Extension` và `Squat`; viết đầy đủ **25 bài còn lại** theo đúng khung 6 khối (giữ đỉnh ngắn `0.3s–0.4s`, bắt buộc trả đủ 100% ROM về khung `0.0s`, kèm tên file PNG tham chiếu phía trên mỗi bài).
 
 ## OWN
-- Quyền chạy kiểm thử và tạo 3 commit cục bộ trên nhánh `week9-qa` cho các nhóm file liệt kê ở `## TASK`.
-- Ghi `## CLAUDE_HANDOFF_REPORT` vào cuối `docs/CLAUDE_HANDOFF.md`.
+- `mobile/fit_gym_mobile/lib/features/ai/squat_check.dart` (và file rule-loader nếu tách)
+- `mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart`
+- `mobile/fit_gym_mobile/lib/features/member/exercises_page.dart`
+- `mobile/fit_gym_mobile/lib/features/member/schedule_page.dart`
+- `mobile/fit_gym_mobile/lib/features/member/plan_preview_page.dart`
+- `mobile/fit_gym_mobile/lib/features/member/progress_page.dart`
+- `mobile/fit_gym_mobile/lib/features/home/home_tab.dart`
+- `mobile/fit_gym_mobile/test/exercise_detail_guide_test.dart`, `mobile/fit_gym_mobile/test/pushup_check_test.dart`, `mobile/fit_gym_mobile/test/progress_recovery_test.dart` (tạo mới), các test Flutter liên quan
+- `tools/visuals/audit_assets.py`, `tools/visuals/test_audit_assets.py`
+- `docs/GEMINI_VEO_VIDEO_PROMPTS.md`
 
 ## NO-TOUCH
-- **KHÔNG** chạy `git push`, `git reset --hard`, `git checkout --`, hoặc sửa nội dung mã nguồn/tài liệu/ảnh (trừ trường hợp phát hiện lỗi cần báo lại trước).
-- **KHÔNG** đụng `mobile/fit_gym_mobile/assets/exercise_motions/legExtension.webp` (đã commit trước đó; `latPulldown.webp` đã xóa).
-- **KHÔNG** chạy các script `*-runtime-smoke.ps1` và `account-authorization-smoke.ps1` (gây ghi thêm dữ liệu vào DB).
+- **KHÔNG** chạm `mobile/fit_gym_mobile/assets/ai/squat_rules.json` và `pushup_rules.json` (Antigravity cập nhật).
+- **KHÔNG** chạm `mobile/fit_gym_mobile/assets/exercise_visuals/`, `mobile/fit_gym_mobile/assets/exercise_motions/`, `tools/visuals/convert_to_webp.py`, `docs/exercise-guides/guides.json`, `docs/PHAN_TICH_CO_SINH_HOC_27_BAI_TAP.md`, `context.md`, `graphify-out/`.
+- **KHÔNG** chạy `git commit`, `git push`, hoặc gọi `POST /api/member/training-plans/suggest` lên `FitGymDev`.
 
 ## VERIFY
-Chạy và ghi rõ kết quả từng lệnh:
-1. `Set-Location mobile\fit_gym_mobile; flutter analyze` → `No issues found!`
-2. `Set-Location mobile\fit_gym_mobile; flutter test --no-pub` → 100% PASS (ghi rõ số test, kỳ vọng `154/154`).
-3. `dotnet test tests\FitGym.TrainingFunctionalTests --no-build` và `dotnet test tests\FitGym.ApiFunctionalTests --no-build` → PASS (nếu cần build vì vừa dọn thì chạy `dotnet build FitGym.sln` trước; lưu ý `FitGym.Api` đang chạy trên cổng 5202 nên ưu tiên `--no-build`).
-4. 13 script contract `.ps1` trong `tests/` (loại trừ `*-runtime-smoke.ps1` và `account-authorization-smoke.ps1`) → 13/13 exit 0, PASS.
-5. `python -m unittest discover -s tools/ai_eval -p "test_*.py"` → 17/17 OK.
-6. Sau khi commit: `git log --oneline -5` và `git status --short`.
+1. `python tools/visuals/audit_assets.py` → exit 0, in rõ tiến độ PNG/54 và WebP/27.
+2. `python -m unittest discover -s tools/visuals -p "test_*.py"` → 100% OK.
+3. `Set-Location mobile\fit_gym_mobile; flutter analyze` → `No issues found!`.
+4. `Set-Location mobile\fit_gym_mobile; flutter test --no-pub` → 100% PASS (ghi rõ tổng số test mới).
 
 ## REPORT
-Ghi kết quả vào cuối file `docs/CLAUDE_HANDOFF.md` và in ra khung chat theo đúng mẫu sau để người dùng dán ngược về Antigravity:
+Ghi kết quả vào cuối file `docs/CLAUDE_HANDOFF.md` và in ra khung chat theo đúng mẫu `## CLAUDE_HANDOFF_REPORT`:
 
 ```markdown
 ## CLAUDE_HANDOFF_REPORT
-- **Vòng việc**: Bước 2 - Kiểm chứng và chốt 3 commit cục bộ nhánh week9-qa
+- **Vòng việc**: Đợt tổng lực 6 quyết định QA + hạ tầng 27 bài
 - **Skill đã dùng**: ...
 - **File đã sửa / tạo / xóa**:
   - ...
 - **Thay đổi hành vi chính (UI / API / CSDL)**:
   - ...
 - **Kết quả chạy thật (VERIFY)**:
+  - `python tools/visuals/audit_assets.py`: ...
+  - `tools/visuals unittest`: ...
   - `flutter analyze`: ...
   - `flutter test --no-pub`: ...
-  - `.NET tests`: ...
-  - `13 script contract .ps1`: ...
-  - `tools/ai_eval unittest`: ...
-  - `git log --oneline -5`: ...
 - **Cần Antigravity kiểm tra tiếp**:
   - ...
 - **Rủi ro / Chưa kiểm**:
   - ...
 ```
-
-## CLAUDE_HANDOFF_REPORT
-- **Vòng việc**: Bước 2 - Kiểm chứng và chốt 3 commit cục bộ nhánh week9-qa
-- **Skill đã dùng**: ponytail (lite), quy-tac-viet-nghiem-ngat, terminal-ops, conventional-commit-review, verification-before-completion
-- **File đã sửa / tạo / xóa**:
-  - Không sửa mã nguồn, tài liệu hay ảnh. Chỉ `git add` / `git commit` và ghi mục này vào `docs/CLAUDE_HANDOFF.md`.
-  - `8932186`: 20 file trong `mobile/fit_gym_mobile` (`lib/`, `test/`, `integration_test/`, `test_driver/`, `assets/models/`, `pubspec.*`, `windows/flutter/generated_plugin*`).
-  - `2695523`: migration `20261212090000_ExerciseSwapFive` (2 file), `database/FitGym_schema.sql`, `docs/exercise-guides/guides.json`, `assets/exercise_visuals/` (thêm 10 PNG, xóa 2 PNG).
-  - `20f5427`: 4 tài liệu trong `docs/`, 5 ảnh `BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_*.png`, 8 file đã theo dõi trong `graphify-out/`.
-- **Thay đổi hành vi chính (UI / API / CSDL)**:
-  - Không có thay đổi mới trong vòng này; 3 commit chốt lại phần đã làm ở các vòng trước (gỡ mô hình 3D, thay 5 bài tập, đủ ảnh cơ).
-  - `exercise_infographic.dart` (map 27 bài mới) và `exercise_detail_guide_test.dart` nằm ở commit `8932186` vì handoff xếp cả `lib/` và `test/` vào Commit 1.
-  - Đủ ảnh cơ: 27/27 `motion` trong `guides.json` có ít nhất một file `<motion>_*.png` trong `assets/exercise_visuals/`.
-- **Kết quả chạy thật (VERIFY)**:
-  - `flutter analyze`: No issues found!
-  - `flutter test --no-pub`: 154/154 PASS
-  - `.NET tests`: hai project là console app (`OutputType Exe`), nên `dotnet test --no-build` thoát 0 mà không chạy kịch bản nào. Chạy bằng `dotnet run -c Release`: `FitGym.TrainingFunctionalTests` PASS (exit 0), `FitGym.ApiFunctionalTests` PASS (exit 0, có dọn fixture)
-  - `13 script contract .ps1`: 13/13 exit 0
-  - `tools/ai_eval unittest`: 17/17 OK
-  - `git log --oneline -5`: `20f5427`, `2695523`, `8932186`, `b1e52c9`, `8dc6e5e`; `git status --short`: còn `M docs/CLAUDE_HANDOFF.md` và `?? graphify-out/cache/`
-- **Cần Antigravity kiểm tra tiếp**:
-  - Quyết định thêm `graphify-out/cache/` vào `.gitignore` (hiện chưa bỏ qua, chưa commit).
-  - Có commit `docs/CLAUDE_HANDOFF.md` hay không.
-- **Rủi ro / Chưa kiểm**:
-  - Chưa `dotnet build FitGym.sln` bản Debug vì `FitGym.Api` đang chạy và khóa DLL; các bài test .NET chạy trên bản Release. Chưa push.
