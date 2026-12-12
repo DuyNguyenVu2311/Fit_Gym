@@ -3480,15 +3480,15 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/latPulldown_contract.png": {
-    "mtime": 1796922081.6264913,
-    "seen": 1796923265.1491246,
-    "ast_hash": "6a1ad9ef621bd05a75aac5815000659e",
+    "mtime": 1797106603.3936317,
+    "seen": 1797106898.5163338,
+    "ast_hash": "539b5f6c19a37c7d00b5494e3c915a83",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/legExtension_contract.png": {
-    "mtime": 1797099550.6271858,
-    "seen": 1797100708.3612301,
-    "ast_hash": "6dd0ce1235afd67ece6d7d7f7d064d48",
+    "mtime": 1797106603.5333767,
+    "seen": 1797106898.5163338,
+    "ast_hash": "8734da0a6da819a00263f0abc60a4e2c",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/legExtension_stretch.png": {
@@ -3516,27 +3516,27 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/bicepsCurl_contract.png": {
-    "mtime": 1796973651.3035727,
-    "seen": 1796973771.2113082,
-    "ast_hash": "ed22ab57f4e3ad500660ff3649137b19",
+    "mtime": 1797106601.9214516,
+    "seen": 1797106898.5153348,
+    "ast_hash": "b327396f5500c40cf6afcd564553176e",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/legPress_contract.png": {
-    "mtime": 1796973651.175533,
-    "seen": 1796973771.2123182,
-    "ast_hash": "5673d46350a836d4fae92843be94377d",
+    "mtime": 1797106603.8069925,
+    "seen": 1797106898.5163338,
+    "ast_hash": "5f8c411a5e07a7ea09e9248d4e76c345",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/seatedRow_contract.png": {
-    "mtime": 1796973714.1251214,
-    "seen": 1796973771.2123182,
-    "ast_hash": "e1ac7d42d90c40c0e5cb8a9a79bbf651",
+    "mtime": 1797106605.6169302,
+    "seen": 1797106898.517334,
+    "ast_hash": "33385e29088472b77ce3dd0670872601",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/tricepsPushdown_contract.png": {
-    "mtime": 1796973651.4345944,
-    "seen": 1796973771.2123182,
-    "ast_hash": "6f5b1172ef929abd91ef16bfa5f92feb",
+    "mtime": 1797106606.1479614,
+    "seen": 1797106898.517334,
+    "ast_hash": "2e11c368ed85536bd9fb8e300ccbc3f4",
     "semantic_hash": ""
   },
   "docs/CLAUDE_HANDOFF.md": {
@@ -3588,9 +3588,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/benchPress_contract.png": {
-    "mtime": 1796975296.1685793,
-    "seen": 1796979122.1971252,
-    "ast_hash": "3a285a3d15ec42db67f4fca34a7e1ef7",
+    "mtime": 1797106601.8090045,
+    "seen": 1797106898.5153348,
+    "ast_hash": "e15fc7bf6ba1179112483cefde77b9a5",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/lunge_stretch.png": {
@@ -3678,9 +3678,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/row_contract.png": {
-    "mtime": 1796992298.740491,
-    "seen": 1796993439.126888,
-    "ast_hash": "3586f9e63c06a9dc883eb8fd685c8a17",
+    "mtime": 1797106605.4524727,
+    "seen": 1797106898.517334,
+    "ast_hash": "e1df793416a22cfcbd8a2d0a82969a4a",
     "semantic_hash": ""
   },
   "src/FitGym.Infrastructure/Persistence/Migrations/20261212090000_ExerciseSwapFive.Designer.cs": {
@@ -3726,21 +3726,21 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/barbellRow_contract.png": {
-    "mtime": 1797099550.316744,
-    "seen": 1797100708.3588085,
-    "ast_hash": "a993e78c5244e2eb30d6d6195fa4573e",
+    "mtime": 1797106601.623398,
+    "seen": 1797106898.5153348,
+    "ast_hash": "3b317123bb7b9f8541f0f6bfdacb10b8",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/cableFly_contract.png": {
-    "mtime": 1797099550.4057837,
-    "seen": 1797100708.3588085,
-    "ast_hash": "c525842132c979669ad82b3c87cd24cb",
+    "mtime": 1797106602.0569613,
+    "seen": 1797106898.5153348,
+    "ast_hash": "c7d073b6550e08c32a1550f0fa2d241a",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/calfRaise_contract.png": {
-    "mtime": 1797010375.6131256,
-    "seen": 1797066184.997507,
-    "ast_hash": "e47827247870668c4f3e739b7e0151de",
+    "mtime": 1797106602.2260468,
+    "seen": 1797106898.5153348,
+    "ast_hash": "310b071e7ae30b3be4363ad5f56e3937",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/deadlift_stretch.png": {
@@ -3750,45 +3750,45 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/facePull_contract.png": {
-    "mtime": 1797066000.3948946,
-    "seen": 1797066184.997507,
-    "ast_hash": "ded9ce1d0223e1b57716a6df124ea69c",
+    "mtime": 1797106602.540636,
+    "seen": 1797106898.5163338,
+    "ast_hash": "f48b677af04efdef836a2f002401cf79",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/hammerCurl_contract.png": {
-    "mtime": 1797010420.0647743,
-    "seen": 1797066184.997507,
-    "ast_hash": "a50e95a250fcf5a7b2c16ec65e83e28d",
+    "mtime": 1797106602.6660602,
+    "seen": 1797106898.5163338,
+    "ast_hash": "d86539690c4efcc9138a50fb98e69197",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/hipThrust_contract.png": {
-    "mtime": 1797010387.926586,
-    "seen": 1797066184.997507,
-    "ast_hash": "8f6e4adcbc16dc9538896733c73d79d5",
+    "mtime": 1797106602.7962961,
+    "seen": 1797106898.5163338,
+    "ast_hash": "3bc2e3b11dc455b64b17da1b070ec8b5",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/inclinePress_contract.png": {
-    "mtime": 1796996045.3185184,
-    "seen": 1797066184.997507,
-    "ast_hash": "978c2d3ca4a31aeecb2abf25eb4a102d",
+    "mtime": 1797106602.9418254,
+    "seen": 1797106898.5163338,
+    "ast_hash": "fadb7138695f411262a4dfb19b4a1a44",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/lateralRaise_contract.png": {
-    "mtime": 1797010461.7266781,
-    "seen": 1797066184.997507,
-    "ast_hash": "b7d9aacbbc15d4f16abf999d181b6ffb",
+    "mtime": 1797106603.0642266,
+    "seen": 1797106898.5163338,
+    "ast_hash": "a2ce14b85a01cba87ecb69dbb033cdee",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/lyingLegCurl_contract.png": {
-    "mtime": 1797010431.7657943,
-    "seen": 1797066184.997507,
-    "ast_hash": "372af313a818aef00462990c75cc33c2",
+    "mtime": 1797106604.2846174,
+    "seen": 1797106898.5163338,
+    "ast_hash": "5447369a17b81eb34a282928188c00d5",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/overheadTriceps_contract.png": {
-    "mtime": 1797066048.8533988,
-    "seen": 1797066184.997507,
-    "ast_hash": "9bce1f8014518e4f16cf1c4fa68db413",
+    "mtime": 1797106604.4199388,
+    "seen": 1797106898.5163338,
+    "ast_hash": "bac98638c510f241d10927bce5d03654",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/plank_contract.png": {
@@ -3798,9 +3798,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/pullUp_contract.png": {
-    "mtime": 1796994502.2438962,
-    "seen": 1797066184.997507,
-    "ast_hash": "1d291b6f3144088bc871ef00c9012229",
+    "mtime": 1797106604.662041,
+    "seen": 1797106898.5163338,
+    "ast_hash": "fbad6bdeb5e8bc347ae58a42b18b269d",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/romanianDeadlift_stretch.png": {
@@ -3810,9 +3810,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/shoulderPress_contract.png": {
-    "mtime": 1796994603.3108544,
-    "seen": 1797066184.997507,
-    "ast_hash": "baefd7dbdc5f37874d35e026a0faf2a3",
+    "mtime": 1797106605.745484,
+    "seen": 1797106898.517334,
+    "ast_hash": "e9ee2c3945997e2fcb4175c17af79196",
     "semantic_hash": ""
   },
   "tools/visuals/audit_assets.py": {
@@ -3888,9 +3888,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/deadlift_contract.png": {
-    "mtime": 1797099550.5306976,
-    "seen": 1797100708.3588085,
-    "ast_hash": "b10f826f1b285554c3d45020018d5222",
+    "mtime": 1797106602.3950377,
+    "seen": 1797106898.5153348,
+    "ast_hash": "cb0d6397556e2440fe399aa47d01d5bb",
     "semantic_hash": ""
   },
   "tools/visuals/align_phases.py": {
@@ -3912,9 +3912,9 @@
     "semantic_hash": ""
   },
   "BaoCao/MinhChung_Tuan9/bang_doi_chieu_anh_co_bap.png": {
-    "mtime": 1797099570.9246557,
-    "seen": 1797100708.351365,
-    "ast_hash": "10cebe8cf7665bb623c42636acda4ae7",
+    "mtime": 1797106607.9854908,
+    "seen": 1797106898.5071938,
+    "ast_hash": "354860eb8fc00bb3b8a2f62222b868fd",
     "semantic_hash": ""
   },
   "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_20_squat_unified.png": {
@@ -3954,9 +3954,231 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/assets/exercise_visuals/squat_contract.png": {
-    "mtime": 1797099550.7327719,
-    "seen": 1797100708.3612301,
-    "ast_hash": "ec1563f39f8adf1a4c546eee41cd5486",
+    "mtime": 1797106605.9515188,
+    "seen": 1797106898.517334,
+    "ast_hash": "c7bb07d42614e5a5917636a382414b3a",
+    "semantic_hash": ""
+  },
+  "tools/visuals/ingest_gemini_image.py": {
+    "mtime": 1797101607.7800536,
+    "seen": 1797106898.4903388,
+    "ast_hash": "df0b2a64a78b8a1982c9da148a279b32",
+    "semantic_hash": ""
+  },
+  "docs/NHAT_KY_QUYET_DINH_30_ANH.md": {
+    "mtime": 1797106599.963387,
+    "seen": 1797106898.5002189,
+    "ast_hash": "812a7d1b96ec26f9b0655216c83019d3",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_24_squat_3phase.png": {
+    "mtime": 1797106830.7549198,
+    "seen": 1797106898.510334,
+    "ast_hash": "9e8948462e6960dbbc3138a76b0d1250",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_25_deadlift_3phase.png": {
+    "mtime": 1797106834.9070864,
+    "seen": 1797106898.510334,
+    "ast_hash": "b05ac97f5fa2adf905a3fa5786707b25",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_26_latpulldown_3phase.png": {
+    "mtime": 1797106838.9009936,
+    "seen": 1797106898.510334,
+    "ast_hash": "b8b4dbdc2940db27ea09c8417132333c",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_27_facepull_2phase.png": {
+    "mtime": 1797106842.8369358,
+    "seen": 1797106898.510334,
+    "ast_hash": "fb842903050e9784a1c476037eb5b394",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/barbellBenchPress_contract.png": {
+    "mtime": 1797106601.2477944,
+    "seen": 1797106898.5153348,
+    "ast_hash": "011da45f4e9e6c54561671c9f141a9af",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/barbellBenchPress_mid.png": {
+    "mtime": 1797106601.0966628,
+    "seen": 1797106898.5153348,
+    "ast_hash": "4714654c2513490fa714d89ab0232741",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/barbellRow_mid.png": {
+    "mtime": 1797106601.3487532,
+    "seen": 1797106898.5153348,
+    "ast_hash": "1784b8302f60ecc4a9eaeebb297ff815",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/benchPress_stretch.png": {
+    "mtime": 1797103625.5127592,
+    "seen": 1797106898.5153348,
+    "ast_hash": "03783ece5e0122b9af151297f6557759",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/bicepsCurl_stretch.png": {
+    "mtime": 1797105163.7982326,
+    "seen": 1797106898.5153348,
+    "ast_hash": "f6ebe51b9a315f7c0efb2ab8e0c9303e",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/calfRaise_stretch.png": {
+    "mtime": 1797106565.1831133,
+    "seen": 1797106898.5153348,
+    "ast_hash": "3f9c9ebbee922a608739fbb3faf0cfc4",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/deadlift_mid.png": {
+    "mtime": 1797106602.3162513,
+    "seen": 1797106898.5153348,
+    "ast_hash": "421daa9247a17666809b935b66247ed1",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/facePull_stretch.png": {
+    "mtime": 1797104820.9538705,
+    "seen": 1797106898.5163338,
+    "ast_hash": "713eb37c604822ce7271e941b4824f14",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/hammerCurl_stretch.png": {
+    "mtime": 1797105278.0023336,
+    "seen": 1797106898.5163338,
+    "ast_hash": "cfa37ab5234b72f300cedc5098746e68",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/hipThrust_stretch.png": {
+    "mtime": 1797106244.307058,
+    "seen": 1797106898.5163338,
+    "ast_hash": "a74480a6f731af7817971194f1b17315",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/inclinePress_stretch.png": {
+    "mtime": 1797103748.4966984,
+    "seen": 1797106898.5163338,
+    "ast_hash": "b828499836669ca23aa972c236227f47",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/latPulldown_mid.png": {
+    "mtime": 1797106603.2068536,
+    "seen": 1797106898.5163338,
+    "ast_hash": "c4241e07eefa1f0bbfb51394770e45b0",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/latPulldown_stretch.png": {
+    "mtime": 1797103953.7918808,
+    "seen": 1797106898.5163338,
+    "ast_hash": "2af9e9a9f45dd294018894e6f01f9281",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/lateralRaise_stretch.png": {
+    "mtime": 1797105039.1568272,
+    "seen": 1797106898.5163338,
+    "ast_hash": "e6a8dfa0d853ae26e6b3847611af3c90",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/legPress_mid.png": {
+    "mtime": 1797106603.6318626,
+    "seen": 1797106898.5163338,
+    "ast_hash": "402965da59af28dd6e8acf12d4aa70bf",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/legPress_stretch.png": {
+    "mtime": 1797105843.7504594,
+    "seen": 1797106898.5163338,
+    "ast_hash": "0715fd0fe7262aa6d1ff105643001f01",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/lunge_contract.png": {
+    "mtime": 1797106604.1147308,
+    "seen": 1797106898.5163338,
+    "ast_hash": "682d6de44ba57d73b99a26f1da3eeb91",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/lunge_mid.png": {
+    "mtime": 1797106603.9400508,
+    "seen": 1797106898.5163338,
+    "ast_hash": "fc1d190c157d69f438c00226cfccac84",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/lyingLegCurl_stretch.png": {
+    "mtime": 1797106423.04013,
+    "seen": 1797106898.5163338,
+    "ast_hash": "dcd3787ec48f39f58bff00db5f7c0b01",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/overheadTriceps_stretch.png": {
+    "mtime": 1797105513.3483205,
+    "seen": 1797106898.5163338,
+    "ast_hash": "a2c3ca7c6b4e9c7240d24c7867fa49a9",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/pullUp_mid.png": {
+    "mtime": 1797106604.5251124,
+    "seen": 1797106898.5163338,
+    "ast_hash": "7cc60513fdbd41c9847ff9895cd198f9",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/pullUp_stretch.png": {
+    "mtime": 1797104257.1108384,
+    "seen": 1797106898.5163338,
+    "ast_hash": "51b5e1473766fd234fb0b8546b0db70c",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/pushUp_contract.png": {
+    "mtime": 1797106605.008986,
+    "seen": 1797106898.5163338,
+    "ast_hash": "8655915144efa1eb8b186a92c1a56f4f",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/pushUp_mid.png": {
+    "mtime": 1797106604.8257751,
+    "seen": 1797106898.5163338,
+    "ast_hash": "329ef8457c1d7870d1dcbb356012f58f",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/romanianDeadlift_contract.png": {
+    "mtime": 1797106605.2638142,
+    "seen": 1797106898.517334,
+    "ast_hash": "6b1db652bdfbbd68873b053b45dab9a4",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/romanianDeadlift_mid.png": {
+    "mtime": 1797106605.1053212,
+    "seen": 1797106898.517334,
+    "ast_hash": "9be6271ee09d23b528cc3a1f6d5fa088",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/row_stretch.png": {
+    "mtime": 1797104688.060442,
+    "seen": 1797106898.517334,
+    "ast_hash": "b6eebad32d5a393f42b44da216c4eecf",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/seatedRow_stretch.png": {
+    "mtime": 1797104428.6609664,
+    "seen": 1797106898.517334,
+    "ast_hash": "b389cd5b8c74cb1aab76a2fe685d530a",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/shoulderPress_stretch.png": {
+    "mtime": 1797104936.010172,
+    "seen": 1797106898.517334,
+    "ast_hash": "621f9a3d104d82b904b2f0e3e6515fb0",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/squat_mid.png": {
+    "mtime": 1797106605.8413503,
+    "seen": 1797106898.517334,
+    "ast_hash": "43e298cbd949f89f9cb080a3f21ba220",
+    "semantic_hash": ""
+  },
+  "mobile/fit_gym_mobile/assets/exercise_visuals/tricepsPushdown_stretch.png": {
+    "mtime": 1797105394.5844452,
+    "seen": 1797106898.517334,
+    "ast_hash": "029effa3b718d6d7d4d2862568c67ffd",
     "semantic_hash": ""
   }
 }
