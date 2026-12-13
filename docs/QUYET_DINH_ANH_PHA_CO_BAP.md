@@ -12,7 +12,13 @@ Bạn giao cho tôi tự chọn ở các điểm cần duyệt. Mỗi mục dư�
 | Q6 | Kiểm tự động | Chỉ tự động kiểm kích thước và màu thân; khung hình và biên độ kiểm bằng mắt theo checklist | Đo trên 63 ảnh cũ: chỉ số màu (trung vị R−B) tách đúng ảnh thân nâu `barbellBenchPress_stretch` (14, các ảnh khác −9 đến 7). Chiều cao và tâm người lẫn giữa đổi tư thế và đổi camera (Push-up chênh 0,17 chỉ vì người hạ xuống). MediaPipe đo góc gối trên người mẫu sai (`squat_stretch` ra 150° và 101°) |
 | Q7 | Tạo ảnh ở đâu | Bạn tạo trên tab Gemini đã đăng nhập, tôi làm các bước sau | Cửa sổ Chrome do công cụ tự động mở không đăng nhập được Google; khi chưa đăng nhập Gemini trả lời không tạo được ảnh. Phiên này không có extension Claude in Chrome để điều khiển Chrome của bạn |
 | Q8 | Thứ tự | Đợt 1 là 9 bài trong lịch tập của tài khoản `Duy` (trừ Plank) và Lying Leg Curl | Lịch tập lấy từ `GET /api/member/training-plans/current`; đây là các bài bạn đã chê thiếu biên độ |
+| Q9 | Bài 3 pha | Ảnh 4:3 chia lưới 2x2, ô dưới phải lặp ô 1 và bị bỏ khi cắt | Ba ô nằm ngang trên ảnh 21:9 cho ra ô dọc (tỉ lệ khoảng 0,78), phải cắt mất đầu hoặc chân để về 4:3. Ô của lưới 2x2 đã là 4:3 |
+| Q10 | Tô màu cơ có nhiều bó | Thêm trường `parts` trong `phase_targets.json` để nêu bó cơ làm việc của cơ delta và cơ thang | Khóa `deltoid` khiến Gemini tô cả cơ vai, trong khi đẩy ngực chỉ dùng bó trước, Lateral Raise dùng bó giữa, Face Pull dùng bó sau; các bài kéo dùng cơ thang giữa và dưới. Prompt ghi "phần không nêu giữ màu xám". Test `test_multi_head_muscles_name_the_working_part` bắt mọi bài có delta hoặc thang phải nêu bó |
+| Q11 | Bài một tay | Chỉ tô cơ bên tay làm việc | One-arm Row tay phải: cơ lưng và tay bên trái không co, prompt ghi bên trái giữ màu xám |
+| Q12 | Điều khiển Gemini | MCP `chrome-user` (`chrome-devtools-mcp@latest --autoConnect --no-usage-statistics`, phạm vi local) nối vào Chrome đã đăng nhập của bạn | Bạn đồng ý cách A. Chrome máy bạn là 159.0.8154.58, cách này cần 144 trở lên. Chỉ thao tác trong tab Gemini do tôi mở |
 
 ## Ghi chú về checklist
 - Số độ trong `phase_targets.json` chỉ lấy từ bảng mục 4. 8 bài bảng không có số độ (One-arm Row, Pull-up, Seated Row, Calf Raise, Hammer Curl, Deadlift, Face Pull, Overhead Triceps) chỉ có mô tả chữ.
 - Tên bài khác không xuất hiện trong prompt của một bài (quy tắc của skill `gym-motion-clip`), có test `test_make_prompts.py`.
+- Hạn chế đã biết: khi ô cao hơn 4:3, `split_sheet.py` chép lặp cột mép để bù hai bên, để lại vệt ngang mảnh ở mép ảnh.
+- Danh sách cơ chính và phụ lấy nguyên từ `guides.json` (có nguồn trích). Màu đỏ là cơ chính, màu cam là cơ phụ, các cơ khác giữ màu xám.

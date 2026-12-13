@@ -41,6 +41,13 @@ class PhaseTargetsTest(unittest.TestCase):
             for phase, pose in t["pose"].items():
                 self.assertGreater(len(pose), 30, f"{motion}.{phase}")
 
+    def test_multi_head_muscles_name_the_working_part(self) -> None:
+        # deltoid and trapezius have heads that work in opposite directions; colouring the whole muscle is wrong.
+        for motion, t in TARGETS["exercises"].items():
+            used = {*t["primary"], *t["secondary"]}
+            parts = t.get("parts", {})
+            self.assertEqual(set(parts), used & {"deltoid", "trapezius"}, motion)
+
     def test_unilateral_lifts_name_the_working_side(self) -> None:
         self.assertIn(TARGETS["exercises"]["row"]["side"], {"right", "left"})
 

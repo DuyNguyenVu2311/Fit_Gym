@@ -55,8 +55,9 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Push-up. Equipment: no equipment, exercise mat.
 Camera: three-quarter view from the front-left at 30 degrees, camera 40 cm above the floor, whole body visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: hands under the shoulders slightly wider than shoulder width, same spot in every phase; toes on the mat, same spot; body one straight line from head to heels, no sagging hips, no piked hips.
-Primary muscles (crimson red): pectoralis major, deltoid, triceps brachii.
+Primary muscles (crimson red): pectoralis major, deltoid (anterior deltoid (front head) only), triceps brachii.
 Secondary muscles (amber orange): rectus abdominis, gluteus maximus, quadriceps femoris.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), top-left: bottom position: elbows bent about 90 degrees and tucked about 45 degrees from the torso, chest 2 to 3 cm above the mat.
 Panel 2 (mid), top-right: halfway up: elbows bent halfway, chest halfway between the mat and the top, body still a straight plank.
 Panel 3 (contract), bottom-left: top position: elbows fully straight, shoulders over the hands, body a straight plank.
@@ -71,7 +72,8 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Dumbbell Bench Press. Equipment: one flat bench and two hexagonal dumbbells.
 Camera: three-quarter view from the lifter's left side at 45 degrees, camera slightly above bench height, whole body and bench visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: back, head and hips flat on the bench in every phase; both feet flat on the floor, same spots.
-Primary muscles (crimson red): pectoralis major, deltoid, triceps brachii.
+Primary muscles (crimson red): pectoralis major, deltoid (anterior deltoid (front head) only), triceps brachii.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), first from left: bottom position: dumbbells lowered wide beside the lower chest, elbows slightly below the bench surface, upper arms about 45 degrees from the torso.
 Panel 2 (contract), second from left: top position: arms straight above the shoulders, dumbbells close together but not touching.
 ```
@@ -85,8 +87,10 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: One-arm Dumbbell Row. Equipment: one flat bench and one hexagonal dumbbell in the right hand.
 Camera: three-quarter rear view from the right side at 45 degrees so the working right arm faces the camera, whole body and bench visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: left knee and the whole left shin resting flat along the bench top, left hand flat on the bench under the left shoulder, right foot flat on the floor, identical in every phase; the dumbbell is always in the RIGHT hand; torso flat and parallel to the floor like a tabletop, no twisting.
-Primary muscles (crimson red): latissimus dorsi, rhomboid major, trapezius.
+Primary muscles (crimson red): latissimus dorsi, rhomboid major, trapezius (middle and lower trapezius only).
 Secondary muscles (amber orange): biceps brachii, brachialis.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
+Only the right-side muscles are coloured; the matching muscles on the left side stay grey.
 Panel 1 (stretch), first from left: bottom position: right elbow completely straight, right arm hanging vertically below the right shoulder, dumbbell a hand's width above the floor mat, well below the bench top, shoulder blade stretched forward.
 Panel 2 (contract), second from left: top position: right elbow pulled up and back so it is level with or higher than the back, dumbbell beside the right hip, shoulder blade squeezed toward the spine.
 ```
@@ -101,7 +105,8 @@ Exercise: Pull-up. Equipment: one straight pull-up bar.
 Camera: three-quarter rear view from behind-left at 30 degrees, whole body and the bar visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: overhand grip slightly wider than shoulders, hands at the same spots on the bar in every phase; legs straight together, no swinging; feet never touch the floor.
 Primary muscles (crimson red): latissimus dorsi.
-Secondary muscles (amber orange): biceps brachii, brachialis, rhomboid major, trapezius.
+Secondary muscles (amber orange): biceps brachii, brachialis, rhomboid major, trapezius (middle and lower trapezius only).
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), top-left: dead hang: arms fully straight overhead, body hanging vertically below the bar.
 Panel 2 (mid), top-right: halfway: elbows bent halfway, head below the bar, body vertical.
 Panel 3 (contract), bottom-left: top position: chin clearly above the bar, upper chest close to the bar, elbows pulled down beside the ribs.
@@ -116,7 +121,8 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Seated Dumbbell Shoulder Press. Equipment: one upright bench with back support and two hexagonal dumbbells.
 Camera: three-quarter view from the front-left at 30 degrees, whole body and bench visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: back against the backrest in every phase; feet flat on the floor, same spots; elbows about 30 degrees forward of the body line (scapular plane).
-Primary muscles (crimson red): deltoid, triceps brachii.
+Primary muscles (crimson red): deltoid (anterior and lateral deltoid; posterior deltoid stays grey), triceps brachii.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), first from left: bottom position: dumbbells at ear and shoulder level, elbows bent about 90 degrees.
 Panel 2 (contract), second from left: top position: elbows almost straight, dumbbells above the head.
 ```
@@ -174,7 +180,8 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Barbell Bench Press. Equipment: one flat bench with a rack and one Olympic barbell with two black plates.
 Camera: three-quarter view from the lifter's left side at 45 degrees, camera slightly above bench height, whole body, bench and rack visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: back, head and hips flat on the bench in every phase; both feet flat on the floor; hands slightly wider than shoulders, same grip spots.
-Primary muscles (crimson red): pectoralis major, deltoid, triceps brachii.
+Primary muscles (crimson red): pectoralis major, deltoid (anterior deltoid (front head) only), triceps brachii.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), top-left: bottom position: barbell lightly touching the mid to lower sternum (never the neck or face), forearms vertical, elbows about 45 degrees from the torso.
 Panel 2 (mid), top-right: halfway: barbell halfway between the chest and lockout, elbows about 90 degrees.
 Panel 3 (contract), bottom-left: top position: arms straight, barbell directly above the shoulders.
@@ -189,8 +196,9 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Incline Dumbbell Press. Equipment: one adjustable bench set to a 30 degree incline and two hexagonal dumbbells.
 Camera: three-quarter view from the lifter's left side at 45 degrees, whole body and bench visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: back and head on the 30 degree bench in every phase; feet flat on the floor.
-Primary muscles (crimson red): pectoralis major, deltoid.
+Primary muscles (crimson red): pectoralis major, deltoid (anterior deltoid (front head) only).
 Secondary muscles (amber orange): triceps brachii.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), first from left: bottom position: dumbbells level with the upper chest, upper arms about 45 degrees from the torso.
 Panel 2 (contract), second from left: top position: arms straight above the shoulders, dumbbells close together.
 ```
@@ -205,7 +213,8 @@ Exercise: Lat Pulldown. Equipment: one lat pulldown machine with a wide curved b
 Camera: left side view rotated 20 degrees toward the back, so the bar path in front of the face and the left side of the back are both visible, whole machine visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: seated with thighs under the pads in every phase; torso leaning back only about 10 degrees; the bar always travels IN FRONT of the face, never behind the head.
 Primary muscles (crimson red): latissimus dorsi.
-Secondary muscles (amber orange): biceps brachii, brachialis, rhomboid major, trapezius.
+Secondary muscles (amber orange): biceps brachii, brachialis, rhomboid major, trapezius (middle and lower trapezius only).
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), top-left: top position: arms fully straight overhead holding the bar, lats stretched.
 Panel 2 (mid), top-right: halfway: bar at forehead level in front of the face, elbows bent halfway.
 Panel 3 (contract), bottom-left: bottom position: bar at the upper chest in front of the collarbone, elbows down and back beside the ribs.
@@ -220,8 +229,9 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Seated Cable Row. Equipment: one seated cable row machine with a V-handle and foot plate.
 Camera: pure side view from the left (90 degrees), whole body and machine visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: feet on the foot plate, knees slightly bent, same in every phase; torso upright and nearly still.
-Primary muscles (crimson red): latissimus dorsi, rhomboid major, trapezius.
+Primary muscles (crimson red): latissimus dorsi, rhomboid major, trapezius (middle and lower trapezius only).
 Secondary muscles (amber orange): biceps brachii, brachialis.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), first from left: start position: arms fully straight forward holding the V-handle, torso upright, shoulder blades spread.
 Panel 2 (contract), second from left: end position: V-handle pulled to the lower abdomen, elbows behind the torso, shoulder blades squeezed together.
 ```
@@ -309,8 +319,9 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Dumbbell Lateral Raise. Equipment: two hexagonal dumbbells.
 Camera: front view rotated 20 degrees to the left, full body visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: standing tall, feet hip width, same spots; elbows slightly bent and fixed; arms 30 degrees forward of the body line (scapular plane).
-Primary muscles (crimson red): deltoid.
-Secondary muscles (amber orange): trapezius.
+Primary muscles (crimson red): deltoid (lateral deltoid (middle head) only).
+Secondary muscles (amber orange): trapezius (upper trapezius only).
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), first from left: bottom position: dumbbells beside the thighs.
 Panel 2 (contract), second from left: top position: arms raised to shoulder height at 85 to 90 degrees, not above the shoulders.
 ```
@@ -353,7 +364,8 @@ Exercise: Conventional Deadlift. Equipment: one Olympic barbell with two black p
 Camera: pure side view from the left (90 degrees), camera at hip height, full body visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: feet hip width under the bar, same spot in every phase; both hands gripping the bar just outside the knees in every phase; barbell travels vertically against the shins and thighs; flat neutral spine.
 Primary muscles (crimson red): gluteus maximus, biceps femoris, semitendinosus, semimembranosus, erector spinae.
-Secondary muscles (amber orange): quadriceps femoris, trapezius, adductor magnus.
+Secondary muscles (amber orange): quadriceps femoris, trapezius (upper and middle trapezius), adductor magnus.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), top-left: start position: barbell on the floor over mid-foot, hips higher than the knees, shins touching the bar, arms straight.
 Panel 2 (mid), top-right: halfway: barbell just above the knees, hips and knees extending together.
 Panel 3 (contract), bottom-left: lockout: standing tall with hips and knees extended, barbell against the upper thighs, no backward lean.
@@ -368,8 +380,9 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Barbell Bent-over Row. Equipment: one Olympic barbell with two black plates.
 Camera: pure side view from the left (90 degrees), camera at hip height, full body visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: feet hip width, same spot in every phase; torso hinged and fixed at 35 to 45 degrees in every phase; knees slightly bent and fixed.
-Primary muscles (crimson red): latissimus dorsi, rhomboid major, trapezius.
+Primary muscles (crimson red): latissimus dorsi, rhomboid major, trapezius (middle and lower trapezius only).
 Secondary muscles (amber orange): biceps brachii, brachialis, erector spinae.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), top-left: bottom position: arms fully straight, barbell hanging below the knees.
 Panel 2 (mid), top-right: halfway: barbell pulled to just above the knees, elbows bent halfway.
 Panel 3 (contract), bottom-left: top position: barbell touching the lower abdomen, elbows behind the torso, shoulder blades squeezed.
@@ -385,7 +398,8 @@ Exercise: Cable Chest Fly. Equipment: one dual cable crossover machine with sing
 Camera: front view rotated 30 degrees to the left, whole body and both cable towers visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: staggered stance, same foot spots in every phase; elbows slightly bent and fixed at 15 to 20 degrees.
 Primary muscles (crimson red): pectoralis major.
-Secondary muscles (amber orange): deltoid.
+Secondary muscles (amber orange): deltoid (anterior deltoid (front head) only).
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), first from left: open position: arms opened wide to the sides level with the chest, hands in line with the torso, not behind the shoulders.
 Panel 2 (contract), second from left: closed position: hands brought together in front of the mid-chest.
 ```
@@ -399,8 +413,9 @@ Style lock (identical in every panel): photorealistic 3D anatomical render of a 
 Exercise: Face Pull. Equipment: one cable tower with a rope attachment at face height.
 Camera: three-quarter rear view from behind-left at 45 degrees, whole body and cable tower visible. The mannequin fills about 80% of the panel height.
 Fixed in every panel: standing tall, same foot spots in every phase; elbows at or above shoulder height.
-Primary muscles (crimson red): deltoid, rhomboid major, trapezius.
+Primary muscles (crimson red): deltoid (posterior deltoid (rear head) only), rhomboid major, trapezius (middle and lower trapezius only).
 Secondary muscles (amber orange): biceps brachii.
+Where a muscle names a head, only that head is coloured; the parts not named stay grey.
 Panel 1 (stretch), first from left: start position: arms straight forward toward the pulley at face height.
 Panel 2 (contract), second from left: end position: rope pulled apart, hands beside the ears, elbows high at shoulder height, shoulders externally rotated.
 ```

@@ -31,6 +31,17 @@ class MakePromptsTest(unittest.TestCase):
         for other in ("squat", "deadlift", "bench press"):
             self.assertNotIn(other, p)
 
+    def test_deltoid_and_trapezius_name_the_working_head(self) -> None:
+        self.assertIn("anterior deltoid", make_prompts.sheet_prompt("benchPress"))
+        self.assertIn("posterior deltoid", make_prompts.sheet_prompt("facePull"))
+        self.assertIn("lateral deltoid", make_prompts.sheet_prompt("lateralRaise"))
+        self.assertIn("middle and lower trapezius", make_prompts.sheet_prompt("row"))
+        self.assertIn("parts not named stay grey", make_prompts.sheet_prompt("benchPress"))
+
+    def test_one_sided_lift_greys_the_resting_side(self) -> None:
+        self.assertIn("the matching muscles on the left side stay grey", make_prompts.sheet_prompt("row"))
+        self.assertNotIn("stay grey on", make_prompts.sheet_prompt("squat"))
+
     def test_secondary_line_omitted_when_empty(self) -> None:
         self.assertNotIn("Secondary", make_prompts.sheet_prompt("legExtension"))
 

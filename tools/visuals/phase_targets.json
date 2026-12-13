@@ -42,6 +42,7 @@
         "mid": "halfway up: elbows bent halfway, chest halfway between the mat and the top, body still a straight plank",
         "contract": "top position: elbows fully straight, shoulders over the hands, body a straight plank"
       },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
       "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
       "secondary": ["rectusAbdominis", "gluteusMaximus", "quadriceps"],
       "source": "degrees"
@@ -56,6 +57,7 @@
         "stretch": "bottom position: dumbbells lowered wide beside the lower chest, elbows slightly below the bench surface, upper arms about 45 degrees from the torso",
         "contract": "top position: arms straight above the shoulders, dumbbells close together but not touching"
       },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
       "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
       "secondary": [],
       "source": "degrees"
@@ -70,6 +72,7 @@
         "stretch": "bottom position: right elbow completely straight, right arm hanging vertically below the right shoulder, dumbbell a hand's width above the floor mat, well below the bench top, shoulder blade stretched forward",
         "contract": "top position: right elbow pulled up and back so it is level with or higher than the back, dumbbell beside the right hip, shoulder blade squeezed toward the spine"
       },
+      "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
       "secondary": ["bicepsBrachii", "brachialis"],
       "source": "text"
@@ -85,6 +88,7 @@
         "mid": "halfway: elbows bent halfway, head below the bar, body vertical",
         "contract": "top position: chin clearly above the bar, upper chest close to the bar, elbows pulled down beside the ribs"
       },
+      "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi"],
       "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius"],
       "source": "text"
@@ -99,6 +103,7 @@
         "stretch": "bottom position: dumbbells at ear and shoulder level, elbows bent about 90 degrees",
         "contract": "top position: elbows almost straight, dumbbells above the head"
       },
+      "parts": {"deltoid": "anterior and lateral deltoid; posterior deltoid stays grey"},
       "primary": ["deltoid", "tricepsBrachii"],
       "secondary": [],
       "source": "degrees"
@@ -156,6 +161,7 @@
         "mid": "halfway: barbell halfway between the chest and lockout, elbows about 90 degrees",
         "contract": "top position: arms straight, barbell directly above the shoulders"
       },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
       "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
       "secondary": [],
       "source": "degrees"
@@ -170,6 +176,7 @@
         "stretch": "bottom position: dumbbells level with the upper chest, upper arms about 45 degrees from the torso",
         "contract": "top position: arms straight above the shoulders, dumbbells close together"
       },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
       "primary": ["pectoralisMajor", "deltoid"],
       "secondary": ["tricepsBrachii"],
       "source": "degrees"
@@ -185,6 +192,7 @@
         "mid": "halfway: bar at forehead level in front of the face, elbows bent halfway",
         "contract": "bottom position: bar at the upper chest in front of the collarbone, elbows down and back beside the ribs"
       },
+      "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi"],
       "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius"],
       "source": "degrees"
@@ -199,6 +207,7 @@
         "stretch": "start position: arms fully straight forward holding the V-handle, torso upright, shoulder blades spread",
         "contract": "end position: V-handle pulled to the lower abdomen, elbows behind the torso, shoulder blades squeezed together"
       },
+      "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
       "secondary": ["bicepsBrachii", "brachialis"],
       "source": "text"
@@ -284,6 +293,7 @@
         "stretch": "bottom position: dumbbells beside the thighs",
         "contract": "top position: arms raised to shoulder height at 85 to 90 degrees, not above the shoulders"
       },
+      "parts": {"deltoid": "lateral deltoid (middle head) only", "trapezius": "upper trapezius only"},
       "primary": ["deltoid"],
       "secondary": ["trapezius"],
       "source": "degrees"
@@ -327,6 +337,7 @@
         "mid": "halfway: barbell just above the knees, hips and knees extending together",
         "contract": "lockout: standing tall with hips and knees extended, barbell against the upper thighs, no backward lean"
       },
+      "parts": {"trapezius": "upper and middle trapezius"},
       "primary": ["gluteusMaximus", "hamstrings", "erectorSpinae"],
       "secondary": ["quadriceps", "trapezius", "adductorMagnus"],
       "source": "text"
@@ -342,6 +353,7 @@
         "mid": "halfway: barbell pulled to just above the knees, elbows bent halfway",
         "contract": "top position: barbell touching the lower abdomen, elbows behind the torso, shoulder blades squeezed"
       },
+      "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
       "secondary": ["bicepsBrachii", "brachialis", "erectorSpinae"],
       "source": "degrees"
@@ -356,6 +368,7 @@
         "stretch": "open position: arms opened wide to the sides level with the chest, hands in line with the torso, not behind the shoulders",
         "contract": "closed position: hands brought together in front of the mid-chest"
       },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
       "primary": ["pectoralisMajor"],
       "secondary": ["deltoid"],
       "source": "degrees"
@@ -370,6 +383,7 @@
         "stretch": "start position: arms straight forward toward the pulley at face height",
         "contract": "end position: rope pulled apart, hands beside the ears, elbows high at shoulder height, shoulders externally rotated"
       },
+      "parts": {"deltoid": "posterior deltoid (rear head) only", "trapezius": "middle and lower trapezius only"},
       "primary": ["deltoid", "rhomboidMajor", "trapezius"],
       "secondary": ["bicepsBrachii"],
       "source": "text"

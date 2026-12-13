@@ -29,12 +29,13 @@ STYLE = (
 )
 
 
-def _latin(keys: list[str]) -> str:
-    return ", ".join(MUSCLES[k]["latin"] for k in keys)
+def _latin(keys: list[str], parts: dict[str, str]) -> str:
+    return ", ".join(f"{MUSCLES[k]['latin']} ({parts[k]})" if k in parts else MUSCLES[k]["latin"] for k in keys)
 
 
 def sheet_prompt(motion: str) -> str:
     t = TARGETS[motion]
+    parts = t.get("parts", {})
     n = len(t["pose"])
     # 3 panels side by side come back as narrow portrait cells, so 3 phases use a 4:3 2x2 grid instead.
     layout = (
@@ -53,10 +54,15 @@ def sheet_prompt(motion: str) -> str:
         f"Exercise: {t['name']}. Equipment: {t['equipment']}.",
         f"Camera: {t['camera']}. The mannequin fills about 80% of the panel height.",
         "Fixed in every panel: " + "; ".join(t["fixed"]) + ".",
-        f"Primary muscles (crimson red): {_latin(t['primary'])}.",
+        f"Primary muscles (crimson red): {_latin(t['primary'], parts)}.",
     ]
     if t["secondary"]:
-        lines.append(f"Secondary muscles (amber orange): {_latin(t['secondary'])}.")
+        lines.append(f"Secondary muscles (amber orange): {_latin(t['secondary'], parts)}.")
+    if parts:
+        lines.append("Where a muscle names a head, only that head is coloured; the parts not named stay grey.")
+    if t["side"] != "both":
+        rest = "left" if t["side"] == "right" else "right"
+        lines.append(f"Only the {t['side']}-side muscles are coloured; the matching muscles on the {rest} side stay grey.")
     for i, ((phase, pose), pos) in enumerate(zip(t["pose"].items(), where), 1):
         lines.append(f"Panel {i} ({phase}), {pos}: {pose}.")
     return "\n".join(lines)
