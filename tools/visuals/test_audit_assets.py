@@ -72,6 +72,18 @@ class AuditAssetsTest(unittest.TestCase):
             report["png"]["bad"], [{"file": "squat_stretch.png", "size": [1024, 768]}]
         )
 
+    def _figure(self, name: str, body: tuple[int, int, int]) -> None:
+        img = Image.new("RGB", (960, 720), (20, 21, 24))
+        img.paste(Image.new("RGB", (200, 500), body), (380, 110))
+        img.paste(Image.new("RGB", (60, 60), (211, 47, 47)), (450, 300))  # red highlight is ignored
+        img.save(self.visuals / name)
+
+    def test_warm_body_tint_is_flagged_grey_is_not(self) -> None:
+        self._figure("squat_stretch.png", (154, 154, 154))
+        self._figure("squat_contract.png", (170, 130, 110))  # brown skin, the barbellBenchPress case
+        report = self._run()
+        self.assertEqual([x["file"] for x in report["tint"]], ["squat_contract.png"])
+
     def test_cli_prints_progress_and_json_and_exits_zero(self) -> None:
         self._png("squat_stretch.png")
         args = ["--guides", str(self.guides), "--visuals", str(self.visuals)]

@@ -55,9 +55,27 @@ def _check(folder: Path, names: list[str]) -> dict:
     return {"ok": ok, "target": len(names), "missing": missing, "bad": bad}
 
 
+# Median (R-B) of the unhighlighted figure: grey mannequins measure -9..7 on the 63 renders of 13/12/2026,
+# the brown-skinned barbellBenchPress_stretch measured 14.
+WARM_LIMIT = 10
+
+
+def body_tint(path: Path) -> float:
+    with Image.open(path) as im:
+        px = list(im.convert("RGB").get_flattened_data())
+    # figure = brighter than the #141518 backdrop; drop red/orange muscle highlights
+    body = sorted(r - b for r, g, b in px if (r + g + b) / 3 > 60 and not (r - b > 70 and r > 120))
+    return float(body[len(body) // 2]) if body else 0.0
+
+
 def audit(guides: Path, visuals: Path) -> dict:
     pngs = sorted(f"{m}_{p}.png" for m in _motions(guides) for p in phases(m))
-    return {"png": _check(visuals, pngs)}
+    tint = []
+    for name in pngs:
+        path = visuals / name
+        if path.is_file() and (warm := body_tint(path)) > WARM_LIMIT:
+            tint.append({"file": name, "warm": warm})
+    return {"png": _check(visuals, pngs), "tint": tint}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Thiếu {len(r['missing'])}: {', '.join(r['missing'])}")
     for x in r["bad"]:
         print(f"  Sai kích thước: {x['file']} {x['size'][0]}x{x['size'][1]}")
+    for x in report["tint"]:
+        print(f"  Thân người ngả màu (R-B={x['warm']:.0f} > {WARM_LIMIT}): {x['file']}")
     return 0
 
 
