@@ -1,4 +1,4 @@
-﻿-- Script tạo CSDL FitGym từ 21 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
+﻿-- Script tạo CSDL FitGym từ 22 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
 -- Sinh lại: dotnet ef migrations script --idempotent -p src/FitGym.Infrastructure -s src/FitGym.Api -o database/FitGym_schema.sql
 --          rồi chép lại phần đầu này (3 lệnh SET cần cho chỉ mục có điều kiện lọc khi chạy bằng sqlcmd).
 -- Chạy: sqlcmd -S .\SQLEXPRESS -E -C -d <TenCSDL> -b -f 65001 -i database/FitGym_schema.sql
@@ -1992,6 +1992,28 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261212090000_ExerciseSwapFive', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213100000_ExerciseGuideSquatBarbell'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = JSON_MODIFY(JSON_MODIFY(JSON_MODIFY(JSON_MODIFY(HuongDan,
+        '$.equipment', N'Thanh đòn, giá đỡ'),
+        '$.setup[0].text', N'Đặt thanh đòn lên phần cơ thang phía trên lưng, hai tay nắm thanh rộng hơn vai; đứng hai chân rộng hơn hông một chút, mũi chân hơi xoay ra ngoài.'),
+        '$.setup[0].src', JSON_QUERY(N'[2,61]')),
+        'append $.refs', JSON_QUERY(N'{"n":61,"text":"G. G. Haff and N. T. Triplett, Eds., Essentials of Strength Training and Conditioning (Back Squat), 4th ed. Human Kinetics / NSCA, 2016."}'))
+    WHERE TenBaiTap = N'Squat' AND JSON_VALUE(HuongDan, '$.equipment') = N'Không cần dụng cụ';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261213100000_ExerciseGuideSquatBarbell'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261213100000_ExerciseGuideSquatBarbell', N'9.0.0');
 END;
 
 COMMIT;

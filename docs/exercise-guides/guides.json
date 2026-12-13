@@ -59,7 +59,8 @@
     "57": "American Council on Exercise, \"Bent-Over Row,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/",
     "58": "J. P. Porcari et al., \"Top 3 Most Effective Chest Exercises (Barbell Bench Press, Pec Deck, Cable Crossover),\" ACE-Sponsored Research, Univ. of Wisconsin-La Crosse.",
     "59": "American Council on Exercise & StrengthLog, \"Face Pull (Rear Deltoid and Scapular Retraction),\" ACE / StrengthLog Exercise Guides.",
-    "60": "S. Maeo et al., \"Triceps brachii hypertrophy is substantially greater after elbow extension training performed in the overhead versus neutral arm position,\" Eur. J. Sport Sci., vol. 23, no. 7, pp. 1240-1250, Jul. 2023."
+    "60": "S. Maeo et al., \"Triceps brachii hypertrophy is substantially greater after elbow extension training performed in the overhead versus neutral arm position,\" Eur. J. Sport Sci., vol. 23, no. 7, pp. 1240-1250, Jul. 2023.",
+    "61": "G. G. Haff and N. T. Triplett, Eds., Essentials of Strength Training and Conditioning (Back Squat), 4th ed. Human Kinetics / NSCA, 2016."
   },
   "muscles": {
     "pectoralisMajor": {
@@ -307,7 +308,7 @@
   "exercises": {
     "Squat": {
       "motion": "squat",
-      "equipment": "Không cần dụng cụ",
+      "equipment": "Thanh đòn, giá đỡ",
       "primary": [
         "gluteusMaximus",
         "quadriceps"
@@ -318,9 +319,10 @@
       ],
       "setup": [
         {
-          "text": "Đứng hai chân rộng hơn hông một chút, mũi chân hơi xoay ra ngoài, tay để hai bên.",
+          "text": "Đặt thanh đòn lên phần cơ thang phía trên lưng, hai tay nắm thanh rộng hơn vai; đứng hai chân rộng hơn hông một chút, mũi chân hơi xoay ra ngoài.",
           "src": [
-            2
+            2,
+            61
           ]
         },
         {
