@@ -155,6 +155,25 @@ class SquatAnalysis {
 
 enum SquatStatus { waiting, tracking, notVisible }
 
+/// What the live HUD shows for the latest frame.
+class LiveFormTelemetry {
+  const LiveFormTelemetry({
+    this.kneeDeg,
+    this.torsoDeg,
+    this.fullBodyVisible = false,
+    this.depthTargetDeg = 100,
+  });
+
+  /// Smoothed knee angle and torso lean; null when the side is not visible.
+  final double? kneeDeg, torsoDeg;
+  final bool fullBodyVisible;
+
+  /// SQ-DEPTH pass.max: the knee angle a rep must reach.
+  final double depthTargetDeg;
+
+  bool get depthReached => kneeDeg != null && kneeDeg! <= depthTargetDeg;
+}
+
 /// A live form check fed one camera frame at a time (Squat, Push-up).
 abstract interface class FormAnalyzer {
   SquatStatus get status;
@@ -242,12 +261,19 @@ class SquatAnalyzer implements FormAnalyzer {
   int get repCount => _reps.length;
   double? lastKneeDeg;
 
+  late final double _depthTarget =
+      config.rules.where((r) => r.code == 'SQ-DEPTH').firstOrNull?.max ?? 100;
+  late LiveFormTelemetry telemetry = LiveFormTelemetry(
+    depthTargetDeg: _depthTarget,
+  );
+
   @override
   void add(PoseFrame frame) {
     _firstMs ??= frame.ms;
     _frames.add(frame);
     final side = _side(frame);
     if (side == null) {
+      telemetry = LiveFormTelemetry(depthTargetDeg: _depthTarget);
       final since = _lastSeenMs ?? _firstMs!;
       if (frame.ms - since > config.missingSeconds * 1000) {
         status = SquatStatus.notVisible;
@@ -264,6 +290,12 @@ class SquatAnalyzer implements FormAnalyzer {
     final knee = _window.reduce((a, b) => a + b) / _window.length;
     lastKneeDeg = knee;
     final torso = _fromVertical(side.hip, side.shoulder);
+    telemetry = LiveFormTelemetry(
+      kneeDeg: knee,
+      torsoDeg: torso,
+      fullBodyVisible: true,
+      depthTargetDeg: _depthTarget,
+    );
 
     if (knee >= config.standAboveDeg) {
       if (_down) {

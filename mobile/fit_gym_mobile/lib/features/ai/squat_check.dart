@@ -213,11 +213,15 @@ class SquatLivePage extends StatefulWidget {
     required this.source,
     required this.config,
     this.exerciseName = 'Squat',
+    this.countdownSeconds = 3,
   });
 
   final PoseSource source;
   final SquatConfig config;
   final String exerciseName;
+
+  /// Seconds to get into position before reps are counted; skipped under reduced motion.
+  final int countdownSeconds;
 
   @override
   State<SquatLivePage> createState() => _SquatLivePageState();
@@ -232,11 +236,26 @@ class _SquatLivePageState extends State<SquatLivePage> {
   PoseFrame? _last;
   String? _error;
   bool _running = false, _done = false;
+  int _countdown = 0;
+  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  void _startCountdown() {
+    _tick?.cancel();
+    _countdown = MediaQuery.disableAnimationsOf(context)
+        ? 0
+        : widget.countdownSeconds;
+    if (_countdown <= 0) return;
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _countdown--);
+      if (_countdown <= 0) t.cancel();
+    });
   }
 
   Future<void> _start() async {
@@ -245,7 +264,8 @@ class _SquatLivePageState extends State<SquatLivePage> {
       (frame) {
         if (!mounted) return;
         setState(() {
-          _analyzer.add(frame);
+          // The skeleton follows the camera during the countdown; reps start after it.
+          if (_countdown <= 0) _analyzer.add(frame);
           _last = frame;
         });
       },
@@ -255,7 +275,12 @@ class _SquatLivePageState extends State<SquatLivePage> {
     );
     try {
       await widget.source.start();
-      if (mounted) setState(() => _running = true);
+      if (mounted) {
+        setState(() {
+          _running = true;
+          _startCountdown();
+        });
+      }
     } catch (e) {
       await _sub?.cancel();
       if (mounted) {
@@ -274,6 +299,7 @@ class _SquatLivePageState extends State<SquatLivePage> {
 
   @override
   void dispose() {
+    _tick?.cancel();
     if (!_done) {
       unawaited(widget.source.stop());
       unawaited(_sub?.cancel());
@@ -317,6 +343,17 @@ class _SquatLivePageState extends State<SquatLivePage> {
                               widget.source.aspectRatio,
                             ),
                           ),
+                          if (_analyzer case final SquatAnalyzer squat
+                              when _running && _countdown <= 0)
+                            Positioned(
+                              left: 12,
+                              top: 12,
+                              child: _LiveHud(
+                                squat.telemetry,
+                                widget.config.standAboveDeg,
+                              ),
+                            ),
+                          if (_countdown > 0) _Countdown(_countdown),
                         ],
                       ),
                     ),
@@ -400,6 +437,122 @@ class _LivePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LivePainter old) => old.frame != frame;
+}
+
+/// Framing light, knee and torso angles and a depth bar over the camera.
+class _LiveHud extends StatelessWidget {
+  const _LiveHud(this.live, this.standDeg);
+  final LiveFormTelemetry live;
+  final double standDeg;
+
+  @override
+  Widget build(BuildContext context) {
+    final knee = live.kneeDeg, torso = live.torsoDeg;
+    final white = FitText.label12.copyWith(color: Colors.white);
+    final framed = live.fullBodyVisible;
+    // 0 standing, 1 at the SQ-DEPTH angle.
+    final depth = knee == null
+        ? 0.0
+        : ((standDeg - knee) / (standDeg - live.depthTargetDeg)).clamp(
+            0.0,
+            1.0,
+          );
+    return Container(
+      width: 184,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xB3000000),
+        borderRadius: BorderRadius.circular(FitRadius.control),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: framed ? FitColors.plateGreen : FitColors.plateYellow,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  framed ? 'Đủ toàn thân' : 'Lùi lại để thấy toàn thân',
+                  style: white,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Text(
+                'Góc gối: ${knee == null ? '--' : '${knee.round()}°'}',
+                style: white,
+              ),
+              Text(
+                'Thân: ${torso == null ? '--' : '${torso.round()}°'}',
+                style: white,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              value: depth,
+              minHeight: 4,
+              backgroundColor: const Color(0x33FFFFFF),
+              color: live.depthReached ? FitColors.plateGreen : Colors.white,
+              semanticsLabel: 'Độ sâu',
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            live.depthReached
+                ? 'Đạt độ sâu'
+                : 'Mục tiêu ${live.depthTargetDeg.round()}°',
+            style: white.copyWith(
+              color: live.depthReached
+                  ? FitColors.plateGreen
+                  : FitColors.onDarkMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Countdown extends StatelessWidget {
+  const _Countdown(this.seconds);
+  final int seconds;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xB3000000),
+    child: Semantics(
+      liveRegion: true,
+      label: 'Bắt đầu sau $seconds giây',
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('$seconds', style: FitText.number(96, color: Colors.white)),
+          const SizedBox(height: 8),
+          Text(
+            'Chuẩn bị vào tư thế…',
+            style: FitText.body15.copyWith(color: Colors.white),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class SquatResultPage extends StatefulWidget {
@@ -519,6 +672,13 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       ],
                     ),
                   ],
+                  // Push-up reps carry elbow angles, not knee angles: no table there.
+                  if (a.reps.isNotEmpty &&
+                      a.reps.first.values.containsKey('minKneeDeg')) ...[
+                    const SizedBox(height: 8),
+                    const FitSectionTitle('Chi tiết từng lần'),
+                    FitCard(child: _RepTable(a)),
+                  ],
                   const SizedBox(height: 20),
                   TextField(
                     key: const ValueKey('manual-count'),
@@ -584,4 +744,58 @@ class _SquatResultPageState extends State<SquatResultPage> {
       ],
     ),
   );
+}
+
+/// One row per counted squat rep; the result lists the fault codes that name it.
+class _RepTable extends StatelessWidget {
+  const _RepTable(this.analysis);
+  final SquatAnalysis analysis;
+
+  @override
+  Widget build(BuildContext context) {
+    String deg(double? v) => v == null ? '--' : '${v.round()}°';
+    Widget cell(String text, {TextStyle? style}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(text, style: style ?? FitText.body14),
+    );
+    return Table(
+      columnWidths: const {0: IntrinsicColumnWidth(), 4: FlexColumnWidth(1.6)},
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: [
+        TableRow(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: FitColors.line)),
+          ),
+          children: [
+            for (final head in ['Lần', 'Góc gối', 'Thân', 'Nhịp', 'Kết quả'])
+              cell(head, style: FitText.label12.copyWith(color: FitColors.t2)),
+          ],
+        ),
+        for (final rep in analysis.reps)
+          TableRow(
+            children: [
+              cell('${rep.index}  '),
+              cell(deg(rep.values['minKneeDeg'])),
+              cell(deg(rep.values['torsoAtBottomDeg'])),
+              cell(
+                '${rep.descentSeconds.toStringAsFixed(1).replaceAll('.', ',')}s',
+              ),
+              switch ([
+                for (final f in analysis.allFaults)
+                  if (f.reps.contains(rep.index)) f.code,
+              ]) {
+                [] => cell(
+                  'Đạt',
+                  style: FitText.body14.copyWith(color: FitColors.positive),
+                ),
+                final codes => cell(
+                  codes.join(', '),
+                  style: FitText.body14.copyWith(color: FitColors.negative),
+                ),
+              },
+            ],
+          ),
+      ],
+    );
+  }
 }

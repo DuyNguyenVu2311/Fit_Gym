@@ -123,6 +123,11 @@ Future<int? Function()> _launch(
   await tester.pumpWidget(
     MaterialApp(
       theme: buildFitTheme(),
+      // Reduced motion skips the 3-2-1 countdown so the fake frames are counted.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -266,6 +271,120 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  test('telemetry follows the latest frame and resets when the body is lost', () {
+    final analyzer = SquatAnalyzer(_config);
+    expect(analyzer.telemetry.kneeDeg, isNull);
+    expect(analyzer.telemetry.depthTargetDeg, 100);
+    // Standing frames and the whole descent of one rep, stopping at the bottom.
+    squatFrames([const RepSpec()]).take(60).forEach(analyzer.add);
+    final live = analyzer.telemetry;
+    expect(live.fullBodyVisible, isTrue);
+    expect(live.kneeDeg, lessThanOrEqualTo(100));
+    expect(live.torsoDeg, closeTo(30, 1));
+    expect(live.depthReached, isTrue);
+    analyzer.add(squatFrame(2100, 90, 30, 0, visibility: 0.1));
+    expect(analyzer.telemetry.fullBodyVisible, isFalse);
+    expect(analyzer.telemetry.kneeDeg, isNull);
+    expect(analyzer.telemetry.torsoDeg, isNull);
+    expect(analyzer.telemetry.depthReached, isFalse);
+  });
+
+  Widget livePage(PoseSource source, {int countdown = 3, bool still = false}) =>
+      MaterialApp(
+        theme: buildFitTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: still),
+          child: child!,
+        ),
+        home: SquatLivePage(
+          source: source,
+          config: _config,
+          countdownSeconds: countdown,
+        ),
+      );
+
+  testWidgets('a 3-2-1 countdown runs before reps are counted', (tester) async {
+    _size(tester);
+    final source = _FakeSource(squatFrames([const RepSpec()]));
+    await tester.pumpWidget(livePage(source));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Chuẩn bị vào tư thế…'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('2'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Chuẩn bị vào tư thế…'), findsNothing);
+    // Frames sent during the countdown are not counted.
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('rep-count'))).data,
+      '0',
+    );
+  });
+
+  testWidgets('reduced motion and countdownSeconds 0 skip the countdown', (
+    tester,
+  ) async {
+    _size(tester);
+    for (final (countdown, still) in [(3, true), (0, false)]) {
+      final source = _FakeSource(squatFrames([const RepSpec()]));
+      await tester.pumpWidget(
+        livePage(source, countdown: countdown, still: still),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Chuẩn bị vào tư thế…'), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('rep-count'))).data,
+        '1',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the HUD shows knee, torso, framing and depth', (tester) async {
+    _size(tester);
+    final source = _FakeSource(
+      squatFrames([const RepSpec()]).take(60).toList(),
+    );
+    await tester.pumpWidget(livePage(source, countdown: 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Đủ toàn thân'), findsOneWidget);
+    expect(find.textContaining('Góc gối: '), findsOneWidget);
+    expect(find.text('Thân: 30°'), findsOneWidget);
+    expect(find.text('Đạt độ sâu'), findsOneWidget);
+  });
+
+  testWidgets('the result lists each rep with its measures', (tester) async {
+    _size(tester, const Size(393, 2400));
+    final analyzer = SquatAnalyzer(_config);
+    squatFrames([const RepSpec(), const RepSpec(bottom: 105)])
+        .forEach(analyzer.add);
+    final analysis = analyzer.finish();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: SquatResultPage(
+          run: LiveRun(analysis, 24),
+          exerciseName: 'Squat',
+          onSave: (_) async {},
+          onClear: () async {},
+        ),
+      ),
+    );
+    expect(find.text('Chi tiết từng lần'), findsOneWidget);
+    for (final head in ['Lần', 'Góc gối', 'Thân', 'Nhịp', 'Kết quả']) {
+      expect(find.text(head), findsOneWidget);
+    }
+    expect(find.text('Đạt'), findsOneWidget);
+    expect(find.text('SQ-DEPTH'), findsOneWidget);
+    final pace = analysis.reps.first.descentSeconds
+        .toStringAsFixed(1)
+        .replaceAll('.', ',');
+    expect(find.text('${pace}s'), findsWidgets);
   });
 
   testWidgets('the logger fills the next set from the AI count', (
