@@ -1,103 +1,77 @@
-# CLAUDE_HANDOFF — Chuyển sang trình phát 3 pha (Compound) / 2 pha (Isolation) thống nhất & Bài thay thế
+# CLAUDE_HANDOFF — Nâng cấp trải nghiệm AI Squat (HUD trực tiếp, đếm ngược 3-2-1, bảng chi tiết từng lần)
 
 **Skill kích hoạt bắt buộc:**
 - `ponytail` (`lite`)
 - `quy-tac-viet-nghiem-ngat`
 - `work-with-claude`
 - Superpowers: `using-superpowers`, `test-driven-development`, `verification-before-completion`
-- ECC: `terminal-ops`, `flutter-dart-code-review`, `python-testing`
+- ECC: `terminal-ops`, `flutter-dart-code-review`
 - UI/UX: `unslop`, `ui-ux-pro-max`
 
 ## TASK
 
-Người dùng đã chốt thay thế hoàn toàn phần clip/chuyển động 3D riêng bằng **1 khung `Cơ bắp khi tập` duy nhất** tự động chạy vòng lặp mượt qua 3 pha (cho 10 bài `Compound` trọng tâm) hoặc 2 pha (cho các bài `Isolation`), đồng thời thêm 1 dòng **Bài thay thế** trong thẻ `Mẹo & lưu ý` (giữ nguyên toàn bộ các phần khác của màn hình, giữ thuật ngữ gym tiếng Anh chuẩn khi dịch không sát nghĩa).
+Nâng cấp trải nghiệm màn hình kiểm tra tư thế **AI Squat** trong app Flutter (`squat_analyzer.dart`, `squat_check.dart`) mà không làm vỡ luồng `PushupAnalyzer` hoặc các test cũ:
 
-1. **Gỡ bỏ khung clip WebP riêng (`ExerciseMotionVisual`) và tài nguyên `exercise_motions/`:**
-   - Trong `mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart` và `mobile/fit_gym_mobile/lib/features/member/exercises_page.dart`: bỏ `ExerciseMotionVisual` (không còn 2 khung trùng lặp đầu trang; màn Chi tiết mở đầu bằng tên bài, phụ đề, 3 badge tóm tắt, rồi tới ngay thẻ `Cơ bắp khi tập` duy nhất).
-   - Xóa `mobile/fit_gym_mobile/assets/exercise_motions/legExtension.webp` (và thư mục `assets/exercise_motions/` nếu trống), xóa khai báo `assets/exercise_motions/` khỏi `mobile/fit_gym_mobile/pubspec.yaml`.
-   - Giữ nguyên toàn bộ các thẻ khác (`Các giai đoạn thực hiện`, `Lỗi thường gặp`, `Hít thở`, `Mẹo & lưu ý`, `Bảng Set/Rep`, `Cơ tham gia`, `Nguồn tham khảo`).
+1. **Telemetry trực tiếp trên `SquatAnalyzer` (`mobile/fit_gym_mobile/lib/features/ai/squat_analyzer.dart`):**
+   - Bổ sung lớp `LiveFormTelemetry` (hoặc getter read-only trên `SquatAnalyzer`):
+     - `double? kneeDeg` (góc gối hiện tại đã làm mượt, null nếu chưa thấy đủ hông–gối–cổ chân)
+     - `double? torsoDeg` (góc nghiêng thân hiện tại, null nếu chưa thấy vai–hông)
+     - `bool fullBodyVisible` (`true` khi thấy đủ cả hai đầu–chân trong khung hình ở khung gần nhất)
+     - `bool depthReached` (`kneeDeg != null && kneeDeg <= depthMaxDeg`, với `depthMaxDeg` đọc từ rule `SQ-DEPTH` `pass.max`, mặc định `100`)
+     - `double depthTargetDeg` (mặc định `100` hoặc lấy từ rule `SQ-DEPTH`)
+   - Cập nhật các giá trị này sau mỗi lần `addFrame()` (kể cả khi `fullBodyVisible == false`, xóa về `null`/`false` sạch sẽ).
+   - Không đổi chữ ký hàm `addFrame`, `finish`, `SquatAnalysis` để giữ tương thích 100% với `PushupAnalyzer` và toàn bộ test cũ.
 
-2. **Nâng cấp thẻ `Cơ bắp khi tập` thành trình phát 2–3 pha mượt tự động (`exercise_infographic.dart`):**
-   - `musclePhaseImages(motion, assets)` đọc theo thứ tự tối đa 3 mốc (bỏ qua file chưa tồn tại để bài 1 pha, 2 pha, 3 pha đều chạy mượt không lỗi):
-     1. `('Stretch (Duỗi)', '$_visualDir${motion}_stretch.png')`
-     2. `('Mid-range (Giữa)', '$_visualDir${motion}_mid.png')`
-     3. `('Contract (Co)', '$_visualDir${motion}_contract.png')`
-     - Fallback nếu chưa có ảnh pha: `('', '$_visualDir$motion.png')`.
-   - Khi `phases.length >= 2`:
-     - Mặc định **tự động phát vòng lặp mượt** với `gaplessPlayback: true` và hiệu ứng chuyển opacity êm (`~350ms`), mỗi bước `~900ms`:
-       - Nếu đủ 3 pha (`Stretch`, `Mid-range`, `Contract`): chu kỳ `Contract (Co) → Mid-range (Giữa) → Stretch (Duỗi) → Mid-range (Giữa) → Contract (Co)`.
-       - Nếu có 2 pha: chuyển qua lại giữa 2 pha hiện có.
-     - **Quan trọng về khả năng truy cập & test:** nếu `MediaQuery.disableAnimationsOf(context)` là `true` (hoặc có tùy chọn tắt tự chạy), khởi tạo ở trạng thái tạm dừng để tôn trọng người dùng giảm chuyển động và không làm treo `pumpAndSettle()` trong widget test.
-     - Trên khung `4:3`: góc trên trái hiện nhãn trạng thái nhỏ (`Đang phát · Mid-range (Giữa)` hoặc `Đang dừng · Stretch (Duỗi)`), góc trên phải có nút **`Tạm dừng / Phát lại`** (vùng chạm `>= 44×44px`), góc dưới phải giữ nút phóng to toàn màn hình.
-     - Phía dưới khung `4:3`: thanh nút chọn pha (`Stretch (Duỗi) | Mid-range (Giữa) | Contract (Co)` — chỉ hiện các pha thực tế bài có; vùng chạm `>= 44px`). Khi người dùng bấm chọn bất kỳ nút pha nào, tự động tạm dừng vòng lặp và chuyển thẳng tới đúng pha đó để quan sát kỹ cơ chính/cơ phụ.
+2. **Đếm ngược chuẩn bị `3-2-1`, HUD trực tiếp và bảng `Chi tiết từng lần` (`mobile/fit_gym_mobile/lib/features/ai/squat_check.dart`):**
+   - **Đếm ngược `3-2-1` trên `SquatLivePage`:**
+     - Thêm tham số tùy chọn `int countdownSeconds = 3`.
+     - Khi `countdownSeconds > 0` và `!MediaQuery.disableAnimationsOf(context)`, hiện bộ đếm `3` → `2` → `1` (`Chuẩn bị vào tư thế...`) trên khung camera trước khi cho `_analyzer` bắt đầu đếm lần (khi hết đếm ngược mới nạp frame vào `_analyzer`).
+     - Nếu `MediaQuery.disableAnimationsOf(context)` là `true` hoặc `countdownSeconds == 0`, bỏ qua đếm ngược để không làm chậm/treo `pumpAndSettle()` trong widget test.
+   - **HUD trực tiếp trên khung camera (`SquatLivePage`):**
+     - Chỉ hiện phần chỉ số góc khi `widget.analyzer is SquatAnalyzer` (để `Push-up` vẫn gọn, không hiện nhầm nhãn `Góc gối` của Squat).
+     - Thiết kế theo `unslop` + `ui-ux-pro-max`: nền tối bán trong suốt `Color(0xB3000000)`, bo góc gọn, nhịp spacing 4px, tương phản chữ trắng rõ:
+       - Đèn trạng thái toàn thân: chấm xanh + `Đủ toàn thân` khi `fullBodyVisible == true`, chấm vàng/cam + `Lùi lại để thấy toàn thân` khi `false`.
+       - Hai chỉ số ngắn: `Góc gối: 95°` (hoặc `--`) và `Thân: 28°`.
+       - Thanh tiến độ độ sâu hướng tới ngưỡng `100°` (đổi màu xanh lá + nhãn `Đạt độ sâu` khi `depthReached == true`).
+   - **Bảng `Chi tiết từng lần` trên `SquatResultPage`:**
+     - Khi `analysis.reps.isNotEmpty`, thêm 1 thẻ gọn `Chi tiết từng lần` hiển thị bảng (`Lần | Góc gối | Thân | Nhịp | Kết quả`):
+       - `Lần`: `rep.index`
+       - `Góc gối`: `minKneeDeg` (ví dụ `94°`)
+       - `Thân`: `torsoAtBottomDeg` (ví dụ `31°`) — nếu là Push-up không có `minKneeDeg` thì bỏ qua hoặc hiển thị theo metric sẵn có của `rep.values`.
+       - `Nhịp`: `rep.descentSeconds` (ví dụ `1,4s`)
+       - `Kết quả`: `Đạt` nếu lần đó không vượt ngưỡng nào trong `rules`, ngược lại liệt kê ngắn mã lỗi của lần đó (hoặc `Cần chỉnh`).
 
-3. **Thêm 1 dòng `Bài thay thế` gọn trong thẻ `Mẹo & lưu ý` (`exercise_infographic.dart`):**
-   - Không tạo thẻ mới để giữ nguyên bố cục hiện tại.
-   - Bổ sung map `exerciseAlternativesByMotion` (hoặc đọc nếu có) cho các bài dùng tạ đòn/máy/cáp, giữ nguyên thuật ngữ gym tiếng Anh chuẩn khi cần:
-     - `squat`: `Bodyweight Squat, Dumbbell Goblet Squat, Leg Press`
-     - `deadlift`: `Dumbbell Romanian Deadlift, Kettlebell Deadlift, Barbell Hip Thrust`
-     - `barbellBenchPress`: `Dumbbell Bench Press, Push-up`
-     - `barbellRow`: `One-arm Dumbbell Row, Seated Cable Row`
-     - `romanianDeadlift`: `Dumbbell Romanian Deadlift, Lying Leg Curl`
-     - `hipThrust`: `Dumbbell Hip Thrust, Glute Bridge`
-     - `inclinePress`: `Incline Push-up, Cable Chest Fly`
-     - `latPulldown`: `Pull-up, Band Assisted Pull-up`
-     - `pullUp`: `Lat Pulldown, Inverted Row`
-     - `seatedRow`: `One-arm Dumbbell Row, Barbell Row`
-     - `legPress`: `Squat, Lunge`
-     - `legExtension`: `Squat, Lunge`
-     - `lyingLegCurl`: `Romanian Deadlift, Swiss Ball Leg Curl`
-     - `calfRaise`: `Single-leg Bodyweight Calf Raise`
-     - `cableFly`: `Dumbbell Fly, Push-up`
-     - `facePull`: `Dumbbell Rear Delt Raise, Band Pull-Apart`
-     - `tricepsPushdown`: `Close-grip Push-up, Dumbbell Triceps Kickback`
-     - `overheadTriceps`: `Dumbbell Overhead Triceps Extension, Close-grip Push-up`
-   - Hiển thị gọn 1 dòng nhãn **`Bài thay thế`** ngay trong thẻ `Mẹo & lưu ý` (chỉ hiện khi bài có danh sách thay thế).
-
-4. **Cập nhật `tools/visuals/audit_assets.py` và `tools/visuals/test_audit_assets.py` theo mục tiêu mới (63 PNG, bỏ WebP):**
-   - 10 bài `Compound` trọng tâm (`squat`, `deadlift`, `barbellBenchPress`, `latPulldown`, `pullUp`, `barbellRow`, `lunge`, `pushUp`, `legPress`, `romanianDeadlift`): kiểm đủ **3 pha** (`_stretch.png`, `_mid.png`, `_contract.png`).
-   - 16 bài động còn lại: kiểm đủ **2 pha** (`_stretch.png`, `_contract.png`).
-   - `plank`: giữ tĩnh **1 pha** (`_contract.png`).
-   - Tổng mục tiêu: **63 PNG** (`10×3 + 16×2 + 1`); bỏ phần kiểm WebP `exercise_motions`.
-
-5. **Cập nhật và chạy kiểm chứng đầy đủ:**
-   - Cập nhật widget test trong `mobile/fit_gym_mobile/test/exercise_detail_guide_test.dart` (kiểm 3 pha `Stretch (Duỗi) / Mid-range (Giữa) / Contract (Co)`, bấm chọn pha sẽ dừng vòng lặp, bấm nút `Phát lại`/`Tạm dừng`, không còn `ExerciseMotionVisual`, kiểm dòng `Bài thay thế` trong thẻ `Mẹo & lưu ý`).
-   - Cập nhật `tools/visuals/test_audit_assets.py`.
-   - Chạy kiểm chứng toàn bộ: `audit_assets.py`, `tools/visuals unittest`, `flutter analyze`, `flutter test --no-pub`.
+3. **Cập nhật và bổ sung test (`mobile/fit_gym_mobile/test/squat_check_test.dart`):**
+   - Kiểm `LiveFormTelemetry` của `SquatAnalyzer` (cập nhật `kneeDeg`, `torsoDeg`, `fullBodyVisible`, `depthReached` khi có frame, reset khi mất khung).
+   - Kiểm widget `SquatLivePage` hiện đếm ngược `3-2-1` khi `countdownSeconds: 3` (và bỏ qua khi `disableAnimations: true` hoặc `countdownSeconds: 0`), hiện HUD `Góc gối`, `Thân`, `Đủ toàn thân` / `Đạt độ sâu`.
+   - Kiểm widget `SquatResultPage` hiển thị thẻ `Chi tiết từng lần` khi `analysis.reps` có dữ liệu.
+   - Giữ toàn bộ test cũ PASS 100%.
 
 ## OWN
-- `mobile/fit_gym_mobile/lib/core/ui/exercise_infographic.dart`
-- `mobile/fit_gym_mobile/lib/features/member/exercises_page.dart`
-- `mobile/fit_gym_mobile/pubspec.yaml`
-- `mobile/fit_gym_mobile/assets/exercise_motions/` (xóa `legExtension.webp`)
-- `mobile/fit_gym_mobile/test/exercise_detail_guide_test.dart` (và test Flutter liên quan nếu bị ảnh hưởng bởi nhãn pha mới hoặc bỏ `ExerciseMotionVisual`)
-- `tools/visuals/audit_assets.py`
-- `tools/visuals/test_audit_assets.py`
+- `mobile/fit_gym_mobile/lib/features/ai/squat_analyzer.dart`
+- `mobile/fit_gym_mobile/lib/features/ai/squat_check.dart`
+- `mobile/fit_gym_mobile/test/squat_check_test.dart`
 
 ## NO-TOUCH
-- **KHÔNG** chạm `tools/visuals/align_phases.py`, `tools/visuals/test_align_phases.py`, `docs/GEMINI_VISUALS_GUIDE.md`, `mobile/fit_gym_mobile/assets/exercise_visuals/`, `context.md`, `graphify-out/`.
+- **KHÔNG** chạm `tools/ai_eval/`, `mobile/fit_gym_mobile/assets/ai/`, `context.md`, `graphify-out/`.
 - **KHÔNG** chạy `git commit` hoặc `git push`.
 
 ## VERIFY
-1. `.venv-ai-eval\Scripts\python.exe -m unittest discover -s tools/visuals -p "test_*.py"` → 100% OK.
-2. `python tools/visuals/audit_assets.py` → exit 0, in rõ tiến độ `PNG 32/63 đạt chuẩn 960x720` (10 bài 3 pha + 16 bài 2 pha + Plank 1 pha).
-3. `Set-Location mobile\fit_gym_mobile; flutter analyze` → `No issues found!`.
-4. `Set-Location mobile\fit_gym_mobile; flutter test --no-pub` → 100% PASS (ghi rõ tổng số test).
+1. `Set-Location mobile\fit_gym_mobile; flutter analyze` → `No issues found!`.
+2. `Set-Location mobile\fit_gym_mobile; flutter test --no-pub` → 100% PASS (ghi rõ tổng số test).
 
 ## REPORT
-Ghi kết quả vào cuối `docs/CLAUDE_HANDOFF.md` và in ra khung chat theo đúng mẫu `## CLAUDE_HANDOFF_REPORT`:
+Ghi kết quả vào cuối `docs/CLAUDE_HANDOFF.md` và in ra theo đúng mẫu `## CLAUDE_HANDOFF_REPORT`:
 
 ```markdown
 ## CLAUDE_HANDOFF_REPORT
-- **Vòng việc**: Chuyển sang trình phát 3 pha (Compound) / 2 pha (Isolation) thống nhất & Bài thay thế
+- **Vòng việc**: Nâng cấp trải nghiệm AI Squat (HUD trực tiếp, đếm ngược 3-2-1, bảng chi tiết từng lần)
 - **Skill đã dùng**: ...
 - **File đã sửa / tạo / xóa**:
   - ...
 - **Thay đổi hành vi chính (UI / API / CSDL)**:
   - ...
 - **Kết quả chạy thật (VERIFY)**:
-  - `tools/visuals unittest`: ...
-  - `python tools/visuals/audit_assets.py`: ...
   - `flutter analyze`: ...
   - `flutter test --no-pub`: ...
 - **Cần Antigravity kiểm tra tiếp**:
@@ -105,3 +79,29 @@ Ghi kết quả vào cuối `docs/CLAUDE_HANDOFF.md` và in ra khung chat theo �
 - **Rủi ro / Chưa kiểm**:
   - ...
 ```
+
+## CLAUDE_HANDOFF_REPORT
+- **Vòng việc**: Nâng cấp trải nghiệm AI Squat (HUD trực tiếp, đếm ngược 3-2-1, bảng chi tiết từng lần)
+- **Skill đã dùng**: `ponytail` (lite), `quy-tac-viet-nghiem-ngat`, `using-superpowers`, `test-driven-development`, `verification-before-completion`, `terminal-ops`, `flutter-dart-code-review`, `unslop`, `ui-ux-pro-max`. Không có skill `work-with-claude` trong danh sách skill của Claude Code nên không gọi được.
+- **File đã sửa / tạo / xóa**:
+  - `mobile/fit_gym_mobile/lib/features/ai/squat_analyzer.dart`: thêm lớp `LiveFormTelemetry` (`kneeDeg`, `torsoDeg`, `fullBodyVisible`, `depthTargetDeg`, getter `depthReached`) và thuộc tính `SquatAnalyzer.telemetry`, cập nhật sau mỗi `add()`; khung không thấy đủ vai–hông–gối–cổ chân–gót thì về `null`/`false`. `depthTargetDeg` lấy từ rule `SQ-DEPTH` `pass.max`, không có thì `100`.
+  - `mobile/fit_gym_mobile/lib/features/ai/squat_check.dart`: `SquatLivePage.countdownSeconds` (mặc định 3), widget `_Countdown`, `_LiveHud`, `_RepTable`.
+  - `mobile/fit_gym_mobile/test/squat_check_test.dart`: thêm 5 test (telemetry, đếm ngược, bỏ đếm ngược, HUD, bảng chi tiết); helper `_launch` bật `disableAnimations` để 5 test luồng cũ không bị đếm ngược chặn khung hình.
+  - Không tạo hay xóa file nào.
+- **Thay đổi hành vi chính (UI / API / CSDL)**:
+  - UI: sau khi camera mở, `SquatLivePage` phủ nền `0xB3000000` với số `3`→`2`→`1` và dòng `Chuẩn bị vào tư thế…`; khung xương vẫn vẽ nhưng khung hình chưa nạp vào analyzer cho tới khi hết đếm. Bỏ qua khi `countdownSeconds == 0` hoặc `MediaQuery.disableAnimationsOf(context)`. Áp dụng cho cả Push-up vì dùng chung trang.
+  - UI: HUD góc trên trái khung camera, chỉ hiện khi analyzer là `SquatAnalyzer`: chấm xanh `Đủ toàn thân` / chấm vàng `Lùi lại để thấy toàn thân`, `Góc gối: 94°`, `Thân: 30°` (`--` khi null), thanh độ sâu từ góc đứng (`standAboveDeg`) tới `depthTargetDeg`, nhãn `Đạt độ sâu` màu xanh hoặc `Mục tiêu 100°`.
+  - UI: `SquatResultPage` có thẻ `Chi tiết từng lần` (`Lần | Góc gối | Thân | Nhịp | Kết quả`). Cột `Kết quả` ghi `Đạt` hoặc mã lỗi lấy từ `analysis.allFaults` có chứa số lần đó (gồm cả `SQ-FATIGUE` gắn vào lần cuối). Push-up không hiện bảng vì `rep.values` không có `minKneeDeg`.
+  - API, CSDL: không đổi. Chữ ký `add`, `finish`, `SquatAnalysis`, `openSquatCheck` giữ nguyên.
+- **Kết quả chạy thật (VERIFY)**:
+  - `flutter analyze`: `No issues found! (ran in 67.7s)`.
+  - `flutter test --no-pub`: `+173: All tests passed!` (173 test, 0 lỗi). Bước RED đã chạy trước khi sửa code: file test không biên dịch vì thiếu `telemetry` và `countdownSeconds`.
+- **Cần Antigravity kiểm tra tiếp**:
+  - Dựng bản web hoặc máy thật, mở Squat, chụp màn hình đếm ngược và HUD bằng `playwright-cli` (AGENTS.md yêu cầu); Claude Code chưa chạy app thật.
+  - Cập nhật mục 7 và 8 của `context.md` (NO-TOUCH với vòng này) và chạy `graphify update .`.
+  - `git status` có `tools/ai_eval/eval_video.py`, `tools/ai_eval/test_cham_diem.py` sửa và `tools/ai_eval/HUONG_DAN_QUAY_NHANH.md` mới; Claude Code không chạm các file này, cần xác nhận đó là việc của Antigravity.
+- **Rủi ro / Chưa kiểm**:
+  - `fullBodyVisible` dựa trên 5 khớp một bên (vai, hông, gối, cổ chân, gót) đạt `minVisibility`, không kiểm khớp đầu (mũi).
+  - Đếm ngược mặc định 3 giây cũng chạy ở Push-up; người dùng bật giảm chuyển động thì không có đếm ngược.
+  - Trong lúc làm, nhãn HUD trên đĩa bị đổi thành `'Góc gối:${…}'` (mất dấu cách) từ bên ngoài; Claude Code đã đổi lại `'Góc gối: ${…}'` theo handoff.
+  - Độ chính xác góc trên camera thật: [CHƯA CÓ SỐ LIỆU].

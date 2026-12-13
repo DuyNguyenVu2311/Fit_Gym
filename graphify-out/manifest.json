@@ -198,15 +198,15 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/ai/squat_analyzer.dart": {
-    "mtime": 1797073180.2577982,
-    "seen": 1797085804.424034,
-    "ast_hash": "1578432baccb5e5423f9beaa2b474e21",
+    "mtime": 1797126261.0997498,
+    "seen": 1797126853.3382058,
+    "ast_hash": "4e8231c9f1f28189142b5c59f8058f3d",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/ai/squat_check.dart": {
-    "mtime": 1797085677.5229383,
-    "seen": 1797085804.424034,
-    "ast_hash": "3a7dab3fefbecca180e161a7d9368505",
+    "mtime": 1797126385.723027,
+    "seen": 1797126853.3382058,
+    "ast_hash": "7be40e791f5aa01cde617dc9aae84e20",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/ai/squat_replay_page.dart": {
@@ -516,9 +516,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/squat_check_test.dart": {
-    "mtime": 1796992741.908081,
-    "seen": 1796993439.0814314,
-    "ast_hash": "7e4e6add52dddcc5218cca2c63ba616c",
+    "mtime": 1797126385.7449927,
+    "seen": 1797126853.3382058,
+    "ast_hash": "de7a9cd0cff6953a1b5ce9a5d7c6a5d9",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/support/squat_frames.dart": {
@@ -2280,9 +2280,9 @@
     "semantic_hash": ""
   },
   "tools/ai_eval/test_cham_diem.py": {
-    "mtime": 1796994868.5303357,
-    "seen": 1797066184.979954,
-    "ast_hash": "6173893d3ebde530f977a1ee813eb8d4",
+    "mtime": 1797126158.1465144,
+    "seen": 1797126853.376325,
+    "ast_hash": "1aab7f39d775f3dd45b9116ed1e7ecfb",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -3540,9 +3540,9 @@
     "semantic_hash": ""
   },
   "docs/CLAUDE_HANDOFF.md": {
-    "mtime": 1797098946.573432,
-    "seen": 1797100708.3443627,
-    "ast_hash": "d8c96a87923b80322ba8bb97657ec629",
+    "mtime": 1797126541.6152642,
+    "seen": 1797126853.3799114,
+    "ast_hash": "b9c26e5d4659a76c5ff78bc04f3b18fc",
     "semantic_hash": ""
   },
   "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_01_home.png": {
@@ -3696,9 +3696,9 @@
     "semantic_hash": ""
   },
   "tools/ai_eval/eval_video.py": {
-    "mtime": 1796996447.7857537,
-    "seen": 1797066184.979954,
-    "ast_hash": "b237412e85ccf8659e27168883b918f5",
+    "mtime": 1797126103.490881,
+    "seen": 1797126853.376325,
+    "ast_hash": "2d3c07be9855d45016f4325377336ee3",
     "semantic_hash": ""
   },
   "docs/BAO_CAO_DANH_MUC_BAI_TAP.md": {
@@ -4179,6 +4179,18 @@
     "mtime": 1797105394.5844452,
     "seen": 1797106898.517334,
     "ast_hash": "029effa3b718d6d7d4d2862568c67ffd",
+    "semantic_hash": ""
+  },
+  "tools/ai_eval/HUONG_DAN_QUAY_NHANH.md": {
+    "mtime": 1797126131.4027357,
+    "seen": 1797126853.3839219,
+    "ast_hash": "5ed877b7ed535536cbe0f09d761f271d",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/kiem_tra_infographic/pw_28_squat_ai_entry.png": {
+    "mtime": 1797126773.0553405,
+    "seen": 1797126853.3898225,
+    "ast_hash": "7e15b2df0c79e0ac61a7321dc01b902c",
     "semantic_hash": ""
   }
 }

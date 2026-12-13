@@ -42,14 +42,29 @@ def torso_lean_deg(shoulder: tuple[float, float], hip: tuple[float, float]) -> f
     return math.degrees(math.atan2(dx, dy))
 
 
+def _rule_map(rules: dict) -> dict[str, dict]:
+    return {r["code"]: r for r in rules.get("rules", []) if isinstance(r, dict) and "code" in r}
+
+
+def _rule_limit(rmap: dict[str, dict], code: str, key: str, default: float) -> float:
+    pass_cfg = rmap.get(code, {}).get("pass", {})
+    if key in pass_cfg and pass_cfg[key] is not None:
+        return float(pass_cfg[key])
+    return default
+
+
 def analyze_squat_frames(frames: list[dict], rules: dict) -> dict:
-    stand = rules.get("standKneeDeg", 160)
-    bottom_enter = rules.get("bottomKneeDeg", 110)
-    depth_max = rules.get("depthMaxKneeDeg", 100)
-    torso_max = rules.get("torsoMaxLeanDeg", 50)
-    heel_max = rules.get("heelMaxRise", 0.035)
-    tempo_min_ms = rules.get("tempoMinDescentMs", 800)
-    fatigue_delta = rules.get("fatigueDepthDeltaDeg", 12)
+    rmap = _rule_map(rules)
+    stand = float(rules.get("standAboveDeg", rules.get("standKneeDeg", 160)))
+    bottom_enter = float(rules.get("downBelowDeg", rules.get("bottomKneeDeg", 110)))
+    depth_max = _rule_limit(rmap, "SQ-DEPTH", "max", float(rules.get("depthMaxKneeDeg", 100)))
+    torso_max = _rule_limit(rmap, "SQ-TORSO", "max", float(rules.get("torsoMaxLeanDeg", 50)))
+    heel_max = _rule_limit(rmap, "SQ-HEEL", "max", float(rules.get("heelMaxRise", 0.015)))
+    tempo_min_ms = _rule_limit(rmap, "SQ-TEMPO", "min", float(rules.get("tempoMinDescentMs", 800)) / 1000.0) * 1000.0
+    fatigue_rule = rmap.get("SQ-FATIGUE", {})
+    fatigue_delta = _rule_limit(rmap, "SQ-FATIGUE", "max", float(rules.get("fatigueDepthDeltaDeg", 15)))
+    fatigue_min_reps = int(fatigue_rule.get("minReps", 6))
+    fatigue_window = int(fatigue_rule.get("window", 2))
 
     state = "up"
     descent_start = 0
@@ -96,9 +111,10 @@ def analyze_squat_frames(frames: list[dict], rules: dict) -> dict:
                     reps.append(min_knee)
                 state = "up"
 
-    if len(reps) >= 6:
-        first_avg = sum(reps[:2]) / 2
-        last_avg = sum(reps[-2:]) / 2
+    if len(reps) >= fatigue_min_reps:
+        w = max(1, min(fatigue_window, len(reps) // 2))
+        first_avg = sum(reps[:w]) / w
+        last_avg = sum(reps[-w:]) / w
         if last_avg - first_avg >= fatigue_delta:
             counts["SQ-FATIGUE"] = 1
 
@@ -106,12 +122,17 @@ def analyze_squat_frames(frames: list[dict], rules: dict) -> dict:
 
 
 def analyze_pushup_frames(frames: list[dict], rules: dict) -> dict:
-    top_deg = rules.get("topElbowDeg", 155)
-    bottom_enter = rules.get("bottomElbowDeg", 110)
-    depth_max = rules.get("depthMaxElbowDeg", 100)
-    body_min = rules.get("bodyLineMinDeg", 160)
-    tempo_min_ms = rules.get("tempoMinDescentMs", 700)
-    fatigue_delta = rules.get("fatigueDepthDeltaDeg", 12)
+    rmap = _rule_map(rules)
+    top_deg = float(rules.get("standAboveDeg", rules.get("topElbowDeg", 155)))
+    bottom_enter = float(rules.get("downBelowDeg", rules.get("bottomElbowDeg", 110)))
+    depth_max = _rule_limit(rmap, "PU-DEPTH", "max", float(rules.get("depthMaxElbowDeg", 100)))
+    sag_min = _rule_limit(rmap, "PU-SAG", "min", float(rules.get("bodyLineMinDeg", 160)))
+    pike_min = _rule_limit(rmap, "PU-PIKE", "min", float(rules.get("bodyLineMinDeg", 160)))
+    tempo_min_ms = _rule_limit(rmap, "PU-TEMPO", "min", float(rules.get("tempoMinDescentMs", 700)) / 1000.0) * 1000.0
+    fatigue_rule = rmap.get("PU-FATIGUE", {})
+    fatigue_delta = _rule_limit(rmap, "PU-FATIGUE", "max", float(rules.get("fatigueDepthDeltaDeg", 12)))
+    fatigue_min_reps = int(fatigue_rule.get("minReps", 6))
+    fatigue_window = int(fatigue_rule.get("window", 2))
 
     state = "up"
     descent_start = 0
@@ -131,8 +152,8 @@ def analyze_pushup_frames(frames: list[dict], rules: dict) -> dict:
         h_x, h_y = f["hip"]
         t = (h_x - s_x) / (a_x - s_x) if abs(a_x - s_x) > 1e-5 else 0.5
         line_y = s_y + t * (a_y - s_y)
-        is_sag = body_deg < body_min and h_y > line_y
-        is_pike = body_deg < body_min and h_y < line_y
+        is_sag = body_deg < sag_min and h_y > line_y
+        is_pike = body_deg < pike_min and h_y < line_y
 
         if state == "up":
             if elbow < top_deg - 10:
@@ -162,9 +183,10 @@ def analyze_pushup_frames(frames: list[dict], rules: dict) -> dict:
                     reps.append(min_elbow)
                 state = "up"
 
-    if len(reps) >= 6:
-        first_avg = sum(reps[:2]) / 2
-        last_avg = sum(reps[-2:]) / 2
+    if len(reps) >= fatigue_min_reps:
+        w = max(1, min(fatigue_window, len(reps) // 2))
+        first_avg = sum(reps[:w]) / w
+        last_avg = sum(reps[-w:]) / w
         if last_avg - first_avg >= fatigue_delta:
             counts["PU-FATIGUE"] = 1
 
@@ -257,6 +279,7 @@ def main() -> None:
     p.add_argument("--bai", choices=["squat", "pushup"], required=True)
     p.add_argument("--videos-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--summary", action="store_true", help="In bảng tóm tắt số lần và mã lỗi từng video")
     args = p.parse_args()
 
     rules_path = SQUAT_RULES_PATH if args.bai == "squat" else PUSHUP_RULES_PATH
@@ -289,6 +312,9 @@ def main() -> None:
             "may": host,
         })
         print(f"[{idx}/{len(videos)}] {vp.name}: reps={res['soLanApp']}, conf={avg_conf:.3f}, fps={fps:.1f}")
+        if args.summary:
+            hits = ", ".join(f"{c}={res[c]}" for c in fault_cols if res[c] > 0) or "không lỗi"
+            print(f"    -> {hits}")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8-sig", newline="") as f:

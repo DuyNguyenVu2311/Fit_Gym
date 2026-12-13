@@ -135,5 +135,29 @@ class ChamDiemPushupTest(unittest.TestCase):
             cham([ev_pu(5, 5)], [lb_pu(1, 1, 5)], bai="lunge")
 
 
+class EvalVideoRulesTest(unittest.TestCase):
+    def test_doc_nguong_squat_rules_json(self):
+        import json
+        from pathlib import Path
+        from eval_video import SQUAT_RULES_PATH, analyze_squat_frames
+
+        rules = json.loads(Path(SQUAT_RULES_PATH).read_text(encoding="utf-8"))
+        # 1 rep hợp lệ sâu ~90 độ (gối < 100), xuống chậm 1s, thân thẳng, gót chạm sàn.
+        # Dùng tọa độ y hướng xuống dưới: hip=(0, 0.3), knee=(0.2, 0.6), ankle=(0.15, 0.9) -> góc gối ~79 độ.
+        up = {"ms": 0, "shoulder": (0.0, 0.1), "hip": (0.0, 0.4), "knee": (0.0, 0.65), "ankle": (0.0, 0.9), "heel": (0.0, 0.92)}
+        mid = {"ms": 200, "shoulder": (0.05, 0.15), "hip": (0.0, 0.45), "knee": (0.15, 0.65), "ankle": (0.05, 0.9), "heel": (0.05, 0.92)}
+        bot = {"ms": 1200, "shoulder": (0.05, 0.25), "hip": (0.0, 0.55), "knee": (0.25, 0.62), "ankle": (0.05, 0.9), "heel": (0.05, 0.92)}
+        end = {"ms": 2000, "shoulder": (0.0, 0.1), "hip": (0.0, 0.4), "knee": (0.0, 0.65), "ankle": (0.0, 0.9), "heel": (0.0, 0.92)}
+        res = analyze_squat_frames([up, mid, bot, end], rules)
+        self.assertEqual(res["soLanApp"], 1)
+        self.assertEqual(res["SQ-DEPTH"], 0)
+        self.assertEqual(res["SQ-TEMPO"], 0)
+
+        # Thử nhón gót 0.02 (> pass.max=0.015 trong squat_rules.json, nhưng < mức cũ 0.035)
+        bot_heel = dict(bot, heel=(0.05, 0.90))
+        res_heel = analyze_squat_frames([up, mid, bot_heel, end], rules)
+        self.assertEqual(res_heel["SQ-HEEL"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
