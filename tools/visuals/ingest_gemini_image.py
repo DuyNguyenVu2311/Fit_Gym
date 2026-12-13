@@ -20,16 +20,20 @@ TARGET_SIZE = (960, 720)
 
 def clean_gemini_star(img: np.ndarray) -> tuple[np.ndarray, tuple[int, int] | None]:
     """Inpaint the bottom-right Gemini 4-point star if it stands out from local background."""
-    patch = img[650:705, 880:945]
+    # bottom-right corner, proportional so it works on 960x720 renders and on full Gemini sheets alike
+    h, w = img.shape[:2]
+    y0, x0 = int(h * 0.88), int(w * 0.90)
+    patch = img[y0:, x0:]
     gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
     med = float(np.median(gray))
     peak = int(gray.max())
     if peak - med <= 25:
         return img, None
-    py, px = np.unravel_index(np.argmax(gray), gray.shape)
-    cx, cy = int(px) + 880, int(py) + 650
+    # centre on the bright blob, not its brightest pixel, so the whole star falls inside the mask
+    ys, xs = np.nonzero(gray > med + 25)
+    cx, cy = int(xs.mean()) + x0, int(ys.mean()) + y0
     mask = np.zeros(img.shape[:2], dtype=np.uint8)
-    cv2.circle(mask, (cx, cy), 14, 255, -1)
+    cv2.circle(mask, (cx, cy), max(18, int(max(h, w) * 0.012)), 255, -1)
     cleaned = cv2.inpaint(img, mask, 6, cv2.INPAINT_TELEA)
     return cleaned, (cx, cy)
 

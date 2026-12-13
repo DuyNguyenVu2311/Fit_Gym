@@ -65,9 +65,9 @@
       "camera": "three-quarter rear view from the right side at 45 degrees so the working right arm faces the camera, whole body and bench visible",
       "equipment": "one flat bench and one hexagonal dumbbell in the right hand",
       "side": "right",
-      "fixed": ["left knee and left hand on the bench, right foot on the floor, identical in every phase", "the dumbbell is always in the RIGHT hand", "torso flat and parallel to the floor, no twisting"],
+      "fixed": ["left knee and the whole left shin resting flat along the bench top, left hand flat on the bench under the left shoulder, right foot flat on the floor, identical in every phase", "the dumbbell is always in the RIGHT hand", "torso flat and parallel to the floor like a tabletop, no twisting"],
       "pose": {
-        "stretch": "bottom position: right arm hanging fully straight below the right shoulder, dumbbell near the floor, shoulder blade stretched forward",
+        "stretch": "bottom position: right elbow completely straight, right arm hanging vertically below the right shoulder, dumbbell a hand's width above the floor mat, well below the bench top, shoulder blade stretched forward",
         "contract": "top position: right elbow pulled up and back so it is level with or higher than the back, dumbbell beside the right hip, shoulder blade squeezed toward the spine"
       },
       "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],

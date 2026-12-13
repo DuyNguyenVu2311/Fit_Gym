@@ -36,9 +36,17 @@ def _latin(keys: list[str]) -> str:
 def sheet_prompt(motion: str) -> str:
     t = TARGETS[motion]
     n = len(t["pose"])
+    # 3 panels side by side come back as narrow portrait cells, so 3 phases use a 4:3 2x2 grid instead.
+    layout = (
+        "Create ONE 4:3 image laid out as a 2x2 grid of 4 equal 4:3 panels separated by thin solid black gaps. "
+        "The bottom-right panel repeats panel 1 exactly."
+        if n == 3
+        else f"Create ONE image: a horizontal sheet of {n} equal panels side by side, each panel 4:3, "
+        "separated by a thin solid black vertical gap."
+    )
+    where = ["top-left", "top-right", "bottom-left"] if n == 3 else [f"{i} from left" for i in ("first", "second")]
     lines = [
-        f"Create ONE image: a horizontal sheet of {n} equal panels side by side, each panel 4:3, "
-        "separated by a thin solid black vertical gap.",
+        layout,
         "Every panel shows the SAME mannequin, the SAME equipment and the SAME locked camera "
         "(identical position, angle, focal length, framing and mannequin size). Only the moving limbs change between panels.",
         STYLE,
@@ -49,8 +57,8 @@ def sheet_prompt(motion: str) -> str:
     ]
     if t["secondary"]:
         lines.append(f"Secondary muscles (amber orange): {_latin(t['secondary'])}.")
-    for i, (phase, pose) in enumerate(t["pose"].items(), 1):
-        lines.append(f"Panel {i} ({phase}), from left: {pose}.")
+    for i, ((phase, pose), pos) in enumerate(zip(t["pose"].items(), where), 1):
+        lines.append(f"Panel {i} ({phase}), {pos}: {pose}.")
     return "\n".join(lines)
 
 
