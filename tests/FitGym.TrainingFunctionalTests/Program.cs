@@ -124,7 +124,7 @@ try
     var proposed = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));
     Ensure(proposed.Succeeded, "Plan must be saved as a suggestion.");
     var proposedPlan = (await plans.GetAsync(proposed.Value!))!;
-    Ensure(proposedPlan.Title == "Kế hoạch Tăng cơ · Đẩy/Kéo/Chân 3 buổi" && proposedPlan.CardioMinutes == 0
+    Ensure(proposedPlan.Title == "Kế hoạch Tăng cơ · Push/Pull/Legs 3 buổi" && proposedPlan.CardioMinutes == 0
         && proposedPlan.Exercises.All(x => x.RepsMax >= x.Reps), "The plan must take its name from the template and store the rep range.");
     Ensure(proposedPlan.Exercises.Where(x => x.Weekday == 1).All(x => x.DayName == "Push") && proposedPlan.Exercises.Where(x => x.Weekday == 3).All(x => x.DayName == "Pull")
         && proposedPlan.Exercises.Where(x => x.Weekday == 5).All(x => x.DayName == "Legs"), "Each day must carry the session name of its schedule template (MAU_BUOI_TAP).");

@@ -73,6 +73,7 @@ SQL Server, 27 business tables plus 7 ASP.NET Core Identity tables, built from 1
 |---|---|
 | `FitGym_schema.sql` | Whole schema, generated from the migrations; safe to run again |
 | `FitGym_danh_muc.sql` | Minimum catalog: 1- and 3-month packages (sample prices) and 10 basic exercises with guides |
+| `du_lieu_mau_hoi_vien.sql` | Sample data for testing the member app (account in `@TenDangNhap`, default `Duy`): weekly body metrics, past sessions with sets, check-ins, AI results for Squat and Push-up; runs once per member |
 | `FitGym_views.sql` | Report views `vw_DoanhThuTheoNgay`, `vw_TonKho`, `vw_TinhTrangDangKy` |
 | `phan_quyen.sql` | Least-privilege roles: `fitgym_ungdung` (read/write data, no schema changes) and `fitgym_baocao` (the 3 views only, no face data or accounts) |
 | `kiem_thu_phan_quyen.sql`, `kiem_thu_rang_buoc.sql` | Tests for the roles and for every CHECK, UNIQUE and foreign key; print PASS/FAIL |

@@ -51,17 +51,17 @@ IF NOT EXISTS (SELECT 1 FROM MAU_LICH_TAP)
 BEGIN
     BEGIN TRANSACTION;
     INSERT INTO MAU_LICH_TAP (SoBuoiTuan, TenLich) VALUES
-    (1, N'Toàn thân 1 buổi'),
-    (2, N'Toàn thân 2 buổi'),
-    (3, N'Đẩy/Kéo/Chân 3 buổi'),
-    (4, N'Thân trên/Thân dưới 4 buổi'),
-    (5, N'Đẩy/Kéo/Chân + Trên/Dưới 5 buổi'),
-    (6, N'Đẩy/Kéo/Chân 6 buổi');
+    (1, N'Full Body 1 buổi'),
+    (2, N'Full Body 2 buổi'),
+    (3, N'Push/Pull/Legs 3 buổi'),
+    (4, N'Upper/Lower 4 buổi'),
+    (5, N'Push/Pull/Legs + Upper/Lower 5 buổi'),
+    (6, N'Push/Pull/Legs 6 buổi');
     INSERT INTO MAU_BUOI_TAP (MaMau, ThuTrongTuan, TenBuoi)
     SELECT l.MaMau, v.Thu, v.TenBuoi FROM (VALUES
-    (1, 3, N'Toàn thân A'),
-    (2, 1, N'Toàn thân A'),
-    (2, 4, N'Toàn thân B'),
+    (1, 3, N'Full Body A'),
+    (2, 1, N'Full Body A'),
+    (2, 4, N'Full Body B'),
     (3, 1, N'Push'),
     (3, 3, N'Pull'),
     (3, 5, N'Legs'),
@@ -197,5 +197,29 @@ BEGIN
     (6, 6, 6, N'Cable Crunch')
     ) v(SoBuoi, Thu, ThuTu, TenBai) JOIN MAU_LICH_TAP l ON l.SoBuoiTuan = v.SoBuoi JOIN BAI_TAP b ON b.TenBaiTap = v.TenBai;
     IF (SELECT COUNT(*) FROM MAU_BAI_TAP) <> 112 THROW 50001, N'MAU_BAI_TAP: thiếu bài tập theo tên trong lịch mẫu.', 1;
+    COMMIT;
+END;
+
+-- Đổi tên lịch mẫu sang thuật ngữ gym tiếng Anh (17/12/2026) cho CSDL đã nạp tên tiếng Việt; chạy lại không đổi gì.
+-- Tên kế hoạch được ghép "Kế hoạch {mục tiêu} · {TenLich}" lúc gợi ý nên đổi phần đuôi theo.
+IF EXISTS (SELECT 1 FROM MAU_LICH_TAP WHERE TenLich LIKE N'%Đẩy%' OR TenLich LIKE N'%Toàn thân%' OR TenLich LIKE N'%Thân trên%')
+   OR EXISTS (SELECT 1 FROM MAU_BUOI_TAP WHERE TenBuoi LIKE N'Toàn thân%')
+BEGIN
+    BEGIN TRANSACTION;
+    DECLARE @DoiTen TABLE (Cu nvarchar(100) PRIMARY KEY, Moi nvarchar(100) NOT NULL);
+    INSERT INTO @DoiTen (Cu, Moi) VALUES
+        (N'Toàn thân 1 buổi', N'Full Body 1 buổi'),
+        (N'Toàn thân 2 buổi', N'Full Body 2 buổi'),
+        (N'Đẩy/Kéo/Chân + Trên/Dưới 5 buổi', N'Push/Pull/Legs + Upper/Lower 5 buổi'),
+        (N'Đẩy/Kéo/Chân 3 buổi', N'Push/Pull/Legs 3 buổi'),
+        (N'Thân trên/Thân dưới 4 buổi', N'Upper/Lower 4 buổi'),
+        (N'Đẩy/Kéo/Chân 6 buổi', N'Push/Pull/Legs 6 buổi');
+    UPDATE p SET TenKeHoach = LEFT(p.TenKeHoach, LEN(p.TenKeHoach) - LEN(d.Cu)) + d.Moi
+    FROM KE_HOACH_TAP_LUYEN p JOIN @DoiTen d ON p.TenKeHoach LIKE N'% · ' + d.Cu;
+    UPDATE l SET TenLich = d.Moi FROM MAU_LICH_TAP l JOIN @DoiTen d ON l.TenLich = d.Cu;
+    UPDATE b SET TenBuoi = d.Moi FROM MAU_BUOI_TAP b JOIN (VALUES
+        (N'Toàn thân A', N'Full Body A'),
+        (N'Toàn thân B', N'Full Body B')
+    ) d(Cu, Moi) ON b.TenBuoi = d.Cu;
     COMMIT;
 END;
