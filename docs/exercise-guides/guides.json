@@ -60,7 +60,14 @@
     "58": "J. P. Porcari et al., \"Top 3 Most Effective Chest Exercises (Barbell Bench Press, Pec Deck, Cable Crossover),\" ACE-Sponsored Research, Univ. of Wisconsin-La Crosse.",
     "59": "American Council on Exercise & StrengthLog, \"Face Pull (Rear Deltoid and Scapular Retraction),\" ACE / StrengthLog Exercise Guides.",
     "60": "S. Maeo et al., \"Triceps brachii hypertrophy is substantially greater after elbow extension training performed in the overhead versus neutral arm position,\" Eur. J. Sport Sci., vol. 23, no. 7, pp. 1240-1250, Jul. 2023.",
-    "61": "G. G. Haff and N. T. Triplett, Eds., Essentials of Strength Training and Conditioning (Back Squat), 4th ed. Human Kinetics / NSCA, 2016."
+    "61": "G. G. Haff and N. T. Triplett, Eds., Essentials of Strength Training and Conditioning (Back Squat), 4th ed. Human Kinetics / NSCA, 2016.",
+    "62": "StrengthLog, \"How to Do Cable Crunch: Muscles Worked & Proper Form,\" StrengthLog Exercise Directory. [Online]. Available: https://www.strengthlog.com/cable-crunch/",
+    "63": "Y. A. C. Campos et al., \"Different shoulder exercises affect the activation of deltoid portions in resistance-trained individuals,\" J. Hum. Kinet., vol. 75, pp. 5–14, 2020, doi: 10.2478/hukin-2020-0033.",
+    "64": "S. Alizadeh, M. Rayner, M. M. I. Mahmoud, and D. G. Behm, \"Push-ups vs. bench press differences in repetitions and muscle activation between sexes,\" J. Sports Sci. Med., vol. 19, no. 2, pp. 289–297, 2020.",
+    "65": "K. Kubo, T. Ikebukuro, and H. Yata, \"Effects of squat training with different depths on lower limb muscle volumes,\" Eur. J. Appl. Physiol., vol. 119, no. 9, pp. 1933–1942, 2019, doi: 10.1007/s00421-019-04181-y.",
+    "66": "T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215.",
+    "67": "J. A. Dickie, J. A. Faulkner, M. J. Barnes, and S. D. Lark, \"Electromyographic analysis of muscle activation during pull-up variations,\" J. Electromyogr. Kinesiol., vol. 32, pp. 30–36, 2017, doi: 10.1016/j.jelekin.2016.11.004.",
+    "68": "J. W. Youdas et al., \"Surface electromyographic activation patterns and elbow joint motion during a pull-up, chin-up, or perfect-pullup rotational exercise,\" J. Strength Cond. Res., vol. 24, no. 12, pp. 3404–3414, 2010, doi: 10.1519/JSC.0b013e3181f1598c."
   },
   "muscles": {
     "pectoralisMajor": {
@@ -284,6 +291,17 @@
       "src": [
         45
       ]
+    },
+    "brachioradialis": {
+      "name": "Cơ cánh tay quay",
+      "latin": "brachioradialis",
+      "group": "biceps",
+      "origin": "Gờ trên lồi cầu ngoài xương cánh tay",
+      "insertion": "Mỏm trâm xương quay",
+      "action": "Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính",
+      "src": [
+        1
+      ]
     }
   },
   "safety": [
@@ -314,8 +332,8 @@
         "quadriceps"
       ],
       "secondary": [
-        "hamstrings",
-        "erectorSpinae"
+        "erectorSpinae",
+        "adductorMagnus"
       ],
       "setup": [
         {
@@ -442,7 +460,14 @@
           ]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "text": "Đùi sau hoạt động khi squat nhưng không to lên sau 10 tuần tập; cơ khép lớn và cơ mông thì có (đo MRI). Vì vậy đùi sau không tô màu.",
+          "src": [
+            65
+          ]
+        }
+      ]
     },
     "Lunge": {
       "motion": "lunge",
@@ -573,11 +598,11 @@
       "motion": "pushUp",
       "equipment": "Không cần dụng cụ",
       "primary": [
-        "pectoralisMajor",
-        "deltoid",
-        "tricepsBrachii"
+        "pectoralisMajor"
       ],
       "secondary": [
+        "deltoid",
+        "tricepsBrachii",
         "rectusAbdominis",
         "gluteusMaximus",
         "quadriceps"
@@ -694,6 +719,13 @@
           "src": [
             4
           ]
+        },
+        {
+          "text": "Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.",
+          "src": [
+            63,
+            64
+          ]
         }
       ]
     },
@@ -701,11 +733,12 @@
       "motion": "benchPress",
       "equipment": "Ghế phẳng, 2 tạ đơn",
       "primary": [
-        "pectoralisMajor",
+        "pectoralisMajor"
+      ],
+      "secondary": [
         "deltoid",
         "tricepsBrachii"
       ],
-      "secondary": [],
       "setup": [
         {
           "text": "Cầm hai tạ, nằm ngửa trên ghế phẳng, hai bàn chân đặt chắc trên sàn.",
@@ -829,7 +862,15 @@
           ]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "text": "Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.",
+          "src": [
+            63,
+            64
+          ]
+        }
+      ]
     },
     "One-arm Dumbbell Row": {
       "motion": "row",
@@ -841,7 +882,8 @@
       ],
       "secondary": [
         "bicepsBrachii",
-        "brachialis"
+        "brachialis",
+        "brachioradialis"
       ],
       "setup": [
         {
@@ -965,6 +1007,13 @@
           "src": [
             1
           ]
+        },
+        {
+          "text": "Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.",
+          "src": [
+            66,
+            67
+          ]
         }
       ]
     },
@@ -978,7 +1027,8 @@
         "bicepsBrachii",
         "brachialis",
         "rhomboidMajor",
-        "trapezius"
+        "trapezius",
+        "brachioradialis"
       ],
       "setup": [
         {
@@ -1091,7 +1141,16 @@
           ]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "text": "Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.",
+          "src": [
+            66,
+            67,
+            68
+          ]
+        }
+      ]
     },
     "Dumbbell Shoulder Press": {
       "motion": "shoulderPress",
@@ -1326,125 +1385,104 @@
         }
       ]
     },
-    "Plank": {
-      "motion": "plank",
-      "equipment": "Không cần dụng cụ",
+    "Cable Crunch": {
+      "motion": "cableCrunch",
+      "equipment": "Máy kéo cáp, dây thừng",
       "primary": [
-        "rectusAbdominis",
-        "transversusAbdominis",
-        "erectorSpinae"
+        "rectusAbdominis"
       ],
-      "secondary": [],
+      "secondary": [
+        "obliques"
+      ],
       "setup": [
         {
-          "text": "Nằm sấp trên thảm, khuỷu sát thân và ngay dưới vai, lòng bàn tay úp, tay hướng ra trước.",
+          "text": "Gắn dây thừng vào ròng rọc ở vị trí cao, quỳ gối cách máy vài bước chân, mặt hướng vào máy.",
           "src": [
-            10
+            62
           ]
         },
         {
-          "text": "Gồng đùi để duỗi thẳng chân, mũi chân chống sàn; gồng bụng cho thân cứng lại.",
+          "text": "Hai tay nắm hai đầu dây, giữ dây ở hai bên đầu suốt động tác.",
           "src": [
-            10
+            62
           ]
         }
       ],
       "steps": [
         {
-          "text": "Nâng cả thân lên khỏi sàn, thân và chân giữ cứng.",
+          "text": "Thở ra, siết cơ bụng gập thân trên về trước và xuống dưới.",
           "src": [
-            10
+            62
           ]
         },
         {
-          "text": "Giữ tư thế theo thời gian đặt ra (từ 5 giây trở lên).",
+          "text": "Trở về tư thế ban đầu chậm và có kiểm soát.",
           "src": [
-            10
-          ]
-        },
-        {
-          "text": "Hạ người xuống sàn, vẫn giữ thân cứng và gối thẳng, rồi thả lỏng.",
-          "src": [
-            10
+            62
           ]
         }
       ],
       "posture": [
         {
-          "at": "spine",
-          "text": "Thắt lưng không võng",
-          "src": [
-            10
-          ]
-        },
-        {
-          "at": "hip",
-          "text": "Hông không nhô cao",
-          "src": [
-            10
-          ]
-        },
-        {
-          "at": "knee",
-          "text": "Gối thẳng",
-          "src": [
-            10
-          ]
-        },
-        {
           "at": "shoulder",
-          "text": "Không nhún vai, vai ngay trên khuỷu",
+          "text": "Dây giữ sát hai bên đầu, tay không kéo dây",
           "src": [
-            10
+            62
           ]
         }
       ],
       "force": {
-        "text": "Bài isometric (giữ tĩnh): gồng core (bracing), siết mông, siết đùi và giữ bả vai vững.",
+        "text": "Lực đến từ cơ bụng gập thân, không đến từ tay.",
         "src": [
-          10
+          62
         ]
       },
       "breathing": {
-        "text": "Tiếp tục thở đều trong lúc giữ, không nín thở.",
+        "text": "Thở ra khi gập thân, hít vào khi trở về.",
         "src": [
-          10
+          2
         ],
-        "general": false
+        "general": true
       },
       "phases": [
         {
-          "name": "Giữ",
+          "name": "Gập thân",
           "contract": [
             "rectusAbdominis",
-            "transversusAbdominis",
-            "erectorSpinae"
+            "obliques"
           ],
-          "lengthen": [],
-          "isometric": true
+          "lengthen": []
+        },
+        {
+          "name": "Trở về",
+          "contract": [],
+          "lengthen": [
+            "rectusAbdominis",
+            "obliques"
+          ]
         }
       ],
       "mistakes": [
         {
-          "error": "Võng lưng",
-          "fix": "Gồng bụng và mông",
+          "error": "Kéo dây bằng tay, dây rời khỏi hai bên đầu",
+          "fix": "Giữ dây sát hai bên đầu, chỉ gập thân",
           "src": [
-            10
+            62
           ]
         },
         {
-          "error": "Nhún vai",
-          "fix": "Đẩy sàn ra xa bằng cẳng tay, vai ngay trên khuỷu",
+          "error": "Thả tạ kéo người bật lên nhanh",
+          "fix": "Trở về chậm và có kiểm soát",
           "src": [
-            10
+            62
           ]
         }
       ],
       "notes": [
         {
-          "text": "Đau thắt lưng thì dừng ngay và hỏi bác sĩ.",
+          "text": "So với gập bụng trên sàn, cáp cho chỉnh mức tạ dễ hơn và biên độ chuyển động tốt.",
           "src": [
-            10
+            62
           ]
         }
       ]
@@ -1456,7 +1494,8 @@
         "bicepsBrachii"
       ],
       "secondary": [
-        "brachialis"
+        "brachialis",
+        "brachioradialis"
       ],
       "setup": [
         {
@@ -1573,17 +1612,25 @@
           ]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "text": "Cơ cánh tay quay (brachioradialis) phụ gập khuỷu; hoạt động của nó không khác nhiều giữa cầm ngửa và cầm dọc, tăng rõ khi cầm úp.",
+          "src": [
+            66
+          ]
+        }
+      ]
     },
     "Barbell Bench Press": {
       "motion": "barbellBenchPress",
       "equipment": "Ghế phẳng, thanh đòn, giá đỡ",
       "primary": [
-        "pectoralisMajor",
+        "pectoralisMajor"
+      ],
+      "secondary": [
         "deltoid",
         "tricepsBrachii"
       ],
-      "secondary": [],
       "setup": [
         {
           "text": "Nằm ngửa trên ghế phẳng, nắm thanh đòn rộng hơn vai một chút.",
@@ -1703,6 +1750,13 @@
           "src": [
             36
           ]
+        },
+        {
+          "text": "Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.",
+          "src": [
+            63,
+            64
+          ]
         }
       ]
     },
@@ -1710,10 +1764,10 @@
       "motion": "inclinePress",
       "equipment": "Ghế dốc 30–45°, 2 tạ đơn",
       "primary": [
-        "pectoralisMajor",
-        "deltoid"
+        "pectoralisMajor"
       ],
       "secondary": [
+        "deltoid",
         "tricepsBrachii"
       ],
       "setup": [
@@ -1846,6 +1900,13 @@
           "src": [
             36
           ]
+        },
+        {
+          "text": "Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.",
+          "src": [
+            63,
+            64
+          ]
         }
       ]
     },
@@ -1859,7 +1920,8 @@
         "bicepsBrachii",
         "brachialis",
         "rhomboidMajor",
-        "trapezius"
+        "trapezius",
+        "brachioradialis"
       ],
       "setup": [
         {
@@ -1987,6 +2049,13 @@
           "src": [
             1
           ]
+        },
+        {
+          "text": "Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.",
+          "src": [
+            66,
+            67
+          ]
         }
       ]
     },
@@ -2000,7 +2069,8 @@
       ],
       "secondary": [
         "bicepsBrachii",
-        "brachialis"
+        "brachialis",
+        "brachioradialis"
       ],
       "setup": [
         {
@@ -2127,6 +2197,13 @@
           "text": "Trang ACE hướng dẫn trên máy kéo ngồi có đệm ngực; với tay cầm cáp, cách kéo giống nhau và thân giữ thẳng, không ngả.",
           "src": [
             29
+          ]
+        },
+        {
+          "text": "Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.",
+          "src": [
+            66,
+            67
           ]
         }
       ]
@@ -2992,7 +3069,9 @@
         "brachialis",
         "bicepsBrachii"
       ],
-      "secondary": [],
+      "secondary": [
+        "brachioradialis"
+      ],
       "setup": [
         {
           "text": "Đứng một chân trước một chân sau, cầm tạ lòng bàn tay hướng vào nhau, tay duỗi hết dọc đùi.",
@@ -3069,7 +3148,8 @@
           "name": "Cuốn lên",
           "contract": [
             "brachialis",
-            "bicepsBrachii"
+            "bicepsBrachii",
+            "brachioradialis"
           ],
           "lengthen": []
         },
@@ -3078,7 +3158,8 @@
           "contract": [],
           "lengthen": [
             "brachialis",
-            "bicepsBrachii"
+            "bicepsBrachii",
+            "brachioradialis"
           ]
         }
       ],
@@ -3254,7 +3335,8 @@
       "secondary": [
         "bicepsBrachii",
         "brachialis",
-        "erectorSpinae"
+        "erectorSpinae",
+        "brachioradialis"
       ],
       "setup": [
         {
@@ -3371,6 +3453,13 @@
           "text": "Nằm trong nhóm bài kích hoạt đồng thời nhiều lớp cơ lưng trên hiệu quả nhất theo nghiên cứu EMG của ACE.",
           "src": [
             57
+          ]
+        },
+        {
+          "text": "Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.",
+          "src": [
+            66,
+            67
           ]
         }
       ]
@@ -3513,7 +3602,9 @@
         "trapezius"
       ],
       "secondary": [
-        "bicepsBrachii"
+        "bicepsBrachii",
+        "brachialis",
+        "brachioradialis"
       ],
       "setup": [
         {
@@ -3629,6 +3720,12 @@
           "src": [
             59
           ]
+        },
+        {
+          "text": "Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.",
+          "src": [
+            66
+          ]
         }
       ]
     },
@@ -3641,7 +3738,7 @@
       "secondary": [],
       "setup": [
         {
-          "text": "Đặt ròng rọc ở mức thấp hoặc ngang hông, gắn dây thừng và quay lưng lại máy cáp.",
+          "text": "Đặt ròng rọc ở mức cao ngang hoặc trên đầu, gắn dây thừng và quay lưng lại máy cáp. Có thể đặt thấp ngang hông: chọn biến thể hợp với cơ thể và vai của bạn.",
           "src": [
             60
           ]

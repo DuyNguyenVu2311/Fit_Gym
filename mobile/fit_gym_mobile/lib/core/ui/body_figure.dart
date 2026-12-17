@@ -21,6 +21,11 @@ const _backGroups = {
   MuscleGroup.calves,
 };
 
+/// Same palette as the phase images (docs/QUY_TAC_ANH_PHA_CO.md).
+const musclePrimary = Color(0xFFD32F2F);
+const muscleSecondary = Color(0xFFF57C00);
+const muscleOther = Color(0xFF9A9A9A);
+
 Map<MuscleGroup, Color> highlight(Set<MuscleGroup> groups, Color color) => {
   for (final g in groups) g: color,
 };
@@ -41,8 +46,8 @@ class BodyFigure extends StatelessWidget {
     required this.fills,
     this.side = BodySide.front,
     this.height = 184,
-    this.base = const Color(0xFFE6E1D7),
-    this.empty = const Color(0xFFD9D3C7),
+    this.base = const Color(0xFFE2E2E2),
+    this.empty = muscleOther,
   });
 
   final Map<MuscleGroup, Color> fills;
@@ -225,7 +230,7 @@ class _BodyPainter extends CustomPainter {
     final outline = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7
-      ..color = dark ? const Color(0xFF2A2824) : const Color(0xFFB9B2A4);
+      ..color = dark ? const Color(0xFF2A2824) : const Color(0xFF8C8C8C);
     for (final MapEntry(key: group, value: paths) in _muscles[side]!.entries) {
       final color = fills[group];
       final hi = color == null ? empty : Color.lerp(color, Colors.white, 0.25)!;
@@ -233,7 +238,7 @@ class _BodyPainter extends CustomPainter {
           color ??
           Color.lerp(
             empty,
-            dark ? Colors.black : const Color(0xFF8A8478),
+            Colors.black,
             0.12,
           )!;
       for (final p in paths) {

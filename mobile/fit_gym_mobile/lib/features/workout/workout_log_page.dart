@@ -111,9 +111,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         (x.previous.isEmpty
             ? null
             : x.previous[(n - 1).clamp(0, x.previous.length - 1)]);
-    final value = x.timed
-        ? (source?.seconds ?? x.plannedSeconds)
-        : (source?.reps ?? x.plannedReps);
+    final value = source?.reps ?? x.plannedReps;
     return _SetRow(
       kg: source?.weightKg == null ? '' : fitKg(source!.weightKg!),
       value: value?.toString() ?? '',
@@ -144,7 +142,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       }
       final value = int.tryParse(row.value.text.trim());
       if (value == null) {
-        _snack(x.timed ? 'Nhập số giây của hiệp' : 'Nhập số lần của hiệp');
+        _snack('Nhập số lần của hiệp');
         return;
       }
       final kg = double.tryParse(row.kg.text.trim().replaceAll(',', '.'));
@@ -153,8 +151,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         LoggedSet(
           exerciseId: x.exerciseId,
           setNumber: setNumber,
-          reps: x.timed ? null : value,
-          seconds: x.timed ? value : null,
+          reps: value,
           weightKg: x.usesWeight ? kg : null,
         ),
       );
@@ -440,7 +437,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
               SizedBox(
                 width: 60,
                 child: Text(
-                  x.timed ? 'Giây' : 'Lần',
+                  'Lần',
                   style: header,
                   textAlign: TextAlign.center,
                 ),
@@ -475,8 +472,6 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     final prev = x.previous.where((s) => s.setNumber == n).firstOrNull;
     final prevText = prev == null
         ? '—'
-        : x.timed
-        ? '${prev.seconds} giây'
         : prev.weightKg == null
         ? '${prev.reps} lần'
         : '${fitKg(prev.weightKg!)} kg × ${prev.reps}';

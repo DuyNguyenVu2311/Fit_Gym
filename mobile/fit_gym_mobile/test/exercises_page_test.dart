@@ -98,7 +98,7 @@ void main() {
             utf8.encode(
               '[{"maBaiTap":7,"tenBaiTap":"Squat","nhomCoChinh":"Chân","hoTroAI":true,"dungCu":"Barbell"},'
               '{"maBaiTap":8,"tenBaiTap":"Đẩy ngực với tạ đơn trên ghế phẳng","nhomCoChinh":"Ngực","hoTroAI":false,"dungCu":"Dumbbell"},'
-              '{"maBaiTap":9,"tenBaiTap":"Plank","nhomCoChinh":"Bụng","hoTroAI":false,"dungCu":null}]',
+              '{"maBaiTap":9,"tenBaiTap":"Push-up","nhomCoChinh":"Ngực","hoTroAI":false,"dungCu":null}]',
             ),
             200,
           );
@@ -174,9 +174,9 @@ void main() {
     expect(find.widgetWithText(ChoiceChip, 'Máy tập'), findsNothing);
     await _tapChip(tester, 'Tạ đòn', 'tool-chips');
     expect(find.text('Squat'), findsOneWidget);
-    expect(find.text('Plank'), findsNothing);
+    expect(find.text('Push-up'), findsNothing);
     await _tapChip(tester, 'Tay không', 'tool-chips');
-    expect(find.text('Plank'), findsOneWidget);
+    expect(find.text('Push-up'), findsOneWidget);
     expect(find.text('Squat'), findsNothing);
   });
 
@@ -185,7 +185,7 @@ void main() {
   ) async {
     await pumpList(tester, const Size(393, 852));
     expect(find.text('Chân · Tạ đòn'), findsOneWidget);
-    expect(find.text('Bụng · Tay không'), findsOneWidget);
+    expect(find.text('Ngực · Tay không'), findsOneWidget);
     expect(find.text('AI'), findsOneWidget);
     expect(find.text('3 bài'), findsOneWidget);
     expect(find.text('Bỏ lọc'), findsNothing);

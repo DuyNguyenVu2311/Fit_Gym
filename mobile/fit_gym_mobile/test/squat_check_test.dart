@@ -52,7 +52,6 @@ class _FakeSource implements PoseSource {
 class _FakeStore implements AiLocalStore {
   _FakeStore({this.consent = false});
   bool consent, cleared = false;
-  final evalRows = <String>[];
   SquatAnalysis? lastRun;
 
   @override
@@ -62,12 +61,6 @@ class _FakeStore implements AiLocalStore {
   @override
   Future<void> saveRun(SquatAnalysis analysis) async => lastRun = analysis;
   @override
-  Future<void> appendEval(
-    String exerciseName,
-    String header,
-    String row,
-  ) async => evalRows.add(row);
-  @override
   Future<void> clear() async => cleared = true;
 }
 
@@ -75,7 +68,6 @@ const _squat = ExerciseLog(
   exerciseId: 1,
   name: 'Squat',
   muscleGroup: 'Đùi trước',
-  timed: false,
   usesWeight: true,
   plannedSets: 2,
   plannedReps: 10,
@@ -100,8 +92,12 @@ Future<ApiClient> _api(List<Map<String, dynamic>> posts) async {
       if (request.url.path == '/api/auth/login') {
         return http.Response('{"accessToken":"t"}', 200);
       }
-      if (request.url.path == '/api/member/training-sessions/3/analyses') {
-        posts.add(jsonDecode(request.body) as Map<String, dynamic>);
+      if (request.url.path == '/api/member/training-sessions/3/analyses' ||
+          request.url.path == '/api/member/analyses') {
+        posts.add({
+          ...jsonDecode(request.body) as Map<String, dynamic>,
+          '_path': request.url.path,
+        });
         return http.Response('{"maPhanTich":9}', 201);
       }
       return http.Response('not found', 404);
@@ -193,12 +189,20 @@ void main() {
     expect(posts.single['reps'], 3);
     expect(posts.single['modelVersion'], 'mediapipe-pose-lite + luat-1.0');
     expect(posts.single['confidence'], closeTo(0.9, 0.01));
-    expect(store.evalRows.single, contains(',3,3,'));
+    // The accuracy data goes to SQL with the analysis, not to a CSV on the phone.
+    expect(posts.single['_path'], '/api/member/training-sessions/3/analyses');
+    expect(posts.single['manualReps'], 3);
+    expect(posts.single['fps'], isA<num>());
+    expect(posts.single['device'], isNotEmpty);
+    expect(
+      [for (final f in posts.single['faults'] as List) f['code']],
+      contains('SQ-DEPTH'),
+    );
     expect(store.lastRun, isNotNull);
     expect(result(), 3);
   });
 
-  testWidgets('a practice run from the library stays on this device', (
+  testWidgets('a practice run from the library is saved for the member', (
     tester,
   ) async {
     _size(tester);
@@ -217,10 +221,11 @@ void main() {
     await tester.tap(find.text('Dừng và xem kết quả'));
     await tester.pumpAndSettle();
     expect(find.text('Lưu vào buổi tập'), findsNothing);
-    await tester.ensureVisible(find.text('Lưu trên máy'));
-    await tester.tap(find.text('Lưu trên máy'));
+    await tester.ensureVisible(find.text('Lưu kết quả'));
+    await tester.tap(find.text('Lưu kết quả'));
     await tester.pumpAndSettle();
-    expect(posts, isEmpty);
+    expect(posts.single['_path'], '/api/member/analyses');
+    expect(posts.single['reps'], 2);
     expect(store.lastRun, isNotNull);
     expect(result(), 2);
   });
@@ -407,7 +412,6 @@ void main() {
                   'exerciseId': 1,
                   'name': 'Squat',
                   'muscleGroup': 'Đùi trước',
-                  'measure': 'SoLan',
                   'usesWeight': true,
                   'plannedSets': 2,
                   'plannedReps': 10,

@@ -68,6 +68,18 @@ void main() {
     );
   });
 
+  test('BodyFigure uses the phase-image palette on light cards', () {
+    // Same colours as the phase images (docs/QUY_TAC_ANH_PHA_CO.md).
+    expect(musclePrimary, const Color(0xFFD32F2F));
+    expect(muscleSecondary, const Color(0xFFF57C00));
+    expect(muscleOther, const Color(0xFF9A9A9A));
+    const figure = BodyFigure(fills: {});
+    expect(figure.empty, muscleOther);
+    // Skin is neutral grey, no beige cast.
+    final b = figure.base;
+    expect(b.r == b.g && b.g == b.b, isTrue);
+  });
+
   testWidgets('BodyFigure paints thumbnails and the dark card', (tester) async {
     final fills = highlight({MuscleGroup.back}, FitColors.plateRed);
     await tester.pumpWidget(

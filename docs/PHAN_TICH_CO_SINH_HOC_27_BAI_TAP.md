@@ -46,7 +46,7 @@ Năm kết luận thực nghiệm chi phối toàn bộ danh mục 27 bài:
 - **Đùi sau (`Romanian Deadlift` và `Lying Leg Curl`):** `Romanian Deadlift` gập hông (`hip hinge`) với gối chỉ hơi mềm (`15°–20°`) đặt đùi sau dưới tải giãn dài mạnh ở khớp hông. Với `Lying Leg Curl`, Maeo et al. (2021) chỉ ra vị trí nằm sấp duỗi hông làm cơ đùi sau ngắn hơn bài ngồi gập hông, nên khi tập `Lying Leg Curl` cần giữ xương chậu áp chặt đệm (không nhấc mông) để tránh rút ngắn thêm chiều dài đùi sau.
 - **Cô lập đùi trước (`Leg Extension`), đẩy chân (`Leg Press`), một chân (`Lunge`):** `Leg Extension` tác động trực tiếp cơ tứ đầu (đặc biệt cơ thẳng đùi `rectus femoris` ở tư thế ngồi gập hông); `Leg Press` giảm tải trục cột sống so với `Squat` nhưng phải dừng biên độ trước khi xương chậu cuộn khỏi đệm lưng; `Lunge` bổ sung yêu cầu ổn định mặt phẳng trán cho cơ mông nhỡ (`gluteus medius`). *(Lưu ý: `Lunge` và `Leg Press` trong bảng dưới sử dụng thông số khớp chuẩn hóa từ cơ sinh học khớp gối/hông thay vì một nghiên cứu MRI riêng lẻ.)*
 - **Bắp chân (`Standing Calf Raise`):** Kinoshita et al. (2023) chứng minh tập nâng bắp chân ở tư thế **đứng thẳng gối** tạo phì đại cơ bụng chân (`gastrocnemius`) vượt trội hoàn toàn so với ngồi gập gối nhờ kéo giãn tối đa cơ hai khớp ở pha hạ gót hết biên độ.
-- **Ổn định thân (`Plank`):** theo mô hình cột sống của McGill (Freeman et al., 2006), `Plank` là bài kháng duỗi (anti-extension) giữ cột sống trung lập và xương chậu xoay sau nhẹ (posterior pelvic tilt), tránh võng thắt lưng.
+- **Gập bụng với cáp (`Cable Crunch`, thay `Plank` từ 15/12/2026, migration `ExerciseSwapPlank`):** theo StrengthLog, cơ chính là cơ thẳng bụng, cơ phụ là cơ chéo bụng; lực đến từ việc gập cột sống bằng cơ bụng, tay chỉ giữ dây bên đầu và hông không ngồi lùi về gót.
 
 ---
 
@@ -64,7 +64,7 @@ Quy ước cột **Nhịp thực tế (Ecc–Pause–Con–Top)**: tính theo gi
 | 6 | `Pull-up` | Kéo thân thẳng lên đưa **ngực trên về gần xà** | Treo thẳng tay (dead hang) đến cằm vượt qua xà | `2,5–0,5–1,5–0,5` | Đu đà chân (kipping), không duỗi hết tay ở pha hạ |
 | 7 | `Dumbbell Shoulder Press` | Đẩy hai tạ thẳng lên đỉnh đầu trong **mặt phẳng bả vai (`30°` ra trước)** | Tạ ngang tai/vai đến gần duỗi thẳng khuỷu | `2,5–0,5–1,5–0,5` | Ưỡn lưng quá mức, dang khuỷu thẳng ngang `0°` gây kẹp vai |
 | 8 | `Romanian Deadlift` | Thanh đòn/tạ **trượt sát đùi và ống đồng**, đẩy hông ra sau | Gối hơi mềm cố định `15°–20°`, hạ tới giữa ống đồng (hết căng đùi sau) | `3–0,5–1,5–0,5` | Gù lưng dưới, gập gối sâu biến thành Squat, để tạ xa ống đồng |
-| 9 | `Plank` | Tĩnh (isometric), thân thẳng từ tai → vai → hông → mắt cá | Khuỷu vuông `90°` ngay dưới vai, xoay chậu sau nhẹ | Giữ tĩnh `30–60s` | Võng thắt lưng, nhô mông cao, sập vai giữa hai xương bả vai |
+| 9 | `Cable Crunch` | Quỳ trước máy cáp, ròng rọc cao, cột sống cuộn từ sườn xuống chậu | Thân thẳng, dây cạnh tai đến lưng cuộn tròn, khuỷu gần giữa đùi | `[CHƯA CÓ SỐ LIỆU]` | Kéo dây bằng tay, ngồi lùi hông về gót thay vì gập bụng |
 | 10 | `Dumbbell Biceps Curl` | Cẳng tay gập theo cung tròn, **cánh tay trên áp sát cố định bên thân** | Khuỷu duỗi gần thẳng `170°` đến gập sâu `40°–45°`, lòng bàn tay ngửa | `2,5–0,5–1,5–0,5` | Đung đưa lưng lấy đà, đưa khuỷu trôi quá xa ra phía trước |
 | 11 | `Barbell Bench Press` | Đường **J-curve nhẹ**: vai → chạm giữa/dưới xương ức → đẩy về trục vai | Chạm nhẹ ngực không nảy, cẳng tay thẳng đứng đáy, khuỷu `45°` | `2,5–0,5–1,5–0,5` | Nảy tạ trên ngực, nhấc đầu/mông khỏi ghế, vểnh khuỷu `90°` |
 | 12 | `Incline Dumbbell Press` | Ghế dốc **`30°`**, đẩy tạ thẳng đứng trên vùng ngực trên | Hạ tạ ngang ngực trên (góc khuỷu `45°`) đến khóa nhẹ trên vai | `2,5–0,5–1,5–0,5` | Đặt ghế quá dốc `≥45°` (biến thành đẩy vai), nhấc lưng dưới |
@@ -91,6 +91,7 @@ Quy ước cột **Nhịp thực tế (Ecc–Pause–Con–Top)**: tính theo gi
 1. **Dùng bảng mục 4 làm bộ kiểm duyệt clip AI Gemini:** mọi clip tạo từ Gemini phải đạt đủ 4 cột (`Đường đi dụng cụ`, `Biên độ khớp đủ hai đầu`, `Nhịp mượt không đóng băng`, `Không mắc lỗi cột cuối`) trước khi đưa vào `assets/exercise_motions/`.
 2. **Tinh chỉnh prompt Gemini theo nhịp thật:** thay vì yêu cầu pha giữ đỉnh quá lâu (`0,8s`) dễ khiến mô hình đứng im suốt nửa sau clip như lỗi vừa gặp ở `Lat Pulldown`, nên giữ đỉnh ngắn `0,3–0,5s` và mô tả rõ điểm kết thúc của pha nhả (ví dụ: `"fully extend both elbows overhead back to the exact starting frame"`).
 3. **Ứng dụng vào báo cáo đồ án:** bảng trích dẫn mục 6 bên dưới đã khớp chuẩn học thuật (PubMed/NIH), có thể trích trực tiếp vào chương thiết kế bài tập và cơ sở khoa học của hệ thống đánh giá tư thế AI.
+4. **Phân loại cơ chính, cơ phụ để tô màu ảnh pha (cập nhật 15/12/2026):** căn cứ là `reports/Nhóm cơ tác động 27 bài tập.md` và trường `primary`, `secondary` trong `docs/exercise-guides/guides.json`, không lấy từ bảng mục 4. Bài đẩy ngực chỉ tô đỏ ngực lớn, delta trước và tam đầu tô cam (Campos et al., 2020; Alizadeh et al., 2020). `Squat` tô cam cơ khép lớn, không tô đùi sau (Kubo et al., 2019). Bài kéo và `Dumbbell Biceps Curl` tô cam cơ cánh tay quay (Kleiber et al., 2015; Dickie et al., 2017); cơ nắm cẳng tay chỉ giữ tay cầm nên không tô.
 
 ---
 

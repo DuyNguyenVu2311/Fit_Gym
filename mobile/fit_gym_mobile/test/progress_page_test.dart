@@ -44,37 +44,26 @@ Future<ApiClient> _api({
                 'sessions': 3,
                 'volumeKg': 400,
                 'reps': 30,
-                'seconds': 0,
               },
               {
                 'weekStart': '2026-11-23',
                 'sessions': 2,
                 'volumeKg': 920,
                 'reps': 0,
-                'seconds': 45,
               },
             ],
             'records': [
               {
                 'exerciseId': 1,
                 'name': 'Squat',
-                'measure': 'SoLan',
                 'bestWeightKg': 50,
                 'bestReps': 5,
                 'estimated1RmKg': 58.3,
                 'date': '2026-11-25',
               },
               {
-                'exerciseId': 2,
-                'name': 'Plank',
-                'measure': 'ThoiGian',
-                'bestSeconds': 45,
-                'date': '2026-11-24',
-              },
-              {
                 'exerciseId': 3,
                 'name': 'Push-up',
-                'measure': 'SoLan',
                 'bestReps': 12,
                 // Set this week, so it carries the "Mới" badge.
                 'date': DateTime.now().toIso8601String().substring(0, 10),
@@ -115,7 +104,6 @@ Future<ApiClient> _api({
             'tenBaiTap': 'Squat',
             'nhomCoChinh': 'Đùi trước',
             'hoTroAI': true,
-            'loaiDoLuong': 'SoLan',
             'coTa': true,
           });
         case '/api/member/exercises/1/history':
@@ -193,8 +181,6 @@ void main() {
       '920 kg',
       '+130% so với tuần trước',
       '−100% so với tuần trước',
-      '45 giây',
-      'tuần trước chưa có',
     ]) {
       expect(
         find.descendant(of: week, matching: find.text(text)),
@@ -207,10 +193,10 @@ void main() {
       find.byKey(const ValueKey('recovery')),
       200,
     );
-    final fills = tester
-        .widgetList<BodyFigure>(find.byType(BodyFigure))
-        .map((x) => x.fills)
-        .first;
+    final figures = tester.widgetList<BodyFigure>(find.byType(BodyFigure));
+    // Untrained groups use the same grey as the phase images.
+    expect(figures.map((x) => x.empty), everyElement(muscleOther));
+    final fills = figures.first.fills;
     expect(fills[MuscleGroup.quads], const Color(0xFFA82A09));
     expect(fills[MuscleGroup.back], const Color(0xFFD9603A));
     expect(fills[MuscleGroup.chest], const Color(0xFFE9997B));
@@ -226,7 +212,7 @@ void main() {
     expect(find.text('Mới'), findsOneWidget);
   });
 
-  testWidgets('the chart switches between kg, reps and seconds', (
+  testWidgets('the chart switches between kg and reps', (
     tester,
   ) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
@@ -235,12 +221,12 @@ void main() {
       find.text('Khối lượng nâng theo tuần (kg) · tổng kg × số lần'),
       200,
     );
-    final chip = find.widgetWithText(ChoiceChip, 'Thời gian giữ');
+    final chip = find.widgetWithText(ChoiceChip, 'Số lần không tạ');
     await tester.ensureVisible(chip);
     await tester.pumpAndSettle();
     await tester.tap(chip);
     await tester.pumpAndSettle();
-    expect(find.text('Thời gian giữ theo tuần (giây)'), findsOneWidget);
+    expect(find.text('Số lần không tạ theo tuần (lần)'), findsOneWidget);
   });
 
   test('a week streak stops at a missed week but waits on the current one', () {

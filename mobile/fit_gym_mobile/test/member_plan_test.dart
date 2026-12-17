@@ -365,13 +365,12 @@ void main() {
                     },
                     {
                       'maBaiTap': 9,
-                      'tenBaiTap': 'Plank',
+                      'tenBaiTap': 'Cable Crunch',
                       'nhomCoChinh': 'Bụng',
                       'thuTrongTuan': w,
                       'thuTu': 2,
                       'soHiep': 2,
-                      'soLan': 0,
-                      'thoiGianGiay': 45,
+                      'soLan': 15,
                       'nghiGiay': 30,
                     },
                   ],
@@ -406,11 +405,9 @@ void main() {
                     'exerciseId': 8,
                     'name': 'Squat',
                     'muscleGroup': 'Đùi trước',
-                    'measure': 'SoLan',
                     'usesWeight': true,
                     'plannedSets': 3,
                     'plannedReps': 8,
-                    'plannedSeconds': null,
                     'restSeconds': 90,
                     'sets': [
                       {
@@ -443,7 +440,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Đang dở · 2 hiệp đã ghi'), findsOneWidget);
       expect(find.text('Tiếp tục buổi tập'), findsOneWidget);
-      expect(find.text('2 hiệp × 45 giây · nghỉ 30 giây'), findsOneWidget);
+      expect(find.text('2 hiệp × 15 lần · nghỉ 30 giây'), findsOneWidget);
       expect(
         tester.widgetList<PlateRow>(find.byType(PlateRow)).map((x) => x.done),
         [2, 0],
@@ -561,11 +558,9 @@ void main() {
     expect(find.text('Kế hoạch tập mới đã được duyệt.'), findsOneWidget);
   });
 
-  group('a plan day with fewer exercises than its length warns', () {
-    test('per-session counts mirror the server rule', () {
-      expect([30, 45, 60, 90].map(exercisesForMinutes), [3, 4, 5, 6]);
-    });
-
+  // Lift counts now come from the goal and the schedule template on the server (a fat-loss day holds 4,
+  // a 5-day Lower day 3), so the app no longer guesses a minimum from the session length.
+  group('a plan day with few exercises is not flagged by the app', () {
     Future<void> pumpPlan(WidgetTester tester, int count) async {
       tester.view.physicalSize = const Size(393, 852);
       tester.view.devicePixelRatio = 1;
@@ -625,42 +620,24 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets(
-      'three of five exercises shows one card with the suggest button',
-      (tester) async {
-        await pumpPlan(tester, 3);
-        await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('plan-short')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.byKey(const ValueKey('plan-short')), findsOneWidget);
-        expect(
-          find.textContaining(
-            'chỉ còn 3 bài, ít hơn 5 bài',
-            findRichText: true,
-          ),
-          findsOneWidget,
-        );
-        // The card carries the action; the plain button at the bottom is not repeated.
-        expect(find.text('Đề xuất kế hoạch mới'), findsOneWidget);
-      },
-    );
-
-    testWidgets('a full day shows no card', (tester) async {
-      await pumpPlan(tester, 5);
+    testWidgets('three exercises show the plain suggest button, no warning', (tester) async {
+      await pumpPlan(tester, 3);
       await tester.scrollUntilVisible(
         find.text('Đề xuất kế hoạch mới'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.byKey(const ValueKey('plan-short')), findsNothing);
+      expect(find.text('Kế hoạch thiếu bài'), findsNothing);
       expect(find.text('Đề xuất kế hoạch mới'), findsOneWidget);
     });
   });
 
   group('a bodyweight-only profile is told the library leans on gym equipment', () {
-    Future<void> pumpPreview(WidgetTester tester, Object? equipment) async {
+    Future<void> pumpPreview(
+      WidgetTester tester,
+      Object? equipment, {
+      Map<String, Object?> extra = const {},
+    }) async {
       final now = DateTime.now();
       String day(DateTime x) =>
           '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
@@ -676,6 +653,7 @@ void main() {
                 'ngayBatDau': day(now),
                 'ngayKetThuc': day(now.add(const Duration(days: 27))),
                 'trangThai': 'DeXuat',
+                ...extra,
                 'baiTap': [
                   {
                     'maBaiTap': 3,
@@ -710,12 +688,15 @@ void main() {
 
     final note = find.byKey(const ValueKey('bodyweight-note'));
 
-    testWidgets('no equipment shows the note naming Push-up and Plank', (
+    testWidgets('no equipment shows the note naming Push-up', (
       tester,
     ) async {
       await pumpPreview(tester, <String>[]);
       expect(note, findsOneWidget);
-      expect(find.textContaining('Push-up và Plank'), findsOneWidget);
+      expect(
+        find.textContaining('chỉ có Push-up tập được hoàn toàn tay không'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('some equipment, or a profile that fails to load, shows none', (
@@ -726,6 +707,32 @@ void main() {
       await pumpPreview(tester, 'error');
       expect(note, findsNothing);
       expect(find.textContaining('Push-up ·'), findsOneWidget);
+      expect(find.byKey(const ValueKey('cardio-note')), findsNothing);
+      expect(find.byKey(const ValueKey('safe-loss-note')), findsNothing);
+    });
+
+    testWidgets('fat loss shows the rep range, cardio and the safe pace', (
+      tester,
+    ) async {
+      await pumpPreview(
+        tester,
+        ['Dumbbell'],
+        extra: {
+          'phutCardioMoiBuoi': 20,
+          'giamCanAnToan': {
+            'kgMoiTuanToiThieu': 0.5,
+            'kgMoiTuanToiDa': 1,
+            'tuanToiThieu': 5,
+            'tuanToiDa': 10,
+          },
+        },
+      );
+      expect(find.byKey(const ValueKey('cardio-note')), findsOneWidget);
+      expect(find.textContaining('cardio 20 phút'), findsOneWidget);
+      expect(find.textContaining('20 phút/tuần'), findsOneWidget);
+      expect(find.byKey(const ValueKey('safe-loss-note')), findsOneWidget);
+      expect(find.textContaining('0,5–1 kg mỗi tuần'), findsOneWidget);
+      expect(find.textContaining('5–10 tuần'), findsOneWidget);
     });
   });
 }

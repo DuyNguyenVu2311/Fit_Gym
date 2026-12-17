@@ -1,8 +1,7 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/network/api_client.dart';
 
-/// Which notices the member has read. The API derives notices from payments,
-/// packages and plans and keeps no read state, so this lives on the device.
-// shortcut: read state is per device, not synced; add a server table if members use several phones.
+/// Which notices the member has read. Stored on the server (THONG_BAO_DA_DOC), so the
+/// state follows the member to any phone; the API removes rows for notices it no longer shows.
 abstract interface class NoticeReadStore {
   Future<Set<String>> readIds();
 
@@ -16,31 +15,28 @@ Set<String> mergeReadIds(
   Set<String> keep,
 ) => {...existing.where(keep.contains), ...read};
 
-class DeviceNoticeStore implements NoticeReadStore {
-  const DeviceNoticeStore();
+class ApiNoticeStore implements NoticeReadStore {
+  const ApiNoticeStore(this.api);
+  final ApiClient api;
 
-  static const _storage = FlutterSecureStorage();
-  static const _key = 'fitgym.notices.read';
-
-  // Storage failures only mean every notice shows as new.
+  // A failed call only means every notice shows as new; the list itself still loads.
   @override
   Future<Set<String>> readIds() async {
     try {
-      final raw = await _storage.read(key: _key);
-      return raw == null || raw.isEmpty ? {} : raw.split(',').toSet();
+      return await api.loadReadNoticeIds();
     } catch (_) {
       return {};
     }
   }
 
+  // [keep] is applied on the server, which prunes read rows for notices it no longer returns.
   @override
   Future<void> markRead(
     Iterable<String> read, {
     required Set<String> keep,
   }) async {
     try {
-      final ids = mergeReadIds(await readIds(), read, keep);
-      await _storage.write(key: _key, value: ids.join(','));
+      await api.markNoticesRead(read);
     } catch (_) {}
   }
 }

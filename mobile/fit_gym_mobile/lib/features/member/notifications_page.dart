@@ -12,18 +12,18 @@ bool _isMembership(MemberNotice n) =>
     n.type == 'payment' || n.type == 'subscription';
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({
-    super.key,
-    required this.apiClient,
-    this.store = const DeviceNoticeStore(),
-  });
+  const NotificationsPage({super.key, required this.apiClient, this.store});
   final ApiClient apiClient;
-  final NoticeReadStore store;
+
+  /// Defaults to the server-side store; tests pass an in-memory one.
+  final NoticeReadStore? store;
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
+  late final NoticeReadStore _store =
+      widget.store ?? ApiNoticeStore(widget.apiClient);
   List<MemberNotice>? notices;
   Set<String> read = {};
   bool? membershipTab;
@@ -39,7 +39,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       final rows = await widget.apiClient.loadNotices();
       // Read state loads after the list, so a slow store never blocks it.
-      widget.store.readIds().then((ids) {
+      _store.readIds().then((ids) {
         if (mounted) setState(() => read = ids);
       });
       if (mounted) {
@@ -61,7 +61,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Future<void> _markRead(Iterable<String> ids) async {
     final all = {for (final n in notices!) n.id};
-    await widget.store.markRead(ids, keep: all);
+    await _store.markRead(ids, keep: all);
     if (mounted) setState(() => read = mergeReadIds(read, ids, all));
   }
 

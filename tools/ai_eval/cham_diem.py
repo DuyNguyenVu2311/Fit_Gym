@@ -1,4 +1,9 @@
-"""Chấm kết quả AI Squat: so ai_eval.csv (app ghi, mỗi dòng một hiệp) với nhan_tay.csv (người gán nhãn).
+"""Chấm kết quả AI Squat: so ai_eval.csv (mỗi dòng một hiệp) với nhan_tay.csv (người gán nhãn).
+
+Từ 17/12/2026 app không ghi CSV trên điện thoại nữa; kết quả nằm trong SQL (KET_QUA_PHAN_TICH_AI,
+CHI_TIET_LOI_AI). Xuất ai_eval.csv từ view dbo.vw_DanhGiaAI (database/FitGym_views.sql, cùng tên cột):
+  sqlcmd -S .\\SQLEXPRESS -E -C -d FitGymDev -f 65001 -s "," -W -Q "SET NOCOUNT ON; SELECT * FROM vw_DanhGiaAI
+         WHERE exercise = N'Squat' ORDER BY thoiDiem" | findstr /v /b "-" > ai_eval.csv
 
 Chạy:  python cham_diem.py <ai_eval.csv> <nhan_tay.csv> [--vong 2] [--out ket_qua.md]
 

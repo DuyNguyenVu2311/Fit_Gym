@@ -1,4 +1,4 @@
-"""Progress audit for exercise muscle renders (960x720 PNG): 3 phases for the 10 focus compounds, 2 for the other lifts, 1 for Plank.
+"""Progress audit for exercise muscle renders (960x720 PNG): Stretch and Contract for every lift.
 
 Read-only: opens image headers, never writes into assets/.
 
@@ -20,18 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "mobile" / "fit_gym_mobile" / "assets"
 PNG_SIZE = (960, 720)
 
-# Focus compounds that get a mid-range render between stretch and contract.
-THREE_PHASE = {
-    "squat", "deadlift", "barbellBenchPress", "latPulldown", "pullUp",
-    "barbellRow", "lunge", "pushUp", "legPress", "romanianDeadlift",
-}
-STATIC = {"plank"}
-
-
-def phases(motion: str) -> tuple[str, ...]:
-    if motion in STATIC:
-        return ("contract",)
-    return ("stretch", "mid", "contract") if motion in THREE_PHASE else ("stretch", "contract")
+# One rule for every lift: a Stretch and a Contract render, no mid-range (decided 17/12/2026).
+PHASES = ("stretch", "contract")
 
 
 def _motions(guides: Path) -> list[str]:
@@ -69,7 +59,7 @@ def body_tint(path: Path) -> float:
 
 
 def audit(guides: Path, visuals: Path) -> dict:
-    pngs = sorted(f"{m}_{p}.png" for m in _motions(guides) for p in phases(m))
+    pngs = sorted(f"{m}_{p}.png" for m in _motions(guides) for p in PHASES)
     tint = []
     for name in pngs:
         path = visuals / name

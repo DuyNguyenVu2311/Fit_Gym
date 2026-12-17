@@ -25,11 +25,14 @@ try
     var service = new TrainingFoundationService(db);
 
     var invalidDays = await service.UpsertProfileAsync(new TrainingProfileRequest(
-        member.MaHoiVien, "Tăng sức mạnh", "Mới bắt đầu", 8, 60, null));
+        member.MaHoiVien, "Tăng cơ", "Mới bắt đầu", 8, 60, null));
     Ensure(!invalidDays.Succeeded, "More than seven training days must be rejected.");
 
     var profileResult = await service.UpsertProfileAsync(new TrainingProfileRequest(
-        member.MaHoiVien, "Tăng sức mạnh", "Mới bắt đầu", 3, 60, "Đau gối do hội viên tự khai"));
+        member.MaHoiVien, "Tăng sức mạnh", "Mới bắt đầu", 3, 60, null));
+    Ensure(!profileResult.Succeeded, "A goal outside MUC_TIEU_TAP must be rejected.");
+    profileResult = await service.UpsertProfileAsync(new TrainingProfileRequest(
+        member.MaHoiVien, "Tăng cơ", "Mới bắt đầu", 3, 60, "Đau gối do hội viên tự khai"));
     Ensure(profileResult.Succeeded, "A valid member training profile must be saved.");
     var profile = await service.GetProfileAsync(member.MaHoiVien);
     Ensure(profile is { SoNgayTuan: 3, SoPhutBuoi: 60 }, "Saved profile must be returned exactly.");
@@ -45,93 +48,84 @@ try
         0, marker + " SQUAT", "Đùi trước", null, null, false));
     Ensure(!duplicate.Succeeded, "Duplicate exercise names must be rejected.");
 
-    var profileEntity = await db.HoSoTapLuyen.SingleAsync(x => x.MaHoiVien == member.MaHoiVien);
-    var library = new[]
+    // Rules and schedule templates are read from SQL (MUC_TIEU_TAP, MAU_LICH_TAP, MAU_BAI_TAP), as the service does.
+    var goalRules = await db.MucTieuTap.AsNoTracking().ToDictionaryAsync(x => x.TenMucTieu);
+    Ensure(goalRules.Keys.Order().SequenceEqual(new[] { "Duy trì sức khỏe", "Giảm mỡ", "Tăng cơ" }.Order()), "There must be exactly three goals.");
+    var catalogRows = await db.BaiTap.AsNoTracking().Where(x => !x.TenBaiTap.StartsWith(marker)).ToListAsync();
+    var byId = catalogRows.ToDictionary(x => x.MaBaiTap);
+    var templates = new Dictionary<int, List<MauBaiTap>>();
+    for (var n = 1; n <= 6; n++)
     {
-        new BaiTap { MaBaiTap = 101, TenBaiTap = "Squat", NhomCoChinh = "Chân" },
-        new BaiTap { MaBaiTap = 102, TenBaiTap = "Push-up", NhomCoChinh = "Ngực" },
-        new BaiTap { MaBaiTap = 103, TenBaiTap = "Row", NhomCoChinh = "Lưng" }
-    };
-    var suggestion = PlanSuggestionRules.Build(profileEntity, library);
-    Ensure(suggestion.Select(x => x.Weekday).Distinct().Count() == 3, "Three-day profile must create exactly three weekdays.");
-    Ensure(suggestion.GroupBy(x => x.Weekday).All(x => x.Count() * 12 <= 60), "Suggested session must fit 60 minutes.");
-    Ensure(suggestion.SequenceEqual(PlanSuggestionRules.Build(profileEntity, library)), "Rules must be deterministic.");
+        var days = n;
+        templates[n] = await (from r in db.MauBaiTap.AsNoTracking() join m in db.MauLichTap.AsNoTracking() on r.MaMau equals m.MaMau
+                              where m.SoBuoiTuan == days select r).ToListAsync();
+    }
+    PlanDraft Plan(string goal, int days, int minutes, int block = 0, string? gear = null, string? focus = null) => PlanSuggestionRules.Build(
+        new HoSoTapLuyen { MucTieu = goal, TrinhDo = "Trung bình", SoNgayTuan = days, SoPhutBuoi = minutes, DungCu = gear, NhomCoUuTien = focus },
+        goalRules[goal], templates[Math.Min(days, PlanRuleSettings.MaxDays)], catalogRows, block);
+    bool Main(PlanExerciseEdit x) => byId[x.ExerciseId].LaBaiChinh;
+    bool Fits(PlanDraft p, int minutes) => p.Exercises.GroupBy(x => x.Weekday).All(d => PlanRuleSettings.SessionMinutes(p.CardioMinutes, d) <= minutes);
 
-    var catalog = new[]
+    // Weekdays per days a week (user's schedules: 6 = PPL x2, 5 = PPL + Upper/Lower, 4 = Upper/Lower x2, 3 = PPL, 1-2 = total body).
+    var expectedDays = new Dictionary<int, int[]> { [1] = [3], [2] = [1, 4], [3] = [1, 3, 5], [4] = [1, 2, 4, 5], [5] = [1, 2, 3, 5, 6], [6] = [1, 2, 3, 4, 5, 6], [7] = [1, 2, 3, 4, 5, 6] };
+    foreach (var (n, want) in expectedDays)
     {
-        new BaiTap { MaBaiTap = 201, TenBaiTap = "Squat", NhomCoChinh = "Đùi trước", DungCu = "Barbell", LaBaiChinh = true },
-        new BaiTap { MaBaiTap = 202, TenBaiTap = "Bench Press", NhomCoChinh = "Ngực", DungCu = "Dumbbell", LaBaiChinh = true },
-        new BaiTap { MaBaiTap = 203, TenBaiTap = "Row", NhomCoChinh = "Lưng", DungCu = "Dumbbell", LaBaiChinh = true },
-        new BaiTap { MaBaiTap = 204, TenBaiTap = "Lunge", NhomCoChinh = "Mông", DungCu = "Dumbbell" },
-        new BaiTap { MaBaiTap = 205, TenBaiTap = "Push-up", NhomCoChinh = "Ngực", CoTa = false },
-        new BaiTap { MaBaiTap = 206, TenBaiTap = "Pull-up", NhomCoChinh = "Lưng", DungCu = "PullUpBar", CoTa = false, LaBaiChinh = true },
-        new BaiTap { MaBaiTap = 207, TenBaiTap = "Plank", NhomCoChinh = "Bụng", LoaiDoLuong = "ThoiGian", CoTa = false },
-        new BaiTap { MaBaiTap = 208, TenBaiTap = "Curl", NhomCoChinh = "Tay trước", DungCu = "Dumbbell" },
-        new BaiTap { MaBaiTap = 209, TenBaiTap = "Glute Bridge", NhomCoChinh = "Mông", CoTa = false },
-        new BaiTap { MaBaiTap = 210, TenBaiTap = "Fly", NhomCoChinh = "Ngực", DungCu = "Dumbbell" }
-    };
-    var byId = catalog.ToDictionary(x => x.MaBaiTap);
-    var hypertrophy = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 3, SoPhutBuoi = 60 }, catalog);
-    Ensure(hypertrophy.GroupBy(x => x.Weekday).Count() == 3 && hypertrophy.GroupBy(x => x.Weekday).All(x => x.Count() == 5),
-        "A 60-minute session must hold five exercises.");
-    Ensure(hypertrophy.GroupBy(x => x.Weekday).All(day => day.Where(x => byId[x.ExerciseId].LaBaiChinh).Select(x => x.Order).DefaultIfEmpty(0).Max()
-        < day.Where(x => !byId[x.ExerciseId].LaBaiChinh).Select(x => x.Order).DefaultIfEmpty(99).Min()), "Main lifts must come before accessories.");
-    Ensure(hypertrophy.GroupBy(x => x.Weekday).All(day => day.GroupBy(x => byId[x.ExerciseId].NhomCoChinh).All(g => g.Count() <= 2)),
-        "A session must hold at most two exercises per muscle group.");
-    Ensure(hypertrophy.Where(x => byId[x.ExerciseId] is { LoaiDoLuong: "SoLan", LaBaiChinh: true }).All(x => x is { Sets: 3, Reps: 8, RestSeconds: 120, Seconds: null })
-        && hypertrophy.Where(x => byId[x.ExerciseId] is { LoaiDoLuong: "SoLan", LaBaiChinh: false }).All(x => x is { Sets: 3, Reps: 12, RestSeconds: 75 }),
-        "Muscle gain must use 3 x 8 / 120 s on main lifts and 3 x 12 / 75 s on accessories.");
-    Ensure(hypertrophy.Where(x => x.ExerciseId == 207).All(x => x.Seconds == 45), "Timed exercises for non-beginners must hold 45 s.");
-    Ensure(hypertrophy.SequenceEqual(PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 3, SoPhutBuoi = 60 }, catalog)),
-        "New rules must stay deterministic.");
-    var bodyweight = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Giảm mỡ", TrinhDo = "Mới bắt đầu", SoNgayTuan = 2, SoPhutBuoi = 30, DungCu = "" }, catalog);
-    Ensure(bodyweight.GroupBy(x => x.Weekday).All(x => x.Count() == 3) && bodyweight.All(x => byId[x.ExerciseId].DungCu is null),
-        "A 30-minute bodyweight plan must hold three exercises without equipment.");
-    Ensure(bodyweight.Where(x => x.ExerciseId == 207).All(x => x is { Seconds: 30, Sets: 2, RestSeconds: 45 }) && bodyweight.Any(x => x.ExerciseId == 207),
-        "A beginner Plank must hold 30 s for one set fewer.");
-    var preferred = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Duy trì thể lực", TrinhDo = "Nâng cao", SoNgayTuan = 1, SoPhutBuoi = 45, NhomCoUuTien = "Tay trước" }, catalog);
-    Ensure(preferred.Count == 4 && preferred.Any(x => x.ExerciseId == 208), "Preferred muscle groups must be included.");
-
-    // Split by days a week (ACSM 2009): total body up to 3 days, upper/lower at 4, push/pull/legs at 6; 7 days keeps one rest day.
-    var full = catalog.Concat(new[]
-    {
-        new BaiTap { MaBaiTap = 211, TenBaiTap = "Shoulder Press", NhomCoChinh = "Vai", DungCu = "Dumbbell", LaBaiChinh = true },
-        new BaiTap { MaBaiTap = 212, TenBaiTap = "RDL", NhomCoChinh = "Đùi sau", DungCu = "Barbell", LaBaiChinh = true },
-        new BaiTap { MaBaiTap = 213, TenBaiTap = "Pushdown", NhomCoChinh = "Tay sau", DungCu = "Cable" },
-        new BaiTap { MaBaiTap = 214, TenBaiTap = "Calf Raise", NhomCoChinh = "Bắp chân", DungCu = "Machine" },
-        new BaiTap { MaBaiTap = 215, TenBaiTap = "Leg Press", NhomCoChinh = "Đùi trước", DungCu = "Machine", LaBaiChinh = true }
-    }).ToArray();
-    var groupOf = full.ToDictionary(x => x.MaBaiTap, x => x.NhomCoChinh);
-    string[] upperGroups = ["Ngực", "Lưng", "Vai", "Tay trước", "Tay sau"];
-    for (var n = 1; n <= 7; n++)
-    {
-        var plan = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = n, SoPhutBuoi = 90 }, full);
-        var weekdays = plan.Select(x => x.Weekday).Distinct().Order().ToArray();
-        Ensure(weekdays.Length == Math.Min(n, 6), $"{n} days a week must train on {Math.Min(n, 6)} days.");
+        var plan = Plan("Tăng cơ", n, 90);
+        Ensure(plan.Exercises.Select(x => x.Weekday).Distinct().Order().SequenceEqual(want), $"{n} days a week must train on {string.Join(",", want)}.");
         // Same muscle group never on back-to-back days, Sunday to next Monday included (48 h recovery, Garber 2011).
-        foreach (var g in plan.GroupBy(x => groupOf[x.ExerciseId]))
+        foreach (var g in plan.Exercises.GroupBy(x => byId[x.ExerciseId].NhomCoChinh))
         {
             var d = g.Select(x => x.Weekday).Distinct().Order().ToArray();
             Ensure(d.Zip(d.Skip(1).Append(d[0] + 7), (a, b) => b - a).All(gap => d.Length == 1 || gap >= 2), $"{n} days: {g.Key} must rest 48 h between sessions.");
         }
-        Ensure(plan.GroupBy(x => x.Weekday).All(day => day.Select(x => x.Order).Order().SequenceEqual(Enumerable.Range(1, day.Count()))), "Order must run 1..n each day.");
+        Ensure(plan.Exercises.GroupBy(x => x.Weekday).All(day => day.Select(x => x.Order).Order().SequenceEqual(Enumerable.Range(1, day.Count()))), "Order must run 1..n each day.");
+        Ensure(plan.Exercises.GroupBy(x => x.Weekday).All(day => day.Select(x => x.ExerciseId).Distinct().Count() == day.Count()), "A day must not repeat an exercise.");
+        Ensure(plan.Exercises.GroupBy(x => x.Weekday).All(day => day.Where(Main).Select(x => x.Order).DefaultIfEmpty(0).Max()
+            < day.Where(x => !Main(x)).Select(x => x.Order).DefaultIfEmpty(99).Min()), "Compound lifts must come before isolation lifts.");
     }
-    var upperLower = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 4, SoPhutBuoi = 60 }, full);
-    Ensure(upperLower.Where(x => x.Weekday is 1 or 4).All(x => upperGroups.Contains(groupOf[x.ExerciseId]))
-        && upperLower.Where(x => x.Weekday is 2 or 6).All(x => !upperGroups.Contains(groupOf[x.ExerciseId])), "Four days must alternate upper and lower body.");
-    Ensure(upperLower.Where(x => x.Weekday == 1).OrderBy(x => x.Order).Select(x => x.ExerciseId).SequenceEqual(upperLower.Where(x => x.Weekday == 4).OrderBy(x => x.Order).Select(x => x.ExerciseId)) is false,
-        "The second upper day must rotate to other exercises.");
-    var fullBody = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Mới bắt đầu", SoNgayTuan = 3, SoPhutBuoi = 30 }, full);
-    Ensure(fullBody.GroupBy(x => x.Weekday).All(day => day.Select(x => groupOf[x.ExerciseId]).Order().SequenceEqual(new[] { "Lưng", "Ngực", "Đùi trước" }.Order())),
-        "A 30-minute total-body day must hold one lower, one push and one pull lift.");
-    Ensure(fullBody.All(x => x is { Sets: 2, Reps: 10 }), "Beginners must do one set fewer and at least 10 reps.");
-    var advancedPlan = PlanSuggestionRules.Build(new HoSoTapLuyen { MucTieu = "Tăng cơ", TrinhDo = "Nâng cao", SoNgayTuan = 4, SoPhutBuoi = 60 }, full);
-    Ensure(advancedPlan.Where(x => full.Single(b => b.MaBaiTap == x.ExerciseId).LaBaiChinh).All(x => x.Sets == 4), "Advanced members must do one more set on main lifts.");
+
+    // Muscle gain (user rule): Compound 6-8 reps / 120 s, Isolation 10-12 reps / 60 s; 3 sets, 2 when time is short.
+    var gain45 = Plan("Tăng cơ", 3, 45);
+    Ensure(gain45.CardioMinutes == 0 && gain45.Exercises.All(x => x.Sets == 2), "3 x 45 min muscle gain must use 2 sets and no cardio.");
+    Ensure(gain45.Exercises.Where(Main).All(x => x is { Reps: 6, RepsMax: 8, RestSeconds: 120 })
+        && gain45.Exercises.Where(x => !Main(x)).All(x => x is { Reps: 10, RepsMax: 12, RestSeconds: 60 }), "Muscle gain reps must be 6-8 Compound and 10-12 Isolation.");
+    Ensure(gain45.Exercises.GroupBy(x => x.Weekday).All(d => d.Count() >= 5) && Fits(gain45, 45), "3 x 45 min must keep at least five exercises and fit 45 minutes.");
+    var gain90 = Plan("Tăng cơ", 6, 90);
+    Ensure(gain90.Exercises.All(x => x.Sets == 3) && Fits(gain90, 90), "6 x 90 min muscle gain must use 3 sets.");
+    var gain30 = Plan("Tăng cơ", 3, 30);
+    Ensure(Fits(gain30, 30) && gain30.Exercises.Count < gain45.Exercises.Count && gain30.Exercises.Count(Main) == gain45.Exercises.Count(Main),
+        "A shorter session must drop Isolation lifts before Compound lifts.");
+    Ensure(Plan("Giảm mỡ", 3, 400).CardioMinutes <= 120, "Cardio must stay within the 0..120 minute CHECK for long sessions.");
+    var crunchId = catalogRows.Single(x => x.TenBaiTap == "Cable Crunch").MaBaiTap;
+    Ensure(!gain30.Exercises.Any(x => x.Weekday == 1 && x.ExerciseId == crunchId) && Plan("Tăng cơ", 3, 30, focus: "Bụng").Exercises.Any(x => x.Weekday == 1 && x.ExerciseId == crunchId),
+        "A preferred muscle group must keep its lift when time is short.");
+
+    // Fat loss (WHO 2020, ACSM 2009): fewer exercises, more reps, cardio in every session.
+    var loss45 = Plan("Giảm mỡ", 3, 45);
+    Ensure(loss45.CardioMinutes == 20 && loss45.Exercises.All(x => x is { Reps: 12, RepsMax: 15 }) && Fits(loss45, 45), "3 x 45 min fat loss must hold 20 min cardio and 12-15 reps.");
+    Ensure(loss45.Exercises.GroupBy(x => x.Weekday).All(d => d.Count() <= goalRules["Giảm mỡ"].SoBaiToiDa) && loss45.Exercises.Count < gain45.Exercises.Count,
+        "Fat loss must hold fewer exercises than muscle gain.");
+    var keep45 = Plan("Duy trì sức khỏe", 3, 45);
+    Ensure(keep45.CardioMinutes == 15 && keep45.Exercises.All(x => x is { Sets: 2, Reps: 8, RepsMax: 12 }) && Fits(keep45, 45), "Health maintenance must use 2 sets of 8-12 and 15 min cardio.");
+    var loss15 = Plan("Giảm mỡ", 2, 15);
+    Ensure(loss15.Exercises.Count > 0 && Fits(loss15, 15), "A 15-minute session must still hold one exercise and fit.");
+
+    // Every 4-week plan rotates to other exercises of the same group and kind (block = plans already applied).
+    var next = Plan("Tăng cơ", 3, 45, block: 1);
+    Ensure(!next.Exercises.Select(x => x.ExerciseId).SequenceEqual(gain45.Exercises.Select(x => x.ExerciseId)), "The next plan must change exercises.");
+    Ensure(next.Exercises.Zip(gain45.Exercises).All(p => byId[p.First.ExerciseId].NhomCoChinh == byId[p.Second.ExerciseId].NhomCoChinh && Main(p.First) == Main(p.Second)),
+        "A rotated exercise must keep its muscle group and kind.");
+    Ensure(Plan("Tăng cơ", 3, 45).Exercises.SequenceEqual(gain45.Exercises), "Rules must be deterministic.");
+    var bodyweight = Plan("Giảm mỡ", 3, 45, gear: "");
+    Ensure(bodyweight.Exercises.Count > 0 && bodyweight.Exercises.All(x => byId[x.ExerciseId].DungCu is null), "A bodyweight-only plan must use only exercises without equipment.");
 
     var plans = new PlanSuggestionService(db);
     var monday = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
     var proposed = await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27));
     Ensure(proposed.Succeeded, "Plan must be saved as a suggestion.");
+    var proposedPlan = (await plans.GetAsync(proposed.Value!))!;
+    Ensure(proposedPlan.Title == "Kế hoạch Tăng cơ · Đẩy/Kéo/Chân 3 buổi" && proposedPlan.CardioMinutes == 0
+        && proposedPlan.Exercises.All(x => x.RepsMax >= x.Reps), "The plan must take its name from the template and store the rep range.");
     Ensure(await plans.GetCurrentAsync(member.MaHoiVien, monday) is null, "Member must not see unapproved plan.");
     Ensure((await plans.SessionsAsync(member.MaHoiVien, monday, monday.AddDays(27))).Count == 0, "Unapproved plan must have no sessions.");
     Ensure(!(await plans.ApplyAsync(member.MaHoiVien + 999999, proposed.Value!)).Succeeded, "Another member must not apply this plan.");
@@ -149,9 +143,13 @@ try
 
     // Swapping two exercises on the same day must pass the unique (MaKeHoach, ThuTrongTuan, ThuTu) index.
     var toEdit = (await plans.GetAsync((await plans.SuggestAsync(member.MaHoiVien, monday, monday.AddDays(27))).Value!))!;
+    Ensure(!toEdit.Exercises.Select(x => x.ExerciseId).SequenceEqual(proposedPlan.Exercises.Select(x => x.ExerciseId)),
+        "The plan after an applied one must rotate exercises.");
     var day = toEdit.Exercises.GroupBy(x => x.Weekday).First(g => g.Count() >= 2).OrderBy(x => x.Order).Take(2).ToArray();
     var swapped = toEdit.Exercises.Select(x => new PlanExerciseEdit(x.Id, x.ExerciseId, x.Weekday,
-        x.Id == day[0].Id ? day[1].Order : x.Id == day[1].Id ? day[0].Order : x.Order, x.Sets, x.Reps, x.RestSeconds, x.Seconds)).ToList();
+        x.Id == day[0].Id ? day[1].Order : x.Id == day[1].Id ? day[0].Order : x.Order, x.Sets, x.Reps, x.RepsMax, x.RestSeconds)).ToList();
+    Ensure(!(await plans.EditAsync(toEdit.Id, swapped.Select(x => x with { RepsMax = x.Reps - 1 }).ToList())).Succeeded, "A rep maximum below the minimum must be rejected.");
+    Ensure(!(await plans.EditAsync(toEdit.Id, swapped.Select(x => x with { Sets = 6, RestSeconds = 300 }).ToList())).Succeeded, "An edit that overruns the session time must be rejected.");
     Ensure((await plans.EditAsync(toEdit.Id, swapped)).Succeeded, "Swapping the order of two exercises must be saved.");
     var afterSwap = (await plans.GetAsync(toEdit.Id))!.Exercises;
     Ensure(afterSwap.Single(x => x.Id == day[0].Id).Order == day[1].Order && afterSwap.Single(x => x.Id == day[1].Id).Order == day[0].Order,
@@ -169,15 +167,14 @@ try
     var legacyGroup = await service.CreateExerciseAsync(new ExerciseRequest(
         0, marker + " LEGACY", "Chân", null, null, false));
     Ensure(!legacyGroup.Succeeded, "Muscle groups outside the fixed list must be rejected.");
-    var plank = await service.CreateExerciseAsync(new ExerciseRequest(
-        0, marker + " PLANK", "Bụng", null, null, false, LoaiDoLuong: "ThoiGian", CoTa: false));
-    Ensure(plank.Succeeded, "A timed bodyweight exercise must be created.");
-    Ensure(await db.BaiTap.AnyAsync(x => x.MaBaiTap == plank.Value && x.LoaiDoLuong == "ThoiGian" && !x.CoTa),
-        "Measure type and weight flag must be stored.");
+    var crunch = await service.CreateExerciseAsync(new ExerciseRequest(
+        0, marker + " CRUNCH", "Bụng", null, null, false, CoTa: false));
+    Ensure(crunch.Succeeded, "A bodyweight exercise must be created.");
+    Ensure(await db.BaiTap.AnyAsync(x => x.MaBaiTap == crunch.Value && !x.CoTa), "The weight flag must be stored.");
 
     var loggedSession = switched.First(x => x.Status != SessionStatuses.Completed).Id;
-    db.ChiTietBuoiTap.Add(new ChiTietBuoiTap { MaBuoiTap = loggedSession, MaBaiTap = exercise.Value!, HiepSo = 1, SoLan = 10, ThoiGianGiay = 30, KhoiLuongKg = 40, ThoiDiem = DateTime.UtcNow });
-    Ensure(await Throws(() => db.SaveChangesAsync()), "A set must not store both reps and seconds.");
+    db.ChiTietBuoiTap.Add(new ChiTietBuoiTap { MaBuoiTap = loggedSession, MaBaiTap = exercise.Value!, HiepSo = 1, SoLan = -1, KhoiLuongKg = 40, ThoiDiem = DateTime.UtcNow });
+    Ensure(await Throws(() => db.SaveChangesAsync()), "A set must not store negative reps.");
     db.ChangeTracker.Clear();
     db.ChiTietBuoiTap.Add(new ChiTietBuoiTap { MaBuoiTap = loggedSession, MaBaiTap = exercise.Value!, HiepSo = 1, SoLan = 10, KhoiLuongKg = 40, ThoiDiem = DateTime.UtcNow });
     await db.SaveChangesAsync();
@@ -198,28 +195,27 @@ try
     var (future, old) = (fresh[3], fresh[4]);
     await SetDate(future, localToday.AddDays(1));
     await SetDate(old, localToday.AddDays(-SessionWindow.Days));
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, future, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Error == SessionWindow.ClosedMessage,
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, future, new LoggedSet(exercise.Value!, 1, 10, 40))).Error == SessionWindow.ClosedMessage,
         "A session in the future must not be logged.");
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, old, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Error == SessionWindow.ClosedMessage,
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, old, new LoggedSet(exercise.Value!, 1, 10, 40))).Error == SessionWindow.ClosedMessage,
         "A session 7 days old must not be logged.");
     Ensure((await log.FinishAsync(member.MaHoiVien, future, DateTime.UtcNow)).Error == SessionWindow.ClosedMessage &&
            (await plans.CompleteAsync(member.MaHoiVien, future)).Error == SessionWindow.ClosedMessage,
         "A future session must not be finished or marked done.");
-    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(exercise.Value!, 1, 0, null, 40))).Succeeded &&
-           !(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(plank.Value!, 1, null, 0, null))).Succeeded,
-        "A set of 0 reps or 0 seconds must be rejected.");
-    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(exercise.Value!, 1, 10, null, null))).Succeeded,
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(exercise.Value!, 1, 0, 40))).Succeeded &&
+           !(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(crunch.Value!, 1, 0, null))).Succeeded,
+        "A set of 0 reps must be rejected.");
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionB, new LoggedSet(exercise.Value!, 1, 10, null))).Succeeded,
         "A weighted exercise must need a weight.");
     Ensure(await log.GetLogAsync(member.MaHoiVien + 999999, sessionA) is null, "Another member must not read this session log.");
-    Ensure(!(await log.SaveSetAsync(member.MaHoiVien + 999999, sessionA, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Succeeded,
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien + 999999, sessionA, new LoggedSet(exercise.Value!, 1, 10, 40))).Succeeded,
         "Another member must not log into this session.");
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Succeeded, "A valid set must be saved.");
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 1, 10, null, 40))).Succeeded, "Re-sending a set must succeed.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 1, 10, 40))).Succeeded, "A valid set must be saved.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 1, 10, 40))).Succeeded, "Re-sending a set must succeed.");
     Ensure(await db.ChiTietBuoiTap.CountAsync(x => x.MaBuoiTap == sessionA) == 1, "Re-sending a set must not duplicate it.");
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 2, 8, null, 40))).Succeeded, "Second set must be saved.");
-    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(plank.Value!, 1, 10, null, null))).Succeeded, "A timed exercise must reject reps.");
-    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 3, null, 30, 40))).Succeeded, "A reps exercise must reject seconds.");
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(plank.Value!, 1, null, 45, null))).Succeeded, "A timed set must be saved.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 2, 8, 40))).Succeeded, "Second set must be saved.");
+    Ensure(!(await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(exercise.Value!, 3, 501, 40))).Succeeded, "More than 500 reps must be rejected.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionA, new LoggedSet(crunch.Value!, 1, 15, null))).Succeeded, "A bodyweight set must be saved.");
     var emptyFinish = await log.FinishAsync(member.MaHoiVien, sessionB, DateTime.UtcNow.AddMinutes(-20));
     Ensure(!emptyFinish.Succeeded && emptyFinish.Error == "Chưa ghi hiệp nào.", "Finishing without sets must be rejected.");
     var summary = await log.FinishAsync(member.MaHoiVien, sessionA, DateTime.UtcNow.AddMinutes(-30));
@@ -231,7 +227,7 @@ try
         "Finishing a completed session again must be rejected and keep its duration.");
     Ensure((await plans.SessionsAsync(member.MaHoiVien, localToday.AddDays(-2), localToday.AddDays(-2))).Single(x => x.Id == sessionA).LoggedSets == 3,
         "The session list must count the logged sets.");
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionC, new LoggedSet(exercise.Value!, 1, 5, null, 50))).Succeeded, "Heavier set must be saved.");
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionC, new LoggedSet(exercise.Value!, 1, 5, 50))).Succeeded, "Heavier set must be saved.");
     // The first set was saved 25 minutes ago and the page reopened just now: the duration starts at the first set.
     await db.ChiTietBuoiTap.Where(x => x.MaBuoiTap == sessionC).ExecuteUpdateAsync(x => x.SetProperty(c => c.ThoiDiem, DateTime.UtcNow.AddMinutes(-25)));
     var record = await log.FinishAsync(member.MaHoiVien, sessionC, DateTime.UtcNow);
@@ -242,7 +238,7 @@ try
     Ensure(squatLog.Sets.Count == 1 && squatLog.Previous.Count == 2 && squatLog.Previous[0].WeightKg == 40,
         "The log must show this session's sets and the most recent earlier session's sets.");
     var endedPlanSession = sessions[0].Id;
-    Ensure((await log.SaveSetAsync(member.MaHoiVien, endedPlanSession, new LoggedSet(exercise.Value!, 2, 6, null, 30))).Succeeded,
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, endedPlanSession, new LoggedSet(exercise.Value!, 2, 6, 30))).Succeeded,
         "A session of an ended plan may still be logged by its owner.");
     Ensure(await db.KeHoachTapLuyen.AnyAsync(x => x.MaKeHoach == proposed.Value && x.TrangThai == PlanStatuses.Ended), "Logging must not reopen an ended plan.");
 
@@ -266,16 +262,55 @@ try
     Ensure((await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, analysis with { ExerciseId = outside })).Error == "Bài tập không thuộc buổi tập này.",
         "An exercise outside the session must be rejected.");
 
-    // Progress (wave 2D). Logged so far: loggedSession 40x10 (unique-index test), A 40x10 + 40x8 + Plank 45 s, C 50x5, ended plan 30x6.
+    // Evaluation details (17/12/2026): hand count, fault counts per rule, FPS and device all live in SQL, not in a CSV on the phone.
+    var detailed = analysis with
+    {
+        ManualReps = 6, Fps = 24.5m, Device = "web",
+        Faults = new[] { new AiFaultCount("SQ-DEPTH", 2), new AiFaultCount("SQ-KNEE", 0) }
+    };
+    var storedDetail = await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed);
+    Ensure(storedDetail.Succeeded && await db.KetQuaPhanTichAI.AnyAsync(x => x.MaPhanTich == storedDetail.Value
+        && x.SoLanDemTay == 6 && x.Fps == 24.5m && x.ThietBi == "web" && x.MaHoiVien == null),
+        "A session analysis must store the hand count, FPS and device, and take its owner from the session.");
+    Ensure((await db.ChiTietLoiAI.Where(x => x.MaPhanTich == storedDetail.Value).OrderBy(x => x.MaLoi)
+            .Select(x => x.MaLoi + ":" + x.SoLanLoi).ToListAsync()).SequenceEqual(new[] { "SQ-DEPTH:2", "SQ-KNEE:0" }),
+        "Each rule's fault count must be stored as one CHI_TIET_LOI_AI row.");
+    Ensure(!(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { ManualReps = -1 })).Succeeded &&
+           !(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { Fps = 0m })).Succeeded &&
+           !(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { Faults = new[] { new AiFaultCount("SQ-DEPTH", 1), new AiFaultCount("SQ-DEPTH", 2) } })).Succeeded &&
+           !(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { Faults = new[] { new AiFaultCount("SQ-DEPTH", -1) } })).Succeeded &&
+           !(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { Faults = new[] { new AiFaultCount(" ", 1) } })).Succeeded,
+        "A negative hand count, FPS of 0, a repeated or blank fault code and a negative fault count must be rejected.");
+
+    // A practice run opened from the library has no session: the member owns it directly.
+    var practice = await log.SavePracticeAnalysisAsync(member.MaHoiVien, detailed);
+    Ensure(practice.Succeeded && await db.KetQuaPhanTichAI.AnyAsync(x => x.MaPhanTich == practice.Value
+        && x.MaBuoiTap == null && x.MaHoiVien == member.MaHoiVien && x.SoLanDemTay == 6)
+        && await db.ChiTietLoiAI.CountAsync(x => x.MaPhanTich == practice.Value) == 2,
+        "A practice run must be stored for the member with its fault counts.");
+    Ensure((await log.SavePracticeAnalysisAsync(member.MaHoiVien + 999999, detailed)).Error == "Không tìm thấy hội viên.",
+        "A practice run for an unknown member must be rejected.");
+    var noAi = await db.BaiTap.Where(x => !x.HoTroAI).Select(x => x.MaBaiTap).FirstAsync();
+    Ensure((await log.SavePracticeAnalysisAsync(member.MaHoiVien, detailed with { ExerciseId = noAi })).Error == "Bài này chưa hỗ trợ phân tích AI.",
+        "A practice run on an exercise without AI support must be rejected.");
+    Ensure(await Throws(async () =>
+        {
+            db.KetQuaPhanTichAI.Add(new KetQuaPhanTichAI { MaBuoiTap = sessionC, MaHoiVien = member.MaHoiVien, MaBaiTap = exercise.Value!,
+                SoLanDemDuoc = 1, DoTinCay = 0.5m, NgayPhanTich = DateTime.UtcNow, PhienBanMoHinh = "x" });
+            await db.SaveChangesAsync();
+        }),
+        "CK_AI_ChuSoHuu must reject a row that names both a session and a member.");
+    db.ChangeTracker.Clear();
+
+    // Progress (wave 2D). Logged so far: loggedSession 40x10 (unique-index test), A 40x10 + 40x8 + crunch 15 reps, C 50x5, ended plan 30x6.
     var progress = await log.SummaryAsync(member.MaHoiVien, monday.AddDays(60), 12);
     Ensure(progress.Weeks.Count == 12 && progress.Weeks.Sum(x => x.VolumeKg) == 1550m,
         "Weekly volume must sum kg x reps of every logged set (400 + 400 + 320 + 250 + 180).");
     Ensure(progress.Weeks.Sum(x => x.Sessions) >= 2, "Completed sessions must be counted per week.");
-    Ensure(progress.Weeks.Sum(x => x.Seconds) == 45 && progress.Weeks.Sum(x => x.Reps) == 0,
-        "Weeks must total the seconds of timed sets and the reps of sets without weight (only weighted reps here).");
+    Ensure(progress.Weeks.Sum(x => x.Reps) == 15, "Weeks must total the reps of sets without weight (the 15 crunches).");
     Ensure(progress.Records.Single(x => x.ExerciseId == exercise.Value) is { BestWeightKg: 50m, BestReps: 5, Estimated1RmKg: 58.3m } &&
-           progress.Records.Single(x => x.ExerciseId == plank.Value) is { BestSeconds: 45, Estimated1RmKg: null },
-        "Records must hold the set with the highest estimated 1RM (50x5 = 58.3 beats 40x10 = 53.3), or the longest hold.");
+           progress.Records.Single(x => x.ExerciseId == crunch.Value) is { BestReps: 15, BestWeightKg: null, Estimated1RmKg: null },
+        "Records must hold the set with the highest estimated 1RM (50x5 = 58.3 beats 40x10 = 53.3), or the most reps without weight.");
     Ensure(progress.Records.Select(x => x.Date).SequenceEqual(progress.Records.Select(x => x.Date).OrderByDescending(x => x)),
         "Records must list the newest first.");
     Ensure(WorkoutLogService.Estimated1Rm(37.5m, 10) == 50m && WorkoutLogService.Estimated1Rm(40m, 1) == 41.3m &&
@@ -363,7 +398,8 @@ async Task CleanupAsync()
     var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
     var sessionIds = await db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap).ToListAsync();
     db.ChiTietBuoiTap.RemoveRange(db.ChiTietBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)));
-    db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => sessionIds.Contains(x.MaBuoiTap)));
+    db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => (x.MaBuoiTap != null && sessionIds.Contains(x.MaBuoiTap.Value))
+        || (x.MaHoiVien != null && memberIds.Contains(x.MaHoiVien.Value))));
     await db.SaveChangesAsync();
     db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
     db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));

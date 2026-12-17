@@ -31,7 +31,7 @@ def build_contact_sheet(
     cols: int = 4,
     tile_w: int = 480,
     tile_h: int = 360,
-    target_total: int = 63,
+    target_total: int = 54,
 ) -> tuple[int, Path]:
     """Render all PNGs in input_dir into a 4-column high-res contact sheet."""
     files = sorted(input_dir.glob("*.png"))
@@ -51,7 +51,7 @@ def build_contact_sheet(
 
     # Header
     title = f"Fit_Gym Muscle Visuals Contact Sheet  |  {count}/{target_total} PNG"
-    subtitle = "Target: 10 Compound (3-phase) + 16 Isolation (2-phase) + 1 Plank (1-phase) = 63 PNG (960x720)"
+    subtitle = "Target: 27 lifts x 2 phases (Stretch, Contract) = 54 PNG (960x720)"
     cv2.putText(canvas, title, (pad, pad + 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, TEXT_BGR, 2, cv2.LINE_AA)
     cv2.putText(canvas, subtitle, (pad, pad + 56), cv2.FONT_HERSHEY_SIMPLEX, 0.55, MUTED_BGR, 1, cv2.LINE_AA)
     cv2.line(canvas, (pad, pad + header_h - 8), (canvas_w - pad, pad + header_h - 8), BORDER_BGR, 1)

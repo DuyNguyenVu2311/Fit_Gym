@@ -11,18 +11,16 @@ public static class SessionWindow
     public static bool IsOpen(DateTime sessionDate, DateTime today) => sessionDate.Date <= today && sessionDate.Date > today.AddDays(-Days);
 }
 
-/// One logged set: exactly one of Reps and Seconds; WeightKg only for weighted exercises.
-public sealed record LoggedSet(int ExerciseId, int SetNumber, int? Reps, int? Seconds, decimal? WeightKg);
+/// One logged set; WeightKg only for weighted exercises.
+public sealed record LoggedSet(int ExerciseId, int SetNumber, int Reps, decimal? WeightKg);
 
 public sealed record ExerciseLog(
     int ExerciseId,
     string Name,
     string MuscleGroup,
-    string Measure,
     bool UsesWeight,
     int PlannedSets,
-    int? PlannedReps,
-    int? PlannedSeconds,
+    int PlannedReps,
     int RestSeconds,
     IReadOnlyList<LoggedSet> Sets,
     IReadOnlyList<LoggedSet> Previous,
@@ -32,17 +30,20 @@ public sealed record SessionLog(int SessionId, DateTime Date, string Status, IRe
 
 public sealed record SessionSummary(int SessionId, int Sets, decimal VolumeKg, int Minutes, IReadOnlyList<string> NewRecords);
 
-/// On-device squat analysis summary; no images or landmarks reach the server.
-public sealed record AnalysisInput(int ExerciseId, int Reps, decimal Confidence, string? Note, string ModelVersion);
+/// On-device form-check summary; no images or landmarks reach the server. ManualReps, Fps, Device and the
+/// per-rule Faults feed the accuracy table (KET_QUA_PHAN_TICH_AI, CHI_TIET_LOI_AI) that used to be a CSV on the phone.
+public sealed record AnalysisInput(int ExerciseId, int Reps, decimal Confidence, string? Note, string ModelVersion,
+    int? ManualReps = null, decimal? Fps = null, string? Device = null, IReadOnlyList<AiFaultCount>? Faults = null);
+/// Reps one form rule flagged, e.g. ("SQ-DEPTH", 2).
+public sealed record AiFaultCount(string Code, int Count);
 public sealed record AnalysisRecord(int Id, int SessionId, DateTime SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note);
 
-/// Reps and Seconds total the sets without weight (bodyweight reps, timed holds), which VolumeKg cannot show.
-public sealed record WeekProgress(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps, int Seconds);
+/// Reps totals the sets without weight (bodyweight reps), which VolumeKg cannot show.
+public sealed record WeekProgress(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps);
 /// Weighted records are the set with the highest estimated one-rep max; Estimated1RmKg is null outside 1–10 reps.
-public sealed record ExerciseRecord(int ExerciseId, string Name, string Measure, decimal? BestWeightKg, int? BestReps, int? BestSeconds, DateTime Date,
-    decimal? Estimated1RmKg);
+public sealed record ExerciseRecord(int ExerciseId, string Name, decimal? BestWeightKg, int BestReps, DateTime Date, decimal? Estimated1RmKg);
 public sealed record ProgressSummary(IReadOnlyList<WeekProgress> Weeks, IReadOnlyList<ExerciseRecord> Records);
-public sealed record ExerciseHistoryPoint(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int? BestReps, int? BestSeconds, decimal VolumeKg);
+public sealed record ExerciseHistoryPoint(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int BestReps, decimal VolumeKg);
 /// State: VuaTap (< 48 h since the last set), DangHoiPhuc (48–96 h), SanSang (> 96 h), ChuaTap (never).
 /// A group counts when an exercise works it as a primary or secondary muscle (guide), or as its NhomCoChinh when there is no guide;
 /// SecondaryOnly is true when no trained exercise works it as a primary muscle.
@@ -58,5 +59,7 @@ public interface IWorkoutLogService
     Task<IReadOnlyList<ExerciseHistoryPoint>> HistoryAsync(int memberId, int exerciseId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MuscleActivity>> MuscleActivityAsync(int memberId, DateTime nowUtc, int days, CancellationToken cancellationToken = default);
     Task<OperationResult<int>> SaveAnalysisAsync(int memberId, int sessionId, AnalysisInput input, CancellationToken cancellationToken = default);
+    /// A practice run opened from the library: no session, the member owns it directly.
+    Task<OperationResult<int>> SavePracticeAnalysisAsync(int memberId, AnalysisInput input, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AnalysisRecord>> AnalysesAsync(int memberId, int take, CancellationToken cancellationToken = default);
 }

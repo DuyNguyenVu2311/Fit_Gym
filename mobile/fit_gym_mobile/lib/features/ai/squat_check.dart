@@ -47,7 +47,7 @@ class LiveRun {
 Future<int?> openSquatCheck(
   BuildContext context, {
   required ApiClient api,
-  // Null when opened from the library: a practice run kept on this device only.
+  // Null when opened from the library: a practice run, saved for the member without a session.
   int? sessionId,
   required int exerciseId,
   required String exerciseName,
@@ -82,62 +82,48 @@ Future<int?> openSquatCheck(
         run: run,
         exerciseName: exerciseName,
         retryHint: rules.retryHint,
-        saveLabel: sessionId == null ? 'Lưu trên máy' : 'Lưu vào buổi tập',
+        saveLabel: sessionId == null ? 'Lưu kết quả' : 'Lưu vào buổi tập',
         onClear: store.clear,
         onSave: (manual) async {
           final a = run.analysis;
-          if (sessionId != null) {
-            await api.saveAnalysis(
-              sessionId,
-              exerciseId: exerciseId,
-              reps: a.reps.length,
-              confidence: a.confidence,
-              note: a.note,
-              modelVersion: 'mediapipe-pose-lite + ${rules.version}',
-            );
-          }
-          await store.saveRun(a);
-          await store.appendEval(
-            exerciseName,
-            evalHeader(rules),
-            evalRow(exerciseName, a, manual, run.fps, rules),
+          // The accuracy data (hand count, fault counts, FPS, device) goes to SQL with the analysis.
+          await api.saveAnalysis(
+            sessionId,
+            exerciseId: exerciseId,
+            reps: a.reps.length,
+            confidence: a.confidence,
+            note: a.note,
+            modelVersion: 'mediapipe-pose-lite + ${rules.version}',
+            manualReps: manual,
+            fps: run.fps,
+            device: kIsWeb ? 'web' : Platform.localHostname,
+            faults: faultCounts(a, rules),
           );
+          await store.saveRun(a);
         },
       ),
     ),
   );
 }
 
-/// Columns of the accuracy table read by tools/ai_eval/cham_diem.py: one per rule code.
-String evalHeader(SquatConfig config) => [
-  'thoiDiem',
-  'exercise',
-  'soLanApp',
-  'soLanDemTay',
-  for (final rule in config.rules) rule.code,
-  'doTinCay',
-  'fps',
-  'may',
-].join(',');
-
-/// One CSV line for the accuracy table (see [evalHeader]).
-String evalRow(
-  String exerciseName,
+/// Reps each rule of [config] flagged in [a], in rule order; 0 when the rule never fired.
+/// Stored as CHI_TIET_LOI_AI rows, one per rule.
+List<({String code, int count})> faultCounts(
   SquatAnalysis a,
-  int? manual,
-  double fps,
   SquatConfig config,
 ) => [
-  DateTime.now().toIso8601String(),
-  exerciseName,
-  a.reps.length,
-  manual ?? '',
   for (final rule in config.rules)
-    a.allFaults.where((f) => f.code == rule.code).firstOrNull?.reps.length ?? 0,
-  a.confidence.toStringAsFixed(3),
-  fps.toStringAsFixed(1),
-  kIsWeb ? 'web' : Platform.localHostname,
-].join(',');
+    (
+      code: rule.code,
+      count:
+          a.allFaults
+              .where((f) => f.code == rule.code)
+              .firstOrNull
+              ?.reps
+              .length ??
+          0,
+    ),
+];
 
 class AiConsentPage extends StatelessWidget {
   const AiConsentPage({super.key, this.setupHint = defaultSetupHint});

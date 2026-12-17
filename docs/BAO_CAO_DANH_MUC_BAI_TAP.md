@@ -10,6 +10,10 @@ Danh mục 27 bài tập hiện tại trong `BAI_TAP` và `docs/exercise-guides/
 1. **10 bài gốc** (`database/FitGym_danh_muc.sql`, chuẩn hóa tên tiếng Anh ở migration `OverhaulWorkoutLogging` ngày 30/11/2026): `Squat`, `Lunge`, `Push-up`, `Dumbbell Bench Press`, `One-arm Dumbbell Row`, `Pull-up`, `Dumbbell Shoulder Press`, `Romanian Deadlift`, `Plank`, `Dumbbell Biceps Curl`.
 2. **17 bài mở rộng** (migration `20261206074734_ExerciseCatalogData` ngày 06/12/2026): bổ sung để phủ đủ 10 nhóm cơ cố định trong `muscle_groups.dart` và đủ 4 mức dụng cụ (tay không, tạ đơn, tạ đòn, máy tập), lấy hướng dẫn kỹ thuật từ ACE Exercise Library, OpenStax Anatomy & Physiology 2e và Motra.
 
+Cập nhật 15/12/2026: `Plank` đã bị bỏ khỏi danh mục và thay bằng `Cable Crunch` (migration `20261214180000_ExerciseSwapPlank`); nhánh đo bằng giây (`LoaiDoLuong`, `ThoiGianGiay`) bị xóa ở migration `20261214190557_DropTimedMeasure`. Phần dưới giữ nguyên nội dung phân tích tại thời điểm viết.
+
+Cập nhật 15/12/2026 (phân loại cơ): 12 bài được xếp lại cơ chính, cơ phụ theo `reports/Nhóm cơ tác động 27 bài tập.md` (migration `20261215120000_ExerciseMuscleResearch`, nguồn [63]–[68] trong `guides.json`). 4 bài đẩy ngực (`Push-up`, `Dumbbell Bench Press`, `Barbell Bench Press`, `Incline Dumbbell Press`) chỉ giữ ngực lớn là cơ chính, delta và tam đầu chuyển sang cơ phụ. `Squat` bỏ đùi sau và thêm cơ khép lớn vào cơ phụ. 6 bài kéo (`One-arm Dumbbell Row`, `Pull-up`, `Lat Pulldown`, `Seated Cable Row`, `Barbell Row`, `Face Pull`) và `Dumbbell Biceps Curl` thêm cơ cánh tay quay vào cơ phụ; `Face Pull` thêm cả cơ cánh tay trước.
+
 Danh mục này ban đầu được chọn theo tiêu chí phủ đều nhóm cơ và dụng cụ, chưa đối chiếu với dữ liệu tần suất tập thực tế của hội viên tại phòng gym.
 
 ---

@@ -44,11 +44,9 @@ class _Server {
               'exerciseId': 1,
               'name': 'Squat',
               'muscleGroup': 'Đùi trước',
-              'measure': 'SoLan',
               'usesWeight': true,
               'plannedSets': 2,
               'plannedReps': 10,
-              'plannedSeconds': null,
               'restSeconds': 90,
               'sets': [],
               'previous': [
@@ -58,13 +56,11 @@ class _Server {
             },
             {
               'exerciseId': 2,
-              'name': 'Plank',
+              'name': 'Cable Crunch',
               'muscleGroup': 'Bụng',
-              'measure': 'ThoiGian',
-              'usesWeight': false,
+              'usesWeight': true,
               'plannedSets': 1,
-              'plannedReps': null,
-              'plannedSeconds': 30,
+              'plannedReps': 15,
               'restSeconds': 30,
               'sets': [],
               'previous': [],
@@ -74,12 +70,10 @@ class _Server {
                 'exerciseId': 4,
                 'name': 'Push-up',
                 'muscleGroup': 'Ngực',
-                'measure': 'SoLan',
                 'usesWeight': false,
                 'supportsAi': true,
                 'plannedSets': 2,
                 'plannedReps': 10,
-                'plannedSeconds': null,
                 'restSeconds': 60,
                 'sets': [],
                 'previous': [],
@@ -185,11 +179,11 @@ void main() {
     expect(_field(tester, 'reps-4-1'), '12');
   });
 
-  testWidgets('timed exercise shows only a seconds field', (tester) async {
+  testWidgets('a new exercise starts from the planned reps', (tester) async {
     await _pump(tester);
-    expect(_field(tester, 'reps-2-1'), '30');
-    expect(find.byKey(const ValueKey('kg-2-1')), findsNothing);
-    expect(find.text('Giây'), findsOneWidget);
+    expect(_field(tester, 'reps-2-1'), '15');
+    expect(find.byKey(const ValueKey('kg-2-1')), findsOneWidget);
+    expect(find.text('Giây'), findsNothing);
   });
 
   testWidgets('tick saves the edited set and starts the rest timer', (
@@ -204,7 +198,6 @@ void main() {
       'exerciseId': 1,
       'setNumber': 1,
       'reps': 10,
-      'seconds': null,
       'weightKg': 42.5,
     });
     expect(find.text('1:30'), findsOneWidget);

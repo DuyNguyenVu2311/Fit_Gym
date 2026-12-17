@@ -440,7 +440,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
     }
     try {
       final notices = await widget.apiClient.loadNotices();
-      final read = await const DeviceNoticeStore().readIds();
+      final read = await ApiNoticeStore(widget.apiClient).readIds();
       final unread = notices.where((n) => !read.contains(n.id)).length;
       if (mounted) setState(() => _noticeCount = unread);
     } catch (_) {

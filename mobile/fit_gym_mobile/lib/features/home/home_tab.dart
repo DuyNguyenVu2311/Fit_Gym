@@ -657,7 +657,7 @@ class _HomeTabState extends State<HomeTab> {
                 exerciseName: first?.name ?? '',
                 size: 104,
                 fallback: BodyFigure(
-                  fills: highlight(groups, FitColors.plateRed),
+                  fills: highlight(groups, musclePrimary),
                   side: preferredSide(groups),
                   height: 160,
                   base: const Color(0xFF3A3833),

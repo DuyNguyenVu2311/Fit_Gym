@@ -26,7 +26,7 @@ const _isolation = {
   'cableFly',
   'overheadTriceps',
 };
-const _core = {'plank'};
+const _core = {'cableCrunch'};
 
 String exerciseKind(String motion) => _core.contains(motion)
     ? 'Core'
@@ -77,6 +77,7 @@ const exerciseAlternativesByMotion = <String, String>{
   'facePull': 'Dumbbell Rear Delt Raise, Band Pull-Apart',
   'tricepsPushdown': 'Close-grip Push-up, Dumbbell Triceps Kickback',
   'overheadTriceps': 'Dumbbell Overhead Triceps Extension, Close-grip Push-up',
+  'cableCrunch': 'Crunch, Reverse Crunch',
 };
 
 Future<Set<String>>? _bundled;
@@ -102,7 +103,7 @@ const exerciseMotionByName = <String, String>{
   'Pull-up': 'pullUp',
   'Dumbbell Shoulder Press': 'shoulderPress',
   'Romanian Deadlift': 'romanianDeadlift',
-  'Plank': 'plank',
+  'Cable Crunch': 'cableCrunch',
   'Dumbbell Biceps Curl': 'bicepsCurl',
   'Barbell Bench Press': 'barbellBenchPress',
   'Incline Dumbbell Press': 'inclinePress',
@@ -347,8 +348,8 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
                     borderRadius: BorderRadius.circular(FitRadius.control),
                     child: ColoredBox(
                       color: const Color(0xFF141518),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 360),
+                      child: SizedBox(
+                        width: double.infinity,
                         child: AspectRatio(
                           aspectRatio: 4 / 3,
                           child: Stack(
@@ -476,7 +477,6 @@ class ExerciseInfographicSection extends StatelessWidget {
     required this.guide,
     required this.muscleGroup,
     required this.equipmentLabel,
-    this.timed = false,
   });
 
   final ExerciseGuide guide;
@@ -485,8 +485,6 @@ class ExerciseInfographicSection extends StatelessWidget {
   /// Short catalog label for the equipment badge ("Cáp kéo"); the guide's long text sits under the title.
   final String equipmentLabel;
 
-  /// Held for seconds (Plank): the rep table does not apply.
-  final bool timed;
 
   static Widget _badge(IconData icon, String label, String value) => Expanded(
     child: Container(
@@ -759,16 +757,14 @@ class ExerciseInfographicSection extends StatelessWidget {
               x.text,
             ),
         ],
-        if (!timed) ...[
-          const SizedBox(height: 24),
-          const FitSectionTitle('Gợi ý Sets và Reps'),
-          _repTable(exerciseKind(guide.motion) == 'Isolation'),
-          const SizedBox(height: 6),
-          Text(
-            'Mức tham khảo theo mục tiêu tập, chỉnh theo sức của bạn',
-            style: FitText.caption13,
-          ),
-        ],
+        const SizedBox(height: 24),
+        const FitSectionTitle('Gợi ý Sets và Reps'),
+        _repTable(exerciseKind(guide.motion) == 'Isolation'),
+        const SizedBox(height: 6),
+        Text(
+          'Mức tham khảo theo mục tiêu tập, chỉnh theo sức của bạn',
+          style: FitText.caption13,
+        ),
       ],
     );
   }

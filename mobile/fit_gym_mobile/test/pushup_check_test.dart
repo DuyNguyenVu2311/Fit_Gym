@@ -160,16 +160,15 @@ void main() {
     expect(_codes([for (final b in drift.skip(1)) Rep(bottom: b)]), isEmpty);
   });
 
-  test('the check picks the analyzer and eval columns by exercise', () {
+  test('the check picks the analyzer and one fault count per rule', () {
     expect(analyzerFor('Push-up', _config), isA<PushupAnalyzer>());
     expect(analyzerFor('Squat', _config), isA<SquatAnalyzer>());
-    final row = evalRow('Push-up', _analyze([const Rep()]), 1, 20, _config);
-    expect(row.split(',')[1], 'Push-up');
+    final faults = faultCounts(_analyze([const Rep()]), _config);
     expect(
-      evalHeader(_config),
-      'thoiDiem,exercise,soLanApp,soLanDemTay,'
-      'PU-DEPTH,PU-SAG,PU-PIKE,PU-TEMPO,PU-FATIGUE,doTinCay,fps,may',
+      [for (final f in faults) f.code],
+      ['PU-DEPTH', 'PU-SAG', 'PU-PIKE', 'PU-TEMPO', 'PU-FATIGUE'],
     );
+    expect(faults.every((f) => f.count >= 0), isTrue);
   });
 
   group('camera setup and retry hints follow the exercise', () {

@@ -59,7 +59,7 @@ void main() {
             }
             return http.Response.bytes(
               utf8.encode(
-                '{"hasProfile":true,"goal":"${savedGoal == null ? 'Duy trì thể lực' : 'Tăng cơ'}",'
+                '{"hasProfile":true,"goal":"${savedGoal == null ? 'Duy trì sức khỏe' : 'Tăng cơ'}",'
                 '"level":"Mới bắt đầu","daysPerWeek":3,"minutesPerSession":60,'
                 '"focusGroups":[],"missing":["gender"]}',
               ),

@@ -9,11 +9,10 @@
       "fixed": ["both feet flat on the mat, shoulder width, toes slightly out, same spot in every phase", "barbell stays over mid-foot", "heels never lift"],
       "pose": {
         "stretch": "bottom position: knees flexed 90 to 115 degrees, hip crease level with or below the knee, torso leaning forward with a flat neutral spine, heels flat",
-        "mid": "halfway position: knees flexed about halfway between the bottom and standing, thighs at roughly 45 degrees to the floor, same flat spine",
         "contract": "standing tall: hips and knees fully extended but not hyperextended, barbell still on the upper back, feet unchanged"
       },
       "primary": ["gluteusMaximus", "quadriceps"],
-      "secondary": ["hamstrings", "erectorSpinae"],
+      "secondary": ["erectorSpinae", "adductorMagnus"],
       "source": "degrees"
     },
     "lunge": {
@@ -24,7 +23,6 @@
       "fixed": ["left foot forward and right foot back in a long split stance, both feet stay on the same spots in every phase", "torso upright", "hands on hips"],
       "pose": {
         "stretch": "bottom of the lunge: front knee and back knee both bent to about 90 degrees, back knee just above the floor, front shin vertical, torso upright",
-        "mid": "halfway up: both knees bent about halfway, hips halfway between the bottom and the top, split stance unchanged",
         "contract": "top of the split stance: both knees almost straight, standing tall with the feet still split front and back on the same spots"
       },
       "primary": ["gluteusMaximus", "quadriceps", "hamstrings"],
@@ -39,12 +37,11 @@
       "fixed": ["hands under the shoulders slightly wider than shoulder width, same spot in every phase", "toes on the mat, same spot", "body one straight line from head to heels, no sagging hips, no piked hips"],
       "pose": {
         "stretch": "bottom position: elbows bent about 90 degrees and tucked about 45 degrees from the torso, chest 2 to 3 cm above the mat",
-        "mid": "halfway up: elbows bent halfway, chest halfway between the mat and the top, body still a straight plank",
         "contract": "top position: elbows fully straight, shoulders over the hands, body a straight plank"
       },
       "parts": {"deltoid": "anterior deltoid (front head) only"},
-      "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
-      "secondary": ["rectusAbdominis", "gluteusMaximus", "quadriceps"],
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii", "rectusAbdominis", "gluteusMaximus", "quadriceps"],
       "source": "degrees"
     },
     "benchPress": {
@@ -58,8 +55,8 @@
         "contract": "top position: arms straight above the shoulders, dumbbells close together but not touching"
       },
       "parts": {"deltoid": "anterior deltoid (front head) only"},
-      "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
-      "secondary": [],
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii"],
       "source": "degrees"
     },
     "row": {
@@ -74,7 +71,7 @@
       },
       "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
-      "secondary": ["bicepsBrachii", "brachialis"],
+      "secondary": ["bicepsBrachii", "brachialis", "brachioradialis"],
       "source": "text"
     },
     "pullUp": {
@@ -85,12 +82,11 @@
       "fixed": ["overhand grip slightly wider than shoulders, hands at the same spots on the bar in every phase", "legs straight together, no swinging", "feet never touch the floor"],
       "pose": {
         "stretch": "dead hang: arms fully straight overhead, body hanging vertically below the bar",
-        "mid": "halfway: elbows bent halfway, head below the bar, body vertical",
         "contract": "top position: chin clearly above the bar, upper chest close to the bar, elbows pulled down beside the ribs"
       },
       "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi"],
-      "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius"],
+      "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius", "brachioradialis"],
       "source": "text"
     },
     "shoulderPress": {
@@ -116,25 +112,25 @@
       "fixed": ["feet hip width, same spot in every phase", "knees soft and fixed at 15 to 20 degrees of bend", "barbell slides in contact with the thighs and shins", "flat neutral spine"],
       "pose": {
         "stretch": "bottom position: hips pushed far back, torso hinged forward, barbell at mid-shin, knees still only 15 to 20 degrees bent",
-        "mid": "halfway: barbell just below the knees, torso hinged halfway",
         "contract": "top position: standing tall with hips fully extended, barbell against the front of the thighs"
       },
       "primary": ["gluteusMaximus", "hamstrings"],
       "secondary": ["erectorSpinae", "adductorMagnus"],
       "source": "degrees"
     },
-    "plank": {
-      "name": "Forearm Plank",
-      "camera": "three-quarter view from the front-left at 30 degrees, camera 40 cm above the floor, whole body visible",
-      "equipment": "no equipment, exercise mat",
+    "cableCrunch": {
+      "name": "Kneeling Cable Crunch",
+      "camera": "pure side view from the left (90 degrees), whole body and cable machine visible",
+      "equipment": "one cable tower with the pulley set high and a rope attachment, lifter kneeling on a mat facing the machine",
       "side": "both",
-      "fixed": ["forearms on the mat, elbows directly under the shoulders"],
+      "fixed": ["kneeling on both knees at the same mat spot in every phase", "hands hold the rope ends beside the head in every phase, arms do not pull", "hips stay over the knees, they do not sit back toward the heels"],
       "pose": {
-        "contract": "static hold: elbows bent 90 degrees under the shoulders, body one straight line from ears through shoulders, hips and ankles, slight posterior pelvic tilt"
+        "stretch": "top position: torso upright and slightly leaning forward, spine long, rope ends beside the ears",
+        "contract": "bottom position: spine rounded forward from the ribs down toward the pelvis, elbows near the middle of the thighs, head between the arms"
       },
-      "primary": ["rectusAbdominis", "transversusAbdominis", "erectorSpinae"],
-      "secondary": [],
-      "source": "degrees"
+      "primary": ["rectusAbdominis"],
+      "secondary": ["obliques"],
+      "source": "text"
     },
     "bicepsCurl": {
       "name": "Dumbbell Biceps Curl",
@@ -147,7 +143,7 @@
         "contract": "top position: elbows flexed to about 40 to 45 degrees, dumbbells near the shoulders, upper arms still vertical beside the torso"
       },
       "primary": ["bicepsBrachii"],
-      "secondary": ["brachialis"],
+      "secondary": ["brachialis", "brachioradialis"],
       "source": "degrees"
     },
     "barbellBenchPress": {
@@ -158,12 +154,11 @@
       "fixed": ["back, head and hips flat on the bench in every phase", "both feet flat on the floor", "hands slightly wider than shoulders, same grip spots"],
       "pose": {
         "stretch": "bottom position: barbell lightly touching the mid to lower sternum (never the neck or face), forearms vertical, elbows about 45 degrees from the torso",
-        "mid": "halfway: barbell halfway between the chest and lockout, elbows about 90 degrees",
         "contract": "top position: arms straight, barbell directly above the shoulders"
       },
       "parts": {"deltoid": "anterior deltoid (front head) only"},
-      "primary": ["pectoralisMajor", "deltoid", "tricepsBrachii"],
-      "secondary": [],
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii"],
       "source": "degrees"
     },
     "inclinePress": {
@@ -177,8 +172,8 @@
         "contract": "top position: arms straight above the shoulders, dumbbells close together"
       },
       "parts": {"deltoid": "anterior deltoid (front head) only"},
-      "primary": ["pectoralisMajor", "deltoid"],
-      "secondary": ["tricepsBrachii"],
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii"],
       "source": "degrees"
     },
     "latPulldown": {
@@ -189,12 +184,11 @@
       "fixed": ["seated with thighs under the pads in every phase", "torso leaning back only about 10 degrees", "the bar always travels IN FRONT of the face, never behind the head"],
       "pose": {
         "stretch": "top position: arms fully straight overhead holding the bar, lats stretched",
-        "mid": "halfway: bar at forehead level in front of the face, elbows bent halfway",
         "contract": "bottom position: bar at the upper chest in front of the collarbone, elbows down and back beside the ribs"
       },
       "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi"],
-      "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius"],
+      "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius", "brachioradialis"],
       "source": "degrees"
     },
     "seatedRow": {
@@ -209,7 +203,7 @@
       },
       "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
-      "secondary": ["bicepsBrachii", "brachialis"],
+      "secondary": ["bicepsBrachii", "brachialis", "brachioradialis"],
       "source": "text"
     },
     "legPress": {
@@ -220,7 +214,6 @@
       "fixed": ["back and hips pressed against the seat pad in every phase", "feet mid-platform, same spot on the platform"],
       "pose": {
         "stretch": "bottom position: knees flexed 90 to 105 degrees, hips still on the pad",
-        "mid": "halfway: knees flexed about halfway, sled halfway along the rail",
         "contract": "top position: knees almost straight but not locked, sled pushed up the rail"
       },
       "primary": ["quadriceps", "gluteusMaximus"],
@@ -323,7 +316,7 @@
         "contract": "top position: elbows fully flexed, dumbbells near the shoulders, palms still facing each other"
       },
       "primary": ["brachialis", "bicepsBrachii"],
-      "secondary": [],
+      "secondary": ["brachioradialis"],
       "source": "text"
     },
     "deadlift": {
@@ -334,7 +327,6 @@
       "fixed": ["feet hip width under the bar, same spot in every phase", "both hands gripping the bar just outside the knees in every phase", "barbell travels vertically against the shins and thighs", "flat neutral spine"],
       "pose": {
         "stretch": "start position: barbell on the floor over mid-foot, hips higher than the knees, shins touching the bar, arms straight",
-        "mid": "halfway: barbell just above the knees, hips and knees extending together",
         "contract": "lockout: standing tall with hips and knees extended, barbell against the upper thighs, no backward lean"
       },
       "parts": {"trapezius": "upper and middle trapezius"},
@@ -350,12 +342,11 @@
       "fixed": ["feet hip width, same spot in every phase", "torso hinged and fixed at 35 to 45 degrees in every phase", "knees slightly bent and fixed"],
       "pose": {
         "stretch": "bottom position: arms fully straight, barbell hanging below the knees",
-        "mid": "halfway: barbell pulled to just above the knees, elbows bent halfway",
         "contract": "top position: barbell touching the lower abdomen, elbows behind the torso, shoulder blades squeezed"
       },
       "parts": {"trapezius": "middle and lower trapezius only"},
       "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
-      "secondary": ["bicepsBrachii", "brachialis", "erectorSpinae"],
+      "secondary": ["bicepsBrachii", "brachialis", "erectorSpinae", "brachioradialis"],
       "source": "degrees"
     },
     "cableFly": {
@@ -385,13 +376,13 @@
       },
       "parts": {"deltoid": "posterior deltoid (rear head) only", "trapezius": "middle and lower trapezius only"},
       "primary": ["deltoid", "rhomboidMajor", "trapezius"],
-      "secondary": ["bicepsBrachii"],
+      "secondary": ["bicepsBrachii", "brachialis", "brachioradialis"],
       "source": "text"
     },
     "overheadTriceps": {
       "name": "Cable Overhead Triceps Extension",
       "camera": "pure side view from the left (90 degrees), whole body and cable tower visible",
-      "equipment": "one low cable tower with a rope attachment, lifter facing away from the machine",
+      "equipment": "one cable tower with the pulley set high (above head height) and a rope attachment, lifter facing away from the machine",
       "side": "both",
       "fixed": ["staggered stance, same foot spots in every phase", "upper arms locked overhead beside the head in every phase"],
       "pose": {

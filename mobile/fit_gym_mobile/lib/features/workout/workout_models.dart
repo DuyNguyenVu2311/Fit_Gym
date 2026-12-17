@@ -3,7 +3,6 @@ class LoggedSet {
     required this.exerciseId,
     required this.setNumber,
     this.reps,
-    this.seconds,
     this.weightKg,
   });
 
@@ -11,19 +10,17 @@ class LoggedSet {
     exerciseId: json['exerciseId'] as int,
     setNumber: json['setNumber'] as int,
     reps: json['reps'] as int?,
-    seconds: json['seconds'] as int?,
     weightKg: (json['weightKg'] as num?)?.toDouble(),
   );
 
   final int exerciseId, setNumber;
-  final int? reps, seconds;
+  final int? reps;
   final double? weightKg;
 
   Map<String, dynamic> toJson() => {
     'exerciseId': exerciseId,
     'setNumber': setNumber,
     'reps': reps,
-    'seconds': seconds,
     'weightKg': weightKg,
   };
 }
@@ -33,11 +30,9 @@ class ExerciseLog {
     required this.exerciseId,
     required this.name,
     required this.muscleGroup,
-    required this.timed,
     required this.usesWeight,
     required this.plannedSets,
     this.plannedReps,
-    this.plannedSeconds,
     required this.restSeconds,
     required this.sets,
     required this.previous,
@@ -52,11 +47,9 @@ class ExerciseLog {
       exerciseId: json['exerciseId'] as int,
       name: json['name'] as String,
       muscleGroup: json['muscleGroup'] as String? ?? '',
-      timed: json['measure'] == 'ThoiGian',
       usesWeight: json['usesWeight'] as bool? ?? true,
       plannedSets: json['plannedSets'] as int,
       plannedReps: json['plannedReps'] as int?,
-      plannedSeconds: json['plannedSeconds'] as int?,
       restSeconds: json['restSeconds'] as int,
       sets: sets('sets'),
       previous: sets('previous'),
@@ -66,9 +59,9 @@ class ExerciseLog {
 
   final int exerciseId;
   final String name, muscleGroup;
-  final bool timed, usesWeight, supportsAi;
+  final bool usesWeight, supportsAi;
   final int plannedSets, restSeconds;
-  final int? plannedReps, plannedSeconds;
+  final int? plannedReps;
   final List<LoggedSet> sets, previous;
 }
 
@@ -121,21 +114,19 @@ class WeekVolume {
     this.sessions,
     this.volumeKg, {
     this.reps = 0,
-    this.seconds = 0,
   });
   factory WeekVolume.fromJson(Map<String, dynamic> json) => WeekVolume(
     DateTime.parse(json['weekStart'] as String),
     json['sessions'] as int,
     (json['volumeKg'] as num).toDouble(),
     reps: json['reps'] as int? ?? 0,
-    seconds: json['seconds'] as int? ?? 0,
   );
   final DateTime weekStart;
   final int sessions;
   final double volumeKg;
 
-  /// Reps of sets without weight and seconds of timed sets, which volumeKg leaves out.
-  final int reps, seconds;
+  /// Reps of sets without weight, which volumeKg leaves out.
+  final int reps;
 }
 
 class ExerciseRecord {
@@ -145,7 +136,6 @@ class ExerciseRecord {
     required this.date,
     this.bestWeightKg,
     this.bestReps,
-    this.bestSeconds,
     this.estimated1RmKg,
   });
   factory ExerciseRecord.fromJson(Map<String, dynamic> json) => ExerciseRecord(
@@ -154,7 +144,6 @@ class ExerciseRecord {
     date: DateTime.parse(json['date'] as String),
     bestWeightKg: (json['bestWeightKg'] as num?)?.toDouble(),
     bestReps: json['bestReps'] as int?,
-    bestSeconds: json['bestSeconds'] as int?,
     estimated1RmKg: (json['estimated1RmKg'] as num?)?.toDouble(),
   );
 
@@ -164,7 +153,7 @@ class ExerciseRecord {
   final String name;
   final DateTime date;
   final double? bestWeightKg;
-  final int? bestReps, bestSeconds;
+  final int? bestReps;
 }
 
 class ProgressSummary {
@@ -191,7 +180,6 @@ class HistoryPoint {
     required this.volumeKg,
     this.bestWeightKg,
     this.bestReps,
-    this.bestSeconds,
   });
   factory HistoryPoint.fromJson(Map<String, dynamic> json) => HistoryPoint(
     date: DateTime.parse(json['date'] as String),
@@ -199,13 +187,12 @@ class HistoryPoint {
     volumeKg: (json['volumeKg'] as num).toDouble(),
     bestWeightKg: (json['bestWeightKg'] as num?)?.toDouble(),
     bestReps: json['bestReps'] as int?,
-    bestSeconds: json['bestSeconds'] as int?,
   );
   final DateTime date;
   final int sets;
   final double volumeKg;
   final double? bestWeightKg;
-  final int? bestReps, bestSeconds;
+  final int? bestReps;
 }
 
 /// state: VuaTap (< 48 h), DangHoiPhuc (48–96 h), SanSang.

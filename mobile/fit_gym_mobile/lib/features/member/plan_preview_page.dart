@@ -148,6 +148,22 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
             ),
           ),
         ],
+        if (plan.cardioMinutes > 0)
+          _note(
+            const ValueKey('cardio-note'),
+            LucideIcons300.activity,
+            'Cuối mỗi buổi: cardio ${plan.cardioMinutes} phút (đi bộ nhanh, đạp xe, chạy chậm). '
+            'Tổng ${plan.cardioMinutes * weekdays.length} phút/tuần. WHO khuyến nghị 150–300 phút/tuần, '
+            'phần còn thiếu có thể đi bộ vào ngày nghỉ.',
+          ),
+        if (plan.safeLoss case final safe?)
+          _note(
+            const ValueKey('safe-loss-note'),
+            LucideIcons300.info,
+            'Giảm cân an toàn: ${_kg(safe.minKg)}–${_kg(safe.maxKg)} kg mỗi tuần (CDC, NHS).'
+            '${safe.minWeeks == null ? '' : ' Tới cân nặng mục tiêu cần khoảng ${safe.minWeeks}–${safe.maxWeeks} tuần.'}'
+            ' Kết hợp ăn uống hợp lý, hỏi bác sĩ nếu có bệnh nền.',
+          ),
         if (bodyweightOnly) ...[
           const SizedBox(height: 12),
           FitCard(
@@ -161,7 +177,7 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
                 Expanded(
                   child: Text(
                     'Hồ sơ của bạn chọn tập tay không. Thư viện 27 bài hiện thiên về thiết bị phòng gym, '
-                    'chỉ có Push-up và Plank tập được hoàn toàn tay không, nên kế hoạch có thể ít bài.',
+                    'chỉ có Push-up tập được hoàn toàn tay không, nên kế hoạch có thể ít bài.',
                     style: FitText.body14,
                   ),
                 ),
@@ -195,6 +211,25 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
       ],
     );
   }
+
+  static String _kg(num x) =>
+      x % 1 == 0 ? '${x.toInt()}' : x.toString().replaceAll('.', ',');
+
+  Widget _note(Key key, IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: FitCard(
+      key: key,
+      color: FitColors.raised,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: FitColors.t2),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: FitText.body14)),
+        ],
+      ),
+    ),
+  );
 
   Widget _stat(String value, String label) => Expanded(
     child: Container(

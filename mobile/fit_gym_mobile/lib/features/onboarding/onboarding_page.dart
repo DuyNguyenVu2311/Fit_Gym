@@ -39,8 +39,7 @@ const _choices = <String, List<_Choice>>{
   'goal': [
     ('Giảm mỡ', 'Giảm mỡ', null, LucideIcons300.flame),
     ('Tăng cơ', 'Tăng cơ', null, LucideIcons300.dumbbell),
-    ('Tăng sức bền', 'Tăng sức bền', null, LucideIcons300.activity),
-    ('Duy trì thể lực', 'Duy trì thể lực', null, LucideIcons300.heart),
+    ('Duy trì sức khỏe', 'Duy trì sức khỏe', null, LucideIcons300.heart),
   ],
 };
 
@@ -522,7 +521,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final chosen = (_a['focusGroups'] as List<String>?) ?? const <String>[];
     final fills = highlight({
       for (final g in chosen) ...muscleGroupsFor(g),
-    }, FitColors.plateRed);
+    }, musclePrimary);
     return Column(
       children: [
         Row(

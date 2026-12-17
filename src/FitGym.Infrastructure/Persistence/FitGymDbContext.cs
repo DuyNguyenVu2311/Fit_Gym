@@ -42,6 +42,12 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<ChiTietBuoiTap> ChiTietBuoiTap => Set<ChiTietBuoiTap>();
     public DbSet<ChiSoCoThe> ChiSoCoThe => Set<ChiSoCoThe>();
     public DbSet<KetQuaPhanTichAI> KetQuaPhanTichAI => Set<KetQuaPhanTichAI>();
+    public DbSet<ChiTietLoiAI> ChiTietLoiAI => Set<ChiTietLoiAI>();
+    public DbSet<ThongBaoDaDoc> ThongBaoDaDoc => Set<ThongBaoDaDoc>();
+    public DbSet<MucTieuTap> MucTieuTap => Set<MucTieuTap>();
+    public DbSet<MauLichTap> MauLichTap => Set<MauLichTap>();
+    public DbSet<MauBuoiTap> MauBuoiTap => Set<MauBuoiTap>();
+    public DbSet<MauBaiTap> MauBaiTap => Set<MauBaiTap>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -232,19 +238,23 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.Property(x => x.DungCu).HasMaxLength(200);
             e.Property(x => x.NhomCoUuTien).HasMaxLength(200);
             e.Property(x => x.CanNangMucTieuKg).HasPrecision(5, 1);
+            e.Property(x => x.MucTieu).HasMaxLength(50);
+            e.HasOne<MucTieuTap>().WithMany().HasForeignKey(x => x.MucTieu).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<BaiTap>(e =>
         {
-            e.ToTable("BAI_TAP", t => t.HasCheckConstraint("CK_BAI_TAP_LoaiDoLuong", "[LoaiDoLuong] IN ('SoLan', 'ThoiGian')"));
+            e.ToTable("BAI_TAP");
             e.HasKey(x => x.MaBaiTap);
-            e.Property(x => x.LoaiDoLuong).HasMaxLength(10).HasDefaultValue("SoLan");
             e.Property(x => x.CoTa).HasDefaultValue(true);
             e.Property(x => x.DungCu).HasMaxLength(30);
         });
         modelBuilder.Entity<KeHoachTapLuyen>(e =>
         {
             e.ToTable("KE_HOACH_TAP_LUYEN", t =>
-                t.HasCheckConstraint("CK_KE_HOACH_ThoiHan", "[NgayKetThuc] >= [NgayBatDau]"));
+            {
+                t.HasCheckConstraint("CK_KE_HOACH_ThoiHan", "[NgayKetThuc] >= [NgayBatDau]");
+                t.HasCheckConstraint("CK_KE_HOACH_PhutCardio", "[PhutCardioMoiBuoi] BETWEEN 0 AND 120");
+            });
             e.HasKey(x => x.MaKeHoach);
             e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
         });
@@ -255,10 +265,46 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
                 t.HasCheckConstraint("CK_CHI_TIET_KE_HOACH_Thu", "[ThuTrongTuan] BETWEEN 1 AND 7");
                 t.HasCheckConstraint("CK_CHI_TIET_KE_HOACH_SoHiep", "[SoHiep] > 0");
                 t.HasCheckConstraint("CK_CHI_TIET_KE_HOACH_SoLan", "[SoLan] > 0");
+                t.HasCheckConstraint("CK_CHI_TIET_KE_HOACH_SoLanToiDa", "[SoLanToiDa] >= [SoLan] AND [SoLanToiDa] <= 100");
             });
             e.HasKey(x => x.MaChiTietKeHoach);
             e.HasIndex(x => new { x.MaKeHoach, x.ThuTrongTuan, x.ThuTu }).IsUnique();
             e.HasOne<KeHoachTapLuyen>().WithMany().HasForeignKey(x => x.MaKeHoach).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<MucTieuTap>(e =>
+        {
+            e.ToTable("MUC_TIEU_TAP", t =>
+            {
+                t.HasCheckConstraint("CK_MUC_TIEU_TAP_SoLanChinh", "[SoLanChinhToiThieu] >= 1 AND [SoLanChinhToiThieu] <= [SoLanChinhToiDa] AND [SoLanChinhToiDa] <= 50");
+                t.HasCheckConstraint("CK_MUC_TIEU_TAP_SoLanPhu", "[SoLanPhuToiThieu] >= 1 AND [SoLanPhuToiThieu] <= [SoLanPhuToiDa] AND [SoLanPhuToiDa] <= 50");
+                t.HasCheckConstraint("CK_MUC_TIEU_TAP_SoHiep", "[SoHiepToiDa] BETWEEN 1 AND 6");
+                t.HasCheckConstraint("CK_MUC_TIEU_TAP_SoBai", "[SoBaiToiDa] BETWEEN 1 AND 12");
+                t.HasCheckConstraint("CK_MUC_TIEU_TAP_Nghi", "[NghiChinhGiay] BETWEEN 0 AND 600 AND [NghiPhuGiay] BETWEEN 0 AND 600");
+                t.HasCheckConstraint("CK_MUC_TIEU_TAP_Cardio", "[TyLeCardio] BETWEEN 0 AND 60 AND [PhutCardioToiThieu] BETWEEN 0 AND 60");
+            });
+            e.HasKey(x => x.TenMucTieu);
+            e.Property(x => x.TenMucTieu).HasMaxLength(50);
+        });
+        modelBuilder.Entity<MauLichTap>(e =>
+        {
+            e.ToTable("MAU_LICH_TAP", t => t.HasCheckConstraint("CK_MAU_LICH_TAP_SoBuoi", "[SoBuoiTuan] BETWEEN 1 AND 6"));
+            e.HasKey(x => x.MaMau);
+            e.HasIndex(x => x.SoBuoiTuan).IsUnique();
+            e.Property(x => x.TenLich).HasMaxLength(100);
+        });
+        modelBuilder.Entity<MauBuoiTap>(e =>
+        {
+            e.ToTable("MAU_BUOI_TAP", t => t.HasCheckConstraint("CK_MAU_BUOI_TAP_Thu", "[ThuTrongTuan] BETWEEN 1 AND 7"));
+            e.HasKey(x => new { x.MaMau, x.ThuTrongTuan });
+            e.Property(x => x.TenBuoi).HasMaxLength(50);
+            e.HasOne<MauLichTap>().WithMany().HasForeignKey(x => x.MaMau).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<MauBaiTap>(e =>
+        {
+            e.ToTable("MAU_BAI_TAP", t => t.HasCheckConstraint("CK_MAU_BAI_TAP_ThuTu", "[ThuTu] >= 1"));
+            e.HasKey(x => new { x.MaMau, x.ThuTrongTuan, x.ThuTu });
+            e.HasOne<MauBuoiTap>().WithMany().HasForeignKey(x => new { x.MaMau, x.ThuTrongTuan }).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<BuoiTap>(e =>
@@ -272,8 +318,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.ToTable("CHI_TIET_BUOI_TAP", t =>
             {
                 t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_HiepSo", "[HiepSo] > 0");
-                t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_DoLuong", "([SoLan] IS NULL AND [ThoiGianGiay] IS NOT NULL) OR ([SoLan] IS NOT NULL AND [ThoiGianGiay] IS NULL)");
-                t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_KhongAm", "ISNULL([SoLan], 0) >= 0 AND ISNULL([ThoiGianGiay], 0) >= 0 AND ISNULL([KhoiLuongKg], 0) >= 0");
+                t.HasCheckConstraint("CK_CHI_TIET_BUOI_TAP_KhongAm", "[SoLan] >= 0 AND ISNULL([KhoiLuongKg], 0) >= 0");
             });
             e.HasKey(x => x.MaChiTietBuoiTap);
             e.Property(x => x.KhoiLuongKg).HasPrecision(6, 2);
@@ -300,10 +345,33 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             {
                 t.HasCheckConstraint("CK_AI_SoLan", "[SoLanDemDuoc] >= 0");
                 t.HasCheckConstraint("CK_AI_DoTinCay", "[DoTinCay] BETWEEN 0 AND 1");
+                // Exactly one owner path: the session (its plan names the member) or the member directly.
+                t.HasCheckConstraint("CK_AI_ChuSoHuu", "([MaBuoiTap] IS NULL AND [MaHoiVien] IS NOT NULL) OR ([MaBuoiTap] IS NOT NULL AND [MaHoiVien] IS NULL)");
+                t.HasCheckConstraint("CK_AI_SoLanDemTay", "[SoLanDemTay] IS NULL OR [SoLanDemTay] >= 0");
+                t.HasCheckConstraint("CK_AI_Fps", "[Fps] IS NULL OR ([Fps] > 0 AND [Fps] <= 240)");
             });
             e.HasKey(x => x.MaPhanTich);
+            e.Property(x => x.Fps).HasPrecision(5, 1);
+            e.Property(x => x.ThietBi).HasMaxLength(100);
             e.HasOne<BuoiTap>().WithMany().HasForeignKey(x => x.MaBuoiTap).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ChiTietLoiAI>(e =>
+        {
+            e.ToTable("CHI_TIET_LOI_AI", t => t.HasCheckConstraint("CK_CHI_TIET_LOI_AI_SoLanLoi", "[SoLanLoi] >= 0"));
+            e.HasKey(x => new { x.MaPhanTich, x.MaLoi });
+            e.Property(x => x.MaLoi).HasMaxLength(50).IsUnicode(false);
+            // The fault counts belong to the analysis and go with it.
+            e.HasOne<KetQuaPhanTichAI>().WithMany(x => x.ChiTietLoi).HasForeignKey(x => x.MaPhanTich).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ThongBaoDaDoc>(e =>
+        {
+            e.ToTable("THONG_BAO_DA_DOC", t => t.HasCheckConstraint("CK_THONG_BAO_DA_DOC_MaThongBao",
+                "[MaThongBao] LIKE 'payment-%' OR [MaThongBao] LIKE 'registration-%' OR [MaThongBao] LIKE 'plan-%'"));
+            e.HasKey(x => new { x.MaHoiVien, x.MaThongBao });
+            e.Property(x => x.MaThongBao).HasMaxLength(50).IsUnicode(false);
+            e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
         });
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

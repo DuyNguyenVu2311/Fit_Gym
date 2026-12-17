@@ -1,4 +1,5 @@
-﻿-- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL: 30 CHECK, 16 UNIQUE, 41 khóa ngoại (sau migration Week9Constraints).
+﻿-- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL: 44 CHECK, 17 UNIQUE, 48 khóa ngoại và các khóa chính kép (sau migration GoalRulesAndScheduleTemplates).
+-- Cần chạy FitGym_danh_muc.sql trước (nạp lịch mẫu).
 -- Mỗi phép thử chạy trong một savepoint; toàn bộ script nằm trong một transaction và ROLLBACK ở cuối,
 -- nên CSDL không thay đổi. Chạy trên CSDL tạo mới từ FitGym_schema.sql + FitGym_danh_muc.sql:
 --   sqlcmd -S .\SQLEXPRESS -E -C -d FitGymScriptCheck -f 65001 -W -s "|" -i database/kiem_thu_rang_buoc.sql
@@ -91,13 +92,18 @@ INSERT #fx VALUES ('hoso', SCOPE_IDENTITY());
 INSERT #fx SELECT 'bai', MIN(MaBaiTap) FROM BAI_TAP;
 INSERT KE_HOACH_TAP_LUYEN (MaHoiVien, TenKeHoach, NgayBatDau, NgayKetThuc, TrangThai) SELECT id, N'KT kế hoạch', @today, DATEADD(day, 27, @today), N'DangApDung' FROM #fx WHERE ten='hv';
 INSERT #fx VALUES ('kh', SCOPE_IDENTITY());
-INSERT CHI_TIET_KE_HOACH (MaKeHoach, MaBaiTap, ThuTrongTuan, ThuTu, SoHiep, SoLan, NghiGiay) SELECT (SELECT id FROM #fx WHERE ten='kh'), (SELECT id FROM #fx WHERE ten='bai'), 1, 1, 3, 10, 60;
+INSERT CHI_TIET_KE_HOACH (MaKeHoach, MaBaiTap, ThuTrongTuan, ThuTu, SoHiep, SoLan, SoLanToiDa, NghiGiay) SELECT (SELECT id FROM #fx WHERE ten='kh'), (SELECT id FROM #fx WHERE ten='bai'), 1, 1, 3, 10, 12, 60;
 INSERT #fx VALUES ('ctkh', SCOPE_IDENTITY());
 INSERT BUOI_TAP (MaKeHoach, NgayTap, ThoiLuongPhut, TrangThai) SELECT id, @today, 0, N'DaLenLich' FROM #fx WHERE ten='kh'; INSERT #fx VALUES ('buoi', SCOPE_IDENTITY());
-INSERT CHI_TIET_BUOI_TAP (MaBuoiTap, MaBaiTap, HiepSo, SoLan, ThoiGianGiay, KhoiLuongKg, ThoiDiem) SELECT (SELECT id FROM #fx WHERE ten='buoi'), (SELECT id FROM #fx WHERE ten='bai'), 1, 10, NULL, 20, @now;
+INSERT CHI_TIET_BUOI_TAP (MaBuoiTap, MaBaiTap, HiepSo, SoLan, KhoiLuongKg, ThoiDiem) SELECT (SELECT id FROM #fx WHERE ten='buoi'), (SELECT id FROM #fx WHERE ten='bai'), 1, 10, 20, @now;
 INSERT #fx VALUES ('ctbt', SCOPE_IDENTITY());
 INSERT KET_QUA_PHAN_TICH_AI (MaBuoiTap, MaBaiTap, SoLanDemDuoc, DoTinCay, NgayPhanTich, PhienBanMoHinh) SELECT (SELECT id FROM #fx WHERE ten='buoi'), (SELECT id FROM #fx WHERE ten='bai'), 5, 0.9, @now, N'kt';
 INSERT #fx VALUES ('ai', SCOPE_IDENTITY());
+-- Lần tập thử từ thư viện: không có buổi tập, hội viên sở hữu trực tiếp (CK_AI_ChuSoHuu).
+INSERT KET_QUA_PHAN_TICH_AI (MaHoiVien, MaBaiTap, SoLanDemDuoc, SoLanDemTay, DoTinCay, Fps, ThietBi, NgayPhanTich, PhienBanMoHinh) SELECT (SELECT id FROM #fx WHERE ten='hv'), (SELECT id FROM #fx WHERE ten='bai'), 5, 6, 0.9, 25, N'web', @now, N'kt';
+INSERT #fx VALUES ('ai2', SCOPE_IDENTITY());
+INSERT CHI_TIET_LOI_AI (MaPhanTich, MaLoi, SoLanLoi) SELECT id, 'SQ-DEPTH', 2 FROM #fx WHERE ten='ai';
+INSERT THONG_BAO_DA_DOC (MaHoiVien, MaThongBao, NgayDoc) SELECT id, 'plan-1', @now FROM #fx WHERE ten='hv';
 INSERT BAO_LUU (MaDangKy, NgayBatDau, SoNgay, TrangThai, MaNguoiTao, NgayTao, MaNguoiDuyet) SELECT (SELECT id FROM #fx WHERE ten='dk'), @today, 7, N'ChoDuyet', (SELECT id FROM #fx WHERE ten='nv'), @now, (SELECT id FROM #fx WHERE ten='nv');
 INSERT #fx VALUES ('bl', SCOPE_IDENTITY());
 INSERT CA_LAM (MaNhanVien, TuLuc, DenLuc, TienMatHeThong, TienMatThucDem, ChenhLech, QrHeThong) SELECT id, @today, @now, 0, 0, 0, 0 FROM #fx WHERE ten='nv';
@@ -105,8 +111,6 @@ INSERT #fx VALUES ('ca', SCOPE_IDENTITY());
 INSERT CHI_SO_CO_THE (MaHoiVien, NgayDo, ChieuCaoCm, CanNangKg) SELECT id, @today, 170, 70 FROM #fx WHERE ten='hv'; INSERT #fx VALUES ('cs', SCOPE_IDENTITY());
 
 -- ===== 1. CHECK: mỗi ràng buộc một câu vi phạm (LOI) và một câu ở biên hợp lệ (OK) =====
-EXEC #thu 'CK01a', N'CK_BAI_TAP_LoaiDoLuong: LoaiDoLuong = ''Khac''', 'LOI', N'UPDATE BAI_TAP SET LoaiDoLuong = N''Khac'' WHERE MaBaiTap = {bai}', 'CK_BAI_TAP_LoaiDoLuong';
-EXEC #thu 'CK01b', N'CK_BAI_TAP_LoaiDoLuong: LoaiDoLuong = ''ThoiGian''', 'OK', N'UPDATE BAI_TAP SET LoaiDoLuong = N''ThoiGian'' WHERE MaBaiTap = {bai}';
 EXEC #thu 'CK02a', N'CK_BAO_LUU_SoNgay: SoNgay = 31', 'LOI', N'UPDATE BAO_LUU SET SoNgay = 31 WHERE MaBaoLuu = {bl}', 'CK_BAO_LUU_SoNgay';
 EXEC #thu 'CK02b', N'CK_BAO_LUU_SoNgay: SoNgay = 0', 'LOI', N'UPDATE BAO_LUU SET SoNgay = 0 WHERE MaBaoLuu = {bl}', 'CK_BAO_LUU_SoNgay';
 EXEC #thu 'CK02c', N'CK_BAO_LUU_SoNgay: SoNgay = 30', 'OK', N'UPDATE BAO_LUU SET SoNgay = 30 WHERE MaBaoLuu = {bl}';
@@ -118,9 +122,6 @@ EXEC #thu 'CK04c', N'CK_CHI_SO_CO_THE_CanNang: 20 kg và 300 kg', 'OK', N'UPDATE
 EXEC #thu 'CK05a', N'CK_CHI_SO_CO_THE_ChieuCao: 49 cm', 'LOI', N'UPDATE CHI_SO_CO_THE SET ChieuCaoCm = 49 WHERE MaChiSo = {cs}', 'CK_CHI_SO_CO_THE_ChieuCao';
 EXEC #thu 'CK05b', N'CK_CHI_SO_CO_THE_ChieuCao: 251 cm', 'LOI', N'UPDATE CHI_SO_CO_THE SET ChieuCaoCm = 251 WHERE MaChiSo = {cs}', 'CK_CHI_SO_CO_THE_ChieuCao';
 EXEC #thu 'CK05c', N'CK_CHI_SO_CO_THE_ChieuCao: 50 cm và 250 cm', 'OK', N'UPDATE CHI_SO_CO_THE SET ChieuCaoCm = 50 WHERE MaChiSo = {cs}; UPDATE CHI_SO_CO_THE SET ChieuCaoCm = 250 WHERE MaChiSo = {cs}';
-EXEC #thu 'CK06a', N'CK_CHI_TIET_BUOI_TAP_DoLuong: có cả số lần và số giây', 'LOI', N'UPDATE CHI_TIET_BUOI_TAP SET ThoiGianGiay = 30 WHERE MaChiTietBuoiTap = {ctbt}', 'CK_CHI_TIET_BUOI_TAP_DoLuong';
-EXEC #thu 'CK06b', N'CK_CHI_TIET_BUOI_TAP_DoLuong: thiếu cả hai', 'LOI', N'UPDATE CHI_TIET_BUOI_TAP SET SoLan = NULL WHERE MaChiTietBuoiTap = {ctbt}', 'CK_CHI_TIET_BUOI_TAP_DoLuong';
-EXEC #thu 'CK06c', N'CK_CHI_TIET_BUOI_TAP_DoLuong: chỉ có số giây', 'OK', N'UPDATE CHI_TIET_BUOI_TAP SET SoLan = NULL, ThoiGianGiay = 30 WHERE MaChiTietBuoiTap = {ctbt}';
 EXEC #thu 'CK07a', N'CK_CHI_TIET_BUOI_TAP_HiepSo: HiepSo = 0', 'LOI', N'UPDATE CHI_TIET_BUOI_TAP SET HiepSo = 0 WHERE MaChiTietBuoiTap = {ctbt}', 'CK_CHI_TIET_BUOI_TAP_HiepSo';
 EXEC #thu 'CK07b', N'CK_CHI_TIET_BUOI_TAP_HiepSo: HiepSo = 1', 'OK', N'UPDATE CHI_TIET_BUOI_TAP SET HiepSo = 1 WHERE MaChiTietBuoiTap = {ctbt}';
 EXEC #thu 'CK08a', N'CK_CHI_TIET_BUOI_TAP_KhongAm: KhoiLuongKg = -1', 'LOI', N'UPDATE CHI_TIET_BUOI_TAP SET KhoiLuongKg = -1 WHERE MaChiTietBuoiTap = {ctbt}', 'CK_CHI_TIET_BUOI_TAP_KhongAm';
@@ -177,6 +178,35 @@ EXEC #thu 'CK29c', N'CK_THANH_TOAN_Nguon: chỉ phiếu kho', 'OK', N'UPDATE THA
 EXEC #thu 'CK30a', N'CK_THANH_TOAN_SoTien: -1', 'LOI', N'UPDATE THANH_TOAN SET SoTien = -1 WHERE MaThanhToan = {tt}', 'CK_THANH_TOAN_SoTien';
 EXEC #thu 'CK30b', N'CK_THANH_TOAN_SoTien: 0 đồng (thiết kế tuần 3: số tiền thu > 0)', 'LOI', N'UPDATE THANH_TOAN SET SoTien = 0 WHERE MaThanhToan = {tt}', 'CK_THANH_TOAN_SoTien';
 EXEC #thu 'CK30c', N'CK_THANH_TOAN_SoTien: 1 đồng', 'OK', N'UPDATE THANH_TOAN SET SoTien = 1 WHERE MaThanhToan = {tt}';
+EXEC #thu 'CK31a', N'CK_AI_ChuSoHuu: có cả buổi tập và hội viên', 'LOI', N'UPDATE KET_QUA_PHAN_TICH_AI SET MaHoiVien = {hv} WHERE MaPhanTich = {ai}', 'CK_AI_ChuSoHuu';
+EXEC #thu 'CK31b', N'CK_AI_ChuSoHuu: không có buổi tập lẫn hội viên', 'LOI', N'UPDATE KET_QUA_PHAN_TICH_AI SET MaHoiVien = NULL WHERE MaPhanTich = {ai2}', 'CK_AI_ChuSoHuu';
+EXEC #thu 'CK31c', N'CK_AI_ChuSoHuu: lần tập thử chỉ có hội viên', 'OK', N'UPDATE KET_QUA_PHAN_TICH_AI SET SoLanDemDuoc = 4 WHERE MaPhanTich = {ai2}';
+EXEC #thu 'CK32a', N'CK_AI_SoLanDemTay: -1 lần', 'LOI', N'UPDATE KET_QUA_PHAN_TICH_AI SET SoLanDemTay = -1 WHERE MaPhanTich = {ai2}', 'CK_AI_SoLanDemTay';
+EXEC #thu 'CK32b', N'CK_AI_SoLanDemTay: 0 lần và để trống', 'OK', N'UPDATE KET_QUA_PHAN_TICH_AI SET SoLanDemTay = 0 WHERE MaPhanTich = {ai2}; UPDATE KET_QUA_PHAN_TICH_AI SET SoLanDemTay = NULL WHERE MaPhanTich = {ai2}';
+EXEC #thu 'CK33a', N'CK_AI_Fps: 0 khung/giây', 'LOI', N'UPDATE KET_QUA_PHAN_TICH_AI SET Fps = 0 WHERE MaPhanTich = {ai2}', 'CK_AI_Fps';
+EXEC #thu 'CK33b', N'CK_AI_Fps: 241 khung/giây', 'LOI', N'UPDATE KET_QUA_PHAN_TICH_AI SET Fps = 241 WHERE MaPhanTich = {ai2}', 'CK_AI_Fps';
+EXEC #thu 'CK33c', N'CK_AI_Fps: 0.1 và 240', 'OK', N'UPDATE KET_QUA_PHAN_TICH_AI SET Fps = 0.1 WHERE MaPhanTich = {ai2}; UPDATE KET_QUA_PHAN_TICH_AI SET Fps = 240 WHERE MaPhanTich = {ai2}';
+EXEC #thu 'CK34a', N'CK_CHI_TIET_LOI_AI_SoLanLoi: -1 lần', 'LOI', N'UPDATE CHI_TIET_LOI_AI SET SoLanLoi = -1 WHERE MaPhanTich = {ai}', 'CK_CHI_TIET_LOI_AI_SoLanLoi';
+EXEC #thu 'CK34b', N'CK_CHI_TIET_LOI_AI_SoLanLoi: 0 lần', 'OK', N'UPDATE CHI_TIET_LOI_AI SET SoLanLoi = 0 WHERE MaPhanTich = {ai}';
+EXEC #thu 'CK35a', N'CK_THONG_BAO_DA_DOC_MaThongBao: mã không thuộc 3 loại', 'LOI', N'UPDATE THONG_BAO_DA_DOC SET MaThongBao = ''abc-1'' WHERE MaHoiVien = {hv}', 'CK_THONG_BAO_DA_DOC_MaThongBao';
+-- Quy tắc mục tiêu, lịch mẫu, khoảng rep và cardio (migration GoalRulesAndScheduleTemplates). Lịch mẫu nạp bằng FitGym_danh_muc.sql.
+EXEC #thu 'CK36a', N'CK_CHI_TIET_KE_HOACH_SoLanToiDa: tối đa nhỏ hơn tối thiểu', 'LOI', N'UPDATE CHI_TIET_KE_HOACH SET SoLanToiDa = 9 WHERE MaChiTietKeHoach = {ctkh}', 'CK_CHI_TIET_KE_HOACH_SoLanToiDa';
+EXEC #thu 'CK36b', N'CK_CHI_TIET_KE_HOACH_SoLanToiDa: 101 lần', 'LOI', N'UPDATE CHI_TIET_KE_HOACH SET SoLanToiDa = 101 WHERE MaChiTietKeHoach = {ctkh}', 'CK_CHI_TIET_KE_HOACH_SoLanToiDa';
+EXEC #thu 'CK36c', N'CK_CHI_TIET_KE_HOACH_SoLanToiDa: bằng tối thiểu và 100', 'OK', N'UPDATE CHI_TIET_KE_HOACH SET SoLanToiDa = 10 WHERE MaChiTietKeHoach = {ctkh}; UPDATE CHI_TIET_KE_HOACH SET SoLanToiDa = 100 WHERE MaChiTietKeHoach = {ctkh}';
+EXEC #thu 'CK37a', N'CK_KE_HOACH_PhutCardio: -1 phút', 'LOI', N'UPDATE KE_HOACH_TAP_LUYEN SET PhutCardioMoiBuoi = -1 WHERE MaKeHoach = {kh}', 'CK_KE_HOACH_PhutCardio';
+EXEC #thu 'CK37b', N'CK_KE_HOACH_PhutCardio: 121 phút', 'LOI', N'UPDATE KE_HOACH_TAP_LUYEN SET PhutCardioMoiBuoi = 121 WHERE MaKeHoach = {kh}', 'CK_KE_HOACH_PhutCardio';
+EXEC #thu 'CK37c', N'CK_KE_HOACH_PhutCardio: 0 và 120 phút', 'OK', N'UPDATE KE_HOACH_TAP_LUYEN SET PhutCardioMoiBuoi = 0 WHERE MaKeHoach = {kh}; UPDATE KE_HOACH_TAP_LUYEN SET PhutCardioMoiBuoi = 120 WHERE MaKeHoach = {kh}';
+EXEC #thu 'CK38a', N'CK_MUC_TIEU_TAP_SoLanChinh: tối thiểu lớn hơn tối đa', 'LOI', N'UPDATE MUC_TIEU_TAP SET SoLanChinhToiThieu = 9 WHERE TenMucTieu = N''Tăng cơ''', 'CK_MUC_TIEU_TAP_SoLanChinh';
+EXEC #thu 'CK38b', N'CK_MUC_TIEU_TAP_SoLanPhu: 0 lần', 'LOI', N'UPDATE MUC_TIEU_TAP SET SoLanPhuToiThieu = 0 WHERE TenMucTieu = N''Tăng cơ''', 'CK_MUC_TIEU_TAP_SoLanPhu';
+EXEC #thu 'CK38c', N'CK_MUC_TIEU_TAP_SoHiep: 7 hiệp', 'LOI', N'UPDATE MUC_TIEU_TAP SET SoHiepToiDa = 7 WHERE TenMucTieu = N''Tăng cơ''', 'CK_MUC_TIEU_TAP_SoHiep';
+EXEC #thu 'CK38d', N'CK_MUC_TIEU_TAP_SoBai: 0 bài', 'LOI', N'UPDATE MUC_TIEU_TAP SET SoBaiToiDa = 0 WHERE TenMucTieu = N''Tăng cơ''', 'CK_MUC_TIEU_TAP_SoBai';
+EXEC #thu 'CK38e', N'CK_MUC_TIEU_TAP_Nghi: 601 giây', 'LOI', N'UPDATE MUC_TIEU_TAP SET NghiChinhGiay = 601 WHERE TenMucTieu = N''Tăng cơ''', 'CK_MUC_TIEU_TAP_Nghi';
+EXEC #thu 'CK38f', N'CK_MUC_TIEU_TAP_Cardio: 61% thời gian', 'LOI', N'UPDATE MUC_TIEU_TAP SET TyLeCardio = 61 WHERE TenMucTieu = N''Giảm mỡ''', 'CK_MUC_TIEU_TAP_Cardio';
+EXEC #thu 'CK38g', N'MUC_TIEU_TAP: sửa quy tắc hợp lệ (4–6 lần, 60% cardio)', 'OK', N'UPDATE MUC_TIEU_TAP SET SoLanChinhToiThieu = 4, SoLanChinhToiDa = 6, TyLeCardio = 60 WHERE TenMucTieu = N''Giảm mỡ''';
+EXEC #thu 'CK39a', N'CK_MAU_LICH_TAP_SoBuoi: 7 buổi', 'LOI', N'UPDATE MAU_LICH_TAP SET SoBuoiTuan = 7 WHERE SoBuoiTuan = 6', 'CK_MAU_LICH_TAP_SoBuoi';
+EXEC #thu 'CK39b', N'CK_MAU_BUOI_TAP_Thu: thứ 8', 'LOI', N'UPDATE TOP (1) MAU_BUOI_TAP SET ThuTrongTuan = 8', 'CK_MAU_BUOI_TAP_Thu';
+EXEC #thu 'CK39c', N'CK_MAU_BAI_TAP_ThuTu: thứ tự 0', 'LOI', N'UPDATE TOP (1) MAU_BAI_TAP SET ThuTu = 0', 'CK_MAU_BAI_TAP_ThuTu';
+EXEC #thu 'CK35b', N'CK_THONG_BAO_DA_DOC_MaThongBao: payment- và registration-', 'OK', N'UPDATE THONG_BAO_DA_DOC SET MaThongBao = ''payment-9'' WHERE MaHoiVien = {hv}; UPDATE THONG_BAO_DA_DOC SET MaThongBao = ''registration-9'' WHERE MaHoiVien = {hv}';
 
 -- ===== 2. UNIQUE: chèn bản sao khóa duy nhất =====
 EXEC #thu 'UQ01', N'RoleNameIndex: trùng tên vai trò', 'LOI', N'INSERT AspNetRoles (Name, NormalizedName) VALUES (N''kt_role'', N''KT_ROLE'')', 'RoleNameIndex';
@@ -200,8 +230,13 @@ EXEC #thu 'UQ14', N'IX_THANH_TOAN_MaYeuCau: gửi lại cùng mã yêu cầu', '
 -- Thêm ở tuần 9 (migration Week9Constraints)
 EXEC #thu 'UQ15a', N'IX_CHI_TIET_PHIEU_KHO_MaPhieu_MaHangHoa: một mặt hàng hai dòng trong cùng phiếu', 'LOI', N'INSERT CHI_TIET_PHIEU_KHO (MaPhieu, MaHangHoa, SoLuong, DonGia) VALUES ({phieu}, {hh}, 1, 10000)', 'IX_CHI_TIET_PHIEU_KHO_MaPhieu_MaHangHoa';
 EXEC #thu 'UQ15b', N'IX_CHI_TIET_PHIEU_KHO_MaPhieu_MaHangHoa: mặt hàng khác trong cùng phiếu', 'OK', N'INSERT HANG_HOA (TenHang, DonViTinh, GiaBan, TrangThai) VALUES (N''KT hàng 2'', N''cái'', 1, N''HoatDong''); INSERT CHI_TIET_PHIEU_KHO (MaPhieu, MaHangHoa, SoLuong, DonGia) VALUES ({phieu}, SCOPE_IDENTITY(), 1, 1)';
-EXEC #thu 'UQ16a', N'IX_CHI_TIET_KE_HOACH_MaKeHoach_ThuTrongTuan_ThuTu: hai bài cùng thứ, cùng vị trí', 'LOI', N'INSERT CHI_TIET_KE_HOACH (MaKeHoach, MaBaiTap, ThuTrongTuan, ThuTu, SoHiep, SoLan, NghiGiay) VALUES ({kh}, {bai}, 1, 1, 3, 10, 60)', 'IX_CHI_TIET_KE_HOACH_MaKeHoach_ThuTrongTuan_ThuTu';
-EXEC #thu 'UQ16b', N'IX_CHI_TIET_KE_HOACH_MaKeHoach_ThuTrongTuan_ThuTu: cùng thứ, vị trí kế tiếp', 'OK', N'INSERT CHI_TIET_KE_HOACH (MaKeHoach, MaBaiTap, ThuTrongTuan, ThuTu, SoHiep, SoLan, NghiGiay) VALUES ({kh}, {bai}, 1, 2, 3, 10, 60)';
+EXEC #thu 'UQ16a', N'IX_CHI_TIET_KE_HOACH_MaKeHoach_ThuTrongTuan_ThuTu: hai bài cùng thứ, cùng vị trí', 'LOI', N'INSERT CHI_TIET_KE_HOACH (MaKeHoach, MaBaiTap, ThuTrongTuan, ThuTu, SoHiep, SoLan, SoLanToiDa, NghiGiay) VALUES ({kh}, {bai}, 1, 1, 3, 10, 12, 60)', 'IX_CHI_TIET_KE_HOACH_MaKeHoach_ThuTrongTuan_ThuTu';
+EXEC #thu 'UQ16b', N'IX_CHI_TIET_KE_HOACH_MaKeHoach_ThuTrongTuan_ThuTu: cùng thứ, vị trí kế tiếp', 'OK', N'INSERT CHI_TIET_KE_HOACH (MaKeHoach, MaBaiTap, ThuTrongTuan, ThuTu, SoHiep, SoLan, SoLanToiDa, NghiGiay) VALUES ({kh}, {bai}, 1, 2, 3, 10, 12, 60)';
+EXEC #thu 'UQ17', N'PK_CHI_TIET_LOI_AI: một mã lỗi hai lần trong cùng lần phân tích', 'LOI', N'INSERT CHI_TIET_LOI_AI (MaPhanTich, MaLoi, SoLanLoi) VALUES ({ai}, ''SQ-DEPTH'', 1)', 'PK_CHI_TIET_LOI_AI';
+EXEC #thu 'UQ18', N'PK_THONG_BAO_DA_DOC: đánh dấu đã đọc hai lần', 'LOI', N'INSERT THONG_BAO_DA_DOC (MaHoiVien, MaThongBao, NgayDoc) VALUES ({hv}, ''plan-1'', SYSUTCDATETIME())', 'PK_THONG_BAO_DA_DOC';
+EXEC #thu 'UQ19', N'IX_MAU_LICH_TAP_SoBuoiTuan: hai lịch mẫu cùng 3 buổi/tuần', 'LOI', N'INSERT MAU_LICH_TAP (SoBuoiTuan, TenLich) VALUES (3, N''Trùng'')', 'IX_MAU_LICH_TAP_SoBuoiTuan';
+EXEC #thu 'UQ20', N'PK_MAU_BAI_TAP: hai bài cùng thứ tự trong một buổi mẫu', 'LOI', N'INSERT MAU_BAI_TAP (MaMau, ThuTrongTuan, ThuTu, MaBaiTap) SELECT TOP (1) MaMau, ThuTrongTuan, ThuTu, MaBaiTap FROM MAU_BAI_TAP', 'PK_MAU_BAI_TAP';
+EXEC #thu 'UQ21', N'PK_MUC_TIEU_TAP: hai quy tắc cùng tên mục tiêu', 'LOI', N'INSERT MUC_TIEU_TAP (TenMucTieu, SoLanChinhToiThieu, SoLanChinhToiDa, SoLanPhuToiThieu, SoLanPhuToiDa, SoHiepToiDa, SoBaiToiDa, NghiChinhGiay, NghiPhuGiay, TyLeCardio, PhutCardioToiThieu) VALUES (N''Tăng cơ'', 6, 8, 10, 12, 3, 8, 120, 60, 0, 0)', 'PK_MUC_TIEU_TAP';
 EXEC #thu 'FKND', N'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet: người duyệt không tồn tại', 'LOI', N'UPDATE BAO_LUU SET MaNguoiDuyet = -999 WHERE MaBaoLuu = {bl}', 'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet';
 
 -- ===== 3. Khóa ngoại, sinh tự động từ sys.foreign_keys =====
@@ -221,6 +256,8 @@ BEGIN
     SET @rb = @fk + N': ' + @con + N'.' + @cot + N' trỏ tới mã không tồn tại';
     SET @sql = N'IF NOT EXISTS (SELECT 1 FROM ' + QUOTENAME(@con) + N' WHERE ' + QUOTENAME(@cot) + N' IS NOT NULL) THROW 50001, N''Thiếu dữ liệu nền'', 1; '
              + N'UPDATE TOP (1) ' + QUOTENAME(@con) + N' SET ' + QUOTENAME(@cot) + N' = -999 WHERE ' + QUOTENAME(@cot) + N' IS NOT NULL';
+    -- MAU_BUOI_TAP rows all have MAU_BAI_TAP children (no ON UPDATE CASCADE), so the child FK would fire first: insert an orphan instead.
+    IF @con = N'MAU_BUOI_TAP' SET @sql = N'INSERT MAU_BUOI_TAP (MaMau, ThuTrongTuan, TenBuoi) VALUES (-999, 1, N''Kiểm thử'')';
     EXEC #thu @ma, @rb, 'LOI', @sql, @fk;
     IF @xoa = 'NO_ACTION'
     BEGIN
@@ -238,6 +275,11 @@ EXEC #thu 'FKC1', N'CASCADE AspNetUsers: xóa tài khoản xóa luôn claim, log
     N'DELETE FROM AspNetUsers WHERE Id = {uxoa}; IF EXISTS (SELECT 1 FROM AspNetUserClaims WHERE UserId = {uxoa}) OR EXISTS (SELECT 1 FROM AspNetUserLogins WHERE UserId = {uxoa}) OR EXISTS (SELECT 1 FROM AspNetUserTokens WHERE UserId = {uxoa}) OR EXISTS (SELECT 1 FROM AspNetUserRoles WHERE UserId = {uxoa}) THROW 50002, N''Còn dòng con'', 1;';
 EXEC #thu 'FKC2', N'CASCADE AspNetRoles: xóa vai trò xóa luôn claim và gán vai trò', 'OK',
     N'DELETE FROM AspNetRoles WHERE Id = {role2}; IF EXISTS (SELECT 1 FROM AspNetRoleClaims WHERE RoleId = {role2}) OR EXISTS (SELECT 1 FROM AspNetUserRoles WHERE RoleId = {role2}) THROW 50002, N''Còn dòng con'', 1;';
+
+EXEC #thu 'FKC3', N'CASCADE KET_QUA_PHAN_TICH_AI: xóa lần phân tích xóa luôn chi tiết lỗi', 'OK',
+    N'DELETE FROM KET_QUA_PHAN_TICH_AI WHERE MaPhanTich = {ai}; IF EXISTS (SELECT 1 FROM CHI_TIET_LOI_AI WHERE MaPhanTich = {ai}) THROW 50003, N''Còn chi tiết lỗi'', 1;';
+EXEC #thu 'FKC4', N'CASCADE MAU_LICH_TAP: xóa lịch mẫu 3 buổi xóa luôn buổi mẫu và bài mẫu', 'OK',
+    N'DECLARE @m int = (SELECT MaMau FROM MAU_LICH_TAP WHERE SoBuoiTuan = 3); DELETE FROM MAU_LICH_TAP WHERE MaMau = @m; IF EXISTS (SELECT 1 FROM MAU_BUOI_TAP WHERE MaMau = @m) OR EXISTS (SELECT 1 FROM MAU_BAI_TAP WHERE MaMau = @m) THROW 50004, N''Còn dòng con'', 1;';
 
 -- Biến bảng không bị ROLLBACK hoàn tác, nên chép kết quả ra trước khi hoàn tác dữ liệu nền.
 DECLARE @kq TABLE (STT int, Ma nvarchar(12), RangBuoc nvarchar(220), MongDoi varchar(3), ThucTe varchar(3), KetQua nvarchar(10), Loi nvarchar(300));

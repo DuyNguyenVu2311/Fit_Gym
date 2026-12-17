@@ -20,11 +20,11 @@ class MakePromptsTest(unittest.TestCase):
         self.assertIn("latissimus dorsi", p)  # primary muscles resolved to Latin names
         self.assertIn("#141518", p)
 
-    def test_three_phase_lift_gets_a_2x2_grid(self) -> None:
+    def test_former_three_phase_lift_now_gets_two_panels(self) -> None:
         p = make_prompts.sheet_prompt("squat")
-        self.assertIn("2x2 grid", p)
-        self.assertIn("Panel 3 (contract), bottom-left", p)
-        self.assertIn("bottom-right", p)
+        self.assertIn("2 equal panels", p)
+        self.assertNotIn("2x2 grid", p)
+        self.assertNotIn("Panel 3", p)
 
     def test_no_other_exercise_names_leak_into_prompt(self) -> None:
         p = make_prompts.sheet_prompt("lyingLegCurl").lower()

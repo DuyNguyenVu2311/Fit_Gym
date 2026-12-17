@@ -22,16 +22,15 @@ const _states = [
   ('SanSang', 'Sẵn sàng tập', Color(0xFFE9997B)),
 ];
 
-/// Groups never trained keep the figure's neutral fill.
-const _untrained = Color(0xFFD9D3C7);
+/// Groups never trained use the "other muscle" grey of the phase images.
+const _untrained = muscleOther;
 
 // Volume is the sum over every set, so 30 kg × 12 lần reads as 360 kg.
 const _kgHint = 'tổng kg × số lần';
 
 enum _Metric {
   kg('Khối lượng nâng', 'kg'),
-  reps('Số lần không tạ', 'lần'),
-  seconds('Thời gian giữ', 'giây');
+  reps('Số lần không tạ', 'lần');
 
   const _Metric(this.label, this.unit);
   final String label, unit;
@@ -39,7 +38,6 @@ enum _Metric {
   double of(WeekVolume w) => switch (this) {
     _Metric.kg => w.volumeKg,
     _Metric.reps => w.reps.toDouble(),
-    _Metric.seconds => w.seconds.toDouble(),
   };
 
   String format(double v) => '${fitNumber(v)} $unit';
@@ -624,9 +622,7 @@ class _ProgressPageState extends State<ProgressPage> {
             Flexible(
               flex: 2,
               child: Text(
-                r.bestSeconds != null
-                    ? '${r.bestSeconds} giây'
-                    : r.bestWeightKg != null
+                r.bestWeightKg != null
                     ? '${fitKg(r.bestWeightKg!)} kg × ${r.bestReps ?? 0}'
                     : '${r.bestReps ?? 0} lần',
                 style: FitText.number(22),

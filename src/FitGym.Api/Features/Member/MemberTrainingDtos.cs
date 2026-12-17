@@ -20,7 +20,6 @@ public sealed record MemberExerciseDto(
     string TenBaiTap,
     string NhomCoChinh,
     bool HoTroAI,
-    string LoaiDoLuong,
     bool CoTa,
     string? DungCu);
 
@@ -31,7 +30,6 @@ public sealed record MemberExerciseDetailDto(
     string? MoTa,
     string? LinkVideo,
     bool HoTroAI,
-    string LoaiDoLuong,
     bool CoTa,
     string? DungCu,
     System.Text.Json.JsonElement? Guide);

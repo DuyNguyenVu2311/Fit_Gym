@@ -87,8 +87,8 @@ void main() {
       exerciseAlternativesByMotion['squat'],
       'Bodyweight Squat, Dumbbell Goblet Squat, Leg Press',
     );
-    expect(exerciseAlternativesByMotion, hasLength(18));
-    expect(exerciseAlternativesByMotion['plank'], isNull);
+    expect(exerciseAlternativesByMotion, hasLength(19));
+    expect(exerciseAlternativesByMotion['pushUp'], isNull);
     // Every key is a real catalog motion.
     expect(
       exerciseMotionByName.values.toSet().containsAll(
@@ -134,7 +134,7 @@ void main() {
     for (final m in ['cableFly', 'overheadTriceps', 'calfRaise']) {
       expect(exerciseKind(m), 'Isolation', reason: m);
     }
-    expect(exerciseKind('plank'), 'Core');
+    expect(exerciseKind('cableCrunch'), 'Core');
   });
 
   testWidgets(
@@ -254,7 +254,7 @@ void main() {
       expect(musclePhaseImages('squat', {'${dir}squat.png'}), [
         ('', '${dir}squat.png'),
       ]);
-      expect(musclePhaseImages('plank', {'${dir}squat.png'}), isEmpty);
+      expect(musclePhaseImages('cableCrunch', {'${dir}squat.png'}), isEmpty);
     });
 
     test('the loop runs contract, mid, stretch, mid; two phases alternate', () {
@@ -280,7 +280,7 @@ void main() {
           primaryVisualAsset('squat', {'${dir}squat.png'}),
           '${dir}squat.png',
         );
-        expect(primaryVisualAsset('plank', all), isNull);
+        expect(primaryVisualAsset('cableCrunch', all), isNull);
         expect(exerciseMotionByName, hasLength(27));
       },
     );
@@ -308,7 +308,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('fallback')), findsNothing);
 
-      await thumb('Plank');
+      await thumb('Cable Crunch');
       expect(find.byType(Image), findsNothing);
       expect(find.byKey(const ValueKey('fallback')), findsOneWidget);
     });
@@ -356,6 +356,22 @@ void main() {
     final three = {stretch.$2, mid.$2, contract.$2};
     const tick = Duration(milliseconds: 900);
 
+    testWidgets('image fills the card width and sits centred on a wide screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, {stretch.$2, contract.$2});
+      await tester.pump();
+      final card = tester.getRect(find.byKey(const ValueKey('muscle-visual')));
+      final image = tester.getRect(
+        find.byKey(const ValueKey('muscle-phase-image')).last,
+      );
+      expect(image.width, greaterThan(card.width - 80));
+      expect((image.center.dx - card.center.dx).abs(), lessThan(1));
+    });
+
     testWidgets('three phases loop on their own: contract, mid, stretch, mid', (
       tester,
     ) async {
@@ -390,6 +406,10 @@ void main() {
     testWidgets('picking a phase pauses the loop on that phase', (
       tester,
     ) async {
+      // The full-width render pushes the tab row below the default 800x600 view.
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await pump(tester, three);
       await tester.pump();
       await tester.tap(find.text('Stretch (Duỗi)'));

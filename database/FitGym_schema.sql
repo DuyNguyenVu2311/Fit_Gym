@@ -1,4 +1,4 @@
-﻿-- Script tạo CSDL FitGym từ 22 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
+﻿-- Script tạo CSDL FitGym từ 27 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
 -- Sinh lại: dotnet ef migrations script --idempotent -p src/FitGym.Infrastructure -s src/FitGym.Api -o database/FitGym_schema.sql
 --          rồi chép lại phần đầu này (3 lệnh SET cần cho chỉ mục có điều kiện lọc khi chạy bằng sqlcmd).
 -- Chạy: sqlcmd -S .\SQLEXPRESS -E -C -d <TenCSDL> -b -f 65001 -i database/FitGym_schema.sql
@@ -2014,6 +2014,651 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261213100000_ExerciseGuideSquatBarbell', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    DELETE FROM KET_QUA_PHAN_TICH_AI WHERE MaBaiTap IN (SELECT MaBaiTap FROM BAI_TAP WHERE TenBaiTap = N'Plank');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    DELETE FROM CHI_TIET_BUOI_TAP WHERE MaBaiTap IN (SELECT MaBaiTap FROM BAI_TAP WHERE TenBaiTap = N'Plank');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    DELETE FROM CHI_TIET_KE_HOACH WHERE MaBaiTap IN (SELECT MaBaiTap FROM BAI_TAP WHERE TenBaiTap = N'Plank');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    DELETE FROM BAI_TAP WHERE TenBaiTap = N'Plank';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM BAI_TAP WHERE TenBaiTap = N'Cable Crunch') INSERT INTO BAI_TAP (TenBaiTap, NhomCoChinh, MoTa, HoTroAI, LoaiDoLuong, CoTa, DungCu, LaBaiChinh) VALUES (N'Cable Crunch', N'Bụng', N'Thở ra, siết cơ bụng gập thân trên về trước và xuống dưới. Trở về tư thế ban đầu chậm và có kiểm soát.', 0, 'SoLan', 1, N'Cable', 0);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"cableCrunch","equipment":"Máy kéo cáp, dây thừng","primary":["rectusAbdominis"],"secondary":["obliques"],"setup":[{"text":"Gắn dây thừng vào ròng rọc ở vị trí cao, quỳ gối cách máy vài bước chân, mặt hướng vào máy.","src":[62]},{"text":"Hai tay nắm hai đầu dây, giữ dây ở hai bên đầu suốt động tác.","src":[62]}],"steps":[{"text":"Thở ra, siết cơ bụng gập thân trên về trước và xuống dưới.","src":[62]},{"text":"Trở về tư thế ban đầu chậm và có kiểm soát.","src":[62]}],"posture":[{"at":"shoulder","text":"Dây giữ sát hai bên đầu, tay không kéo dây","src":[62]}],"force":{"text":"Lực đến từ cơ bụng gập thân, không đến từ tay.","src":[62]},"breathing":{"text":"Thở ra khi gập thân, hít vào khi trở về.","src":[2],"general":true},"phases":[{"name":"Gập thân","contract":["rectusAbdominis","obliques"],"lengthen":[]},{"name":"Trở về","contract":[],"lengthen":["rectusAbdominis","obliques"]}],"mistakes":[{"error":"Kéo dây bằng tay, dây rời khỏi hai bên đầu","fix":"Giữ dây sát hai bên đầu, chỉ gập thân","src":[62]},{"error":"Thả tạ kéo người bật lên nhanh","fix":"Trở về chậm và có kiểm soát","src":[62]}],"notes":[{"text":"So với gập bụng trên sàn, cáp cho chỉnh mức tạ dễ hơn và biên độ chuyển động tốt.","src":[62]}],"muscles":[{"name":"Cơ thẳng bụng","latin":"rectus abdominis","group":"abs","origin":"Mào mu và khớp mu","insertion":"Xương ức, sụn sườn 5–7","action":"Gập thân (cột sống)","src":[1],"key":"rectusAbdominis"},{"name":"Cơ chéo bụng ngoài và trong","latin":"obliquus externus / internus","group":"abs","origin":"Xương sườn 5–12, xương chậu","insertion":"Xương sườn 7–10, đường trắng, xương chậu","action":"Xoay thân, nghiêng thân sang bên","src":[1],"key":"obliques"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":62,"text":"StrengthLog, \"How to Do Cable Crunch: Muscles Worked & Proper Form,\" StrengthLog Exercise Directory. [Online]. Available: https://www.strengthlog.com/cable-crunch/"}]}' WHERE TenBaiTap = N'Cable Crunch';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"hammerCurl","equipment":"2 tạ đơn","primary":["brachialis","bicepsBrachii"],"secondary":["brachioradialis"],"setup":[{"text":"Đứng một chân trước một chân sau, cầm tạ lòng bàn tay hướng vào nhau, tay duỗi hết dọc đùi.","src":[40]},{"text":"Gồng bụng, kéo bả vai xuống và ra sau, đầu thẳng hàng cột sống.","src":[40]}],"steps":[{"text":"Thở ra, gập một hoặc hai khuỷu tới khi tạ lên tới trước vai.","src":[40]},{"text":"Hít vào, hạ tới khi khuỷu duỗi hết, vẫn giữ lòng bàn tay hướng vào nhau.","src":[40]}],"posture":[{"at":"torso","text":"Thân thẳng","src":[40]},{"at":"elbow","text":"Khuỷu đứng yên","src":[40]},{"at":"wrist","text":"Cổ tay thẳng","src":[40]},{"at":"shoulder","text":"Không nhún vai","src":[40]}],"force":{"text":"Giữ cổ tay trung tính (neutral grip, lòng bàn tay hướng vào nhau), chỉ gập khuỷu, thân và vai đứng yên.","src":[40]},"breathing":{"text":"Thở ra khi cuốn lên, hít vào khi hạ xuống.","src":[40],"general":false},"phases":[{"name":"Cuốn lên","contract":["brachialis","bicepsBrachii","brachioradialis"],"lengthen":[]},{"name":"Hạ xuống","contract":[],"lengthen":["brachialis","bicepsBrachii","brachioradialis"]}],"mistakes":[{"error":"Nhún vai khi cuốn","fix":"Giữ bả vai kéo xuống","src":[40]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]},{"text":"Nếu thả tạ sát hông mà cổ tay phải gập, chọn vị trí tạ giữ được cổ tay thẳng hàng cẳng tay.","src":[40]}],"muscles":[{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":40,"text":"American Council on Exercise, \"Hammer Curl,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/10/hammer-curl/"}]}' WHERE TenBaiTap = N'Hammer Curl';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"overheadTriceps","equipment":"Máy kéo cáp, dây thừng","primary":["tricepsBrachii"],"secondary":[],"setup":[{"text":"Đặt ròng rọc ở mức cao ngang hoặc trên đầu, gắn dây thừng và quay lưng lại máy cáp. Có thể đặt thấp ngang hông: chọn biến thể hợp với cơ thể và vai của bạn.","src":[60]},{"text":"Đưa hai tay nắm dây lên qua đầu, bước một chân lên trước giữ thăng bằng, hơi nghiêng thân về trước.","src":[60]},{"text":"Khép hai khuỷu tay hướng về phía trước, cánh tay trên cố định sát hai bên đầu.","src":[60]}],"steps":[{"text":"Thở ra, duỗi thẳng khuỷu tay đẩy dây cáp lên trước và hơi chếch lên trên tới khi tay gần thẳng.","src":[60]},{"text":"Siết chặt cơ tay sau ở đỉnh khoảng 0,5 giây mà không di chuyển bả vai.","src":[60]},{"text":"Hít vào, gập khuỷu chậm có kiểm soát đưa dây ra sau đầu để kéo giãn tối đa đầu dài cơ tam đầu.","src":[60]}],"posture":[{"at":"elbow","text":"Cố định cánh tay trên, chỉ gập và duỗi tại khớp khuỷu","src":[60]},{"at":"spine","text":"Gồng bụng giữ lưng trung tính, không võng thắt lưng","src":[60]}],"force":{"text":"Duỗi khớp khuỷu từ vị trí đầu dài cơ tam đầu đang giãn sâu phía sau đầu.","src":[60]},"breathing":{"text":"Thở ra khi duỗi tay lên, hít vào khi hạ dây ra sau đầu.","src":[60,2],"general":false},"phases":[{"name":"Duỗi tay","contract":["tricepsBrachii"],"lengthen":[]},{"name":"Hạ sau đầu","contract":[],"lengthen":["tricepsBrachii"]}],"mistakes":[{"error":"Banh rộng hai khuỷu tay sang hai bên","fix":"Giữ khuỷu hướng về trước, giảm tạ nếu cần","src":[60]},{"error":"Võng thắt lưng để đẩy tạ lên","fix":"Bước chân trước sau vững chắc và siết bụng","src":[60]}],"notes":[{"text":"Nghiên cứu MRI của Maeo và cộng sự (2023) cho thấy duỗi tay sau qua đầu tăng thể tích cơ tam đầu cao hơn so với đẩy cáp thẳng đứng nhờ kéo giãn đầu dài.","src":[60]}],"muscles":[{"name":"Cơ tam đầu cánh tay","latin":"triceps brachii","group":"triceps","origin":"Củ dưới ổ chảo xương bả vai, mặt sau thân xương cánh tay","insertion":"Mỏm khuỷu xương trụ","action":"Duỗi khuỷu","src":[1,19],"key":"tricepsBrachii"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":19,"text":"\"Triceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Triceps"},{"n":60,"text":"S. Maeo et al., \"Triceps brachii hypertrophy is substantially greater after elbow extension training performed in the overhead versus neutral arm position,\" Eur. J. Sport Sci., vol. 23, no. 7, pp. 1240-1250, Jul. 2023."}]}' WHERE TenBaiTap = N'Cable Overhead Triceps Extension';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214180000_ExerciseSwapPlank'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261214180000_ExerciseSwapPlank', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    ALTER TABLE [CHI_TIET_BUOI_TAP] DROP CONSTRAINT [CK_CHI_TIET_BUOI_TAP_DoLuong];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    ALTER TABLE [CHI_TIET_BUOI_TAP] DROP CONSTRAINT [CK_CHI_TIET_BUOI_TAP_KhongAm];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    ALTER TABLE [BAI_TAP] DROP CONSTRAINT [CK_BAI_TAP_LoaiDoLuong];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    DECLARE @var3 sysname;
+    SELECT @var3 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[CHI_TIET_KE_HOACH]') AND [c].[name] = N'ThoiGianGiay');
+    IF @var3 IS NOT NULL EXEC(N'ALTER TABLE [CHI_TIET_KE_HOACH] DROP CONSTRAINT [' + @var3 + '];');
+    ALTER TABLE [CHI_TIET_KE_HOACH] DROP COLUMN [ThoiGianGiay];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    DECLARE @var4 sysname;
+    SELECT @var4 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[CHI_TIET_BUOI_TAP]') AND [c].[name] = N'ThoiGianGiay');
+    IF @var4 IS NOT NULL EXEC(N'ALTER TABLE [CHI_TIET_BUOI_TAP] DROP CONSTRAINT [' + @var4 + '];');
+    ALTER TABLE [CHI_TIET_BUOI_TAP] DROP COLUMN [ThoiGianGiay];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    DECLARE @var5 sysname;
+    SELECT @var5 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[BAI_TAP]') AND [c].[name] = N'LoaiDoLuong');
+    IF @var5 IS NOT NULL EXEC(N'ALTER TABLE [BAI_TAP] DROP CONSTRAINT [' + @var5 + '];');
+    ALTER TABLE [BAI_TAP] DROP COLUMN [LoaiDoLuong];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    DECLARE @var6 sysname;
+    SELECT @var6 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[CHI_TIET_BUOI_TAP]') AND [c].[name] = N'SoLan');
+    IF @var6 IS NOT NULL EXEC(N'ALTER TABLE [CHI_TIET_BUOI_TAP] DROP CONSTRAINT [' + @var6 + '];');
+    EXEC(N'UPDATE [CHI_TIET_BUOI_TAP] SET [SoLan] = 0 WHERE [SoLan] IS NULL');
+    ALTER TABLE [CHI_TIET_BUOI_TAP] ALTER COLUMN [SoLan] int NOT NULL;
+    ALTER TABLE [CHI_TIET_BUOI_TAP] ADD DEFAULT 0 FOR [SoLan];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [CHI_TIET_BUOI_TAP] ADD CONSTRAINT [CK_CHI_TIET_BUOI_TAP_KhongAm] CHECK ([SoLan] >= 0 AND ISNULL([KhoiLuongKg], 0) >= 0)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261214190557_DropTimedMeasure'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261214190557_DropTimedMeasure', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"squat","equipment":"Thanh đòn, giá đỡ","primary":["gluteusMaximus","quadriceps"],"secondary":["erectorSpinae","adductorMagnus"],"setup":[{"text":"Đặt thanh đòn lên phần cơ thang phía trên lưng, hai tay nắm thanh rộng hơn vai; đứng hai chân rộng hơn hông một chút, mũi chân hơi xoay ra ngoài.","src":[2,61]},{"text":"Kéo hai bả vai xuống và ra sau.","src":[2]}],"steps":[{"text":"Gồng chặt bụng, ngực mở, đầu hơi ngẩng, dồn trọng lượng về phía gót.","src":[2]},{"text":"Đẩy hông ra sau rồi hạ xuống, để gối tiến ra trước từ từ, kiểm soát cẳng chân không đổ về trước quá mức.","src":[2]},{"text":"Hạ tới khi đùi song song hoặc gần song song với sàn. Dừng sớm hơn nếu gót bắt đầu nhấc hoặc lưng bắt đầu cong.","src":[2]},{"text":"Đứng lên: đạp chân xuống sàn bằng gót, duỗi hông và gối cùng lúc, hông và thân đi lên cùng nhau.","src":[2]}],"posture":[{"at":"spine","text":"Lưng phẳng, ngực mở suốt động tác","src":[2]},{"at":"knee","text":"Gối hướng theo ngón chân thứ hai, không đổ vào trong","src":[2]},{"at":"heel","text":"Gót luôn chạm sàn","src":[2]},{"at":"shin","text":"Ở điểm thấp nhất, cẳng chân và thân gần song song","src":[2]}],"force":{"text":"Đạp đều qua cả bàn chân (tripod foot: gót, gốc ngón cái và gốc ngón út); hông và thân đi lên cùng tốc độ.","src":[2]},"breathing":{"text":"Hít vào khi hạ xuống, thở ra khi đứng lên.","src":[2],"general":false},"phases":[{"name":"Hạ xuống","contract":[],"lengthen":["gluteusMaximus","quadriceps"]},{"name":"Đứng lên","contract":["gluteusMaximus","quadriceps"],"lengthen":[]}],"mistakes":[{"error":"Lưng cong khi xuống sâu","fix":"Chỉ xuống tới độ sâu còn giữ được lưng phẳng","src":[2]},{"error":"Gót nhấc lên","fix":"Dồn trọng lượng về gót, giảm độ sâu","src":[2]},{"error":"Gối đổ vào trong","fix":"Giữ gối hướng theo ngón chân thứ hai","src":[2]}],"notes":[{"text":"Đùi sau hoạt động khi squat nhưng không to lên sau 10 tuần tập; cơ khép lớn và cơ mông thì có (đo MRI). Vì vậy đùi sau không tô màu.","src":[65]}],"muscles":[{"name":"Cơ mông lớn","latin":"gluteus maximus","group":"glutes","origin":"Mặt sau xương chậu, xương cùng, xương cụt","insertion":"Lồi củ mông xương đùi và dải chậu chày","action":"Duỗi hông, đưa đùi ra sau","src":[1,22],"key":"gluteusMaximus"},{"name":"Cơ tứ đầu đùi","latin":"quadriceps femoris","group":"quads","origin":"Thẳng đùi: gai chậu trước dưới, bờ trên ổ cối. Rộng ngoài: mấu chuyển lớn, đường gian mấu, đường ráp. Rộng trong: đường ráp, đường gian mấu. Rộng giữa: đầu trên thân xương đùi","insertion":"Gân chung bám xương bánh chè, tiếp bằng dây chằng bánh chè xuống lồi củ xương chày","action":"Duỗi gối; phần thẳng đùi phụ gập hông","src":[1],"key":"quadriceps"},{"name":"Cơ dựng sống","latin":"erector spinae","group":"back","origin":"Gai đốt sống T9–T12, dốc trong mào chậu mặt sau","insertion":"Gai đốt sống T1–T2 và các đốt sống cổ","action":"Duỗi cột sống, kiểm soát gập và xoay, giữ đường cong thắt lưng","src":[1,21],"key":"erectorSpinae"},{"name":"Cơ khép lớn","latin":"adductor magnus","group":"hamstrings","origin":"Ngành ngồi, ngành mu, ụ ngồi","insertion":"Đường ráp và củ cơ khép xương đùi","action":"Khép đùi, phụ duỗi hông","src":[1,27],"key":"adductorMagnus"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":21,"text":"\"Erector spinae muscles,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Erector_spinae_muscles"},{"n":22,"text":"\"Gluteus maximus,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_maximus"},{"n":27,"text":"\"Adductor magnus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Adductor_magnus_muscle"},{"n":61,"text":"G. G. Haff and N. T. Triplett, Eds., Essentials of Strength Training and Conditioning (Back Squat), 4th ed. Human Kinetics / NSCA, 2016."},{"n":65,"text":"K. Kubo, T. Ikebukuro, and H. Yata, \"Effects of squat training with different depths on lower limb muscle volumes,\" Eur. J. Appl. Physiol., vol. 119, no. 9, pp. 1933–1942, 2019, doi: 10.1007/s00421-019-04181-y."}]}' WHERE TenBaiTap = N'Squat';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"pushUp","equipment":"Không cần dụng cụ","primary":["pectoralisMajor"],"secondary":["deltoid","tricepsBrachii","rectusAbdominis","gluteusMaximus","quadriceps"],"setup":[{"text":"Quỳ trên thảm, cúi người đặt hai lòng bàn tay xuống sàn rộng bằng vai, ngón tay hướng ra trước hoặc hơi xoay vào.","src":[4]},{"text":"Dồn người tới khi vai nằm ngay trên bàn tay.","src":[4]},{"text":"Duỗi thẳng người, hông và gối không gập; gồng bụng, mông, đùi; đầu thẳng hàng cột sống; hai chân khép, mũi chân chống sàn.","src":[4]}],"steps":[{"text":"Hạ người xuống với thân cứng như tấm ván, tới khi ngực hoặc cằm chạm sàn.","src":[4]},{"text":"Đẩy người lên như đang đẩy mặt sàn ra xa, tới khi khuỷu duỗi hẳn.","src":[4]}],"posture":[{"at":"spine","text":"Thắt lưng không võng xuống","src":[4]},{"at":"hip","text":"Hông không nhô lên","src":[4]},{"at":"head","text":"Đầu thẳng hàng cột sống","src":[4]}],"force":{"text":"\"Đẩy sàn ra xa\"; dồn lực qua gót bàn tay và mép ngoài lòng bàn tay để vai vững hơn.","src":[4]},"breathing":{"text":"Hít vào khi hạ xuống, thở ra khi đẩy lên.","src":[2],"general":true},"phases":[{"name":"Hạ xuống","contract":[],"lengthen":["pectoralisMajor","deltoid","tricepsBrachii"]},{"name":"Đẩy lên","contract":["pectoralisMajor","deltoid","tricepsBrachii"],"lengthen":[]}],"mistakes":[{"error":"Võng lưng","fix":"Gồng bụng và mông suốt hiệp","src":[4]},{"error":"Nhô hông","fix":"Giữ người thẳng một đường từ đầu tới gót","src":[4]}],"notes":[{"text":"Biến thể: bàn tay hướng thẳng ra trước, khuỷu khép sát thân sẽ dồn tải sang tam đầu và có thể giảm áp lực lên vai.","src":[4]},{"text":"Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.","src":[63,64]}],"muscles":[{"name":"Cơ ngực lớn","latin":"pectoralis major","group":"chest","origin":"Xương đòn, xương ức, sụn sườn 1–6 (hoặc 1–7), cân cơ chéo bụng ngoài","insertion":"Mép ngoài rãnh gian củ xương cánh tay","action":"Đưa cánh tay ra trước, khép hai khuỷu lại gần nhau","src":[1,15],"key":"pectoralisMajor"},{"name":"Cơ delta","latin":"deltoid","group":"shoulders","origin":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","insertion":"Lồi củ delta xương cánh tay","action":"Nâng (dạng) cánh tay; phần trước gập vai, phần sau duỗi vai","src":[1,16],"key":"deltoid"},{"name":"Cơ tam đầu cánh tay","latin":"triceps brachii","group":"triceps","origin":"Củ dưới ổ chảo xương bả vai, mặt sau thân xương cánh tay","insertion":"Mỏm khuỷu xương trụ","action":"Duỗi khuỷu","src":[1,19],"key":"tricepsBrachii"},{"name":"Cơ thẳng bụng","latin":"rectus abdominis","group":"abs","origin":"Mào mu và khớp mu","insertion":"Xương ức, sụn sườn 5–7","action":"Gập thân (cột sống)","src":[1],"key":"rectusAbdominis"},{"name":"Cơ mông lớn","latin":"gluteus maximus","group":"glutes","origin":"Mặt sau xương chậu, xương cùng, xương cụt","insertion":"Lồi củ mông xương đùi và dải chậu chày","action":"Duỗi hông, đưa đùi ra sau","src":[1,22],"key":"gluteusMaximus"},{"name":"Cơ tứ đầu đùi","latin":"quadriceps femoris","group":"quads","origin":"Thẳng đùi: gai chậu trước dưới, bờ trên ổ cối. Rộng ngoài: mấu chuyển lớn, đường gian mấu, đường ráp. Rộng trong: đường ráp, đường gian mấu. Rộng giữa: đầu trên thân xương đùi","insertion":"Gân chung bám xương bánh chè, tiếp bằng dây chằng bánh chè xuống lồi củ xương chày","action":"Duỗi gối; phần thẳng đùi phụ gập hông","src":[1],"key":"quadriceps"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":4,"text":"American Council on Exercise, \"Push-up,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":15,"text":"\"Pectoralis major,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Pectoralis_major"},{"n":16,"text":"\"Deltoid muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Deltoid_muscle"},{"n":19,"text":"\"Triceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Triceps"},{"n":22,"text":"\"Gluteus maximus,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_maximus"},{"n":63,"text":"Y. A. C. Campos et al., \"Different shoulder exercises affect the activation of deltoid portions in resistance-trained individuals,\" J. Hum. Kinet., vol. 75, pp. 5–14, 2020, doi: 10.2478/hukin-2020-0033."},{"n":64,"text":"S. Alizadeh, M. Rayner, M. M. I. Mahmoud, and D. G. Behm, \"Push-ups vs. bench press differences in repetitions and muscle activation between sexes,\" J. Sports Sci. Med., vol. 19, no. 2, pp. 289–297, 2020."}]}' WHERE TenBaiTap = N'Push-up';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"benchPress","equipment":"Ghế phẳng, 2 tạ đơn","primary":["pectoralisMajor"],"secondary":["deltoid","tricepsBrachii"],"setup":[{"text":"Cầm hai tạ, nằm ngửa trên ghế phẳng, hai bàn chân đặt chắc trên sàn.","src":[5]},{"text":"Kéo bả vai xuống và ra sau, ép vào ghế; đầu, vai, mông chạm ghế, chân chạm sàn suốt bài.","src":[5]},{"text":"Nắm tạ lòng bàn tay hướng về phía chân, ngón cái quấn quanh tay cầm; đẩy tạ lên tới khi khuỷu duỗi hẳn, tạ ngang hoặc hơi thấp hơn tầm mắt, cổ tay thẳng.","src":[5]},{"text":"Cần người hỗ trợ khi tạ nặng.","src":[5]}],"steps":[{"text":"Hạ tạ có kiểm soát về giữa ngực, hơi mở ra về phía nách, chạm ngực nhẹ, không nảy.","src":[5]},{"text":"Đẩy tạ lên tới khi khuỷu duỗi hẳn.","src":[5]},{"text":"Hết hiệp thì ra hiệu cho người hỗ trợ đỡ tạ.","src":[5]}],"posture":[{"at":"spine","text":"Thắt lưng không ưỡn khỏi ghế","src":[5]},{"at":"wrist","text":"Cổ tay thẳng hàng cẳng tay","src":[5]},{"at":"shoulder","text":"Đầu, vai, mông luôn chạm ghế","src":[5]}],"force":{"text":"Đẩy thẳng lên từ ngực. Khép khuỷu gần thân dồn nhiều vào tam đầu; mở khuỷu dồn nhiều vào ngực.","src":[5]},"breathing":{"text":"Hít vào khi hạ tạ, thở ra khi đẩy lên.","src":[5],"general":false},"phases":[{"name":"Hạ tạ","contract":[],"lengthen":["pectoralisMajor","tricepsBrachii"]},{"name":"Đẩy lên","contract":["pectoralisMajor","tricepsBrachii"],"lengthen":[]}],"mistakes":[{"error":"Nảy tạ khỏi ngực","fix":"Chạm nhẹ rồi mới đẩy","src":[5]},{"error":"Ưỡn lưng để đẩy","fix":"Giảm tạ, giữ mông chạm ghế","src":[5]},{"error":"Gập cổ tay","fix":"Giữ cổ tay thẳng","src":[5]}],"notes":[{"text":"Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.","src":[63,64]}],"muscles":[{"name":"Cơ ngực lớn","latin":"pectoralis major","group":"chest","origin":"Xương đòn, xương ức, sụn sườn 1–6 (hoặc 1–7), cân cơ chéo bụng ngoài","insertion":"Mép ngoài rãnh gian củ xương cánh tay","action":"Đưa cánh tay ra trước, khép hai khuỷu lại gần nhau","src":[1,15],"key":"pectoralisMajor"},{"name":"Cơ delta","latin":"deltoid","group":"shoulders","origin":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","insertion":"Lồi củ delta xương cánh tay","action":"Nâng (dạng) cánh tay; phần trước gập vai, phần sau duỗi vai","src":[1,16],"key":"deltoid"},{"name":"Cơ tam đầu cánh tay","latin":"triceps brachii","group":"triceps","origin":"Củ dưới ổ chảo xương bả vai, mặt sau thân xương cánh tay","insertion":"Mỏm khuỷu xương trụ","action":"Duỗi khuỷu","src":[1,19],"key":"tricepsBrachii"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":5,"text":"American Council on Exercise, \"Chest Press,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":15,"text":"\"Pectoralis major,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Pectoralis_major"},{"n":16,"text":"\"Deltoid muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Deltoid_muscle"},{"n":19,"text":"\"Triceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Triceps"},{"n":63,"text":"Y. A. C. Campos et al., \"Different shoulder exercises affect the activation of deltoid portions in resistance-trained individuals,\" J. Hum. Kinet., vol. 75, pp. 5–14, 2020, doi: 10.2478/hukin-2020-0033."},{"n":64,"text":"S. Alizadeh, M. Rayner, M. M. I. Mahmoud, and D. G. Behm, \"Push-ups vs. bench press differences in repetitions and muscle activation between sexes,\" J. Sports Sci. Med., vol. 19, no. 2, pp. 289–297, 2020."}]}' WHERE TenBaiTap = N'Dumbbell Bench Press';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"row","equipment":"Ghế phẳng, 1 tạ đơn","primary":["latissimusDorsi","rhomboidMajor","trapezius"],"secondary":["bicepsBrachii","brachialis","brachioradialis"],"setup":[{"text":"Tay phải cầm tạ. Gối trái và tay trái chống lên ghế, tay trái ngay dưới vai, gối trái ngay dưới hông.","src":[6]},{"text":"Gồng bụng; lưng phẳng, đầu thẳng hàng cột sống.","src":[6]},{"text":"Kéo bả vai xuống và ra sau nhưng không ưỡn thắt lưng, giữ nguyên tư thế đó.","src":[6]},{"text":"Thả tay phải duỗi thẳng xuống sàn, không xoay thân, không xệ vai.","src":[6]}],"steps":[{"text":"Kéo tạ lên bằng cách gập khuỷu, đưa cánh tay ra sau, tay sát thân. Dừng ở điểm cao nhất mà thân chưa phải xoay.","src":[6]},{"text":"Hạ tạ chậm về vị trí đầu, giữ lưng phẳng và bả vai không trượt ra.","src":[6]},{"text":"Làm xong một bên rồi đổi tay.","src":[]}],"posture":[{"at":"spine","text":"Lưng phẳng","src":[6]},{"at":"torso","text":"Thân không xoay khi kéo","src":[6]},{"at":"shoulder","text":"Bả vai giữ ở tư thế kéo về sau","src":[6]}],"force":{"text":"Đưa khuỷu ra sau, không giật bằng cổ tay. Có thể nhìn gương để kiểm tra lưng, vai và độ xoay thân.","src":[6]},"breathing":{"text":"Thở ra khi kéo lên, hít vào khi hạ xuống.","src":[6],"general":false},"phases":[{"name":"Kéo lên","contract":["latissimusDorsi","rhomboidMajor","bicepsBrachii"],"lengthen":[]},{"name":"Hạ xuống","contract":[],"lengthen":["latissimusDorsi","rhomboidMajor","bicepsBrachii"]}],"mistakes":[{"error":"Xoay thân để kéo cao hơn","fix":"Dừng ở điểm cao nhất mà thân vẫn yên","src":[6]},{"error":"Lưng cong","fix":"Gồng bụng, giữ lưng phẳng","src":[6]}],"notes":[{"text":"ACE chỉ ghi vùng cơ là lưng; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]},{"text":"Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.","src":[66,67]}],"muscles":[{"name":"Cơ lưng rộng (lưng xô)","latin":"latissimus dorsi","group":"back","origin":"Gai đốt sống ngực T7–T12, các đốt dưới, xương sườn 9–12, mào chậu","insertion":"Đáy rãnh gian củ xương cánh tay","action":"Kéo khuỷu ra sau và xuống, khép cánh tay vào thân","src":[1,17],"key":"latissimusDorsi"},{"name":"Cơ trám lớn","latin":"rhomboid major","group":"back","origin":"Gai đốt sống T2–T5","insertion":"Bờ trong xương bả vai","action":"Kéo bả vai vào trong, giữ vững bả vai","src":[1],"key":"rhomboidMajor"},{"name":"Cơ thang","latin":"trapezius","group":"back","origin":"Xương chẩm, cột sống cổ – ngực","insertion":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","action":"Nhún vai, kéo hai bả vai lại gần nhau, hạ bả vai","src":[1],"key":"trapezius"},{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":6,"text":"American Council on Exercise, \"Single-arm Row,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":17,"text":"\"Latissimus dorsi muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Latissimus_dorsi_muscle"},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":66,"text":"T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215."},{"n":67,"text":"J. A. Dickie, J. A. Faulkner, M. J. Barnes, and S. D. Lark, \"Electromyographic analysis of muscle activation during pull-up variations,\" J. Electromyogr. Kinesiol., vol. 32, pp. 30–36, 2017, doi: 10.1016/j.jelekin.2016.11.004."}]}' WHERE TenBaiTap = N'One-arm Dumbbell Row';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"pullUp","equipment":"Xà đơn","primary":["latissimusDorsi"],"secondary":["bicepsBrachii","brachialis","rhomboidMajor","trapezius","brachioradialis"],"setup":[{"text":"Đứng dưới xà, nắm xà lòng bàn tay hướng ra trước, ngón cái quấn quanh xà.","src":[7]},{"text":"Bắt chéo hai chân, gồng bụng, đầu thẳng hàng với thân, cổ tay thẳng.","src":[7]},{"text":"Kéo bả vai ra sau và xuống, giữ nguyên suốt bài.","src":[7]}],"steps":[{"text":"Kéo người lên bằng cách gập khuỷu và kéo khuỷu xuống về phía hông.","src":[7]},{"text":"Lên tới khi cằm ngang xà, dừng một nhịp.","src":[7]},{"text":"Hạ chậm tới khi tay duỗi thẳng hẳn.","src":[7]}],"posture":[{"at":"torso","text":"Thân thẳng đứng, không đu người","src":[7]},{"at":"shoulder","text":"Bả vai kéo xuống và ra sau","src":[7]},{"at":"wrist","text":"Cổ tay thẳng","src":[7]}],"force":{"text":"Nghĩ tới việc kéo khuỷu xuống sàn, khuỷu ở khoảng vị trí 3 giờ và 9 giờ.","src":[7]},"breathing":{"text":"Thở ra chậm khi kéo lên; hít vào khi hạ xuống.","src":[7,2],"general":false},"phases":[{"name":"Kéo lên","contract":["latissimusDorsi","bicepsBrachii"],"lengthen":[]},{"name":"Hạ xuống","contract":[],"lengthen":["latissimusDorsi","bicepsBrachii"]}],"mistakes":[{"error":"Đu người lấy đà","fix":"Bắt chéo chân, gồng bụng","src":[7]},{"error":"Thả rơi khi hạ","fix":"Hạ chậm","src":[7]}],"notes":[{"text":"Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.","src":[66,67,68]}],"muscles":[{"name":"Cơ lưng rộng (lưng xô)","latin":"latissimus dorsi","group":"back","origin":"Gai đốt sống ngực T7–T12, các đốt dưới, xương sườn 9–12, mào chậu","insertion":"Đáy rãnh gian củ xương cánh tay","action":"Kéo khuỷu ra sau và xuống, khép cánh tay vào thân","src":[1,17],"key":"latissimusDorsi"},{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ trám lớn","latin":"rhomboid major","group":"back","origin":"Gai đốt sống T2–T5","insertion":"Bờ trong xương bả vai","action":"Kéo bả vai vào trong, giữ vững bả vai","src":[1],"key":"rhomboidMajor"},{"name":"Cơ thang","latin":"trapezius","group":"back","origin":"Xương chẩm, cột sống cổ – ngực","insertion":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","action":"Nhún vai, kéo hai bả vai lại gần nhau, hạ bả vai","src":[1],"key":"trapezius"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":7,"text":"American Council on Exercise, \"Pull-ups,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/191/pull-ups/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":17,"text":"\"Latissimus dorsi muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Latissimus_dorsi_muscle"},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":66,"text":"T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215."},{"n":67,"text":"J. A. Dickie, J. A. Faulkner, M. J. Barnes, and S. D. Lark, \"Electromyographic analysis of muscle activation during pull-up variations,\" J. Electromyogr. Kinesiol., vol. 32, pp. 30–36, 2017, doi: 10.1016/j.jelekin.2016.11.004."},{"n":68,"text":"J. W. Youdas et al., \"Surface electromyographic activation patterns and elbow joint motion during a pull-up, chin-up, or perfect-pullup rotational exercise,\" J. Strength Cond. Res., vol. 24, no. 12, pp. 3404–3414, 2010, doi: 10.1519/JSC.0b013e3181f1598c."}]}' WHERE TenBaiTap = N'Pull-up';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"bicepsCurl","equipment":"2 tạ đơn","primary":["bicepsBrachii"],"secondary":["brachialis","brachioradialis"],"setup":[{"text":"Đứng thẳng, khuỷu sát hai bên thân (hoặc ngồi tựa lưng, đầu, vai, mông chạm ghế, bàn chân phẳng trên sàn).","src":[12,11]},{"text":"Nắm tạ lòng bàn tay ngửa ra trước, tay buông sát thân.","src":[11]},{"text":"Kéo bả vai xuống và ra sau.","src":[11]}],"steps":[{"text":"Gập hai khuỷu cùng lúc, đưa tạ lên về phía ngực.","src":[11]},{"text":"Hạ chậm về vị trí ban đầu.","src":[11,12]}],"posture":[{"at":"elbow","text":"Khuỷu ghim sát thân, không đưa ra trước","src":[11,12]},{"at":"spine","text":"Không ưỡn lưng, ngực giữ yên","src":[11,12]},{"at":"wrist","text":"Cổ tay thẳng hàng cẳng tay","src":[11]},{"at":"shoulder","text":"Không nhún vai","src":[11]}],"force":{"text":"Giữ khuỷu sát thân, xoay cổ tay ngửa lên (supinate) khi cuốn tạ, thân không đánh đà.","src":[12]},"breathing":{"text":"Thở ra khi cuốn lên, hít vào khi hạ xuống.","src":[11],"general":false},"phases":[{"name":"Cuốn lên","contract":["bicepsBrachii","brachialis"],"lengthen":[]},{"name":"Hạ xuống","contract":[],"lengthen":["bicepsBrachii","brachialis"]}],"mistakes":[{"error":"Đánh đà bằng lưng","fix":"Giữ ngực yên, giảm tạ","src":[12]},{"error":"Khuỷu trôi ra trước","fix":"Ghim khuỷu sát thân","src":[11]}],"notes":[{"text":"Cơ cánh tay quay (brachioradialis) phụ gập khuỷu; hoạt động của nó không khác nhiều giữa cầm ngửa và cầm dọc, tăng rõ khi cầm úp.","src":[66]}],"muscles":[{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":11,"text":"American Council on Exercise, \"Seated Biceps Curl,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/"},{"n":12,"text":"American Council on Exercise, \"Bicep Curl,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/70/bicep-curl/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":66,"text":"T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215."}]}' WHERE TenBaiTap = N'Dumbbell Biceps Curl';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"barbellBenchPress","equipment":"Ghế phẳng, thanh đòn, giá đỡ","primary":["pectoralisMajor"],"secondary":["deltoid","tricepsBrachii"],"setup":[{"text":"Nằm ngửa trên ghế phẳng, nắm thanh đòn rộng hơn vai một chút.","src":[41]},{"text":"Đạp hai bàn chân xuống sàn và ép hông vào ghế khi nhấc thanh khỏi giá.","src":[41]}],"steps":[{"text":"Hạ thanh xuống ngực, để khuỷu mở sang hai bên.","src":[41]},{"text":"Dừng khi khuỷu xuống thấp hơn mặt ghế một chút.","src":[41]},{"text":"Đạp chân xuống sàn và đẩy thanh về vị trí đầu.","src":[41]}],"posture":[{"at":"hip","text":"Hông áp vào ghế suốt động tác","src":[41]},{"at":"heel","text":"Bàn chân đạp chắc xuống sàn","src":[41]},{"at":"elbow","text":"Khuỷu mở sang hai bên khi hạ","src":[41]}],"force":{"text":"Đạp chân xuống sàn khi đẩy thanh lên.","src":[41]},"breathing":{"text":"Hít vào khi hạ thanh, thở ra khi đẩy lên. Không nín thở.","src":[2,13],"general":true},"phases":[{"name":"Hạ thanh","contract":[],"lengthen":["pectoralisMajor","deltoid","tricepsBrachii"]},{"name":"Đẩy lên","contract":["pectoralisMajor","deltoid","tricepsBrachii"],"lengthen":[]}],"mistakes":[{"error":"Hông nhấc khỏi ghế","fix":"Ép hông vào ghế, đạp chân xuống sàn","src":[41]},{"error":"Hạ quá sâu","fix":"Dừng khi khuỷu vừa thấp hơn mặt ghế","src":[41]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]},{"text":"Khi nâng nặng nên có người hỗ trợ đứng sau đầu.","src":[36]},{"text":"Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.","src":[63,64]}],"muscles":[{"name":"Cơ ngực lớn","latin":"pectoralis major","group":"chest","origin":"Xương đòn, xương ức, sụn sườn 1–6 (hoặc 1–7), cân cơ chéo bụng ngoài","insertion":"Mép ngoài rãnh gian củ xương cánh tay","action":"Đưa cánh tay ra trước, khép hai khuỷu lại gần nhau","src":[1,15],"key":"pectoralisMajor"},{"name":"Cơ delta","latin":"deltoid","group":"shoulders","origin":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","insertion":"Lồi củ delta xương cánh tay","action":"Nâng (dạng) cánh tay; phần trước gập vai, phần sau duỗi vai","src":[1,16],"key":"deltoid"},{"name":"Cơ tam đầu cánh tay","latin":"triceps brachii","group":"triceps","origin":"Củ dưới ổ chảo xương bả vai, mặt sau thân xương cánh tay","insertion":"Mỏm khuỷu xương trụ","action":"Duỗi khuỷu","src":[1,19],"key":"tricepsBrachii"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":15,"text":"\"Pectoralis major,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Pectoralis_major"},{"n":16,"text":"\"Deltoid muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Deltoid_muscle"},{"n":19,"text":"\"Triceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Triceps"},{"n":36,"text":"American Council on Exercise, \"Incline Chest Press,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/25/incline-chest-press/"},{"n":41,"text":"American Council on Exercise, \"Chest Press,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/5/chest-press/"},{"n":63,"text":"Y. A. C. Campos et al., \"Different shoulder exercises affect the activation of deltoid portions in resistance-trained individuals,\" J. Hum. Kinet., vol. 75, pp. 5–14, 2020, doi: 10.2478/hukin-2020-0033."},{"n":64,"text":"S. Alizadeh, M. Rayner, M. M. I. Mahmoud, and D. G. Behm, \"Push-ups vs. bench press differences in repetitions and muscle activation between sexes,\" J. Sports Sci. Med., vol. 19, no. 2, pp. 289–297, 2020."}]}' WHERE TenBaiTap = N'Barbell Bench Press';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"inclinePress","equipment":"Ghế dốc 30–45°, 2 tạ đơn","primary":["pectoralisMajor"],"secondary":["deltoid","tricepsBrachii"],"setup":[{"text":"Ngồi tựa ghế dốc 45–60 độ, bàn chân đặt phẳng trên sàn, cột sống trung tính.","src":[36]},{"text":"Kéo bả vai xuống và ra sau, áp chắc vào ghế.","src":[36]},{"text":"Đẩy hai tạ lên trên ngang mắt hoặc cao hơn một chút, khuỷu duỗi hết, cổ tay thẳng.","src":[36]}],"steps":[{"text":"Hít vào, hạ tạ chậm về phía ngực trên, hơi chếch về nách, khuỷu nằm dưới cổ tay.","src":[36]},{"text":"Chạm nhẹ tạ vào ngực, không nảy.","src":[36]},{"text":"Thở ra, đẩy tạ lên tới khi khuỷu duỗi hết, giữ nguyên các điểm tựa và cổ tay thẳng.","src":[36]}],"posture":[{"at":"spine","text":"Không ưỡn thắt lưng","src":[36]},{"at":"shoulder","text":"Bả vai áp chắc vào ghế","src":[36]},{"at":"wrist","text":"Cổ tay thẳng","src":[36]},{"at":"elbow","text":"Khuỷu luôn nằm dưới cổ tay","src":[36]}],"force":{"text":"Khuỷu khép sát thân thì tam đầu làm nhiều hơn; khuỷu mở thì ngực làm nhiều hơn.","src":[36]},"breathing":{"text":"Hít vào khi hạ tạ, thở ra khi đẩy lên.","src":[36],"general":false},"phases":[{"name":"Hạ tạ","contract":[],"lengthen":["pectoralisMajor","deltoid"]},{"name":"Đẩy lên","contract":["pectoralisMajor","deltoid","tricepsBrachii"],"lengthen":[]}],"mistakes":[{"error":"Nảy tạ trên ngực","fix":"Chạm nhẹ rồi đẩy lên","src":[36]},{"error":"Ưỡn lưng khỏi ghế","fix":"Giữ cột sống trung tính, bả vai áp ghế","src":[36]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]},{"text":"Hết hiệp, báo người hỗ trợ và giữ chắc tạ tới khi họ đỡ lấy.","src":[36]},{"text":"Ngực là cơ chính; delt trước và tam đầu là cơ phụ vì mức hoạt động EMG thấp hơn ngực. Đặt tay hẹp hoặc khép khuỷu sát thân thì tam đầu làm nhiều hơn.","src":[63,64]}],"muscles":[{"name":"Cơ ngực lớn","latin":"pectoralis major","group":"chest","origin":"Xương đòn, xương ức, sụn sườn 1–6 (hoặc 1–7), cân cơ chéo bụng ngoài","insertion":"Mép ngoài rãnh gian củ xương cánh tay","action":"Đưa cánh tay ra trước, khép hai khuỷu lại gần nhau","src":[1,15],"key":"pectoralisMajor"},{"name":"Cơ delta","latin":"deltoid","group":"shoulders","origin":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","insertion":"Lồi củ delta xương cánh tay","action":"Nâng (dạng) cánh tay; phần trước gập vai, phần sau duỗi vai","src":[1,16],"key":"deltoid"},{"name":"Cơ tam đầu cánh tay","latin":"triceps brachii","group":"triceps","origin":"Củ dưới ổ chảo xương bả vai, mặt sau thân xương cánh tay","insertion":"Mỏm khuỷu xương trụ","action":"Duỗi khuỷu","src":[1,19],"key":"tricepsBrachii"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":15,"text":"\"Pectoralis major,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Pectoralis_major"},{"n":16,"text":"\"Deltoid muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Deltoid_muscle"},{"n":19,"text":"\"Triceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Triceps"},{"n":36,"text":"American Council on Exercise, \"Incline Chest Press,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/25/incline-chest-press/"},{"n":63,"text":"Y. A. C. Campos et al., \"Different shoulder exercises affect the activation of deltoid portions in resistance-trained individuals,\" J. Hum. Kinet., vol. 75, pp. 5–14, 2020, doi: 10.2478/hukin-2020-0033."},{"n":64,"text":"S. Alizadeh, M. Rayner, M. M. I. Mahmoud, and D. G. Behm, \"Push-ups vs. bench press differences in repetitions and muscle activation between sexes,\" J. Sports Sci. Med., vol. 19, no. 2, pp. 289–297, 2020."}]}' WHERE TenBaiTap = N'Incline Dumbbell Press';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"latPulldown","equipment":"Máy kéo xô (cáp)","primary":["latissimusDorsi"],"secondary":["bicepsBrachii","brachialis","rhomboidMajor","trapezius","brachioradialis"],"setup":[{"text":"Ngồi vào máy, chỉnh đệm đùi ôm chặt đùi.","src":[28]},{"text":"Gồng bụng, nắm thanh, kéo bả vai xuống và ra sau.","src":[28]},{"text":"Ngả người ra sau không quá khoảng 30 độ, đầu thẳng hàng cột sống.","src":[28]}],"steps":[{"text":"Thở ra, kéo thanh về phía ngực trên hoặc giữa ngực, khuỷu đi xuống phía sàn; không ngả thêm.","src":[28]},{"text":"Dừng khi khuỷu thôi đi xuống và bắt đầu lùi ra sau; kéo tiếp sẽ gây thêm áp lực lên khớp vai.","src":[28]},{"text":"Dừng một nhịp rồi thả thanh lên chậm tới khi khuỷu duỗi hết, để bả vai nâng lên nhẹ.","src":[28]}],"posture":[{"at":"spine","text":"Ngả sau tối đa khoảng 30 độ, không ngả thêm khi kéo","src":[28]},{"at":"shoulder","text":"Kéo bả vai xuống trước khi gập khuỷu","src":[28]},{"at":"head","text":"Đầu thẳng hàng cột sống","src":[28]},{"at":"elbow","text":"Khuỷu đi thẳng xuống sàn","src":[28]}],"force":{"text":"Hạ bả vai xuống rồi kéo khuỷu hướng xuống hông, thanh kéo về trước ngực trên, không giật bằng lưng.","src":[28]},"breathing":{"text":"Thở ra khi kéo xuống, hít vào khi thả lên.","src":[28,2],"general":false},"phases":[{"name":"Kéo xuống","contract":["latissimusDorsi","bicepsBrachii","rhomboidMajor"],"lengthen":[]},{"name":"Thả lên","contract":[],"lengthen":["latissimusDorsi","bicepsBrachii","rhomboidMajor"]}],"mistakes":[{"error":"Ngả người ra sau để kéo","fix":"Giữ góc ngả cố định, giảm tạ","src":[28]},{"error":"Kéo thanh quá thấp","fix":"Dừng khi khuỷu bắt đầu lùi ra sau","src":[28]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]},{"text":"Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.","src":[66,67]}],"muscles":[{"name":"Cơ lưng rộng (lưng xô)","latin":"latissimus dorsi","group":"back","origin":"Gai đốt sống ngực T7–T12, các đốt dưới, xương sườn 9–12, mào chậu","insertion":"Đáy rãnh gian củ xương cánh tay","action":"Kéo khuỷu ra sau và xuống, khép cánh tay vào thân","src":[1,17],"key":"latissimusDorsi"},{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ trám lớn","latin":"rhomboid major","group":"back","origin":"Gai đốt sống T2–T5","insertion":"Bờ trong xương bả vai","action":"Kéo bả vai vào trong, giữ vững bả vai","src":[1],"key":"rhomboidMajor"},{"name":"Cơ thang","latin":"trapezius","group":"back","origin":"Xương chẩm, cột sống cổ – ngực","insertion":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","action":"Nhún vai, kéo hai bả vai lại gần nhau, hạ bả vai","src":[1],"key":"trapezius"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":17,"text":"\"Latissimus dorsi muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Latissimus_dorsi_muscle"},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":28,"text":"American Council on Exercise, \"Seated Lat Pulldown,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/"},{"n":66,"text":"T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215."},{"n":67,"text":"J. A. Dickie, J. A. Faulkner, M. J. Barnes, and S. D. Lark, \"Electromyographic analysis of muscle activation during pull-up variations,\" J. Electromyogr. Kinesiol., vol. 32, pp. 30–36, 2017, doi: 10.1016/j.jelekin.2016.11.004."}]}' WHERE TenBaiTap = N'Lat Pulldown';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"seatedRow","equipment":"Máy kéo cáp ngồi","primary":["latissimusDorsi","rhomboidMajor","trapezius"],"secondary":["bicepsBrachii","brachialis","brachioradialis"],"setup":[{"text":"Ngồi thẳng, bàn chân đặt chắc, tay cầm ngang tầm vai.","src":[29]},{"text":"Gồng bụng, kéo bả vai xuống và ra sau, cổ tay thẳng.","src":[29]}],"steps":[{"text":"Thở ra, kéo khuỷu về phía sau, sát hai bên thân.","src":[29]},{"text":"Kéo tới khi khuỷu đi qua hai bên thân, dừng một nhịp.","src":[29]},{"text":"Duỗi tay về chậm, thân vẫn thẳng, bả vai không đổ ra trước.","src":[29]}],"posture":[{"at":"spine","text":"Không ngả ra sau, không ưỡn thắt lưng","src":[29]},{"at":"torso","text":"Thân thẳng đứng suốt động tác","src":[29]},{"at":"wrist","text":"Cổ tay thẳng","src":[29]},{"at":"head","text":"Đầu giữ yên","src":[29]}],"force":{"text":"Kéo khuỷu ra sau về phía hông, khép bả vai (retract scapula) ở cuối pha kéo, không ngả người giật tạ.","src":[29]},"breathing":{"text":"Thở ra khi kéo, hít vào khi duỗi tay về.","src":[29,2],"general":false},"phases":[{"name":"Kéo về","contract":["latissimusDorsi","rhomboidMajor","bicepsBrachii"],"lengthen":[]},{"name":"Duỗi tay","contract":[],"lengthen":["latissimusDorsi","rhomboidMajor","bicepsBrachii"]}],"mistakes":[{"error":"Ngả người ra sau để kéo","fix":"Giữ thân thẳng, giảm tạ","src":[29]},{"error":"Bả vai đổ ra trước khi duỗi tay","fix":"Giữ bả vai ở tư thế kéo về sau","src":[29]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]},{"text":"Trang ACE hướng dẫn trên máy kéo ngồi có đệm ngực; với tay cầm cáp, cách kéo giống nhau và thân giữ thẳng, không ngả.","src":[29]},{"text":"Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.","src":[66,67]}],"muscles":[{"name":"Cơ lưng rộng (lưng xô)","latin":"latissimus dorsi","group":"back","origin":"Gai đốt sống ngực T7–T12, các đốt dưới, xương sườn 9–12, mào chậu","insertion":"Đáy rãnh gian củ xương cánh tay","action":"Kéo khuỷu ra sau và xuống, khép cánh tay vào thân","src":[1,17],"key":"latissimusDorsi"},{"name":"Cơ trám lớn","latin":"rhomboid major","group":"back","origin":"Gai đốt sống T2–T5","insertion":"Bờ trong xương bả vai","action":"Kéo bả vai vào trong, giữ vững bả vai","src":[1],"key":"rhomboidMajor"},{"name":"Cơ thang","latin":"trapezius","group":"back","origin":"Xương chẩm, cột sống cổ – ngực","insertion":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","action":"Nhún vai, kéo hai bả vai lại gần nhau, hạ bả vai","src":[1],"key":"trapezius"},{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":17,"text":"\"Latissimus dorsi muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Latissimus_dorsi_muscle"},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":29,"text":"American Council on Exercise, \"Seated Row,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/168/seated-row/"},{"n":66,"text":"T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215."},{"n":67,"text":"J. A. Dickie, J. A. Faulkner, M. J. Barnes, and S. D. Lark, \"Electromyographic analysis of muscle activation during pull-up variations,\" J. Electromyogr. Kinesiol., vol. 32, pp. 30–36, 2017, doi: 10.1016/j.jelekin.2016.11.004."}]}' WHERE TenBaiTap = N'Seated Cable Row';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"barbellRow","equipment":"Thanh đòn, bánh tạ","primary":["latissimusDorsi","rhomboidMajor","trapezius"],"secondary":["bicepsBrachii","brachialis","erectorSpinae","brachioradialis"],"setup":[{"text":"Đứng hai chân rộng bằng vai, nắm thanh đòn rộng hơn vai một chút, lòng bàn tay hướng về thân.","src":[57]},{"text":"Gập gối nhẹ, đẩy hông ra sau cho thân trên nghiêng khoảng 45 độ, lưng giữ phẳng.","src":[57]}],"steps":[{"text":"Thở ra, kéo thanh đòn về phía bụng dưới hoặc rốn bằng cách dẫn khuỷu tay ra sau và khép hai bả vai.","src":[57]},{"text":"Dừng nửa giây ở đỉnh khi thanh chạm nhẹ vùng bụng, giữ góc nghiêng thân ổn định.","src":[57]},{"text":"Hít vào, hạ thanh chậm có kiểm soát tới khi hai tay duỗi thẳng hoàn toàn.","src":[57]}],"posture":[{"at":"spine","text":"Giữ lưng phẳng và góc nghiêng thân cố định suốt hiệp","src":[57]},{"at":"shoulder","text":"Ép bả vai vào nhau ở đỉnh kéo, không nhún vai lên tai","src":[57]},{"at":"head","text":"Mắt nhìn chếch xuống sàn phía trước, cổ thẳng hàng lưng","src":[57]}],"force":{"text":"Kéo khuỷu tay lùi về phía hông và siết lưng giữa, không giật thân trên lên để ăn gian.","src":[57]},"breathing":{"text":"Thở ra khi kéo thanh lên, hít vào khi hạ thanh xuống.","src":[57,2],"general":false},"phases":[{"name":"Kéo lên","contract":["latissimusDorsi","rhomboidMajor","trapezius","bicepsBrachii"],"lengthen":[]},{"name":"Hạ xuống","contract":["erectorSpinae"],"lengthen":["latissimusDorsi","rhomboidMajor","trapezius"]}],"mistakes":[{"error":"Vung thân trên lên xuống để kéo tạ","fix":"Giảm mức tạ và giữ góc nghiêng thân cố định","src":[57]},{"error":"Kéo thanh lên quá cao sát ngực làm nhún vai","fix":"Hướng thanh về vùng bụng dưới hoặc rốn","src":[57]}],"notes":[{"text":"Nằm trong nhóm bài kích hoạt đồng thời nhiều lớp cơ lưng trên hiệu quả nhất theo nghiên cứu EMG của ACE.","src":[57]},{"text":"Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.","src":[66,67]}],"muscles":[{"name":"Cơ lưng rộng (lưng xô)","latin":"latissimus dorsi","group":"back","origin":"Gai đốt sống ngực T7–T12, các đốt dưới, xương sườn 9–12, mào chậu","insertion":"Đáy rãnh gian củ xương cánh tay","action":"Kéo khuỷu ra sau và xuống, khép cánh tay vào thân","src":[1,17],"key":"latissimusDorsi"},{"name":"Cơ trám lớn","latin":"rhomboid major","group":"back","origin":"Gai đốt sống T2–T5","insertion":"Bờ trong xương bả vai","action":"Kéo bả vai vào trong, giữ vững bả vai","src":[1],"key":"rhomboidMajor"},{"name":"Cơ thang","latin":"trapezius","group":"back","origin":"Xương chẩm, cột sống cổ – ngực","insertion":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","action":"Nhún vai, kéo hai bả vai lại gần nhau, hạ bả vai","src":[1],"key":"trapezius"},{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ dựng sống","latin":"erector spinae","group":"back","origin":"Gai đốt sống T9–T12, dốc trong mào chậu mặt sau","insertion":"Gai đốt sống T1–T2 và các đốt sống cổ","action":"Duỗi cột sống, kiểm soát gập và xoay, giữ đường cong thắt lưng","src":[1,21],"key":"erectorSpinae"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":17,"text":"\"Latissimus dorsi muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Latissimus_dorsi_muscle"},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":21,"text":"\"Erector spinae muscles,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Erector_spinae_muscles"},{"n":57,"text":"American Council on Exercise, \"Bent-Over Row,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/"},{"n":66,"text":"T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215."},{"n":67,"text":"J. A. Dickie, J. A. Faulkner, M. J. Barnes, and S. D. Lark, \"Electromyographic analysis of muscle activation during pull-up variations,\" J. Electromyogr. Kinesiol., vol. 32, pp. 30–36, 2017, doi: 10.1016/j.jelekin.2016.11.004."}]}' WHERE TenBaiTap = N'Barbell Row';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"facePull","equipment":"Máy kéo cáp, dây thừng","primary":["deltoid","rhomboidMajor","trapezius"],"secondary":["bicepsBrachii","brachialis","brachioradialis"],"setup":[{"text":"Đặt ròng rọc ngang mặt hoặc ngang ngực trên, gắn dây thừng.","src":[59]},{"text":"Nắm hai đầu dây với ngón cái hướng về phía mặt, lùi lại cho dây căng, đứng vững hơi gồng bụng.","src":[59]}],"steps":[{"text":"Thở ra, kéo hai đầu dây về hai bên tai đồng thời tách rộng dây sang hai bên.","src":[59]},{"text":"Xoay ngoài khớp vai ở cuối biên độ sao cho nắm tay nằm ngang hoặc hơi cao hơn khuỷu tay, siết lưng trên 1 nhịp.","src":[59]},{"text":"Hít vào, thả tay về trước chậm có kiểm soát tới khi tay duỗi thẳng.","src":[59]}],"posture":[{"at":"shoulder","text":"Kéo khuỷu tay cao ngang vai và xoay ngoài cổ tay ở cuối nhịp","src":[59]},{"at":"spine","text":"Giữ thân đứng thẳng, không ưỡn thắt lưng khi kéo","src":[59]},{"at":"head","text":"Giữ đầu ổn định, không rướn cổ về phía dây cáp","src":[59]}],"force":{"text":"Kéo bằng cơ vai sau và lưng trên, tách rộng hai đầu dây sang hai bên tai thay vì kéo bằng tay trước.","src":[59]},"breathing":{"text":"Thở ra khi kéo dây về phía mặt, hít vào khi thả tay ra.","src":[59,2],"general":false},"phases":[{"name":"Kéo về mặt","contract":["deltoid","rhomboidMajor","trapezius","bicepsBrachii"],"lengthen":[]},{"name":"Thả về trước","contract":[],"lengthen":["deltoid","rhomboidMajor","trapezius"]}],"mistakes":[{"error":"Dùng tạ quá nặng rồi ngả cả người ra sau để kéo","fix":"Chọn tạ nhẹ vừa sức, giữ thân đứng vững","src":[59]},{"error":"Khuỷu tay rớt thấp hơn vai làm mất xoay ngoài","fix":"Nâng khuỷu ngang vai và tách rộng dây ở cuối nhịp","src":[59]}],"notes":[{"text":"Giúp cân bằng sức mạnh vai sau và hỗ trợ ổn định khớp vai khi tập nhiều bài đẩy.","src":[59]},{"text":"Cơ cánh tay quay (brachioradialis, mặt trên cẳng tay) cùng nhị đầu và cơ cánh tay trước tham gia gập khuỷu khi kéo; cơ nắm ở cẳng tay chỉ giữ tay cầm nên không tô.","src":[66]}],"muscles":[{"name":"Cơ delta","latin":"deltoid","group":"shoulders","origin":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","insertion":"Lồi củ delta xương cánh tay","action":"Nâng (dạng) cánh tay; phần trước gập vai, phần sau duỗi vai","src":[1,16],"key":"deltoid"},{"name":"Cơ trám lớn","latin":"rhomboid major","group":"back","origin":"Gai đốt sống T2–T5","insertion":"Bờ trong xương bả vai","action":"Kéo bả vai vào trong, giữ vững bả vai","src":[1],"key":"rhomboidMajor"},{"name":"Cơ thang","latin":"trapezius","group":"back","origin":"Xương chẩm, cột sống cổ – ngực","insertion":"1/3 ngoài xương đòn, mỏm cùng vai, gai vai","action":"Nhún vai, kéo hai bả vai lại gần nhau, hạ bả vai","src":[1],"key":"trapezius"},{"name":"Cơ nhị đầu cánh tay","latin":"biceps brachii","group":"biceps","origin":"Mỏm quạ và củ trên ổ chảo xương bả vai","insertion":"Lồi củ xương quay và cân cơ nhị đầu","action":"Gập khuỷu, ngửa cẳng tay, phụ gập vai","src":[1,18],"key":"bicepsBrachii"},{"name":"Cơ cánh tay","latin":"brachialis","group":"biceps","origin":"Mặt trước đầu dưới xương cánh tay","insertion":"Mỏm vẹt và lồi củ xương trụ","action":"Gập khuỷu, tăng lực khi gập","src":[1,20],"key":"brachialis"},{"name":"Cơ cánh tay quay","latin":"brachioradialis","group":"biceps","origin":"Gờ trên lồi cầu ngoài xương cánh tay","insertion":"Mỏm trâm xương quay","action":"Gập khuỷu, mạnh nhất khi cẳng tay ở tư thế trung tính","src":[1],"key":"brachioradialis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":16,"text":"\"Deltoid muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Deltoid_muscle"},{"n":18,"text":"\"Biceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps"},{"n":20,"text":"\"Brachialis muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Brachialis_muscle"},{"n":59,"text":"American Council on Exercise & StrengthLog, \"Face Pull (Rear Deltoid and Scapular Retraction),\" ACE / StrengthLog Exercise Guides."},{"n":66,"text":"T. Kleiber, L. Kunz, and C. Disselhorst-Klug, \"Muscular coordination of biceps brachii and brachioradialis in elbow flexion with respect to hand position,\" Front. Physiol., vol. 6, art. no. 215, 2015, doi: 10.3389/fphys.2015.00215."}]}' WHERE TenBaiTap = N'Face Pull';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"lunge","equipment":"Không cần dụng cụ","primary":["gluteusMaximus","quadriceps","hamstrings"],"secondary":["gluteusMedius","obliques","transversusAbdominis"],"setup":[{"text":"Đứng hai chân sát nhau.","src":[3]},{"text":"Kéo bả vai xuống và ra sau nhưng không ưỡn thắt lưng; gồng bụng giữ cột sống cứng.","src":[3]}],"steps":[{"text":"Nhấc một chân lên, đứng thăng bằng trên chân kia một nhịp.","src":[3]},{"text":"Bước chân ra trước, gót chạm sàn trước, rồi dồn trọng lượng sang chân trước.","src":[3]},{"text":"Hạ hông thẳng xuống sàn, không đẩy hông về trước. Hạ tới độ sâu thoải mái hoặc tới khi đùi trước song song với sàn; thân có thể hơi gập ở hông nhưng lưng vẫn phẳng.","src":[3]},{"text":"Đạp mạnh chân trước để trở về tư thế đứng.","src":[3]}],"posture":[{"at":"torso","text":"Thân không nghiêng hay lắc sang bên","src":[3]},{"at":"heel","text":"Chân đứng yên tại chỗ","src":[3]},{"at":"spine","text":"Lưng phẳng","src":[3]}],"force":{"text":"Đạp chân trước để về, lực từ tứ đầu đùi và cơ mông.","src":[3]},"breathing":{"text":"Hít vào khi hạ xuống, thở ra khi đạp về.","src":[2],"general":true},"phases":[{"name":"Hạ xuống","contract":[],"lengthen":["gluteusMaximus","quadriceps"]},{"name":"Đạp về","contract":["gluteusMaximus","quadriceps"],"lengthen":[]}],"mistakes":[{"error":"Đẩy hông về trước làm gối vượt xa","fix":"Nghĩ tới việc hạ hông thẳng xuống","src":[3]},{"error":"Lắc người sang bên","fix":"Tập đứng một chân cho vững trước","src":[3]}],"notes":[],"muscles":[{"name":"Cơ mông lớn","latin":"gluteus maximus","group":"glutes","origin":"Mặt sau xương chậu, xương cùng, xương cụt","insertion":"Lồi củ mông xương đùi và dải chậu chày","action":"Duỗi hông, đưa đùi ra sau","src":[1,22],"key":"gluteusMaximus"},{"name":"Cơ tứ đầu đùi","latin":"quadriceps femoris","group":"quads","origin":"Thẳng đùi: gai chậu trước dưới, bờ trên ổ cối. Rộng ngoài: mấu chuyển lớn, đường gian mấu, đường ráp. Rộng trong: đường ráp, đường gian mấu. Rộng giữa: đầu trên thân xương đùi","insertion":"Gân chung bám xương bánh chè, tiếp bằng dây chằng bánh chè xuống lồi củ xương chày","action":"Duỗi gối; phần thẳng đùi phụ gập hông","src":[1],"key":"quadriceps"},{"name":"Nhóm cơ đùi sau","latin":"biceps femoris, semitendinosus, semimembranosus","group":"hamstrings","origin":"Ụ ngồi; nhị đầu đùi có thêm đầu ở đường ráp và đầu dưới xương đùi","insertion":"Nhị đầu đùi: chỏm xương mác. Bán gân: mặt trong đầu trên xương chày. Bán màng: lồi cầu trong xương chày","action":"Gập gối, duỗi hông","src":[1,24,25,26],"key":"hamstrings"},{"name":"Cơ mông nhỡ","latin":"gluteus medius","group":"glutes","origin":"Mặt ngoài xương chậu","insertion":"Mấu chuyển lớn xương đùi","action":"Dạng đùi (đưa đùi sang bên)","src":[1,23],"key":"gluteusMedius"},{"name":"Cơ chéo bụng ngoài và trong","latin":"obliquus externus / internus","group":"abs","origin":"Xương sườn 5–12, xương chậu","insertion":"Xương sườn 7–10, đường trắng, xương chậu","action":"Xoay thân, nghiêng thân sang bên","src":[1],"key":"obliques"},{"name":"Cơ ngang bụng","latin":"transversus abdominis","group":"abs","origin":"Xương chậu, sụn sườn 5–10","insertion":"Xương ức, đường trắng giữa bụng, xương mu","action":"Ép ổ bụng, giữ thân cứng","src":[1],"key":"transversusAbdominis"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":3,"text":"American Council on Exercise, \"Forward Lunge,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/94/forward-lunge/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":22,"text":"\"Gluteus maximus,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_maximus"},{"n":23,"text":"\"Gluteus medius,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_medius"},{"n":24,"text":"\"Biceps femoris muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps_femoris_muscle"},{"n":25,"text":"\"Semitendinosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semitendinosus_muscle"},{"n":26,"text":"\"Semimembranosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semimembranosus_muscle"}]}' WHERE TenBaiTap = N'Lunge';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"romanianDeadlift","equipment":"Tạ đơn hoặc thanh đòn","primary":["gluteusMaximus","hamstrings"],"secondary":["erectorSpinae","adductorMagnus"],"setup":[{"text":"Cầm tạ bằng hai tay, tạ đặt trước đùi.","src":[9]},{"text":"Gối hơi chùng, lưng thẳng.","src":[9]}],"steps":[{"text":"Đẩy hông ra sau, hạ tạ dọc theo chân xuống phía sàn tới khi thấy căng dọc mặt sau đùi.","src":[9]},{"text":"Đạp gót xuống sàn, kéo gối về sau để đứng thẳng lên, tạ vẫn sát người.","src":[9]}],"posture":[{"at":"spine","text":"Lưng thẳng suốt động tác","src":[9]},{"at":"knee","text":"Gối giữ độ chùng cố định","src":[9]},{"at":"shin","text":"Tạ đi sát chân","src":[9]}],"force":{"text":"Thực hiện hip hinge (đẩy hông ra sau, giữ gối chùng cố định 15–20°), rồi siết mông và đùi sau để kéo hông về trước.","src":[9]},"breathing":{"text":"Hít vào khi hạ, thở ra khi đứng lên. Không nín thở.","src":[2,13],"general":true},"phases":[{"name":"Hạ tạ","contract":[],"lengthen":["gluteusMaximus","hamstrings"]},{"name":"Đứng lên","contract":["gluteusMaximus","hamstrings"],"lengthen":[]}],"mistakes":[{"error":"Cong lưng khi hạ","fix":"Chỉ hạ tới khi thấy căng sau đùi","src":[9]},{"error":"Tạ rời xa chân","fix":"Giữ tạ sát đùi và ống chân","src":[9]}],"notes":[{"text":"Trang ACE hướng dẫn với thanh đòn; với tạ đơn cách thực hiện giống nhau, tạ đi sát chân.","src":[9]}],"muscles":[{"name":"Cơ mông lớn","latin":"gluteus maximus","group":"glutes","origin":"Mặt sau xương chậu, xương cùng, xương cụt","insertion":"Lồi củ mông xương đùi và dải chậu chày","action":"Duỗi hông, đưa đùi ra sau","src":[1,22],"key":"gluteusMaximus"},{"name":"Nhóm cơ đùi sau","latin":"biceps femoris, semitendinosus, semimembranosus","group":"hamstrings","origin":"Ụ ngồi; nhị đầu đùi có thêm đầu ở đường ráp và đầu dưới xương đùi","insertion":"Nhị đầu đùi: chỏm xương mác. Bán gân: mặt trong đầu trên xương chày. Bán màng: lồi cầu trong xương chày","action":"Gập gối, duỗi hông","src":[1,24,25,26],"key":"hamstrings"},{"name":"Cơ dựng sống","latin":"erector spinae","group":"back","origin":"Gai đốt sống T9–T12, dốc trong mào chậu mặt sau","insertion":"Gai đốt sống T1–T2 và các đốt sống cổ","action":"Duỗi cột sống, kiểm soát gập và xoay, giữ đường cong thắt lưng","src":[1,21],"key":"erectorSpinae"},{"name":"Cơ khép lớn","latin":"adductor magnus","group":"hamstrings","origin":"Ngành ngồi, ngành mu, ụ ngồi","insertion":"Đường ráp và củ cơ khép xương đùi","action":"Khép đùi, phụ duỗi hông","src":[1,27],"key":"adductorMagnus"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":9,"text":"American Council on Exercise, \"Romanian Deadlift,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/317/romanian-deadlift/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":21,"text":"\"Erector spinae muscles,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Erector_spinae_muscles"},{"n":22,"text":"\"Gluteus maximus,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_maximus"},{"n":24,"text":"\"Biceps femoris muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps_femoris_muscle"},{"n":25,"text":"\"Semitendinosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semitendinosus_muscle"},{"n":26,"text":"\"Semimembranosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semimembranosus_muscle"},{"n":27,"text":"\"Adductor magnus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Adductor_magnus_muscle"}]}' WHERE TenBaiTap = N'Romanian Deadlift';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"legPress","equipment":"Máy đạp chân","primary":["quadriceps","gluteusMaximus"],"secondary":["hamstrings"],"setup":[{"text":"Lưng và xương cùng áp phẳng vào tựa.","src":[30]},{"text":"Đặt bàn chân lên bàn đạp, mũi chân hướng thẳng, gối gập khoảng 90 độ, gót phẳng.","src":[30]},{"text":"Nắm nhẹ tay cầm, gồng bụng, giữ thắt lưng yên.","src":[30]}],"steps":[{"text":"Thở ra, đẩy bàn đạp ra xa bằng cơ mông, đùi trước và đùi sau, gót vẫn áp bàn đạp.","src":[30]},{"text":"Duỗi hông và gối tới tư thế duỗi thả lỏng, không khóa cứng gối.","src":[30]},{"text":"Dừng một nhịp rồi gập hông và gối về chậm, có kiểm soát.","src":[30]}],"posture":[{"at":"knee","text":"Không khóa cứng gối khi duỗi","src":[30]},{"at":"heel","text":"Gót luôn áp bàn đạp","src":[30]},{"at":"hip","text":"Mông không nhấc khỏi đệm","src":[30]},{"at":"spine","text":"Thắt lưng không cong","src":[30]}],"force":{"text":"Đạp qua cả bàn chân, gót không rời bàn đạp.","src":[30]},"breathing":{"text":"Thở ra khi đẩy, hít vào khi hạ về.","src":[30,2],"general":false},"phases":[{"name":"Đẩy ra","contract":["quadriceps","gluteusMaximus"],"lengthen":[]},{"name":"Hạ về","contract":[],"lengthen":["quadriceps","gluteusMaximus"]}],"mistakes":[{"error":"Khóa cứng gối","fix":"Dừng ở tư thế duỗi thả lỏng","src":[30]},{"error":"Đùi ép sát vào ngực khi hạ","fix":"Dừng khi gối khoảng 90 độ","src":[30]},{"error":"Mông nhấc khỏi đệm","fix":"Giảm tạ, giữ lưng áp tựa","src":[30]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]}],"muscles":[{"name":"Cơ tứ đầu đùi","latin":"quadriceps femoris","group":"quads","origin":"Thẳng đùi: gai chậu trước dưới, bờ trên ổ cối. Rộng ngoài: mấu chuyển lớn, đường gian mấu, đường ráp. Rộng trong: đường ráp, đường gian mấu. Rộng giữa: đầu trên thân xương đùi","insertion":"Gân chung bám xương bánh chè, tiếp bằng dây chằng bánh chè xuống lồi củ xương chày","action":"Duỗi gối; phần thẳng đùi phụ gập hông","src":[1],"key":"quadriceps"},{"name":"Cơ mông lớn","latin":"gluteus maximus","group":"glutes","origin":"Mặt sau xương chậu, xương cùng, xương cụt","insertion":"Lồi củ mông xương đùi và dải chậu chày","action":"Duỗi hông, đưa đùi ra sau","src":[1,22],"key":"gluteusMaximus"},{"name":"Nhóm cơ đùi sau","latin":"biceps femoris, semitendinosus, semimembranosus","group":"hamstrings","origin":"Ụ ngồi; nhị đầu đùi có thêm đầu ở đường ráp và đầu dưới xương đùi","insertion":"Nhị đầu đùi: chỏm xương mác. Bán gân: mặt trong đầu trên xương chày. Bán màng: lồi cầu trong xương chày","action":"Gập gối, duỗi hông","src":[1,24,25,26],"key":"hamstrings"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":22,"text":"\"Gluteus maximus,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_maximus"},{"n":24,"text":"\"Biceps femoris muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps_femoris_muscle"},{"n":25,"text":"\"Semitendinosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semitendinosus_muscle"},{"n":26,"text":"\"Semimembranosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semimembranosus_muscle"},{"n":30,"text":"American Council on Exercise, \"Seated Leg Press,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/154/seated-leg-press/"}]}' WHERE TenBaiTap = N'Leg Press';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"hipThrust","equipment":"Ghế, thanh đòn có đệm","primary":["gluteusMaximus"],"secondary":["hamstrings","adductorMagnus","gluteusMedius"],"setup":[{"text":"Tựa vai trên cạnh ghế, gối gập, bàn chân đặt phẳng trên sàn.","src":[43]},{"text":"Đặt thanh đòn ngang hông, thường có đệm lót.","src":[43]}],"steps":[{"text":"Đẩy hông lên tới khi hông duỗi hết.","src":[43]},{"text":"Hạ hông xuống chậm rồi lặp lại.","src":[43,31]}],"posture":[{"at":"hip","text":"Ở điểm cao nhất hông duỗi hết, tạ nằm ngay trên khớp hông","src":[43]},{"at":"heel","text":"Bàn chân đặt phẳng, đạp xuống sàn","src":[43,31]},{"at":"spine","text":"Không ưỡn thắt lưng khi đẩy lên","src":[31]}],"force":{"text":"Siết cơ mông để đẩy hông, đạp gót xuống sàn.","src":[31]},"breathing":{"text":"Thở ra khi đẩy hông lên, hít vào khi hạ xuống.","src":[31],"general":false},"phases":[{"name":"Đẩy hông","contract":["gluteusMaximus","hamstrings"],"lengthen":[]},{"name":"Hạ xuống","contract":[],"lengthen":["gluteusMaximus","hamstrings"]}],"mistakes":[{"error":"Ưỡn thắt lưng ở điểm cao","fix":"Gồng bụng, không đẩy hông quá cao","src":[31]}],"notes":[{"text":"Bài viết ACE gọi đây là bài cầu mông có thêm tạ; tạ nặng có thể gây khó chịu ở khớp hông.","src":[43]},{"text":"Cơ duỗi hông theo bài viết: mông lớn, đùi sau (nhị đầu đùi, bán gân, bán màng) và khép lớn.","src":[43]}],"muscles":[{"name":"Cơ mông lớn","latin":"gluteus maximus","group":"glutes","origin":"Mặt sau xương chậu, xương cùng, xương cụt","insertion":"Lồi củ mông xương đùi và dải chậu chày","action":"Duỗi hông, đưa đùi ra sau","src":[1,22],"key":"gluteusMaximus"},{"name":"Nhóm cơ đùi sau","latin":"biceps femoris, semitendinosus, semimembranosus","group":"hamstrings","origin":"Ụ ngồi; nhị đầu đùi có thêm đầu ở đường ráp và đầu dưới xương đùi","insertion":"Nhị đầu đùi: chỏm xương mác. Bán gân: mặt trong đầu trên xương chày. Bán màng: lồi cầu trong xương chày","action":"Gập gối, duỗi hông","src":[1,24,25,26],"key":"hamstrings"},{"name":"Cơ khép lớn","latin":"adductor magnus","group":"hamstrings","origin":"Ngành ngồi, ngành mu, ụ ngồi","insertion":"Đường ráp và củ cơ khép xương đùi","action":"Khép đùi, phụ duỗi hông","src":[1,27],"key":"adductorMagnus"},{"name":"Cơ mông nhỡ","latin":"gluteus medius","group":"glutes","origin":"Mặt ngoài xương chậu","insertion":"Mấu chuyển lớn xương đùi","action":"Dạng đùi (đưa đùi sang bên)","src":[1,23],"key":"gluteusMedius"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":22,"text":"\"Gluteus maximus,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_maximus"},{"n":23,"text":"\"Gluteus medius,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gluteus_medius"},{"n":24,"text":"\"Biceps femoris muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps_femoris_muscle"},{"n":25,"text":"\"Semitendinosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semitendinosus_muscle"},{"n":26,"text":"\"Semimembranosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semimembranosus_muscle"},{"n":27,"text":"\"Adductor magnus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Adductor_magnus_muscle"},{"n":31,"text":"American Council on Exercise, \"Glute Bridge,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/49/glute-bridge/"},{"n":43,"text":"P. McCall, \"Understanding the barbell hip thrust,\" ACE Certified, Nov. 2019. [Online]. Available: https://www.acefitness.org/continuing-education/certified/november-2019/7403/understanding-the-barbell-hip-thrust/"}]}' WHERE TenBaiTap = N'Barbell Hip Thrust';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"lyingLegCurl","equipment":"Máy cuốn đùi nằm","primary":["hamstrings"],"secondary":["gastrocnemius"],"setup":[{"text":"Nằm sấp trên máy, khớp gối thẳng hàng trục xoay của máy.","src":[39]},{"text":"Đệm đặt trên cẳng chân, không chạm gót.","src":[39]},{"text":"Nắm nhẹ tay cầm, gồng bụng, giữ thắt lưng yên.","src":[39]}],"steps":[{"text":"Thở ra, siết đùi sau, gập gối kéo đệm về phía mông, có kiểm soát.","src":[39]},{"text":"Cuốn tới khi gối gập quá 90 độ, cẳng chân thẳng đứng hoặc đệm gần chạm mông.","src":[39]},{"text":"Dừng một nhịp rồi hạ về có kiểm soát.","src":[39]}],"posture":[{"at":"spine","text":"Không ưỡn lưng khi cuốn","src":[39]},{"at":"knee","text":"Gối thẳng hàng trục xoay của máy","src":[39]}],"force":{"text":"Lực từ đùi sau; ưỡn lưng là đang dùng cơ dựng sống thay cho đùi sau.","src":[39]},"breathing":{"text":"Thở ra khi cuốn lên, hít vào khi hạ về.","src":[39,2],"general":false},"phases":[{"name":"Cuốn lên","contract":["hamstrings","gastrocnemius"],"lengthen":[]},{"name":"Hạ về","contract":[],"lengthen":["hamstrings","gastrocnemius"]}],"mistakes":[{"error":"Ưỡn lưng để kéo","fix":"Giữ thắt lưng yên; không kiểm soát được thì giảm tạ","src":[39]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]}],"muscles":[{"name":"Nhóm cơ đùi sau","latin":"biceps femoris, semitendinosus, semimembranosus","group":"hamstrings","origin":"Ụ ngồi; nhị đầu đùi có thêm đầu ở đường ráp và đầu dưới xương đùi","insertion":"Nhị đầu đùi: chỏm xương mác. Bán gân: mặt trong đầu trên xương chày. Bán màng: lồi cầu trong xương chày","action":"Gập gối, duỗi hông","src":[1,24,25,26],"key":"hamstrings"},{"name":"Cơ bụng chân","latin":"gastrocnemius","group":"calves","origin":"Hai đầu: mặt sau lồi cầu trong và lồi cầu ngoài xương đùi","insertion":"Mặt sau xương gót qua gân gót (gân Achilles), chung với cơ dép","action":"Gập gan bàn chân (kiễng gót), gập gối","src":[44],"key":"gastrocnemius"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":24,"text":"\"Biceps femoris muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Biceps_femoris_muscle"},{"n":25,"text":"\"Semitendinosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semitendinosus_muscle"},{"n":26,"text":"\"Semimembranosus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Semimembranosus_muscle"},{"n":39,"text":"American Council on Exercise, \"Lying Hamstrings Curl,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/153/lying-hamstrings-curl/"},{"n":44,"text":"\"Gastrocnemius muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gastrocnemius_muscle"}]}' WHERE TenBaiTap = N'Lying Leg Curl';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"calfRaise","equipment":"Máy nâng bắp chân hoặc thanh đòn trên vai","primary":["gastrocnemius","soleus"],"secondary":[],"setup":[{"text":"Tải đặt trên lưng trên và vai (thanh đòn hoặc đệm vai của máy), tay nắm ngoài vai.","src":[37]},{"text":"Ngực mở, lưng thẳng; hai bàn chân rộng bằng hông, mũi chân hướng thẳng.","src":[37]}],"steps":[{"text":"Gối hơi chùng, ấn mũi chân xuống và nâng gót lên.","src":[37]},{"text":"Dừng một nhịp ở điểm cao, hạ xuống chậm, dừng một nhịp ở điểm thấp rồi lặp lại.","src":[37]}],"posture":[{"at":"spine","text":"Lưng thẳng, ngực mở","src":[37]},{"at":"knee","text":"Gối hơi chùng, không khóa","src":[37]},{"at":"heel","text":"Hạ gót chậm, có kiểm soát","src":[37]}],"force":{"text":"Ấn qua mũi chân để nâng gót.","src":[37]},"breathing":{"text":"Thở ra khi nâng gót, hít vào khi hạ.","src":[38],"general":true},"phases":[{"name":"Nâng gót","contract":["gastrocnemius","soleus"],"lengthen":[]},{"name":"Hạ gót","contract":[],"lengthen":["gastrocnemius","soleus"]}],"mistakes":[{"error":"Nảy nhanh ở điểm thấp","fix":"Dừng một nhịp ở điểm thấp","src":[37]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]},{"text":"Trang ACE hướng dẫn với thanh đòn; máy có đệm vai dùng cùng cách nâng gót.","src":[37]}],"muscles":[{"name":"Cơ bụng chân","latin":"gastrocnemius","group":"calves","origin":"Hai đầu: mặt sau lồi cầu trong và lồi cầu ngoài xương đùi","insertion":"Mặt sau xương gót qua gân gót (gân Achilles), chung với cơ dép","action":"Gập gan bàn chân (kiễng gót), gập gối","src":[44],"key":"gastrocnemius"},{"name":"Cơ dép","latin":"soleus","group":"calves","origin":"Mặt sau chỏm và thân xương mác, đường cơ dép và bờ trong xương chày","insertion":"Mặt sau xương gót qua gân gót (gân Achilles)","action":"Gập gan bàn chân, hiệu quả nhất khi gối gập","src":[45],"key":"soleus"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":37,"text":"American Council on Exercise, \"Calf Raises,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/51/calf-raises/"},{"n":38,"text":"American Council on Exercise, \"Standing Calf Raises - Wall,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/73/standing-calf-raises-wall/"},{"n":44,"text":"\"Gastrocnemius muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Gastrocnemius_muscle"},{"n":45,"text":"\"Soleus muscle,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Soleus_muscle"}]}' WHERE TenBaiTap = N'Standing Calf Raise';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    UPDATE BAI_TAP SET HuongDan = N'{"motion":"tricepsPushdown","equipment":"Máy cáp, ròng rọc cao (V-bar hoặc dây thừng)","primary":["tricepsBrachii"],"secondary":[],"setup":[{"text":"Đứng chân rộng bằng hông, hông và lưng thẳng, gối hơi chùng.","src":[34]},{"text":"Đặt ròng rọc ở vị trí cao nhất, gắn dây thừng, hai tay nắm hai đầu dây.","src":[34]},{"text":"Kéo khuỷu sát hai bên thân.","src":[34]}],"steps":[{"text":"Đẩy tay xuống chậm về phía sàn tới khi tay duỗi thẳng.","src":[34]},{"text":"Gập khuỷu để về vị trí đầu.","src":[34]}],"posture":[{"at":"elbow","text":"Khuỷu ghim sát thân","src":[34]},{"at":"spine","text":"Lưng thẳng","src":[34]},{"at":"knee","text":"Gối hơi chùng","src":[34]}],"force":{"text":"Chỉ cẳng tay chuyển động, khuỷu đứng yên.","src":[34]},"breathing":{"text":"Thở ra khi đẩy xuống, hít vào khi về.","src":[2],"general":true},"phases":[{"name":"Đẩy xuống","contract":["tricepsBrachii"],"lengthen":[]},{"name":"Về","contract":[],"lengthen":["tricepsBrachii"]}],"mistakes":[{"error":"Khuỷu trôi ra trước","fix":"Ghim khuỷu sát thân","src":[34]}],"notes":[{"text":"ACE chỉ ghi vùng cơ; tên các cơ tham gia được suy từ chức năng cơ.","src":[1]}],"muscles":[{"name":"Cơ tam đầu cánh tay","latin":"triceps brachii","group":"triceps","origin":"Củ dưới ổ chảo xương bả vai, mặt sau thân xương cánh tay","insertion":"Mỏm khuỷu xương trụ","action":"Duỗi khuỷu","src":[1,19],"key":"tricepsBrachii"}],"safety":[{"text":"Dừng tập nếu đau khớp hoặc đau thắt lưng.","src":[10]},{"text":"Người có bệnh tim mạch hoặc huyết áp cao: hỏi bác sĩ trước khi tập nặng và không nín thở khi nâng tạ.","src":[13,14]},{"text":"Nội dung chỉ để tham khảo, không thay thế tư vấn y khoa.","src":[]}],"refs":[{"n":1,"text":"J. G. Betts et al., Anatomy and Physiology 2e. Houston, TX, USA: OpenStax, 2022, sec. 11.3–11.6. [Online]. Available: https://openstax.org/books/anatomy-and-physiology-2e"},{"n":2,"text":"American Council on Exercise, \"Bodyweight Squat,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/135/bodyweight-squat/"},{"n":10,"text":"American Council on Exercise, \"Front Plank,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"},{"n":13,"text":"A. Zaleski, \"Exercise for the prevention and treatment of hypertension,\" American College of Sports Medicine. [Online]. Available: https://acsm.org/exercise-for-the-prevention-and-treatment-of-hypertension/"},{"n":14,"text":"J. A. Narloch and M. E. Brandstater, \"Influence of breathing technique on arterial blood pressure during heavy weight lifting,\" Arch. Phys. Med. Rehabil., vol. 76, no. 5, pp. 457–462, 1995."},{"n":19,"text":"\"Triceps,\" Wikipedia. [Online]. Available: https://en.wikipedia.org/wiki/Triceps"},{"n":34,"text":"American Council on Exercise, \"Triceps Pressdown,\" ACE Exercise Library. [Online]. Available: https://www.acefitness.org/resources/everyone/exercise-library/3/triceps-pressdown/"}]}' WHERE TenBaiTap = N'Cable Triceps Pushdown';
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261215120000_ExerciseMuscleResearch'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261215120000_ExerciseMuscleResearch', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    DECLARE @var7 sysname;
+    SELECT @var7 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[KET_QUA_PHAN_TICH_AI]') AND [c].[name] = N'MaBuoiTap');
+    IF @var7 IS NOT NULL EXEC(N'ALTER TABLE [KET_QUA_PHAN_TICH_AI] DROP CONSTRAINT [' + @var7 + '];');
+    ALTER TABLE [KET_QUA_PHAN_TICH_AI] ALTER COLUMN [MaBuoiTap] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD [Fps] decimal(5,1) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD [MaHoiVien] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD [SoLanDemTay] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD [ThietBi] nvarchar(100) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    CREATE TABLE [CHI_TIET_LOI_AI] (
+        [MaPhanTich] int NOT NULL,
+        [MaLoi] varchar(50) NOT NULL,
+        [SoLanLoi] int NOT NULL,
+        CONSTRAINT [PK_CHI_TIET_LOI_AI] PRIMARY KEY ([MaPhanTich], [MaLoi]),
+        CONSTRAINT [CK_CHI_TIET_LOI_AI_SoLanLoi] CHECK ([SoLanLoi] >= 0),
+        CONSTRAINT [FK_CHI_TIET_LOI_AI_KET_QUA_PHAN_TICH_AI_MaPhanTich] FOREIGN KEY ([MaPhanTich]) REFERENCES [KET_QUA_PHAN_TICH_AI] ([MaPhanTich]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    CREATE TABLE [THONG_BAO_DA_DOC] (
+        [MaHoiVien] int NOT NULL,
+        [MaThongBao] varchar(50) NOT NULL,
+        [NgayDoc] datetime2 NOT NULL,
+        CONSTRAINT [PK_THONG_BAO_DA_DOC] PRIMARY KEY ([MaHoiVien], [MaThongBao]),
+        CONSTRAINT [CK_THONG_BAO_DA_DOC_MaThongBao] CHECK ([MaThongBao] LIKE 'payment-%' OR [MaThongBao] LIKE 'registration-%' OR [MaThongBao] LIKE 'plan-%'),
+        CONSTRAINT [FK_THONG_BAO_DA_DOC_HOI_VIEN_MaHoiVien] FOREIGN KEY ([MaHoiVien]) REFERENCES [HOI_VIEN] ([MaHoiVien]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    CREATE INDEX [IX_KET_QUA_PHAN_TICH_AI_MaHoiVien] ON [KET_QUA_PHAN_TICH_AI] ([MaHoiVien]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD CONSTRAINT [CK_AI_ChuSoHuu] CHECK (([MaBuoiTap] IS NULL AND [MaHoiVien] IS NOT NULL) OR ([MaBuoiTap] IS NOT NULL AND [MaHoiVien] IS NULL))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD CONSTRAINT [CK_AI_Fps] CHECK ([Fps] IS NULL OR ([Fps] > 0 AND [Fps] <= 240))');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD CONSTRAINT [CK_AI_SoLanDemTay] CHECK ([SoLanDemTay] IS NULL OR [SoLanDemTay] >= 0)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    ALTER TABLE [KET_QUA_PHAN_TICH_AI] ADD CONSTRAINT [FK_KET_QUA_PHAN_TICH_AI_HOI_VIEN_MaHoiVien] FOREIGN KEY ([MaHoiVien]) REFERENCES [HOI_VIEN] ([MaHoiVien]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217034607_AiDetailsAndNoticeRead'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217034607_AiDetailsAndNoticeRead', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    ALTER TABLE [KE_HOACH_TAP_LUYEN] ADD [PhutCardioMoiBuoi] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    DECLARE @var8 sysname;
+    SELECT @var8 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[HO_SO_TAP_LUYEN]') AND [c].[name] = N'MucTieu');
+    IF @var8 IS NOT NULL EXEC(N'ALTER TABLE [HO_SO_TAP_LUYEN] DROP CONSTRAINT [' + @var8 + '];');
+    ALTER TABLE [HO_SO_TAP_LUYEN] ALTER COLUMN [MucTieu] nvarchar(50) NOT NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    ALTER TABLE [CHI_TIET_KE_HOACH] ADD [SoLanToiDa] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    CREATE TABLE [MAU_LICH_TAP] (
+        [MaMau] int NOT NULL IDENTITY,
+        [SoBuoiTuan] int NOT NULL,
+        [TenLich] nvarchar(100) NOT NULL,
+        CONSTRAINT [PK_MAU_LICH_TAP] PRIMARY KEY ([MaMau]),
+        CONSTRAINT [CK_MAU_LICH_TAP_SoBuoi] CHECK ([SoBuoiTuan] BETWEEN 1 AND 6)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    CREATE TABLE [MUC_TIEU_TAP] (
+        [TenMucTieu] nvarchar(50) NOT NULL,
+        [SoLanChinhToiThieu] int NOT NULL,
+        [SoLanChinhToiDa] int NOT NULL,
+        [SoLanPhuToiThieu] int NOT NULL,
+        [SoLanPhuToiDa] int NOT NULL,
+        [SoHiepToiDa] int NOT NULL,
+        [SoBaiToiDa] int NOT NULL,
+        [NghiChinhGiay] int NOT NULL,
+        [NghiPhuGiay] int NOT NULL,
+        [TyLeCardio] int NOT NULL,
+        [PhutCardioToiThieu] int NOT NULL,
+        CONSTRAINT [PK_MUC_TIEU_TAP] PRIMARY KEY ([TenMucTieu]),
+        CONSTRAINT [CK_MUC_TIEU_TAP_Cardio] CHECK ([TyLeCardio] BETWEEN 0 AND 60 AND [PhutCardioToiThieu] BETWEEN 0 AND 60),
+        CONSTRAINT [CK_MUC_TIEU_TAP_Nghi] CHECK ([NghiChinhGiay] BETWEEN 0 AND 600 AND [NghiPhuGiay] BETWEEN 0 AND 600),
+        CONSTRAINT [CK_MUC_TIEU_TAP_SoBai] CHECK ([SoBaiToiDa] BETWEEN 1 AND 12),
+        CONSTRAINT [CK_MUC_TIEU_TAP_SoHiep] CHECK ([SoHiepToiDa] BETWEEN 1 AND 6),
+        CONSTRAINT [CK_MUC_TIEU_TAP_SoLanChinh] CHECK ([SoLanChinhToiThieu] >= 1 AND [SoLanChinhToiThieu] <= [SoLanChinhToiDa] AND [SoLanChinhToiDa] <= 50),
+        CONSTRAINT [CK_MUC_TIEU_TAP_SoLanPhu] CHECK ([SoLanPhuToiThieu] >= 1 AND [SoLanPhuToiThieu] <= [SoLanPhuToiDa] AND [SoLanPhuToiDa] <= 50)
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    CREATE TABLE [MAU_BUOI_TAP] (
+        [MaMau] int NOT NULL,
+        [ThuTrongTuan] int NOT NULL,
+        [TenBuoi] nvarchar(50) NOT NULL,
+        CONSTRAINT [PK_MAU_BUOI_TAP] PRIMARY KEY ([MaMau], [ThuTrongTuan]),
+        CONSTRAINT [CK_MAU_BUOI_TAP_Thu] CHECK ([ThuTrongTuan] BETWEEN 1 AND 7),
+        CONSTRAINT [FK_MAU_BUOI_TAP_MAU_LICH_TAP_MaMau] FOREIGN KEY ([MaMau]) REFERENCES [MAU_LICH_TAP] ([MaMau]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    CREATE TABLE [MAU_BAI_TAP] (
+        [MaMau] int NOT NULL,
+        [ThuTrongTuan] int NOT NULL,
+        [ThuTu] int NOT NULL,
+        [MaBaiTap] int NOT NULL,
+        CONSTRAINT [PK_MAU_BAI_TAP] PRIMARY KEY ([MaMau], [ThuTrongTuan], [ThuTu]),
+        CONSTRAINT [CK_MAU_BAI_TAP_ThuTu] CHECK ([ThuTu] >= 1),
+        CONSTRAINT [FK_MAU_BAI_TAP_BAI_TAP_MaBaiTap] FOREIGN KEY ([MaBaiTap]) REFERENCES [BAI_TAP] ([MaBaiTap]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_MAU_BAI_TAP_MAU_BUOI_TAP_MaMau_ThuTrongTuan] FOREIGN KEY ([MaMau], [ThuTrongTuan]) REFERENCES [MAU_BUOI_TAP] ([MaMau], [ThuTrongTuan]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    UPDATE CHI_TIET_KE_HOACH SET SoLanToiDa = SoLan;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    INSERT INTO MUC_TIEU_TAP (TenMucTieu, SoLanChinhToiThieu, SoLanChinhToiDa, SoLanPhuToiThieu, SoLanPhuToiDa, SoHiepToiDa, SoBaiToiDa, NghiChinhGiay, NghiPhuGiay, TyLeCardio, PhutCardioToiThieu) VALUES
+    (N'Tăng cơ', 6, 8, 10, 12, 3, 8, 120, 60, 0, 0),
+    (N'Giảm mỡ', 12, 15, 12, 15, 3, 4, 45, 45, 40, 20),
+    (N'Duy trì sức khỏe', 8, 12, 8, 12, 2, 5, 90, 60, 30, 15);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    UPDATE HO_SO_TAP_LUYEN SET MucTieu = N'Duy trì sức khỏe' WHERE MucTieu NOT IN (N'Tăng cơ', N'Giảm mỡ');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [KE_HOACH_TAP_LUYEN] ADD CONSTRAINT [CK_KE_HOACH_PhutCardio] CHECK ([PhutCardioMoiBuoi] BETWEEN 0 AND 120)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    CREATE INDEX [IX_HO_SO_TAP_LUYEN_MucTieu] ON [HO_SO_TAP_LUYEN] ([MucTieu]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [CHI_TIET_KE_HOACH] ADD CONSTRAINT [CK_CHI_TIET_KE_HOACH_SoLanToiDa] CHECK ([SoLanToiDa] >= [SoLan] AND [SoLanToiDa] <= 100)');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    CREATE INDEX [IX_MAU_BAI_TAP_MaBaiTap] ON [MAU_BAI_TAP] ([MaBaiTap]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_MAU_LICH_TAP_SoBuoiTuan] ON [MAU_LICH_TAP] ([SoBuoiTuan]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    ALTER TABLE [HO_SO_TAP_LUYEN] ADD CONSTRAINT [FK_HO_SO_TAP_LUYEN_MUC_TIEU_TAP_MucTieu] FOREIGN KEY ([MucTieu]) REFERENCES [MUC_TIEU_TAP] ([TenMucTieu]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217064556_GoalRulesAndScheduleTemplates'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217064556_GoalRulesAndScheduleTemplates', N'9.0.0');
 END;
 
 COMMIT;

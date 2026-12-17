@@ -87,7 +87,7 @@ try
     db.HoSoTapLuyen.Add(new HoSoTapLuyen
     {
         MaHoiVien = otherMember.MaHoiVien,
-        MucTieu = "Duy trì thể lực",
+        MucTieu = "Duy trì sức khỏe",
         TrinhDo = "Trung bình",
         SoNgayTuan = 2,
         SoPhutBuoi = 45
@@ -267,6 +267,10 @@ try
                preview.RootElement.GetProperty("dieuKienTap").GetString() == "Đau gối" &&
                preview.RootElement.GetProperty("baiTap").GetArrayLength() > 0,
             "Suggestion preview must show exercises, status and the member's stated condition.");
+        Ensure(preview.RootElement.GetProperty("baiTap").EnumerateArray().All(x => x.GetProperty("soLanToiDa").GetInt32() >= x.GetProperty("soLan").GetInt32()) &&
+               preview.RootElement.GetProperty("phutCardioMoiBuoi").GetInt32() == 0 &&
+               preview.RootElement.GetProperty("giamCanAnToan").ValueKind == JsonValueKind.Null,
+            "A muscle gain plan must show rep ranges, no cardio and no weight loss reminder.");
     }
     Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 204,
         "Suggested plan must remain hidden from the member.");
@@ -276,6 +280,16 @@ try
     Ensure((int)(await http.PostAsJsonAsync($"/api/member/training-plans/{planId}/apply", new { })).StatusCode == 400, "An applied plan must not be applied twice.");
     using (var currentPlan = JsonDocument.Parse(await http.GetStringAsync("/api/member/training-plans/current")))
         Ensure(currentPlan.RootElement.GetProperty("baiTap").GetArrayLength() > 0, "Approved plan must contain exercises.");
+    // Fat loss: cardio in every session and the safe pace (CDC, NHS: 0.5-1 kg a week) from 70 kg to 65 kg = 5 to 10 weeks.
+    Ensure((int)(await http.PutAsJsonAsync("/api/member/onboarding", new { goal = "Giảm mỡ", targetWeightKg = 65m })).StatusCode == 200, "The member must switch to fat loss.");
+    using (var lossPlan = JsonDocument.Parse(await (await http.PostAsJsonAsync("/api/member/training-plans/suggest", new { })).Content.ReadAsStringAsync()))
+    {
+        var safe = lossPlan.RootElement.GetProperty("giamCanAnToan");
+        Ensure(lossPlan.RootElement.GetProperty("phutCardioMoiBuoi").GetInt32() > 0 && safe.GetProperty("tuanToiThieu").GetInt32() == 5 &&
+               safe.GetProperty("tuanToiDa").GetInt32() == 10 && safe.GetProperty("kgMoiTuanToiDa").GetDecimal() == 1m,
+            "A fat loss plan must hold cardio and the safe weekly pace.");
+    }
+    Ensure((int)(await http.PutAsJsonAsync("/api/member/onboarding", new { goal = "Tăng sức bền" })).StatusCode == 400, "A goal merged into health maintenance must be rejected.");
     using (var sessionRows = JsonDocument.Parse(await http.GetStringAsync($"/api/member/training-sessions?from={planStart:yyyy-MM-dd}&to={planStart.AddDays(27):yyyy-MM-dd}")))
     {
         Ensure(sessionRows.RootElement.GetArrayLength() > 0, "Approved plan must create sessions.");
@@ -297,10 +311,9 @@ try
         {
             var first = sessionLog.RootElement.GetProperty("exercises")[0];
             loggedExercise = first.GetProperty("exerciseId").GetInt32();
-            var timed = first.GetProperty("measure").GetString() == "ThoiGian";
             Ensure((int)(await http.PutAsJsonAsync($"/api/member/training-sessions/{sessionId}/sets", new
             {
-                exerciseId = loggedExercise, setNumber = 1, reps = timed ? (int?)null : 10, seconds = timed ? 30 : (int?)null, weightKg = 20m
+                exerciseId = loggedExercise, setNumber = 1, reps = 10, weightKg = 20m
             })).StatusCode == 204, "Member must log a set in own session.");
         }
         Ensure((int)(await http.PutAsJsonAsync($"/api/member/training-sessions/{sessionId}/sets", new
@@ -321,12 +334,25 @@ try
                    memberAnalyses.RootElement[0].GetProperty("sessionId").GetInt32() == sessionId &&
                    memberAnalyses.RootElement[0].GetProperty("exerciseName").GetString() == exercise.TenBaiTap,
                 "The member's AI history must list the newest analysis with its exercise name.");
+        // Practice run from the library (no session) goes to SQL with its evaluation details.
+        var practiceBody = new
+        {
+            exerciseId = exercise.MaBaiTap, reps = 5, confidence = 0.8m, note = (string?)null, modelVersion = "mediapipe-pose-lite + luat-1.0",
+            manualReps = 6, fps = 25.0m, device = "web", faults = new[] { new { code = "SQ-DEPTH", count = 1 } }
+        };
+        Ensure((int)(await http.PostAsJsonAsync("/api/member/analyses", practiceBody)).StatusCode == 201,
+            "Member must store a practice run without a session.");
+        Ensure(await db.KetQuaPhanTichAI.AnyAsync(x => x.MaBuoiTap == null && x.SoLanDemTay == 6 && x.MaBaiTap == exercise.MaBaiTap
+               && db.HoiVien.Any(m => m.MaHoiVien == x.MaHoiVien && m.HoTen.StartsWith(testMarker))),
+            "The practice run must be stored for the signed-in member.");
+        Ensure((int)(await http.PostAsJsonAsync("/api/member/analyses", practiceBody with { manualReps = -1 })).StatusCode == 400,
+            "A negative hand count must be rejected.");
         using (var progress = JsonDocument.Parse(await http.GetStringAsync("/api/member/progress/summary?weeks=8")))
             Ensure(progress.RootElement.GetProperty("weeks").GetArrayLength() == 8 &&
                    progress.RootElement.GetProperty("records").EnumerateArray().Any(x => x.GetProperty("exerciseId").GetInt32() == exercise.MaBaiTap
                        && x.GetProperty("estimated1RmKg").GetDecimal() == 38m) &&
-                   progress.RootElement.GetProperty("weeks").EnumerateArray().All(x => x.TryGetProperty("reps", out _) && x.TryGetProperty("seconds", out _)),
-                "Progress summary must return 8 weeks with reps and seconds, and a record with the estimated 1RM (30 kg x 8 = 38).");
+                   progress.RootElement.GetProperty("weeks").EnumerateArray().All(x => x.TryGetProperty("reps", out _) && !x.TryGetProperty("seconds", out _)),
+                "Progress summary must return 8 weeks with reps and no seconds, and a record with the estimated 1RM (30 kg x 8 = 38).");
         Ensure((int)(await http.GetAsync("/api/member/progress/summary?weeks=0")).StatusCode == 400, "Zero weeks must be rejected.");
         using (var history = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}/history")))
             Ensure(history.RootElement.GetArrayLength() == 1 && history.RootElement[0].GetProperty("bestWeightKg").GetDecimal() == 30m,
@@ -373,6 +399,18 @@ try
     using (var notices = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications")))
         Ensure(notices.RootElement.EnumerateArray().Any(x => x.GetProperty("id").GetString() == "plan-" + planId),
             "Recently applied plan must produce a member notification.");
+    // Read state lives in THONG_BAO_DA_DOC, so it follows the member to any phone.
+    using (var readBefore = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications/read")))
+        Ensure(readBefore.RootElement.GetArrayLength() == 0, "A new member must have no read notices.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/notifications/read", new { ids = new[] { "plan-" + planId } })).StatusCode == 204,
+        "Member must mark a current notice as read.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/notifications/read", new { ids = new[] { "plan-" + planId } })).StatusCode == 204,
+        "Marking the same notice again must be accepted without a duplicate row.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/notifications/read", new { ids = new[] { "payment-2147483647" } })).StatusCode == 400,
+        "A notice that is not in the member's list must be rejected.");
+    using (var readAfter = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications/read")))
+        Ensure(readAfter.RootElement.GetArrayLength() == 1 && readAfter.RootElement[0].GetString() == "plan-" + planId,
+            "The read notice must be returned once.");
 
     Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new
     { currentPassword = "wrong", newPassword = "FitGym@New2026!", confirmPassword = "FitGym@New2026!" })).StatusCode == 400,
@@ -711,7 +749,9 @@ static async Task CleanupAsync(FitGymDbContext db)
         .ToListAsync();
 
     var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
-    db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => db.BuoiTap.Any(s => s.MaBuoiTap == x.MaBuoiTap && planIds.Contains(s.MaKeHoach))));
+    db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => db.BuoiTap.Any(s => s.MaBuoiTap == x.MaBuoiTap && planIds.Contains(s.MaKeHoach))
+        || (x.MaHoiVien != null && memberIds.Contains(x.MaHoiVien.Value))));
+    db.ThongBaoDaDoc.RemoveRange(db.ThongBaoDaDoc.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.ChiTietBuoiTap.RemoveRange(db.ChiTietBuoiTap.Where(x => db.BuoiTap.Any(s => s.MaBuoiTap == x.MaBuoiTap && planIds.Contains(s.MaKeHoach))));
     db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
     db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));

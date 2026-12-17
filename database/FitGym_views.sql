@@ -1,4 +1,4 @@
--- Ba view phục vụ tra cứu và kiểm chứng số liệu báo cáo bằng SQL độc lập với mã C#.
+-- Năm view phục vụ tra cứu và kiểm chứng số liệu báo cáo bằng SQL độc lập với mã C#.
 -- Ứng dụng không đọc các view này; chúng chỉ dùng cho truy vấn kiểm chứng (database/truy_van_kiem_chung.sql)
 -- và cho người quản trị CSDL. Chạy lại nhiều lần được (CREATE OR ALTER).
 -- Chạy: sqlcmd -S .\SQLEXPRESS -E -C -d <TenCSDL> -b -f 65001 -i database/FitGym_views.sql
@@ -61,4 +61,53 @@ JOIN dbo.GOI_TAP g ON g.MaGoiTap = d.MaGoiTap
 CROSS JOIN (SELECT CAST(DATEADD(hour, 7, SYSUTCDATETIME()) AS date) AS HomNay) hn
 LEFT JOIN (SELECT DISTINCT MaDangKy FROM dbo.THANH_TOAN WHERE MaDangKy IS NOT NULL AND TrangThai = N'ThanhCong') tt
        ON tt.MaDangKy = d.MaDangKy;
+GO
+
+-- 4. Bảng đánh giá độ chính xác AI: mỗi lần kiểm tra tư thế một dòng, cùng cột với file ai_eval.csv cũ,
+-- để tools/ai_eval/cham_diem.py chấm được dữ liệu lấy từ SQL. Chủ sở hữu là hội viên của buổi tập
+-- (qua KE_HOACH_TAP_LUYEN) hoặc MaHoiVien của lần tập thử (CK_AI_ChuSoHuu bảo đảm chỉ có một).
+-- Mã lỗi không có dòng trong CHI_TIET_LOI_AI tính là 0 lần.
+-- Xuất CSV cho một bài, theo thứ tự thời gian:
+--   sqlcmd -S .\SQLEXPRESS -E -C -d FitGymDev -f 65001 -s "," -W -h -1 -Q "SET NOCOUNT ON; SELECT * FROM vw_DanhGiaAI WHERE exercise = N'Squat' ORDER BY thoiDiem"
+CREATE OR ALTER VIEW dbo.vw_DanhGiaAI
+AS
+SELECT a.MaPhanTich,
+       COALESCE(a.MaHoiVien, kh.MaHoiVien) AS MaHoiVien,
+       a.MaBuoiTap,
+       DATEADD(hour, 7, a.NgayPhanTich) AS thoiDiem,
+       b.TenBaiTap AS exercise,
+       a.SoLanDemDuoc AS soLanApp,
+       a.SoLanDemTay AS soLanDemTay,
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'SQ-DEPTH' THEN l.SoLanLoi END), 0) AS [SQ-DEPTH],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'SQ-TORSO' THEN l.SoLanLoi END), 0) AS [SQ-TORSO],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'SQ-HEEL' THEN l.SoLanLoi END), 0) AS [SQ-HEEL],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'SQ-TEMPO' THEN l.SoLanLoi END), 0) AS [SQ-TEMPO],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'SQ-FATIGUE' THEN l.SoLanLoi END), 0) AS [SQ-FATIGUE],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'PU-DEPTH' THEN l.SoLanLoi END), 0) AS [PU-DEPTH],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'PU-SAG' THEN l.SoLanLoi END), 0) AS [PU-SAG],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'PU-PIKE' THEN l.SoLanLoi END), 0) AS [PU-PIKE],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'PU-TEMPO' THEN l.SoLanLoi END), 0) AS [PU-TEMPO],
+       ISNULL(SUM(CASE WHEN l.MaLoi = 'PU-FATIGUE' THEN l.SoLanLoi END), 0) AS [PU-FATIGUE],
+       a.DoTinCay AS doTinCay,
+       a.Fps AS fps,
+       a.ThietBi AS may
+FROM dbo.KET_QUA_PHAN_TICH_AI a
+JOIN dbo.BAI_TAP b ON b.MaBaiTap = a.MaBaiTap
+LEFT JOIN dbo.BUOI_TAP bt ON bt.MaBuoiTap = a.MaBuoiTap
+LEFT JOIN dbo.KE_HOACH_TAP_LUYEN kh ON kh.MaKeHoach = bt.MaKeHoach
+LEFT JOIN dbo.CHI_TIET_LOI_AI l ON l.MaPhanTich = a.MaPhanTich
+GROUP BY a.MaPhanTich, a.MaHoiVien, kh.MaHoiVien, a.MaBuoiTap, a.NgayPhanTich, b.TenBaiTap,
+         a.SoLanDemDuoc, a.SoLanDemTay, a.DoTinCay, a.Fps, a.ThietBi;
+GO
+
+-- Lịch mẫu theo số buổi/tuần: buổi nào, bài nào, thứ tự, Compound hay Isolation. Rep, set, nghỉ, cardio lấy theo mục tiêu ở MUC_TIEU_TAP.
+-- Ví dụ: SELECT * FROM vw_LichMau WHERE SoBuoiTuan = 3 ORDER BY ThuTrongTuan, ThuTu;
+CREATE OR ALTER VIEW dbo.vw_LichMau
+AS
+SELECT l.SoBuoiTuan, l.TenLich, bu.ThuTrongTuan, bu.TenBuoi, b.ThuTu, bt.TenBaiTap, bt.NhomCoChinh, bt.DungCu,
+       CASE WHEN bt.LaBaiChinh = 1 THEN N'Compound' ELSE N'Isolation' END AS LoaiBai
+FROM MAU_LICH_TAP l
+JOIN MAU_BUOI_TAP bu ON bu.MaMau = l.MaMau
+JOIN MAU_BAI_TAP b ON b.MaMau = bu.MaMau AND b.ThuTrongTuan = bu.ThuTrongTuan
+JOIN BAI_TAP bt ON bt.MaBaiTap = b.MaBaiTap;
 GO

@@ -337,7 +337,7 @@ class _ExercisesPageState extends State<ExercisesPage> {
                 alignment: Alignment.center,
                 // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
                 child: BodyFigure(
-                  fills: highlight(groups, FitColors.plateRed),
+                  fills: highlight(groups, musclePrimary),
                   side: preferredSide(groups),
                   height: 54,
                   base: const Color(0xFF3A3833),
@@ -356,7 +356,6 @@ class _ExercisesPageState extends State<ExercisesPage> {
                     [
                       row.muscleGroup,
                       equipmentLabelOf(row.equipment),
-                      if (row.timed) 'tính giờ',
                     ].join(' · '),
                     style: FitText.label12,
                   ),
@@ -505,7 +504,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       );
     }
     final groups = muscleGroupsFor(exercise.muscleGroup);
-    final fills = highlight(groups, FitColors.plateRed);
+    final fills = highlight(groups, musclePrimary);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
@@ -633,7 +632,6 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         guide: guide,
         muscleGroup: exercise.muscleGroup,
         equipmentLabel: equipmentLabelOf(exercise.equipment),
-        timed: exercise.timed,
       ),
       if (guide.muscles.isNotEmpty) ...[
         const SizedBox(height: 24),
@@ -643,17 +641,16 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     ];
   }
 
-  /// Front and back body maps: primary groups solid red, secondary pale red.
+  /// Front and back body maps: primary groups red, secondary orange, as in the phase images.
   Widget _worked(ExerciseGuide guide) {
     Set<MuscleGroup> groups(List<String> keys) => {
       for (final k in keys) ?guideMuscleGroups[k],
     };
     final main = groups(guide.primary);
     final helper = groups(guide.secondary).difference(main);
-    final pale = FitColors.plateRed.withValues(alpha: 0.35);
     final fills = {
-      ...highlight(helper, pale),
-      ...highlight(main, FitColors.plateRed),
+      ...highlight(helper, muscleSecondary),
+      ...highlight(main, musclePrimary),
     };
     String names(Set<MuscleGroup> g) => g.map((x) => x.label).join(', ');
     Widget legend(Color color, String label, Set<MuscleGroup> g) => Padding(
@@ -699,8 +696,8 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
             ],
           ),
           const SizedBox(height: 4),
-          if (main.isNotEmpty) legend(FitColors.plateRed, 'Cơ chính', main),
-          if (helper.isNotEmpty) legend(pale, 'Cơ phụ', helper),
+          if (main.isNotEmpty) legend(musclePrimary, 'Cơ chính', main),
+          if (helper.isNotEmpty) legend(muscleSecondary, 'Cơ phụ', helper),
         ],
       ),
     );

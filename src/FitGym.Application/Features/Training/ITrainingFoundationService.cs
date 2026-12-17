@@ -28,7 +28,6 @@ public sealed record ExerciseSummary(
     string? MoTa,
     string? LinkVideo,
     bool HoTroAI,
-    string LoaiDoLuong,
     bool CoTa,
     string? DungCu,
     bool LaBaiChinh,
@@ -41,7 +40,6 @@ public sealed record ExerciseRequest(
     string? MoTa,
     string? LinkVideo,
     bool HoTroAI,
-    string LoaiDoLuong = "SoLan",
     bool CoTa = true,
     string? DungCu = null,
     bool LaBaiChinh = false);

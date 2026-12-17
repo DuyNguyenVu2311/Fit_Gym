@@ -98,12 +98,11 @@ foreach (var start in new[] { firstMonday, thisMonday })
             var results = lift.Session(d, rng);
             for (var i = 0; i < results.Count; i++)
             {
-                clock = clock.AddSeconds((d.ThoiGianGiay ?? 40) + (i == 0 ? 60 : d.NghiGiay) + rng.Next(0, 30));
+                clock = clock.AddSeconds(40 + (i == 0 ? 60 : d.NghiGiay) + rng.Next(0, 30));
                 db.ChiTietBuoiTap.Add(new ChiTietBuoiTap
                 {
                     MaBuoiTap = session.MaBuoiTap, MaBaiTap = d.MaBaiTap, HiepSo = i + 1, ThoiDiem = clock,
-                    SoLan = d.ThoiGianGiay is null ? results[i] : null, ThoiGianGiay = d.ThoiGianGiay is null ? null : results[i],
-                    KhoiLuongKg = d.ThoiGianGiay is null ? kg : null
+                    SoLan = results[i], KhoiLuongKg = kg
                 });
                 logged++;
             }
@@ -135,7 +134,10 @@ async Task RemoveOldAsync()
     var sessionIds = db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap);
     var registrationIds = db.DangKyGoiTap.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaDangKy);
     await db.ChiTietBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)).ExecuteDeleteAsync();
-    await db.KetQuaPhanTichAI.Where(x => sessionIds.Contains(x.MaBuoiTap)).ExecuteDeleteAsync();
+    // Session runs and practice runs (no session) of these members; CHI_TIET_LOI_AI goes with them (cascade).
+    await db.KetQuaPhanTichAI.Where(x => (x.MaBuoiTap != null && sessionIds.Contains(x.MaBuoiTap.Value))
+        || (x.MaHoiVien != null && memberIds.Contains(x.MaHoiVien.Value))).ExecuteDeleteAsync();
+    await db.ThongBaoDaDoc.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
     await db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).ExecuteDeleteAsync();
     await db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)).ExecuteDeleteAsync();
     await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
@@ -174,7 +176,6 @@ sealed class Lift
 
     public static Lift Start(BaiTap x, ChiTietKeHoach d)
     {
-        if (d.ThoiGianGiay is { } seconds) return new(null, 0, seconds);
         var kg = x.CoTa && Loads.TryGetValue(x.TenBaiTap, out var v) ? v : (decimal?)null;
         // Smallest real jumps: 2.5 kg on a barbell, 1-2 kg dumbbells, one 5 kg plate on a stack machine.
         var step = x.DungCu switch { "Barbell" => 2.5m, "Dumbbell" => kg < 10 ? 1m : 2m, _ => 5m };
@@ -183,21 +184,15 @@ sealed class Lift
 
     public List<int> Session(ChiTietKeHoach d, Random rng)
     {
-        var timed = d.ThoiGianGiay is not null;
-        var target = timed ? d.ThoiGianGiay!.Value : d.SoLan;
+        var target = d.SoLan;
         // Members stop at target + 2 (a couple of reps in reserve) instead of going to failure.
-        var cap = timed ? target + 30 : target + 2;
+        var cap = target + 2;
         var sets = new List<int>();
         var fatigue = 0;
         for (var i = 0; i < d.SoHiep; i++)
         {
             sets.Add(Math.Max(1, Math.Min(cap, _best - fatigue)));
-            fatigue += timed ? rng.Next(0, 2) * 5 : rng.Next(0, 2);
-        }
-        if (timed)
-        {
-            _best += rng.Next(0, 3) == 0 ? 0 : 5;
-            return sets;
+            fatigue += rng.Next(0, 2);
         }
         _streak = sets[^1] >= target + 2 ? _streak + 1 : 0;
         if (Kg is not null && _streak >= 2)
@@ -212,5 +207,5 @@ sealed class Lift
         return sets;
     }
 
-    public string Summary => Kg is null ? $"đến {_best} lần/giây" : $"{_startKg} kg → {Kg} kg";
+    public string Summary => Kg is null ? $"đến {_best} lần" : $"{_startKg} kg → {Kg} kg";
 }

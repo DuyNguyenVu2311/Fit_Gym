@@ -10,8 +10,8 @@ class PlanExercise {
     this.sets,
     this.reps,
     this.restSeconds, {
-    this.seconds,
-  });
+    int? repsMax,
+  }) : repsMax = repsMax ?? reps;
   factory PlanExercise.fromJson(Map<String, dynamic> json) => PlanExercise(
     json['maBaiTap'] as int,
     json['tenBaiTap'] as String,
@@ -21,16 +21,14 @@ class PlanExercise {
     json['soHiep'] as int,
     json['soLan'] as int,
     json['nghiGiay'] as int,
-    seconds: json['thoiGianGiay'] as int?,
+    repsMax: json['soLanToiDa'] as int?,
   );
-  final int id, weekday, order, sets, reps, restSeconds;
+  final int id, weekday, order, sets, reps, repsMax, restSeconds;
 
-  /// Seconds per set for timed exercises; null means reps.
-  final int? seconds;
   final String name, group;
 
-  /// One set's target: "30 giây" for timed exercises, "12 lần" otherwise.
-  String get perSet => seconds != null ? '$seconds giây' : '$reps lần';
+  /// One set's target, e.g. "6–8 lần" or "12 lần".
+  String get perSet => repsMax > reps ? '$reps–$repsMax lần' : '$reps lần';
 }
 
 /// Mirrors the server rule: a session is logged on its day or up to 6 days later, never ahead.
@@ -53,6 +51,8 @@ class MemberPlan {
     this.end,
     this.exercises, {
     this.conditions,
+    this.cardioMinutes = 0,
+    this.safeLoss,
   });
   factory MemberPlan.fromJson(Map<String, dynamic> json) => MemberPlan(
     json['maKeHoach'] as int,
@@ -63,12 +63,30 @@ class MemberPlan {
         .map((x) => PlanExercise.fromJson(x as Map<String, dynamic>))
         .toList(),
     conditions: json['dieuKienTap'] as String?,
+    cardioMinutes: json['phutCardioMoiBuoi'] as int? ?? 0,
+    safeLoss: json['giamCanAnToan'] == null
+        ? null
+        : SafeLoss.fromJson(json['giamCanAnToan'] as Map<String, dynamic>),
   );
-  final int id;
+  final int id, cardioMinutes;
   final String title;
   final String? conditions;
+  final SafeLoss? safeLoss;
   final DateTime start, end;
   final List<PlanExercise> exercises;
+}
+
+/// Safe weight loss pace from the server (CDC, NHS: 0.5–1 kg a week) and weeks to the target weight.
+class SafeLoss {
+  const SafeLoss(this.minKg, this.maxKg, this.minWeeks, this.maxWeeks);
+  factory SafeLoss.fromJson(Map<String, dynamic> json) => SafeLoss(
+    json['kgMoiTuanToiThieu'] as num,
+    json['kgMoiTuanToiDa'] as num,
+    json['tuanToiThieu'] as int?,
+    json['tuanToiDa'] as int?,
+  );
+  final num minKg, maxKg;
+  final int? minWeeks, maxWeeks;
 }
 
 class MemberSession {

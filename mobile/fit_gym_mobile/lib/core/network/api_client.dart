@@ -253,20 +253,49 @@ class ApiClient {
         '/api/member/training-sessions/$sessionId/sets/$exerciseId/$setNumber',
       );
 
+  /// Stores one form check in KET_QUA_PHAN_TICH_AI with its fault counts (CHI_TIET_LOI_AI).
+  /// [sessionId] null is a practice run from the library, owned by the member.
   Future<void> saveAnalysis(
-    int sessionId, {
+    int? sessionId, {
     required int exerciseId,
     required int reps,
     required double confidence,
     required String note,
     required String modelVersion,
-  }) => _post('/api/member/training-sessions/$sessionId/analyses', {
-    'exerciseId': exerciseId,
-    'reps': reps,
-    'confidence': double.parse(confidence.toStringAsFixed(4)),
-    'note': note,
-    'modelVersion': modelVersion,
-  });
+    int? manualReps,
+    double? fps,
+    String? device,
+    List<({String code, int count})> faults = const [],
+  }) => _post(
+    sessionId == null
+        ? '/api/member/analyses'
+        : '/api/member/training-sessions/$sessionId/analyses',
+    {
+      'exerciseId': exerciseId,
+      'reps': reps,
+      'confidence': double.parse(confidence.toStringAsFixed(4)),
+      'note': note,
+      'modelVersion': modelVersion,
+      'manualReps': manualReps,
+      if (fps != null) 'fps': double.parse(fps.toStringAsFixed(1)),
+      'device': device,
+      'faults': [
+        for (final f in faults) {'code': f.code, 'count': f.count},
+      ],
+    },
+  );
+
+  /// Ids of the notices the member has read (THONG_BAO_DA_DOC).
+  Future<Set<String>> loadReadNoticeIds() async =>
+      ((await _get('/api/member/notifications/read')) as List<dynamic>)
+          .cast<String>()
+          .toSet();
+
+  Future<void> markNoticesRead(Iterable<String> ids) => _post(
+    '/api/member/notifications/read',
+    {'ids': ids.toList()},
+    allowNoContent: true,
+  );
 
   static const faceConsentVersion = 'FITGYM-FACE-CONSENT-001';
 

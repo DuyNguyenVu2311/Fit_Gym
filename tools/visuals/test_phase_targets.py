@@ -23,7 +23,7 @@ class PhaseTargetsTest(unittest.TestCase):
 
     def test_phases_match_asset_audit(self) -> None:
         for motion, t in TARGETS["exercises"].items():
-            self.assertEqual(tuple(t["pose"]), audit_assets.phases(motion), motion)
+            self.assertEqual(tuple(t["pose"]), audit_assets.PHASES, motion)
 
     def test_muscles_match_guides(self) -> None:
         by_motion = {x["motion"]: x for x in GUIDES["exercises"].values()}
@@ -50,6 +50,18 @@ class PhaseTargetsTest(unittest.TestCase):
 
     def test_unilateral_lifts_name_the_working_side(self) -> None:
         self.assertIn(TARGETS["exercises"]["row"]["side"], {"right", "left"})
+
+    def test_research_muscle_decisions(self) -> None:
+        # reports/Nhóm cơ tác động 27 bài tập.md, chốt với người dùng 15/12/2026.
+        ex = TARGETS["exercises"]
+        for motion in ("pushUp", "benchPress", "barbellBenchPress", "inclinePress"):
+            self.assertEqual(ex[motion]["primary"], ["pectoralisMajor"], motion)
+            self.assertLessEqual({"deltoid", "tricepsBrachii"}, set(ex[motion]["secondary"]), motion)
+        for motion in ("row", "pullUp", "latPulldown", "seatedRow", "barbellRow", "facePull", "bicepsCurl"):
+            self.assertIn("brachioradialis", ex[motion]["secondary"], motion)
+        self.assertIn("brachialis", ex["facePull"]["secondary"])
+        self.assertNotIn("hamstrings", ex["squat"]["secondary"])
+        self.assertIn("adductorMagnus", ex["squat"]["secondary"])
 
     def test_degree_sources_carry_numbers(self) -> None:
         for motion, t in TARGETS["exercises"].items():

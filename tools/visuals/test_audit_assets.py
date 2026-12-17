@@ -23,14 +23,12 @@ class AuditAssetsTest(unittest.TestCase):
         self.guides = root / "guides.json"
         self.visuals = root / "visuals"
         self.visuals.mkdir()
-        # One focus compound (3 phases), one other lift (2 phases), Plank (1 static phase).
         self.guides.write_text(
             json.dumps(
                 {
                     "exercises": {
                         "Squat": {"motion": "squat"},
                         "Leg Extension": {"motion": "legExtension"},
-                        "Plank": {"motion": "plank"},
                     }
                 }
             ),
@@ -46,22 +44,18 @@ class AuditAssetsTest(unittest.TestCase):
     def _run(self) -> dict:
         return audit_assets.audit(self.guides, self.visuals)
 
-    def test_phase_count_per_motion(self) -> None:
-        self.assertEqual(audit_assets.phases("squat"), ("stretch", "mid", "contract"))
-        self.assertEqual(audit_assets.phases("legExtension"), ("stretch", "contract"))
-        self.assertEqual(audit_assets.phases("plank"), ("contract",))
-        self.assertEqual(len(audit_assets.THREE_PHASE), 10)
+    def test_every_lift_has_stretch_and_contract_only(self) -> None:
+        # One rule for all 27 lifts (decided 17/12/2026): Stretch and Contract, no mid-range render.
+        self.assertEqual(audit_assets.PHASES, ("stretch", "contract"))
+        self.assertFalse(hasattr(audit_assets, "THREE_PHASE"))
 
-    def test_targets_three_two_and_one_phase(self) -> None:
+    def test_targets_two_phases_per_lift(self) -> None:
         self._png("squat_stretch.png")
         self._png("squat_contract.png")
-        self._png("plank_contract.png")
+        self._png("squat_mid.png")  # a leftover mid render is neither counted nor required
         report = self._run()
-        self.assertEqual((report["png"]["ok"], report["png"]["target"]), (3, 6))
-        self.assertEqual(
-            report["png"]["missing"],
-            ["legExtension_contract.png", "legExtension_stretch.png", "squat_mid.png"],
-        )
+        self.assertEqual((report["png"]["ok"], report["png"]["target"]), (2, 4))
+        self.assertEqual(report["png"]["missing"], ["legExtension_contract.png", "legExtension_stretch.png"])
         self.assertNotIn("webp", report)
 
     def test_png_with_wrong_size_is_not_counted(self) -> None:
@@ -90,7 +84,7 @@ class AuditAssetsTest(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(audit_assets.main(args), 0)
-        self.assertIn("PNG 1/6 đạt chuẩn 960x720", out.getvalue())
+        self.assertIn("PNG 1/4 đạt chuẩn 960x720", out.getvalue())
         self.assertNotIn("WebP", out.getvalue())
         out = io.StringIO()
         with redirect_stdout(out):

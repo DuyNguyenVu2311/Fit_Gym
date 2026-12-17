@@ -136,8 +136,7 @@ public sealed class ChiTietBuoiTap
     public int MaBuoiTap { get; set; }
     public int MaBaiTap { get; set; }
     public int HiepSo { get; set; }
-    public int? SoLan { get; set; }
-    public int? ThoiGianGiay { get; set; }
+    public int SoLan { get; set; }
     public decimal? KhoiLuongKg { get; set; }
     public DateTime ThoiDiem { get; set; }
 }
@@ -202,7 +201,6 @@ public sealed class BaiTap
     public string? MoTa { get; set; }
     public string? LinkVideo { get; set; }
     public bool HoTroAI { get; set; }
-    public string LoaiDoLuong { get; set; } = "SoLan";
     public bool CoTa { get; set; } = true;
     public string? DungCu { get; set; }
     public bool LaBaiChinh { get; set; }
@@ -219,6 +217,46 @@ public sealed class KeHoachTapLuyen
     public DateTime NgayKetThuc { get; set; }
     public DateTime? NgayDuyet { get; set; }
     public string TrangThai { get; set; } = string.Empty;
+    public int PhutCardioMoiBuoi { get; set; }
+}
+
+/// Training rules per goal (rep ranges, sets, rest, cardio share). Sources: WHO 2020, ACSM 2009/2026, user decisions 17/12/2026.
+public sealed class MucTieuTap
+{
+    public string TenMucTieu { get; set; } = string.Empty;
+    public int SoLanChinhToiThieu { get; set; }
+    public int SoLanChinhToiDa { get; set; }
+    public int SoLanPhuToiThieu { get; set; }
+    public int SoLanPhuToiDa { get; set; }
+    public int SoHiepToiDa { get; set; }
+    public int SoBaiToiDa { get; set; }
+    public int NghiChinhGiay { get; set; }
+    public int NghiPhuGiay { get; set; }
+    public int TyLeCardio { get; set; }
+    public int PhutCardioToiThieu { get; set; }
+}
+
+/// One weekly schedule per number of training days (1-6).
+public sealed class MauLichTap
+{
+    public int MaMau { get; set; }
+    public int SoBuoiTuan { get; set; }
+    public string TenLich { get; set; } = string.Empty;
+}
+
+public sealed class MauBuoiTap
+{
+    public int MaMau { get; set; }
+    public int ThuTrongTuan { get; set; }
+    public string TenBuoi { get; set; } = string.Empty;
+}
+
+public sealed class MauBaiTap
+{
+    public int MaMau { get; set; }
+    public int ThuTrongTuan { get; set; }
+    public int ThuTu { get; set; }
+    public int MaBaiTap { get; set; }
 }
 
 public sealed class ChiTietKeHoach
@@ -230,8 +268,8 @@ public sealed class ChiTietKeHoach
     public int ThuTu { get; set; }
     public int SoHiep { get; set; }
     public int SoLan { get; set; }
+    public int SoLanToiDa { get; set; }
     public int NghiGiay { get; set; }
-    public int? ThoiGianGiay { get; set; }
 }
 
 public sealed class BuoiTap
@@ -244,16 +282,42 @@ public sealed class BuoiTap
     public string? GhiChu { get; set; }
 }
 
+/// <summary>
+/// One on-device form check. The owner is the session's member (MaBuoiTap set) or, for a practice run from the
+/// library, MaHoiVien; CK_AI_ChuSoHuu allows exactly one of the two so the owner is never stored twice.
+/// </summary>
 public sealed class KetQuaPhanTichAI
 {
     public int MaPhanTich { get; set; }
-    public int MaBuoiTap { get; set; }
+    public int? MaBuoiTap { get; set; }
+    public int? MaHoiVien { get; set; }
     public int MaBaiTap { get; set; }
     public int SoLanDemDuoc { get; set; }
+    /// <summary>Reps the member counted by hand, the reference for the accuracy table.</summary>
+    public int? SoLanDemTay { get; set; }
     public string? NhanXet { get; set; }
     public decimal DoTinCay { get; set; }
+    public decimal? Fps { get; set; }
+    public string? ThietBi { get; set; }
     public DateTime NgayPhanTich { get; set; }
     public string PhienBanMoHinh { get; set; } = string.Empty;
+    public List<ChiTietLoiAI> ChiTietLoi { get; set; } = [];
+}
+
+/// <summary>How many reps one form rule (MaLoi, e.g. SQ-DEPTH) flagged in one analysis.</summary>
+public sealed class ChiTietLoiAI
+{
+    public int MaPhanTich { get; set; }
+    public string MaLoi { get; set; } = string.Empty;
+    public int SoLanLoi { get; set; }
+}
+
+/// <summary>A notice the member has read. MaThongBao is the id the API derives: payment-, registration- or plan- plus a key.</summary>
+public sealed class ThongBaoDaDoc
+{
+    public int MaHoiVien { get; set; }
+    public string MaThongBao { get; set; } = string.Empty;
+    public DateTime NgayDoc { get; set; }
 }
 
 
