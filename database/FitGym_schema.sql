@@ -1,4 +1,4 @@
-﻿-- Script tạo CSDL FitGym từ 28 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
+﻿-- Script tạo CSDL FitGym từ 29 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
 -- Sinh lại: dotnet ef migrations script --idempotent -p src/FitGym.Infrastructure -s src/FitGym.Api -o database/FitGym_schema.sql
 --          rồi chép lại phần đầu này (3 lệnh SET cần cho chỉ mục có điều kiện lọc khi chạy bằng sqlcmd).
 -- Chạy: sqlcmd -S .\SQLEXPRESS -E -C -d <TenCSDL> -b -f 65001 -i database/FitGym_schema.sql
@@ -2700,6 +2700,207 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261217074816_PlanScheduleTemplate', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE TABLE [CAU_HINH_AI_BAI_TAP] (
+        [MaBaiTap] int NOT NULL,
+        [PhienBanLuat] nvarchar(50) NOT NULL,
+        [HuongDanDatMay] nvarchar(500) NOT NULL,
+        [NhacThuLai] nvarchar(500) NOT NULL,
+        [DoRoToiThieu] decimal(3,2) NOT NULL,
+        [CuaSoLamMuot] int NOT NULL,
+        [GiayMatKhung] decimal(4,1) NOT NULL,
+        [GocDung] decimal(5,1) NOT NULL,
+        [GocXuong] decimal(5,1) NOT NULL,
+        [SoRepLoiToiThieu] int NOT NULL,
+        CONSTRAINT [PK_CAU_HINH_AI_BAI_TAP] PRIMARY KEY ([MaBaiTap]),
+        CONSTRAINT [CK_CAU_HINH_AI_DoRo] CHECK ([DoRoToiThieu] > 0 AND [DoRoToiThieu] <= 1),
+        CONSTRAINT [CK_CAU_HINH_AI_Goc] CHECK ([GocXuong] > 0 AND [GocXuong] < [GocDung] AND [GocDung] <= 180),
+        CONSTRAINT [CK_CAU_HINH_AI_SoNguyen] CHECK ([CuaSoLamMuot] >= 1 AND [SoRepLoiToiThieu] >= 1 AND [GiayMatKhung] > 0),
+        CONSTRAINT [FK_CAU_HINH_AI_BAI_TAP_BAI_TAP_MaBaiTap] FOREIGN KEY ([MaBaiTap]) REFERENCES [BAI_TAP] ([MaBaiTap]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE TABLE [DANH_MUC_LOI_AI] (
+        [MaLoi] varchar(50) NOT NULL,
+        [MaBaiTap] int NOT NULL,
+        [ThuTu] int NOT NULL,
+        [TenLoi] nvarchar(100) NOT NULL,
+        [ChiSo] varchar(50) NOT NULL,
+        [DonVi] nvarchar(20) NOT NULL,
+        [NguongMin] decimal(9,4) NULL,
+        [NguongMax] decimal(9,4) NULL,
+        [MucDo] int NOT NULL,
+        [LoiKhuyen] nvarchar(500) NOT NULL,
+        [CauDat] nvarchar(200) NOT NULL,
+        [ChiSoGoc] varchar(50) NULL,
+        [SoRepGop] int NOT NULL,
+        [SoRepToiThieu] int NOT NULL,
+        [NguonThamKhao] nvarchar(500) NOT NULL,
+        CONSTRAINT [PK_DANH_MUC_LOI_AI] PRIMARY KEY ([MaLoi]),
+        CONSTRAINT [CK_DANH_MUC_LOI_AI_MucDo] CHECK ([MucDo] BETWEEN 1 AND 3),
+        CONSTRAINT [CK_DANH_MUC_LOI_AI_Nguong] CHECK (([NguongMin] IS NOT NULL OR [NguongMax] IS NOT NULL) AND ([NguongMin] IS NULL OR [NguongMax] IS NULL OR [NguongMin] <= [NguongMax])),
+        CONSTRAINT [CK_DANH_MUC_LOI_AI_SoRep] CHECK ([SoRepGop] >= 1 AND [SoRepToiThieu] >= 1 AND [ThuTu] >= 1),
+        CONSTRAINT [FK_DANH_MUC_LOI_AI_BAI_TAP_MaBaiTap] FOREIGN KEY ([MaBaiTap]) REFERENCES [BAI_TAP] ([MaBaiTap]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE TABLE [BAI_SUA_LOI] (
+        [MaLoi] varchar(50) NOT NULL,
+        [MaBaiTapSua] int NOT NULL,
+        [ThuTu] int NOT NULL,
+        [SoHiep] int NOT NULL,
+        [SoLan] int NOT NULL,
+        [NguonThamKhao] nvarchar(500) NOT NULL,
+        CONSTRAINT [PK_BAI_SUA_LOI] PRIMARY KEY ([MaLoi], [MaBaiTapSua]),
+        CONSTRAINT [CK_BAI_SUA_LOI_SoLuong] CHECK ([SoHiep] BETWEEN 1 AND 10 AND [SoLan] BETWEEN 1 AND 100 AND [ThuTu] >= 1),
+        CONSTRAINT [FK_BAI_SUA_LOI_BAI_TAP_MaBaiTapSua] FOREIGN KEY ([MaBaiTapSua]) REFERENCES [BAI_TAP] ([MaBaiTap]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_BAI_SUA_LOI_DANH_MUC_LOI_AI_MaLoi] FOREIGN KEY ([MaLoi]) REFERENCES [DANH_MUC_LOI_AI] ([MaLoi]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE TABLE [BAI_THEM_BUOI_TAP] (
+        [MaBuoiTap] int NOT NULL,
+        [MaBaiTap] int NOT NULL,
+        [SoHiep] int NOT NULL,
+        [SoLan] int NOT NULL,
+        [MaLoiNguon] varchar(50) NULL,
+        [NgayThem] datetime2 NOT NULL,
+        CONSTRAINT [PK_BAI_THEM_BUOI_TAP] PRIMARY KEY ([MaBuoiTap], [MaBaiTap]),
+        CONSTRAINT [CK_BAI_THEM_BUOI_TAP_SoLuong] CHECK ([SoHiep] BETWEEN 1 AND 10 AND [SoLan] BETWEEN 1 AND 100),
+        CONSTRAINT [FK_BAI_THEM_BUOI_TAP_BAI_TAP_MaBaiTap] FOREIGN KEY ([MaBaiTap]) REFERENCES [BAI_TAP] ([MaBaiTap]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_BAI_THEM_BUOI_TAP_BUOI_TAP_MaBuoiTap] FOREIGN KEY ([MaBuoiTap]) REFERENCES [BUOI_TAP] ([MaBuoiTap]) ON DELETE CASCADE,
+        CONSTRAINT [FK_BAI_THEM_BUOI_TAP_DANH_MUC_LOI_AI_MaLoiNguon] FOREIGN KEY ([MaLoiNguon]) REFERENCES [DANH_MUC_LOI_AI] ([MaLoi]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE INDEX [IX_CHI_TIET_LOI_AI_MaLoi] ON [CHI_TIET_LOI_AI] ([MaLoi]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE INDEX [IX_BAI_SUA_LOI_MaBaiTapSua] ON [BAI_SUA_LOI] ([MaBaiTapSua]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE INDEX [IX_BAI_THEM_BUOI_TAP_MaBaiTap] ON [BAI_THEM_BUOI_TAP] ([MaBaiTap]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE INDEX [IX_BAI_THEM_BUOI_TAP_MaLoiNguon] ON [BAI_THEM_BUOI_TAP] ([MaLoiNguon]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_DANH_MUC_LOI_AI_MaBaiTap_ThuTu] ON [DANH_MUC_LOI_AI] ([MaBaiTap], [ThuTu]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    INSERT INTO CAU_HINH_AI_BAI_TAP (MaBaiTap, PhienBanLuat, HuongDanDatMay, NhacThuLai, DoRoToiThieu, CuaSoLamMuot, GiayMatKhung, GocDung, GocXuong, SoRepLoiToiThieu)
+    SELECT b.MaBaiTap, v.PB, v.HD, v.NT, v.DR, v.CS, v.GM, v.GD, v.GX, v.SR
+    FROM (VALUES
+      (N'Squat', N'luat-1.0', N'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.',
+       N'Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân từ đầu đến bàn chân rồi thử lại.', 0.5, 3, 1.0, 160, 110, 2),
+      (N'Push-up', N'luat-1.0', N'Đặt máy sát sàn (cao khoảng 20 đến 40 cm), cách khoảng 2 mét. Nằm nghiêng ngang so với camera, thấy rõ toàn thân từ vai, khuỷu tay, hông đến cổ chân, đủ sáng.',
+       N'Chưa đếm được lần nào. Đặt máy sát sàn nhìn ngang người, thấy rõ từ vai đến cổ chân rồi thử lại.', 0.5, 3, 1.0, 155, 110, 2)
+    ) v(Ten, PB, HD, NT, DR, CS, GM, GD, GX, SR)
+    JOIN BAI_TAP b ON b.TenBaiTap = v.Ten
+    WHERE NOT EXISTS (SELECT 1 FROM CAU_HINH_AI_BAI_TAP c WHERE c.MaBaiTap = b.MaBaiTap);
+
+    INSERT INTO DANH_MUC_LOI_AI (MaLoi, MaBaiTap, ThuTu, TenLoi, ChiSo, DonVi, NguongMin, NguongMax, MucDo, LoiKhuyen, CauDat, ChiSoGoc, SoRepGop, SoRepToiThieu, NguonThamKhao)
+    SELECT v.Ma, b.MaBaiTap, v.TT, v.TenLoi, v.ChiSo, v.DonVi, v.Mn, v.Mx, v.MD, v.LK, v.CD, v.Goc, v.Gop, v.TT2, v.Nguon
+    FROM (VALUES
+      (N'Squat', 'SQ-DEPTH', 1, N'Xuống chưa đủ sâu', 'minKneeDeg', N'°', NULL, 100, 2, N'Ngồi hông ra sau, xuống đến khi đùi gần song song với sàn.', N'Độ sâu đạt ở mọi lần.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+      (N'Squat', 'SQ-TORSO', 2, N'Thân người đổ về trước', 'torsoAtBottomDeg', N'°', NULL, 50, 2, N'Ưỡn ngực, nhìn thẳng phía trước, siết bụng trước khi xuống.', N'Thân người giữ thẳng tốt.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+      (N'Squat', 'SQ-HEEL', 3, N'Gót chân nhấc lên', 'heelRiseRatio', N'', NULL, 0.015, 1, N'Dồn lực qua gót chân, giữ cả bàn chân chạm sàn.', N'Gót chân giữ chạm sàn.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+      (N'Squat', 'SQ-TEMPO', 4, N'Xuống quá nhanh', 'descentSeconds', N' giây', 0.8, NULL, 1, N'Xuống chậm hơn, kiểm soát nhịp trong khoảng 2 giây.', N'Nhịp xuống có kiểm soát.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+      (N'Squat', 'SQ-FATIGUE', 5, N'Độ sâu giảm dần', 'depthLossDeg', N'°', NULL, 15, 1, N'Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.', N'Độ sâu đều trong cả hiệp.', 'minKneeDeg', 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+      (N'Push-up', 'PU-DEPTH', 1, N'Xuống chưa đủ sâu', 'minElbowDeg', N'°', NULL, 100, 2, N'Hạ ngực đến gần sàn, khuỷu tay gập khoảng 90 độ.', N'Độ sâu đạt ở mọi lần.', NULL, 1, 2, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận'),
+      (N'Push-up', 'PU-SAG', 2, N'Hông võng xuống', 'sagLineDeg', N'°', 160, NULL, 2, N'Siết bụng và mông, giữ vai, hông, cổ chân trên một đường thẳng.', N'Thân người giữ thẳng, hông không võng.', NULL, 1, 2, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận'),
+      (N'Push-up', 'PU-PIKE', 3, N'Mông đẩy cao', 'pikeLineDeg', N'°', 160, NULL, 2, N'Hạ hông xuống ngang vai, giữ thân thẳng như tấm ván.', N'Hông không đẩy cao.', NULL, 1, 2, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận'),
+      (N'Push-up', 'PU-TEMPO', 4, N'Hạ người quá nhanh', 'descentSeconds', N' giây', 0.7, NULL, 1, N'Hạ người chậm hơn, kiểm soát nhịp khoảng 1 đến 2 giây.', N'Nhịp hạ người có kiểm soát.', NULL, 1, 2, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận'),
+      (N'Push-up', 'PU-FATIGUE', 5, N'Độ sâu giảm dần', 'depthLossDeg', N'°', NULL, 12, 1, N'Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.', N'Độ sâu đều trong cả hiệp.', 'minElbowDeg', 2, 6, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận')
+    ) v(Ten, Ma, TT, TenLoi, ChiSo, DonVi, Mn, Mx, MD, LK, CD, Goc, Gop, TT2, Nguon)
+    JOIN BAI_TAP b ON b.TenBaiTap = v.Ten
+    WHERE NOT EXISTS (SELECT 1 FROM DANH_MUC_LOI_AI d WHERE d.MaLoi = v.Ma);
+
+    -- Corrective picks are a project convention among exercises already in BAI_TAP; the fault-to-muscle link follows the sources named.
+    INSERT INTO BAI_SUA_LOI (MaLoi, MaBaiTapSua, ThuTu, SoHiep, SoLan, NguonThamKhao)
+    SELECT v.Ma, b.MaBaiTap, v.TT, v.SH, v.SL, v.Nguon
+    FROM (VALUES
+      ('SQ-DEPTH', N'Leg Press', 1, 3, 12, N'NASM Overhead Squat Assessment; chọn bài: quy ước đồ án'),
+      ('SQ-DEPTH', N'Lunge', 2, 2, 10, N'NASM Overhead Squat Assessment; chọn bài: quy ước đồ án'),
+      ('SQ-TORSO', N'Romanian Deadlift', 1, 3, 10, N'NASM Overhead Squat Assessment (thân đổ trước: mông, cơ dựng sống, core); chọn bài: quy ước đồ án'),
+      ('SQ-TORSO', N'Cable Crunch', 2, 3, 12, N'NASM Overhead Squat Assessment (thân đổ trước: mông, cơ dựng sống, core); chọn bài: quy ước đồ án'),
+      ('SQ-HEEL', N'Standing Calf Raise', 1, 3, 15, N'NASM Overhead Squat Assessment (gót nhấc: bắp chân); chọn bài: quy ước đồ án'),
+      ('PU-DEPTH', N'Incline Dumbbell Press', 1, 3, 10, N'ACE push-up progression; chọn bài: quy ước đồ án'),
+      ('PU-DEPTH', N'Dumbbell Bench Press', 2, 3, 10, N'ACE push-up progression; chọn bài: quy ước đồ án'),
+      ('PU-SAG', N'Cable Crunch', 1, 3, 12, N'ACE (giữ thân thẳng: core); chọn bài: quy ước đồ án'),
+      ('PU-PIKE', N'Cable Crunch', 1, 3, 12, N'ACE (giữ thân thẳng: core); chọn bài: quy ước đồ án')
+    ) v(Ma, Ten, TT, SH, SL, Nguon)
+    JOIN BAI_TAP b ON b.TenBaiTap = v.Ten
+    WHERE EXISTS (SELECT 1 FROM DANH_MUC_LOI_AI d WHERE d.MaLoi = v.Ma)
+      AND NOT EXISTS (SELECT 1 FROM BAI_SUA_LOI s WHERE s.MaLoi = v.Ma AND s.MaBaiTapSua = b.MaBaiTap);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    ALTER TABLE [CHI_TIET_LOI_AI] ADD CONSTRAINT [FK_CHI_TIET_LOI_AI_DANH_MUC_LOI_AI_MaLoi] FOREIGN KEY ([MaLoi]) REFERENCES [DANH_MUC_LOI_AI] ([MaLoi]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217173553_AiRulesCatalog'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217173553_AiRulesCatalog', N'9.0.0');
 END;
 
 COMMIT;

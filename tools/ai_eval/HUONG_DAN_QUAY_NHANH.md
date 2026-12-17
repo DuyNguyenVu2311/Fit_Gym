@@ -25,7 +25,7 @@ Mở PowerShell tại gốc dự án `d:\flutter_projects\Fit_Gym`:
 # 2. Sao nhan_tay_mau.csv thành nhan_tay.csv và điền số lần thật quan sát trong video, rồi tính chỉ số Vòng 1
 .\.venv-ai-eval\Scripts\python.exe tools/ai_eval/cham_diem.py tools/ai_eval/ai_eval_vong1.csv tools/ai_eval/nhan_tay.csv --vong 1 --bai squat
 
-# 3. Sau khi chỉnh ngưỡng trong mobile/fit_gym_mobile/assets/ai/squat_rules.json (luat-1.1), chạy lại Vòng 2 xuất báo cáo
+# 3. Sau khi chỉnh ngưỡng trong bảng DANH_MUC_LOI_AI (SQL) và chép lại tools/ai_eval/luat/squat_rules.json (luat-1.1), chạy lại Vòng 2 xuất báo cáo
 .\.venv-ai-eval\Scripts\python.exe tools/ai_eval/eval_video.py --bai squat --videos-dir tools/ai_eval/videos_squat --out tools/ai_eval/ai_eval_vong2.csv --summary
 .\.venv-ai-eval\Scripts\python.exe tools/ai_eval/cham_diem.py tools/ai_eval/ai_eval_vong2.csv tools/ai_eval/nhan_tay.csv --vong 2 --bai squat --out BaoCao/MinhChung_Tuan9/09_ket_qua_AI.md
 ```

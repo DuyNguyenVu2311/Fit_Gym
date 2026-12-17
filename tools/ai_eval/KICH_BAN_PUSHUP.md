@@ -1,6 +1,6 @@
 # Kịch bản đánh giá AI Push-up (2 vòng: chấm video offline + xác nhận webcam)
 
-Mục đích: đo độ chính xác đếm lần và 5 mã lỗi của `PushupAnalyzer` (`mobile/fit_gym_mobile/assets/ai/pushup_rules.json`) bằng số liệu thật để đưa vào mục đánh giá AI trong báo cáo đồ án. Kết quả ghi là "thử nghiệm", kèm tên thiết bị, FPS đo được và người gán nhãn.
+Mục đích: đo độ chính xác đếm lần và 5 mã lỗi của `PushupAnalyzer` (ngưỡng trong bảng `DANH_MUC_LOI_AI`, bản chép `tools/ai_eval/luat/pushup_rules.json`) bằng số liệu thật để đưa vào mục đánh giá AI trong báo cáo đồ án. Kết quả ghi là "thử nghiệm", kèm tên thiết bị, FPS đo được và người gán nhãn.
 
 ## 1. Chuẩn bị góc quay
 
@@ -34,5 +34,5 @@ Xem lại video và ghi đúng số lần quan sát được (không ghi theo ý
 
 ## 4. Hai vòng đánh giá
 
-- **Vòng 1 (hiệu chỉnh trên video offline)**: chạy `eval_video.py` + `cham_diem.py` để tính số đếm đúng, MAE, Precision, Recall, F1 cho từng mã lỗi. Nếu có mã lỗi bỏ sót hoặc báo nhầm nhiều, cập nhật ngưỡng trong `mobile/fit_gym_mobile/assets/ai/pushup_rules.json`, tăng `version` (ví dụ `luat-1.1`) và ghi rõ lý do đổi.
+- **Vòng 1 (hiệu chỉnh trên video offline)**: chạy `eval_video.py` + `cham_diem.py` để tính số đếm đúng, MAE, Precision, Recall, F1 cho từng mã lỗi. Nếu có mã lỗi bỏ sót hoặc báo nhầm nhiều, cập nhật ngưỡng trong bảng `DANH_MUC_LOI_AI` (SQL), chép lại `tools/ai_eval/luat/pushup_rules.json`, tăng `PhienBanLuat` (ví dụ `luat-1.1`) và ghi rõ lý do đổi.
 - **Vòng 2 (xác nhận trên app Windows)**: chạy 15 hiệp trực tiếp qua webcam từ một buổi tập trong app, đối chiếu số dòng `KET_QUA_PHAN_TICH_AI` và xuất bảng kết quả chính thức vào `BaoCao/MinhChung_Tuan9/09_ket_qua_AI.md`.

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -21,17 +20,9 @@ const _trialNote = 'Kết quả thử nghiệm, chỉ để tham khảo.';
 
 bool _isPushup(String exerciseName) => exerciseName == 'Push-up';
 
-/// The rules of the exercise's check: Push-up has its own, everything else is a squat.
-Future<SquatConfig> loadFormConfig(String exerciseName) async =>
-    SquatConfig.fromJson(
-      jsonDecode(
-        await rootBundle.loadString(
-          _isPushup(exerciseName)
-              ? 'assets/ai/pushup_rules.json'
-              : 'assets/ai/squat_rules.json',
-        ),
-      ) as Map<String, dynamic>,
-    );
+/// The rules of the exercise's check, from SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI).
+Future<SquatConfig> loadFormConfig(ApiClient api, int exerciseId) async =>
+    SquatConfig.fromJson(await api.aiRules(exerciseId));
 
 FormAnalyzer analyzerFor(String exerciseName, SquatConfig config) =>
     _isPushup(exerciseName) ? PushupAnalyzer(config) : SquatAnalyzer(config);
@@ -56,7 +47,7 @@ Future<int?> openSquatCheck(
   SquatConfig? config,
 }) async {
   final nav = Navigator.of(context);
-  final rules = config ?? await loadFormConfig(exerciseName);
+  final rules = config ?? await loadFormConfig(api, exerciseId);
   if (!await store.hasConsent()) {
     final ok = await nav.push<bool>(
       MaterialPageRoute(
@@ -84,6 +75,7 @@ Future<int?> openSquatCheck(
         retryHint: rules.retryHint,
         saveLabel: sessionId == null ? 'Lưu kết quả' : 'Lưu vào buổi tập',
         onClear: store.clear,
+        onAddFix: (code, id) => api.addCorrective(code, id),
         onSave: (manual) async {
           final a = run.analysis;
           // The accuracy data (hand count, fault counts, FPS, device) goes to SQL with the analysis.
@@ -550,9 +542,13 @@ class SquatResultPage extends StatefulWidget {
     required this.onClear,
     this.saveLabel = 'Lưu vào buổi tập',
     this.retryHint = defaultRetryHint,
+    this.onAddFix,
   });
 
   final String saveLabel;
+
+  /// Adds a corrective to the member's next session; null hides the button.
+  final Future<void> Function(String faultCode, int exerciseId)? onAddFix;
 
   /// Shown when nothing was counted: how to get in view for this exercise.
   final String retryHint;
@@ -569,6 +565,19 @@ class SquatResultPage extends StatefulWidget {
 class _SquatResultPageState extends State<SquatResultPage> {
   final _manual = TextEditingController();
   bool _saving = false;
+  final _added = <int>{};
+
+  Future<void> _addFix(String code, FormFix fix) async {
+    try {
+      await widget.onAddFix!(code, fix.exerciseId);
+      if (mounted) setState(() => _added.add(fix.exerciseId));
+      _snack('Đã thêm vào buổi tập tới');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('Không thêm được bài, hãy thử lại');
+    }
+  }
 
   @override
   void dispose() {
@@ -631,6 +640,17 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    a.verdict.label,
+                    style: FitText.section15.copyWith(
+                      color: switch (a.verdict) {
+                        FormVerdict.pass => FitColors.positive,
+                        FormVerdict.needsWork => FitColors.warn,
+                        FormVerdict.unknown => FitColors.t2,
+                      },
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   if (counted == 0)
                     Text(widget.retryHint, style: FitText.body15),
@@ -640,6 +660,38 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       _faultCard(f),
                       const SizedBox(height: 10),
                     ],
+                  ],
+                  if (a.faults.any((f) => f.rule.fixes.isNotEmpty)) ...[
+                    const SizedBox(height: 6),
+                    const FitSectionTitle('Kế hoạch cải thiện'),
+                    for (final f in a.faults)
+                      for (final fix in f.rule.fixes) ...[
+                        // Stacked, not side by side: the button label does not fit beside a long name at 360 px.
+                        FitCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(fix.name, style: FitText.section15),
+                              Text(
+                                '${fix.sets} × ${fix.reps}',
+                                style: FitText.caption13,
+                              ),
+                              if (widget.onAddFix != null)
+                                TextButton(
+                                  onPressed: _added.contains(fix.exerciseId)
+                                      ? null
+                                      : () => _addFix(f.code, fix),
+                                  child: Text(
+                                    _added.contains(fix.exerciseId)
+                                        ? 'Đã thêm'
+                                        : 'Thêm vào buổi tập tới',
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                   ],
                   if (a.goodNote.isNotEmpty) ...[
                     const SizedBox(height: 6),

@@ -268,14 +268,14 @@ try
     var detailed = analysis with
     {
         ManualReps = 6, Fps = 24.5m, Device = "web",
-        Faults = new[] { new AiFaultCount("SQ-DEPTH", 2), new AiFaultCount("SQ-KNEE", 0) }
+        Faults = new[] { new AiFaultCount("SQ-DEPTH", 2), new AiFaultCount("SQ-TORSO", 0) }
     };
     var storedDetail = await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed);
     Ensure(storedDetail.Succeeded && await db.KetQuaPhanTichAI.AnyAsync(x => x.MaPhanTich == storedDetail.Value
         && x.SoLanDemTay == 6 && x.Fps == 24.5m && x.ThietBi == "web" && x.MaHoiVien == null),
         "A session analysis must store the hand count, FPS and device, and take its owner from the session.");
     Ensure((await db.ChiTietLoiAI.Where(x => x.MaPhanTich == storedDetail.Value).OrderBy(x => x.MaLoi)
-            .Select(x => x.MaLoi + ":" + x.SoLanLoi).ToListAsync()).SequenceEqual(new[] { "SQ-DEPTH:2", "SQ-KNEE:0" }),
+            .Select(x => x.MaLoi + ":" + x.SoLanLoi).ToListAsync()).SequenceEqual(new[] { "SQ-DEPTH:2", "SQ-TORSO:0" }),
         "Each rule's fault count must be stored as one CHI_TIET_LOI_AI row.");
     Ensure(!(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { ManualReps = -1 })).Succeeded &&
            !(await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { Fps = 0m })).Succeeded &&
@@ -303,6 +303,64 @@ try
         }),
         "CK_AI_ChuSoHuu must reject a row that names both a session and a member.");
     db.ChangeTracker.Clear();
+
+    // AI rules live in SQL (18/12/2026): DANH_MUC_LOI_AI, CAU_HINH_AI_BAI_TAP, BAI_SUA_LOI; fault rows need a catalogued code.
+    Ensure((await log.SaveAnalysisAsync(member.MaHoiVien, sessionC, detailed with { Faults = new[] { new AiFaultCount("SQ-KNEE", 1) } })).Error
+        == "Mã lỗi tư thế không có trong danh mục.", "A fault code outside DANH_MUC_LOI_AI must be rejected before the FK fires.");
+    var squatId = await db.BaiTap.Where(x => x.TenBaiTap == "Squat").Select(x => x.MaBaiTap).FirstAsync();
+    var pushupId = await db.BaiTap.Where(x => x.TenBaiTap == "Push-up").Select(x => x.MaBaiTap).FirstAsync();
+    var squatRules = await log.AiRulesAsync(squatId);
+    Ensure(squatRules is { Version: "luat-1.0", StandAboveDeg: 160, DownBelowDeg: 110, SmoothWindow: 3, MinVisibility: 0.5m, MinFaultReps: 2 }
+           && squatRules.Rules.Select(r => r.Code).SequenceEqual(["SQ-DEPTH", "SQ-TORSO", "SQ-HEEL", "SQ-TEMPO", "SQ-FATIGUE"])
+           && squatRules.Rules[0] is { Metric: "minKneeDeg", Max: 100, Min: null, Severity: 2 }
+           && squatRules.Rules[2].Max == 0.015m && squatRules.Rules[3] is { Min: 0.8m, Max: null },
+        "Squat rules must come from SQL in order with the thresholds of luat-1.0.");
+    Ensure(squatRules!.Rules.Single(r => r.Code == "SQ-HEEL").Fixes.Any(f => f.Name == "Standing Calf Raise" && f.Sets > 0 && f.Reps > 0),
+        "A fault must list its corrective exercises from BAI_SUA_LOI.");
+    var pushupRules = await log.AiRulesAsync(pushupId);
+    Ensure(pushupRules is { StandAboveDeg: 155 } && pushupRules.Rules.Single(r => r.Code == "PU-FATIGUE") is { Of: "minElbowDeg", Window: 2, MinReps: 6 },
+        "Push-up rules must keep the fatigue window settings.");
+    Ensure(await log.AiRulesAsync(noAi) is null, "An exercise without AI support must have no rules.");
+    // tools/ai_eval/luat/*.json are copies of the API answer for the offline evaluator and Flutter tests; they must not drift from SQL.
+    var luat = new DirectoryInfo(AppContext.BaseDirectory);
+    while (luat is not null && !Directory.Exists(Path.Combine(luat.FullName, "tools", "ai_eval", "luat"))) luat = luat.Parent;
+    foreach (var (file, set) in new[] { ("squat_rules.json", squatRules), ("pushup_rules.json", pushupRules!) })
+    {
+        using var copy = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(luat!.FullName, "tools", "ai_eval", "luat", file)));
+        var root = copy.RootElement;
+        decimal? Num(System.Text.Json.JsonElement e, string name) => e.TryGetProperty(name, out var v) ? v.GetDecimal() : null;
+        var rulesCopy = root.GetProperty("rules").EnumerateArray().ToList();
+        var same = root.GetProperty("version").GetString() == set.Version && root.GetProperty("setupHint").GetString() == set.SetupHint
+            && root.GetProperty("retryHint").GetString() == set.RetryHint && Num(root, "minVisibility") == set.MinVisibility
+            && Num(root, "smoothWindow") == set.SmoothWindow && Num(root, "missingSeconds") == set.MissingSeconds
+            && Num(root, "standAboveDeg") == set.StandAboveDeg && Num(root, "downBelowDeg") == set.DownBelowDeg
+            && Num(root, "minFaultReps") == set.MinFaultReps && rulesCopy.Count == set.Rules.Count
+            && rulesCopy.Zip(set.Rules).All(p =>
+                p.First.GetProperty("code").GetString() == p.Second.Code && p.First.GetProperty("name").GetString() == p.Second.Name
+                && p.First.GetProperty("metric").GetString() == p.Second.Metric && p.First.GetProperty("unit").GetString() == p.Second.Unit
+                && Num(p.First.GetProperty("pass"), "max") == p.Second.Max && Num(p.First.GetProperty("pass"), "min") == p.Second.Min
+                && Num(p.First, "severity") == p.Second.Severity && p.First.GetProperty("advice").GetString() == p.Second.Advice
+                && p.First.GetProperty("good").GetString() == p.Second.Good
+                && (Num(p.First, "window") ?? 1) == p.Second.Window && (Num(p.First, "minReps") ?? 2) == p.Second.MinReps
+                && p.First.GetProperty("fixes").EnumerateArray().Select(f => $"{f.GetProperty("name").GetString()}:{f.GetProperty("sets")}x{f.GetProperty("reps")}")
+                    .SequenceEqual(p.Second.Fixes.Select(f => $"{f.Name}:{f.Sets}x{f.Reps}")));
+        Ensure(same, $"tools/ai_eval/luat/{file} must match the rules in SQL.");
+    }
+
+    // "Thêm vào buổi tập tới": a corrective goes into the member's next scheduled session of the applied plan, once.
+    var heelFix = squatRules.Rules.Single(r => r.Code == "SQ-HEEL").Fixes[0];
+    var nextSession = await OwnedNextAsync(member.MaHoiVien, localToday);
+    var added = await log.AddCorrectiveAsync(member.MaHoiVien, "SQ-HEEL", heelFix.ExerciseId, localToday);
+    Ensure(nextSession is not null && added.Succeeded && added.Value == nextSession, "A corrective must go into the next scheduled session.");
+    Ensure((await log.AddCorrectiveAsync(member.MaHoiVien, "SQ-HEEL", heelFix.ExerciseId, localToday)).Succeeded
+           && await db.BaiThemBuoiTap.CountAsync(x => x.MaBuoiTap == nextSession) == 1, "Adding the same corrective twice must not duplicate it.");
+    var extraLog = (await log.GetLogAsync(member.MaHoiVien, nextSession!.Value))!.Exercises.SingleOrDefault(x => x.ExerciseId == heelFix.ExerciseId);
+    Ensure(extraLog is not null && extraLog.PlannedSets == heelFix.Sets && extraLog.PlannedReps == heelFix.Reps,
+        "The session log must show the added corrective with its sets and reps.");
+    Ensure((await log.AddCorrectiveAsync(member.MaHoiVien, "SQ-HEEL", squatId, localToday)).Error == "Bài này không phải bài sửa của lỗi đã chọn.",
+        "Only a corrective listed for the fault may be added.");
+    Ensure((await log.AddCorrectiveAsync(member.MaHoiVien + 999999, "SQ-HEEL", heelFix.ExerciseId, localToday)).Error == "Chưa có buổi tập nào sắp tới.",
+        "A member without a coming session must be told so.");
 
     // Progress (wave 2D). Logged so far: loggedSession 40x10 (unique-index test), A 40x10 + 40x8 + crunch 15 reps, C 50x5, ended plan 30x6.
     var progress = await log.SummaryAsync(member.MaHoiVien, monday.AddDays(60), 12);
@@ -402,6 +460,7 @@ async Task CleanupAsync()
     db.ChiTietBuoiTap.RemoveRange(db.ChiTietBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)));
     db.KetQuaPhanTichAI.RemoveRange(db.KetQuaPhanTichAI.Where(x => (x.MaBuoiTap != null && sessionIds.Contains(x.MaBuoiTap.Value))
         || (x.MaHoiVien != null && memberIds.Contains(x.MaHoiVien.Value))));
+    db.BaiThemBuoiTap.RemoveRange(db.BaiThemBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)));
     await db.SaveChangesAsync();
     db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)));
     db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)));
@@ -413,6 +472,14 @@ async Task CleanupAsync()
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(marker)));
     await db.SaveChangesAsync();
 }
+
+// Expected target of AddCorrectiveAsync, computed independently: earliest scheduled session from today of an applied plan.
+async Task<int?> OwnedNextAsync(int memberId, DateTime today) =>
+    await (from s in db.BuoiTap
+           join p in db.KeHoachTapLuyen on s.MaKeHoach equals p.MaKeHoach
+           where p.MaHoiVien == memberId && p.TrangThai == PlanStatuses.Active && s.TrangThai == SessionStatuses.Scheduled && s.NgayTap >= today
+           orderby s.NgayTap, s.MaBuoiTap
+           select (int?)s.MaBuoiTap).FirstOrDefaultAsync();
 
 static void Ensure(bool condition, string message)
 {

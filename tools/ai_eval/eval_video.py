@@ -19,8 +19,9 @@ import platform
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SQUAT_RULES_PATH = ROOT / "mobile" / "fit_gym_mobile" / "assets" / "ai" / "squat_rules.json"
-PUSHUP_RULES_PATH = ROOT / "mobile" / "fit_gym_mobile" / "assets" / "ai" / "pushup_rules.json"
+# Copies of the SQL rules (GET /api/member/exercises/{id}/ai-rules); TrainingFunctionalTests fails when they drift.
+SQUAT_RULES_PATH = ROOT / "tools" / "ai_eval" / "luat" / "squat_rules.json"
+PUSHUP_RULES_PATH = ROOT / "tools" / "ai_eval" / "luat" / "pushup_rules.json"
 
 
 def angle_deg(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:

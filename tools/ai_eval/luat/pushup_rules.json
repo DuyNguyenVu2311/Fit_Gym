@@ -1,6 +1,7 @@
 {
   "version": "luat-1.0",
-  "note": "Ngưỡng khởi đầu theo NSCA, ACE và Cogley et al. (2005), chưa được huấn luyện viên xác nhận, chờ hiệu chỉnh ở vòng 1.",
+  "note": "Bản chép phản hồi GET /api/member/exercises/{id}/ai-rules của Push-up. Nguồn thật là SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI); TrainingFunctionalTests báo lỗi khi file này lệch SQL. Dùng cho tools/ai_eval và test Flutter.",
+  "minFaultReps": 2,
   "setupHint": "Đặt máy sát sàn (cao khoảng 20 đến 40 cm), cách khoảng 2 mét. Nằm nghiêng ngang so với camera, thấy rõ toàn thân từ vai, khuỷu tay, hông đến cổ chân, đủ sáng.",
   "retryHint": "Chưa đếm được lần nào. Đặt máy sát sàn nhìn ngang người, thấy rõ từ vai đến cổ chân rồi thử lại.",
   "minVisibility": 0.5,
@@ -14,40 +15,83 @@
       "name": "Xuống chưa đủ sâu",
       "metric": "minElbowDeg",
       "unit": "°",
-      "pass": { "max": 100 },
+      "pass": {
+        "max": 100
+      },
       "severity": 2,
       "advice": "Hạ ngực đến gần sàn, khuỷu tay gập khoảng 90 độ.",
-      "good": "Độ sâu đạt ở mọi lần."
+      "good": "Độ sâu đạt ở mọi lần.",
+      "fixes": [
+        {
+          "exerciseId": 229,
+          "name": "Incline Dumbbell Press",
+          "sets": 3,
+          "reps": 10,
+          "source": "ACE push-up progression; chọn bài: quy ước đồ án"
+        },
+        {
+          "exerciseId": 147,
+          "name": "Dumbbell Bench Press",
+          "sets": 3,
+          "reps": 10,
+          "source": "ACE push-up progression; chọn bài: quy ước đồ án"
+        }
+      ]
     },
     {
       "code": "PU-SAG",
       "name": "Hông võng xuống",
       "metric": "sagLineDeg",
       "unit": "°",
-      "pass": { "min": 160 },
+      "pass": {
+        "min": 160
+      },
       "severity": 2,
       "advice": "Siết bụng và mông, giữ vai, hông, cổ chân trên một đường thẳng.",
-      "good": "Thân người giữ thẳng, hông không võng."
+      "good": "Thân người giữ thẳng, hông không võng.",
+      "fixes": [
+        {
+          "exerciseId": 297,
+          "name": "Cable Crunch",
+          "sets": 3,
+          "reps": 12,
+          "source": "ACE (giữ thân thẳng: core); chọn bài: quy ước đồ án"
+        }
+      ]
     },
     {
       "code": "PU-PIKE",
       "name": "Mông đẩy cao",
       "metric": "pikeLineDeg",
       "unit": "°",
-      "pass": { "min": 160 },
+      "pass": {
+        "min": 160
+      },
       "severity": 2,
       "advice": "Hạ hông xuống ngang vai, giữ thân thẳng như tấm ván.",
-      "good": "Hông không đẩy cao."
+      "good": "Hông không đẩy cao.",
+      "fixes": [
+        {
+          "exerciseId": 297,
+          "name": "Cable Crunch",
+          "sets": 3,
+          "reps": 12,
+          "source": "ACE (giữ thân thẳng: core); chọn bài: quy ước đồ án"
+        }
+      ]
     },
     {
       "code": "PU-TEMPO",
       "name": "Hạ người quá nhanh",
       "metric": "descentSeconds",
       "unit": " giây",
-      "pass": { "min": 0.7 },
+      "pass": {
+        "min": 0.7
+      },
       "severity": 1,
       "advice": "Hạ người chậm hơn, kiểm soát nhịp khoảng 1 đến 2 giây.",
-      "good": "Nhịp hạ người có kiểm soát."
+      "good": "Nhịp hạ người có kiểm soát.",
+      "fixes": []
     },
     {
       "code": "PU-FATIGUE",
@@ -57,10 +101,13 @@
       "window": 2,
       "minReps": 6,
       "unit": "°",
-      "pass": { "max": 12 },
+      "pass": {
+        "max": 12
+      },
       "severity": 1,
       "advice": "Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.",
-      "good": "Độ sâu đều trong cả hiệp."
+      "good": "Độ sâu đều trong cả hiệp.",
+      "fixes": []
     }
   ]
 }

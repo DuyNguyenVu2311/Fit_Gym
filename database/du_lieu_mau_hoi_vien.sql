@@ -13,8 +13,8 @@ IF @MaHoiVien IS NULL THROW 50001, N'Không tìm thấy hội viên của tài k
 IF EXISTS (SELECT 1 FROM BUOI_TAP b JOIN KE_HOACH_TAP_LUYEN k ON k.MaKeHoach = b.MaKeHoach
            WHERE k.MaHoiVien = @MaHoiVien AND b.GhiChu = N'Dữ liệu mẫu')
 BEGIN
-    PRINT N'Đã có dữ liệu mẫu, bỏ qua.';
-    RETURN;
+    PRINT N'Đã có dữ liệu mẫu buổi tập, chỉ nạp phần mới ở cuối file.';
+    GOTO PhanMoi;
 END;
 
 BEGIN TRANSACTION;
@@ -108,3 +108,21 @@ SELECT (SELECT COUNT(*) FROM @Buoi WHERE HoanThanh = 1) AS BuoiHoanThanh,
        (SELECT COUNT(*) FROM CHI_TIET_BUOI_TAP d JOIN @Buoi b ON b.MaBuoiTap = d.MaBuoiTap) AS SoHiep,
        (SELECT COUNT(*) FROM @AI) AS KetQuaAI,
        (SELECT COUNT(*) FROM CHI_SO_CO_THE WHERE MaHoiVien = @MaHoiVien) AS ChiSoCoThe;
+
+-- Các phần thêm sau (từ 18/12/2026): mỗi phần tự kiểm tra trùng, chạy lại không nạp đôi.
+PhanMoi:
+-- 5. Bài sửa từ AI: như hội viên bấm "Thêm vào buổi tập tới" cho lỗi SQ-TORSO (lỗi lặp nhiều nhất trong dữ liệu AI mẫu ở trên).
+INSERT INTO BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, MaLoiNguon, NgayThem)
+SELECT TOP 1 b.MaBuoiTap, s.MaBaiTapSua, s.SoHiep, s.SoLan, s.MaLoi, SYSUTCDATETIME()
+FROM BUOI_TAP b
+JOIN KE_HOACH_TAP_LUYEN k ON k.MaKeHoach = b.MaKeHoach AND k.TrangThai = N'DangApDung'
+CROSS JOIN BAI_SUA_LOI s
+WHERE k.MaHoiVien = @MaHoiVien AND b.TrangThai = N'DaLenLich' AND b.NgayTap >= @HomNay
+  AND s.MaLoi = 'SQ-TORSO' AND s.ThuTu = 1
+  AND NOT EXISTS (SELECT 1 FROM BAI_THEM_BUOI_TAP x JOIN BUOI_TAP y ON y.MaBuoiTap = x.MaBuoiTap
+                  JOIN KE_HOACH_TAP_LUYEN z ON z.MaKeHoach = y.MaKeHoach WHERE z.MaHoiVien = @MaHoiVien)
+ORDER BY b.NgayTap, b.MaBuoiTap;
+SELECT x.MaBuoiTap, y.NgayTap, e.TenBaiTap, x.SoHiep, x.SoLan, x.MaLoiNguon AS BaiSuaChoLoi
+FROM BAI_THEM_BUOI_TAP x JOIN BUOI_TAP y ON y.MaBuoiTap = x.MaBuoiTap
+JOIN KE_HOACH_TAP_LUYEN z ON z.MaKeHoach = y.MaKeHoach JOIN BAI_TAP e ON e.MaBaiTap = x.MaBaiTap
+WHERE z.MaHoiVien = @MaHoiVien;

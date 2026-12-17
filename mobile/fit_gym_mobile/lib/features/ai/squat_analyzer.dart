@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'pose_frame.dart';
 
-/// Thresholds and rules read from assets/ai/squat_rules.json.
+/// Thresholds and rules from SQL, served by GET /api/member/exercises/{id}/ai-rules.
 /// Placement and retry hints for a rules file that has none (the squat's side view).
 const defaultSetupHint =
     'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, '
@@ -21,6 +21,7 @@ class SquatConfig {
     required this.rules,
     this.setupHint = defaultSetupHint,
     this.retryHint = defaultRetryHint,
+    this.minFaultReps = 2,
   });
 
   factory SquatConfig.fromJson(Map<String, dynamic> json) => SquatConfig(
@@ -36,11 +37,15 @@ class SquatConfig {
     ],
     setupHint: json['setupHint'] as String? ?? defaultSetupHint,
     retryHint: json['retryHint'] as String? ?? defaultRetryHint,
+    minFaultReps: json['minFaultReps'] as int? ?? 2,
   );
 
   final String version;
   final double minVisibility, missingSeconds, standAboveDeg, downBelowDeg;
   final int smoothWindow;
+
+  /// A per-rep fault is reported only when at least this many reps show it.
+  final int minFaultReps;
   final List<SquatRule> rules;
   final String setupHint, retryHint;
 }
@@ -59,6 +64,7 @@ class SquatRule {
     this.of = 'minKneeDeg',
     this.window = 1,
     this.minReps = 2,
+    this.fixes = const [],
   });
 
   factory SquatRule.fromJson(Map<String, dynamic> json) {
@@ -76,8 +82,15 @@ class SquatRule {
       of: json['of'] as String? ?? 'minKneeDeg',
       window: json['window'] as int? ?? 1,
       minReps: json['minReps'] as int? ?? 2,
+      fixes: [
+        for (final f in json['fixes'] as List<dynamic>? ?? const [])
+          FormFix.fromJson(f as Map<String, dynamic>),
+      ],
     );
   }
+
+  /// Corrective exercises (BAI_SUA_LOI); suggestions only, added on request.
+  final List<FormFix> fixes;
 
   final String code, name, metric, unit, advice, good;
   final double? max, min;
@@ -93,6 +106,37 @@ class SquatRule {
 
   String get threshold =>
       max != null ? '≤ ${_fmt(max!)}$unit' : '≥ ${_fmt(min!)}$unit';
+}
+
+class FormFix {
+  const FormFix({
+    required this.exerciseId,
+    required this.name,
+    required this.sets,
+    required this.reps,
+    this.source = '',
+  });
+
+  factory FormFix.fromJson(Map<String, dynamic> json) => FormFix(
+    exerciseId: json['exerciseId'] as int,
+    name: json['name'] as String,
+    sets: json['sets'] as int,
+    reps: json['reps'] as int,
+    source: json['source'] as String? ?? '',
+  );
+
+  final int exerciseId, sets, reps;
+  final String name, source;
+}
+
+/// Đạt, Cần chỉnh, or Không đánh giá được (too few reps to see a repeated fault).
+enum FormVerdict {
+  pass('Đạt'),
+  needsWork('Cần chỉnh'),
+  unknown('Không đánh giá được');
+
+  const FormVerdict(this.label);
+  final String label;
 }
 
 String _fmt(double v) => v == v.roundToDouble()
@@ -137,8 +181,10 @@ class SquatAnalysis {
     required this.confidence,
     required this.frames,
     required this.version,
+    this.verdict = FormVerdict.unknown,
   });
 
+  final FormVerdict verdict;
   final List<SquatRep> reps;
   final List<SquatFault> allFaults;
   final String goodNote, version;
@@ -213,6 +259,8 @@ SquatAnalysis analyzeReps(
       if (reps.isNotEmpty) good.add(rule.good);
       continue;
     }
+    // One stray rep is noise, not a habit: neither reported nor praised.
+    if (failed.length < config.minFaultReps) continue;
     final values = failed.map((r) => r.metric(rule.metric)!);
     faults.add(
       SquatFault(rule, [
@@ -232,6 +280,11 @@ SquatAnalysis analyzeReps(
     confidence: confidence,
     frames: List.unmodifiable(frames),
     version: config.version,
+    verdict: reps.length < config.minFaultReps
+        ? FormVerdict.unknown
+        : faults.isEmpty
+        ? FormVerdict.pass
+        : FormVerdict.needsWork,
   );
 }
 

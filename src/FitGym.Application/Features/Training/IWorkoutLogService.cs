@@ -49,8 +49,18 @@ public sealed record ExerciseHistoryPoint(int SessionId, DateTime Date, int Sets
 /// SecondaryOnly is true when no trained exercise works it as a primary muscle.
 public sealed record MuscleActivity(string Group, int Sets, DateTime? LastTrainedUtc, string State, bool SecondaryOnly);
 
+/// AI form rules read from SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI); the app scores reps on the phone with them.
+public sealed record AiFix(int ExerciseId, string Name, int Sets, int Reps, string Source);
+public sealed record AiRule(string Code, string Name, string Metric, string Unit, decimal? Min, decimal? Max, int Severity,
+    string Advice, string Good, string? Of, int Window, int MinReps, string Source, IReadOnlyList<AiFix> Fixes);
+public sealed record AiRuleSet(int ExerciseId, string Version, string SetupHint, string RetryHint, decimal MinVisibility, int SmoothWindow,
+    decimal MissingSeconds, decimal StandAboveDeg, decimal DownBelowDeg, int MinFaultReps, IReadOnlyList<AiRule> Rules);
+
 public interface IWorkoutLogService
 {
+    Task<AiRuleSet?> AiRulesAsync(int exerciseId, CancellationToken cancellationToken = default);
+    /// Adds a corrective of [faultCode] to the member's next scheduled session; returns that session's id.
+    Task<OperationResult<int>> AddCorrectiveAsync(int memberId, string faultCode, int exerciseId, DateTime today, CancellationToken cancellationToken = default);
     Task<SessionLog?> GetLogAsync(int memberId, int sessionId, CancellationToken cancellationToken = default);
     Task<OperationResult> SaveSetAsync(int memberId, int sessionId, LoggedSet set, CancellationToken cancellationToken = default);
     Task<OperationResult> DeleteSetAsync(int memberId, int sessionId, int exerciseId, int setNumber, CancellationToken cancellationToken = default);

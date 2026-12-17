@@ -206,6 +206,17 @@ EXEC #thu 'CK38g', N'MUC_TIEU_TAP: sửa quy tắc hợp lệ (4–6 lần, 60% 
 EXEC #thu 'CK39a', N'CK_MAU_LICH_TAP_SoBuoi: 7 buổi', 'LOI', N'UPDATE MAU_LICH_TAP SET SoBuoiTuan = 7 WHERE SoBuoiTuan = 6', 'CK_MAU_LICH_TAP_SoBuoi';
 EXEC #thu 'CK39b', N'CK_MAU_BUOI_TAP_Thu: thứ 8', 'LOI', N'UPDATE TOP (1) MAU_BUOI_TAP SET ThuTrongTuan = 8', 'CK_MAU_BUOI_TAP_Thu';
 EXEC #thu 'CK39c', N'CK_MAU_BAI_TAP_ThuTu: thứ tự 0', 'LOI', N'UPDATE TOP (1) MAU_BAI_TAP SET ThuTu = 0', 'CK_MAU_BAI_TAP_ThuTu';
+-- Luật AI form-check trong SQL (migration AiRulesCatalog, 18/12/2026).
+EXEC #thu 'CK40a', N'CK_DANH_MUC_LOI_AI_Nguong: luật không có ngưỡng nào', 'LOI', N'UPDATE TOP (1) DANH_MUC_LOI_AI SET NguongMin = NULL, NguongMax = NULL', 'CK_DANH_MUC_LOI_AI_Nguong';
+EXEC #thu 'CK40b', N'CK_DANH_MUC_LOI_AI_Nguong: ngưỡng dưới lớn hơn ngưỡng trên', 'LOI', N'UPDATE TOP (1) DANH_MUC_LOI_AI SET NguongMin = 200, NguongMax = 100', 'CK_DANH_MUC_LOI_AI_Nguong';
+EXEC #thu 'CK40c', N'CK_DANH_MUC_LOI_AI_MucDo: mức độ 4', 'LOI', N'UPDATE TOP (1) DANH_MUC_LOI_AI SET MucDo = 4', 'CK_DANH_MUC_LOI_AI_MucDo';
+EXEC #thu 'CK40d', N'CK_DANH_MUC_LOI_AI_SoRep: báo lỗi từ 0 rep', 'LOI', N'UPDATE TOP (1) DANH_MUC_LOI_AI SET SoRepToiThieu = 0', 'CK_DANH_MUC_LOI_AI_SoRep';
+EXEC #thu 'CK41a', N'CK_CAU_HINH_AI_DoRo: độ rõ tối thiểu 0', 'LOI', N'UPDATE TOP (1) CAU_HINH_AI_BAI_TAP SET DoRoToiThieu = 0', 'CK_CAU_HINH_AI_DoRo';
+EXEC #thu 'CK41b', N'CK_CAU_HINH_AI_Goc: góc xuống bằng góc đứng (mất vùng trễ khi đếm rep)', 'LOI', N'UPDATE TOP (1) CAU_HINH_AI_BAI_TAP SET GocXuong = GocDung', 'CK_CAU_HINH_AI_Goc';
+EXEC #thu 'CK41c', N'CK_CAU_HINH_AI_SoNguyen: cửa sổ làm mượt 0 khung', 'LOI', N'UPDATE TOP (1) CAU_HINH_AI_BAI_TAP SET CuaSoLamMuot = 0', 'CK_CAU_HINH_AI_SoNguyen';
+EXEC #thu 'CK42', N'CK_BAI_SUA_LOI_SoLuong: bài sửa 0 hiệp', 'LOI', N'UPDATE TOP (1) BAI_SUA_LOI SET SoHiep = 0', 'CK_BAI_SUA_LOI_SoLuong';
+EXEC #thu 'CK43a', N'CK_BAI_THEM_BUOI_TAP_SoLuong: bài thêm 0 lần', 'LOI', N'INSERT BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, NgayThem) VALUES ({buoi}, {bai}, 3, 0, SYSUTCDATETIME())', 'CK_BAI_THEM_BUOI_TAP_SoLuong';
+EXEC #thu 'CK43b', N'CK_BAI_THEM_BUOI_TAP_SoLuong: bài thêm 3 x 10', 'OK', N'INSERT BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, NgayThem) VALUES ({buoi}, {bai}, 3, 10, SYSUTCDATETIME())';
 EXEC #thu 'CK35b', N'CK_THONG_BAO_DA_DOC_MaThongBao: payment- và registration-', 'OK', N'UPDATE THONG_BAO_DA_DOC SET MaThongBao = ''payment-9'' WHERE MaHoiVien = {hv}; UPDATE THONG_BAO_DA_DOC SET MaThongBao = ''registration-9'' WHERE MaHoiVien = {hv}';
 
 -- ===== 2. UNIQUE: chèn bản sao khóa duy nhất =====
@@ -237,7 +248,10 @@ EXEC #thu 'UQ18', N'PK_THONG_BAO_DA_DOC: đánh dấu đã đọc hai lần', 'L
 EXEC #thu 'UQ19', N'IX_MAU_LICH_TAP_SoBuoiTuan: hai lịch mẫu cùng 3 buổi/tuần', 'LOI', N'INSERT MAU_LICH_TAP (SoBuoiTuan, TenLich) VALUES (3, N''Trùng'')', 'IX_MAU_LICH_TAP_SoBuoiTuan';
 EXEC #thu 'UQ20', N'PK_MAU_BAI_TAP: hai bài cùng thứ tự trong một buổi mẫu', 'LOI', N'INSERT MAU_BAI_TAP (MaMau, ThuTrongTuan, ThuTu, MaBaiTap) SELECT TOP (1) MaMau, ThuTrongTuan, ThuTu, MaBaiTap FROM MAU_BAI_TAP', 'PK_MAU_BAI_TAP';
 EXEC #thu 'UQ21', N'PK_MUC_TIEU_TAP: hai quy tắc cùng tên mục tiêu', 'LOI', N'INSERT MUC_TIEU_TAP (TenMucTieu, SoLanChinhToiThieu, SoLanChinhToiDa, SoLanPhuToiThieu, SoLanPhuToiDa, SoHiepToiDa, SoBaiToiDa, NghiChinhGiay, NghiPhuGiay, TyLeCardio, PhutCardioToiThieu) VALUES (N''Tăng cơ'', 6, 8, 10, 12, 3, 8, 120, 60, 0, 0)', 'PK_MUC_TIEU_TAP';
-EXEC #thu 'FKND', N'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet: người duyệt không tồn tại', 'LOI', N'UPDATE BAO_LUU SET MaNguoiDuyet = -999 WHERE MaBaoLuu = {bl}', 'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet';
+EXEC #thu 'UQ22', N'IX_DANH_MUC_LOI_AI_MaBaiTap_ThuTu: hai luật cùng thứ tự trong một bài', 'LOI', N'UPDATE DANH_MUC_LOI_AI SET ThuTu = 1 WHERE MaLoi = ''SQ-TORSO''', 'IX_DANH_MUC_LOI_AI_MaBaiTap_ThuTu';
+EXEC #thu 'UQ23', N'PK_BAI_SUA_LOI: một bài sửa hai lần cho cùng mã lỗi', 'LOI', N'INSERT BAI_SUA_LOI (MaLoi, MaBaiTapSua, ThuTu, SoHiep, SoLan, NguonThamKhao) SELECT TOP (1) MaLoi, MaBaiTapSua, 9, 1, 1, N''x'' FROM BAI_SUA_LOI', 'PK_BAI_SUA_LOI';
+EXEC #thu 'UQ24', N'PK_BAI_THEM_BUOI_TAP: thêm một bài hai lần vào cùng buổi', 'LOI', N'INSERT BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, NgayThem) VALUES ({buoi}, {bai}, 3, 10, SYSUTCDATETIME()), ({buoi}, {bai}, 3, 10, SYSUTCDATETIME())', 'PK_BAI_THEM_BUOI_TAP';
+EXEC #thu 'FKND',N'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet: người duyệt không tồn tại', 'LOI', N'UPDATE BAO_LUU SET MaNguoiDuyet = -999 WHERE MaBaoLuu = {bl}', 'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet';
 
 -- ===== 3. Khóa ngoại, sinh tự động từ sys.foreign_keys =====
 -- (a) Con trỏ tới mã cha không tồn tại: phải bị từ chối bởi đúng khóa ngoại đó.

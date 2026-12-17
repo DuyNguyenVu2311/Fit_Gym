@@ -1,6 +1,7 @@
 {
   "version": "luat-1.0",
-  "note": "Giá trị khởi đầu theo docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận.",
+  "note": "Bản chép phản hồi GET /api/member/exercises/{id}/ai-rules của Squat. Nguồn thật là SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI); TrainingFunctionalTests báo lỗi khi file này lệch SQL. Dùng cho tools/ai_eval và test Flutter.",
+  "minFaultReps": 2,
   "setupHint": "Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.",
   "retryHint": "Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân từ đầu đến bàn chân rồi thử lại.",
   "minVisibility": 0.5,
@@ -14,50 +15,103 @@
       "name": "Xuống chưa đủ sâu",
       "metric": "minKneeDeg",
       "unit": "°",
-      "pass": { "max": 100 },
+      "pass": {
+        "max": 100
+      },
       "severity": 2,
       "advice": "Ngồi hông ra sau, xuống đến khi đùi gần song song với sàn.",
-      "good": "Độ sâu đạt ở mọi lần."
+      "good": "Độ sâu đạt ở mọi lần.",
+      "fixes": [
+        {
+          "exerciseId": 232,
+          "name": "Leg Press",
+          "sets": 3,
+          "reps": 12,
+          "source": "NASM Overhead Squat Assessment; chọn bài: quy ước đồ án"
+        },
+        {
+          "exerciseId": 145,
+          "name": "Lunge",
+          "sets": 2,
+          "reps": 10,
+          "source": "NASM Overhead Squat Assessment; chọn bài: quy ước đồ án"
+        }
+      ]
     },
     {
       "code": "SQ-TORSO",
       "name": "Thân người đổ về trước",
       "metric": "torsoAtBottomDeg",
       "unit": "°",
-      "pass": { "max": 50 },
+      "pass": {
+        "max": 50
+      },
       "severity": 2,
       "advice": "Ưỡn ngực, nhìn thẳng phía trước, siết bụng trước khi xuống.",
-      "good": "Thân người giữ thẳng tốt."
+      "good": "Thân người giữ thẳng tốt.",
+      "fixes": [
+        {
+          "exerciseId": 151,
+          "name": "Romanian Deadlift",
+          "sets": 3,
+          "reps": 10,
+          "source": "NASM Overhead Squat Assessment (thân đổ trước: mông, cơ dựng sống, core); chọn bài: quy ước đồ án"
+        },
+        {
+          "exerciseId": 297,
+          "name": "Cable Crunch",
+          "sets": 3,
+          "reps": 12,
+          "source": "NASM Overhead Squat Assessment (thân đổ trước: mông, cơ dựng sống, core); chọn bài: quy ước đồ án"
+        }
+      ]
     },
     {
       "code": "SQ-HEEL",
       "name": "Gót chân nhấc lên",
       "metric": "heelRiseRatio",
       "unit": "",
-      "pass": { "max": 0.015 },
+      "pass": {
+        "max": 0.015
+      },
       "severity": 1,
       "advice": "Dồn lực qua gót chân, giữ cả bàn chân chạm sàn.",
-      "good": "Gót chân giữ chạm sàn."
+      "good": "Gót chân giữ chạm sàn.",
+      "fixes": [
+        {
+          "exerciseId": 237,
+          "name": "Standing Calf Raise",
+          "sets": 3,
+          "reps": 15,
+          "source": "NASM Overhead Squat Assessment (gót nhấc: bắp chân); chọn bài: quy ước đồ án"
+        }
+      ]
     },
     {
       "code": "SQ-TEMPO",
       "name": "Xuống quá nhanh",
       "metric": "descentSeconds",
       "unit": " giây",
-      "pass": { "min": 0.8 },
+      "pass": {
+        "min": 0.8
+      },
       "severity": 1,
       "advice": "Xuống chậm hơn, kiểm soát nhịp trong khoảng 2 giây.",
-      "good": "Nhịp xuống có kiểm soát."
+      "good": "Nhịp xuống có kiểm soát.",
+      "fixes": []
     },
     {
       "code": "SQ-FATIGUE",
       "name": "Độ sâu giảm dần",
       "metric": "depthLossDeg",
       "unit": "°",
-      "pass": { "max": 15 },
+      "pass": {
+        "max": 15
+      },
       "severity": 1,
       "advice": "Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.",
-      "good": "Độ sâu đều trong cả hiệp."
+      "good": "Độ sâu đều trong cả hiệp.",
+      "fixes": []
     }
   ]
 }

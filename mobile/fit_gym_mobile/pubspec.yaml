@@ -81,7 +81,6 @@ flutter:
           weight: 600
   assets:
     - assets/mediapipe/
-    - assets/ai/
     # Anatomy renders per exercise motion: <motion>_stretch.png, <motion>_contract.png or <motion>.png.
     - assets/exercise_visuals/
 

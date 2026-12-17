@@ -314,6 +314,65 @@ public sealed class ChiTietLoiAI
     public int SoLanLoi { get; set; }
 }
 
+/// <summary>One form rule of an AI-checked exercise: the metric, its pass range and the cue shown to the member.</summary>
+public sealed class DanhMucLoiAI
+{
+    public string MaLoi { get; set; } = string.Empty;
+    public int MaBaiTap { get; set; }
+    public int ThuTu { get; set; }
+    public string TenLoi { get; set; } = string.Empty;
+    public string ChiSo { get; set; } = string.Empty;
+    public string DonVi { get; set; } = string.Empty;
+    public decimal? NguongMin { get; set; }
+    public decimal? NguongMax { get; set; }
+    public int MucDo { get; set; }
+    public string LoiKhuyen { get; set; } = string.Empty;
+    public string CauDat { get; set; } = string.Empty;
+    /// <summary>depthLossDeg only: the per-rep metric compared, reps averaged at each end, fewest reps needed.</summary>
+    public string? ChiSoGoc { get; set; }
+    public int SoRepGop { get; set; } = 1;
+    public int SoRepToiThieu { get; set; } = 2;
+    public string NguonThamKhao { get; set; } = string.Empty;
+}
+
+/// <summary>Counting and visibility settings of one AI-checked exercise (rep hysteresis: stand above GocDung, down below GocXuong).</summary>
+public sealed class CauHinhAIBaiTap
+{
+    public int MaBaiTap { get; set; }
+    public string PhienBanLuat { get; set; } = string.Empty;
+    public string HuongDanDatMay { get; set; } = string.Empty;
+    public string NhacThuLai { get; set; } = string.Empty;
+    public decimal DoRoToiThieu { get; set; }
+    public int CuaSoLamMuot { get; set; }
+    public decimal GiayMatKhung { get; set; }
+    public decimal GocDung { get; set; }
+    public decimal GocXuong { get; set; }
+    /// <summary>A fault is reported only when at least this many reps show it.</summary>
+    public int SoRepLoiToiThieu { get; set; }
+}
+
+/// <summary>A corrective exercise suggested for a fault; the member adds it to a session only on request.</summary>
+public sealed class BaiSuaLoi
+{
+    public string MaLoi { get; set; } = string.Empty;
+    public int MaBaiTapSua { get; set; }
+    public int ThuTu { get; set; }
+    public int SoHiep { get; set; }
+    public int SoLan { get; set; }
+    public string NguonThamKhao { get; set; } = string.Empty;
+}
+
+/// <summary>An exercise the member added to one session outside the plan (a corrective from an AI check).</summary>
+public sealed class BaiThemBuoiTap
+{
+    public int MaBuoiTap { get; set; }
+    public int MaBaiTap { get; set; }
+    public int SoHiep { get; set; }
+    public int SoLan { get; set; }
+    public string? MaLoiNguon { get; set; }
+    public DateTime NgayThem { get; set; }
+}
+
 /// <summary>A notice the member has read. MaThongBao is the id the API derives: payment-, registration- or plan- plus a key.</summary>
 public sealed class ThongBaoDaDoc
 {

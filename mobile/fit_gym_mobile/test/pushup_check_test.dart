@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _config = SquatConfig.fromJson(
-  jsonDecode(File('assets/ai/pushup_rules.json').readAsStringSync())
+  jsonDecode(File('../../tools/ai_eval/luat/pushup_rules.json').readAsStringSync())
       as Map<String, dynamic>,
 );
 
@@ -133,15 +133,22 @@ void main() {
   });
 
   test('a rep bottoming at 105 degrees counts and fails depth', () {
-    final result = _analyze([const Rep(), const Rep(bottom: 105)]);
-    expect(result.reps, hasLength(2));
+    final result = _analyze([
+      const Rep(),
+      const Rep(bottom: 105),
+      const Rep(bottom: 105),
+    ]);
+    expect(result.reps, hasLength(3));
     expect(result.allFaults.single.code, 'PU-DEPTH');
-    expect(result.allFaults.single.reps, [2]);
+    expect(result.allFaults.single.reps, [2, 3]);
   });
 
   test('sagging hips and piked hips are told apart', () {
-    expect(_codes([const Rep(line: 150)]), ['PU-SAG']);
-    expect(_codes([const Rep(line: 150, sag: false)]), ['PU-PIKE']);
+    expect(_codes(List.filled(2, const Rep(line: 150))), ['PU-SAG']);
+    expect(
+      _codes(List.filled(2, const Rep(line: 150, sag: false))),
+      ['PU-PIKE'],
+    );
     // A slight bend inside 160 degrees is not a fault.
     expect(
       _codes([const Rep(line: 168), const Rep(line: 168, sag: false)]),
@@ -150,7 +157,7 @@ void main() {
   });
 
   test('lowering in under 0.7 s fails tempo', () {
-    expect(_codes([const Rep(descent: 0.5)]), ['PU-TEMPO']);
+    expect(_codes(List.filled(2, const Rep(descent: 0.5))), ['PU-TEMPO']);
   });
 
   test('depth lost over a set of six is fatigue, not below six reps', () {
@@ -178,11 +185,11 @@ void main() {
     test(
       'each rules file carries its own hints, missing keys fall back to squat',
       () {
-        final squat = SquatConfig.fromJson(json('assets/ai/squat_rules.json'));
+        final squat = SquatConfig.fromJson(json('../../tools/ai_eval/luat/squat_rules.json'));
         expect(_config.setupHint, contains('sát sàn'));
         expect(_config.retryHint, contains('sát sàn'));
         expect(squat.setupHint, contains('Đứng nghiêng'));
-        final bare = json('assets/ai/pushup_rules.json')
+        final bare = json('../../tools/ai_eval/luat/pushup_rules.json')
           ..remove('setupHint')
           ..remove('retryHint');
         final fallback = SquatConfig.fromJson(bare);

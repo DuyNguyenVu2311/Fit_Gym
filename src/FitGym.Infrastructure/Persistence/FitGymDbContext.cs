@@ -44,6 +44,10 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<KetQuaPhanTichAI> KetQuaPhanTichAI => Set<KetQuaPhanTichAI>();
     public DbSet<ChiTietLoiAI> ChiTietLoiAI => Set<ChiTietLoiAI>();
     public DbSet<ThongBaoDaDoc> ThongBaoDaDoc => Set<ThongBaoDaDoc>();
+    public DbSet<DanhMucLoiAI> DanhMucLoiAI => Set<DanhMucLoiAI>();
+    public DbSet<CauHinhAIBaiTap> CauHinhAIBaiTap => Set<CauHinhAIBaiTap>();
+    public DbSet<BaiSuaLoi> BaiSuaLoi => Set<BaiSuaLoi>();
+    public DbSet<BaiThemBuoiTap> BaiThemBuoiTap => Set<BaiThemBuoiTap>();
     public DbSet<MucTieuTap> MucTieuTap => Set<MucTieuTap>();
     public DbSet<MauLichTap> MauLichTap => Set<MauLichTap>();
     public DbSet<MauBuoiTap> MauBuoiTap => Set<MauBuoiTap>();
@@ -365,6 +369,65 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.Property(x => x.MaLoi).HasMaxLength(50).IsUnicode(false);
             // The fault counts belong to the analysis and go with it.
             e.HasOne<KetQuaPhanTichAI>().WithMany(x => x.ChiTietLoi).HasForeignKey(x => x.MaPhanTich).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<DanhMucLoiAI>().WithMany().HasForeignKey(x => x.MaLoi).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<DanhMucLoiAI>(e =>
+        {
+            e.ToTable("DANH_MUC_LOI_AI", t =>
+            {
+                t.HasCheckConstraint("CK_DANH_MUC_LOI_AI_Nguong", "([NguongMin] IS NOT NULL OR [NguongMax] IS NOT NULL) AND ([NguongMin] IS NULL OR [NguongMax] IS NULL OR [NguongMin] <= [NguongMax])");
+                t.HasCheckConstraint("CK_DANH_MUC_LOI_AI_MucDo", "[MucDo] BETWEEN 1 AND 3");
+                t.HasCheckConstraint("CK_DANH_MUC_LOI_AI_SoRep", "[SoRepGop] >= 1 AND [SoRepToiThieu] >= 1 AND [ThuTu] >= 1");
+            });
+            e.HasKey(x => x.MaLoi);
+            e.Property(x => x.MaLoi).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.ChiSo).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.ChiSoGoc).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.DonVi).HasMaxLength(20);
+            e.Property(x => x.TenLoi).HasMaxLength(100);
+            e.Property(x => x.LoiKhuyen).HasMaxLength(500);
+            e.Property(x => x.CauDat).HasMaxLength(200);
+            e.Property(x => x.NguonThamKhao).HasMaxLength(500);
+            e.Property(x => x.NguongMin).HasColumnType("decimal(9,4)");
+            e.Property(x => x.NguongMax).HasColumnType("decimal(9,4)");
+            e.HasIndex(x => new { x.MaBaiTap, x.ThuTu }).IsUnique();
+            e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<CauHinhAIBaiTap>(e =>
+        {
+            e.ToTable("CAU_HINH_AI_BAI_TAP", t =>
+            {
+                t.HasCheckConstraint("CK_CAU_HINH_AI_DoRo", "[DoRoToiThieu] > 0 AND [DoRoToiThieu] <= 1");
+                t.HasCheckConstraint("CK_CAU_HINH_AI_Goc", "[GocXuong] > 0 AND [GocXuong] < [GocDung] AND [GocDung] <= 180");
+                t.HasCheckConstraint("CK_CAU_HINH_AI_SoNguyen", "[CuaSoLamMuot] >= 1 AND [SoRepLoiToiThieu] >= 1 AND [GiayMatKhung] > 0");
+            });
+            e.HasKey(x => x.MaBaiTap);
+            e.Property(x => x.PhienBanLuat).HasMaxLength(50);
+            e.Property(x => x.HuongDanDatMay).HasMaxLength(500);
+            e.Property(x => x.NhacThuLai).HasMaxLength(500);
+            e.Property(x => x.DoRoToiThieu).HasColumnType("decimal(3,2)");
+            e.Property(x => x.GiayMatKhung).HasColumnType("decimal(4,1)");
+            e.Property(x => x.GocDung).HasColumnType("decimal(5,1)");
+            e.Property(x => x.GocXuong).HasColumnType("decimal(5,1)");
+            e.HasOne<BaiTap>().WithOne().HasForeignKey<CauHinhAIBaiTap>(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<BaiSuaLoi>(e =>
+        {
+            e.ToTable("BAI_SUA_LOI", t => t.HasCheckConstraint("CK_BAI_SUA_LOI_SoLuong", "[SoHiep] BETWEEN 1 AND 10 AND [SoLan] BETWEEN 1 AND 100 AND [ThuTu] >= 1"));
+            e.HasKey(x => new { x.MaLoi, x.MaBaiTapSua });
+            e.Property(x => x.MaLoi).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.NguonThamKhao).HasMaxLength(500);
+            e.HasOne<DanhMucLoiAI>().WithMany().HasForeignKey(x => x.MaLoi).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTapSua).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<BaiThemBuoiTap>(e =>
+        {
+            e.ToTable("BAI_THEM_BUOI_TAP", t => t.HasCheckConstraint("CK_BAI_THEM_BUOI_TAP_SoLuong", "[SoHiep] BETWEEN 1 AND 10 AND [SoLan] BETWEEN 1 AND 100"));
+            e.HasKey(x => new { x.MaBuoiTap, x.MaBaiTap });
+            e.Property(x => x.MaLoiNguon).HasMaxLength(50).IsUnicode(false);
+            e.HasOne<BuoiTap>().WithMany().HasForeignKey(x => x.MaBuoiTap).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<BaiTap>().WithMany().HasForeignKey(x => x.MaBaiTap).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<DanhMucLoiAI>().WithMany().HasForeignKey(x => x.MaLoiNguon).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ThongBaoDaDoc>(e =>
         {
@@ -381,7 +444,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             {
                 if (property.ClrType == typeof(string) && property.GetMaxLength() is null)
                     property.SetMaxLength(256);
-                if (property.ClrType == typeof(decimal))
+                if (property.ClrType == typeof(decimal) && property.GetColumnType() is null)
                     property.SetColumnType(property.Name == "DoTinCay" ? "decimal(5,4)" : "decimal(18,2)");
             }
         }

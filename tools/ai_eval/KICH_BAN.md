@@ -44,7 +44,7 @@ Nếu được, nhờ huấn luyện viên xem video và gán nhãn. Nếu khôn
 
 ## Hai vòng
 
-- **Vòng 1** (hiệu chỉnh): chạy 17 hiệp, chấm bằng `python cham_diem.py ai_eval.csv nhan_tay.csv --vong 1`. Xem mã lỗi nào báo nhầm hoặc bỏ sót nhiều, sửa ngưỡng trong `mobile/fit_gym_mobile/assets/ai/squat_rules.json`, rồi đổi `version` (ví dụ `luat-1.1`). Ghi lại thay đổi nào, vì sao.
+- **Vòng 1** (hiệu chỉnh): chạy 17 hiệp, chấm bằng `python cham_diem.py ai_eval.csv nhan_tay.csv --vong 1`. Xem mã lỗi nào báo nhầm hoặc bỏ sót nhiều, sửa ngưỡng trong bảng `DANH_MUC_LOI_AI` (SQL), đổi `PhienBanLuat` trong `CAU_HINH_AI_BAI_TAP`, chép lại `tools/ai_eval/luat/squat_rules.json` (TrainingFunctionalTests báo khi lệch) (ví dụ `luat-1.1`). Ghi lại thay đổi nào, vì sao.
 - **Vòng 2** (chính thức): chạy lại 17 hiệp với ngưỡng mới, chấm bằng `--vong 2 --out ../../BaoCao/MinhChung_Tuan9/09_ket_qua_AI.md`. Chỉ đưa số của vòng 2 vào báo cáo, ghi dạng số đếm (ví dụ 4/5), không quy ra phần trăm khi mẫu nhỏ.
 - Đối chiếu máy chủ: số dòng `KET_QUA_PHAN_TICH_AI` mới phải bằng số dòng trong `ai_eval.csv` của vòng đó, và `SoLanDemDuoc` khớp `soLanApp`.
 

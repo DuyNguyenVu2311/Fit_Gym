@@ -41,7 +41,35 @@ public static class MemberWorkoutEndpoints
         group.MapGet("/api/member/exercises/{id:int}/history", HistoryAsync);
         group.MapGet("/api/member/muscle-activity", MuscleActivityAsync);
         group.MapGet("/api/member/analyses", AnalysesAsync);
+        group.MapGet("/api/member/exercises/{id:int}/ai-rules", AiRulesAsync);
+        group.MapPost("/api/member/correctives", AddCorrectiveAsync);
         return group;
+    }
+
+    // Same JSON shape as the old assets/ai/*_rules.json, so the app's SquatConfig.fromJson reads it unchanged.
+    private static async Task<IResult> AiRulesAsync(IWorkoutLogService log, int id, CancellationToken ct)
+    {
+        var r = await log.AiRulesAsync(id, ct);
+        if (r is null) return Results.NotFound(new { message = "Bài này chưa hỗ trợ phân tích AI." });
+        return Results.Ok(new
+        {
+            r.Version, r.SetupHint, r.RetryHint, r.MinVisibility, r.SmoothWindow, r.MissingSeconds, r.StandAboveDeg, r.DownBelowDeg, r.MinFaultReps,
+            Rules = r.Rules.Select(x => new
+            {
+                x.Code, x.Name, x.Metric, x.Unit, Pass = new { x.Max, x.Min }, x.Severity, x.Advice, x.Good, x.Of, x.Window, x.MinReps, x.Source,
+                Fixes = x.Fixes.Select(f => new { f.ExerciseId, f.Name, f.Sets, f.Reps, f.Source })
+            })
+        });
+    }
+
+    public sealed record MemberCorrectiveRequest(string? FaultCode, int ExerciseId);
+
+    private static async Task<IResult> AddCorrectiveAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, MemberCorrectiveRequest request, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var result = await log.AddCorrectiveAsync(member.MaHoiVien, request.FaultCode ?? string.Empty, request.ExerciseId, SessionWindow.Today, ct);
+        return result.Succeeded ? Results.Ok(new { sessionId = result.Value }) : Results.BadRequest(new { message = result.Error });
     }
 
     private static async Task<IResult> LogAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, int id, CancellationToken ct)

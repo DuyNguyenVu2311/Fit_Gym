@@ -97,7 +97,7 @@ Khuôn một luật trong cấu hình:
 - Điều khiển: phát/dừng, kéo thời gian, tốc độ 0,5× và 1×, chuyển "Cơ bắp / Khung xương".
 
 ## 8b. Đã code (30/11/2026, nhánh `ai-squat`)
-- Lõi: `lib/features/ai/squat_analyzer.dart` (góc, đếm lần, 5 luật), ngưỡng trong `assets/ai/squat_rules.json`. Gót: độ nhấc so với chiều cao vai–gót lúc đứng. Nhịp xuống: từ lúc góc gối < 160° đến đáy.
+- Lõi: `lib/features/ai/squat_analyzer.dart` (góc, đếm lần, 5 luật), ngưỡng, câu nhắc và bài sửa trong SQL (`CAU_HINH_AI_BAI_TAP`, `DANH_MUC_LOI_AI`, `BAI_SUA_LOI`), app lấy qua `GET /api/member/exercises/{id}/ai-rules`. Gót: độ nhấc so với chiều cao vai–gót lúc đứng. Nhịp xuống: từ lúc góc gối < 160° đến đáy.
 - Camera: `pose_source.dart` (webcam Windows, MediaPipe Pose Landmarker Lite, CPU). Lưu cả tọa độ ảnh và tọa độ thế giới (3D).
 - Mở từ màn ghi buổi tập: nút quét ở bài có `HoTroAI`. Lưu kết quả → `POST /api/member/training-sessions/{id}/analyses` (201), điền số lần vào hiệp chưa ✓.
 - Xem lại: khung xương 3D xoay bằng kéo tay, lớp cơ (chính 90%, phụ 40%), 0,5×/1×, vạch đỏ ở đáy các lần lỗi, vòng đỏ quanh gối khi phát đến lần lỗi. Chưa vẽ nét đứt mức cần đạt.

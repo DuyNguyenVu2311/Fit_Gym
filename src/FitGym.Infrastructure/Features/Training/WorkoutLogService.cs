@@ -27,17 +27,19 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             .Where(x => x.MaKeHoach == session.MaKeHoach && x.ThuTrongTuan == weekday)
             .OrderBy(x => x.ThuTu).ToListAsync(cancellationToken);
         var logged = await db.ChiTietBuoiTap.AsNoTracking().Where(x => x.MaBuoiTap == sessionId).ToListAsync(cancellationToken);
-        var ids = planned.Select(x => x.MaBaiTap).Concat(logged.Select(x => x.MaBaiTap)).Distinct().ToList();
+        var extras = await db.BaiThemBuoiTap.AsNoTracking().Where(x => x.MaBuoiTap == sessionId).OrderBy(x => x.NgayThem).ToListAsync(cancellationToken);
+        var ids = planned.Select(x => x.MaBaiTap).Concat(extras.Select(x => x.MaBaiTap)).Concat(logged.Select(x => x.MaBaiTap)).Distinct().ToList();
         var exercises = await db.BaiTap.AsNoTracking().Where(x => ids.Contains(x.MaBaiTap)).ToDictionaryAsync(x => x.MaBaiTap, cancellationToken);
         var rows = new List<ExerciseLog>();
         foreach (var id in ids)
         {
             var exercise = exercises[id];
             var plan = planned.FirstOrDefault(x => x.MaBaiTap == id);
+            var extra = extras.FirstOrDefault(x => x.MaBaiTap == id);
             rows.Add(new ExerciseLog(
                 id, exercise.TenBaiTap, exercise.NhomCoChinh, exercise.CoTa,
-                plan?.SoHiep ?? 3,
-                plan?.SoLan ?? 10,
+                plan?.SoHiep ?? extra?.SoHiep ?? 3,
+                plan?.SoLan ?? extra?.SoLan ?? 10,
                 plan?.NghiGiay ?? 60,
                 logged.Where(x => x.MaBaiTap == id).OrderBy(x => x.HiepSo).Select(ToSet).ToList(),
                 await PreviousAsync(memberId, sessionId, id, cancellationToken),
@@ -170,6 +172,9 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         if (faults.Any(f => string.IsNullOrWhiteSpace(f.Code) || f.Code.Trim().Length > 50 || f.Count is < 0 or > 500)
             || faults.Select(f => f.Code.Trim()).Distinct().Count() != faults.Count)
             return OperationResult<int>.Failure("Mã lỗi tư thế không hợp lệ hoặc bị lặp.");
+        var codes = faults.Select(f => f.Code.Trim()).ToList();
+        if (await db.DanhMucLoiAI.CountAsync(x => codes.Contains(x.MaLoi), cancellationToken) != codes.Count)
+            return OperationResult<int>.Failure("Mã lỗi tư thế không có trong danh mục.");
         var row = new KetQuaPhanTichAI
         {
             MaBuoiTap = sessionId,
@@ -188,6 +193,44 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         db.KetQuaPhanTichAI.Add(row);
         await db.SaveChangesAsync(cancellationToken);
         return OperationResult<int>.Success(row.MaPhanTich);
+    }
+
+    public async Task<AiRuleSet?> AiRulesAsync(int exerciseId, CancellationToken cancellationToken = default)
+    {
+        var config = await db.CauHinhAIBaiTap.AsNoTracking().FirstOrDefaultAsync(x => x.MaBaiTap == exerciseId, cancellationToken);
+        if (config is null || !await db.BaiTap.AnyAsync(x => x.MaBaiTap == exerciseId && x.HoTroAI, cancellationToken)) return null;
+        var rules = await db.DanhMucLoiAI.AsNoTracking().Where(x => x.MaBaiTap == exerciseId).OrderBy(x => x.ThuTu).ToListAsync(cancellationToken);
+        var codes = rules.Select(x => x.MaLoi).ToList();
+        var fixes = await (from f in db.BaiSuaLoi.AsNoTracking()
+                           join e in db.BaiTap.AsNoTracking() on f.MaBaiTapSua equals e.MaBaiTap
+                           where codes.Contains(f.MaLoi)
+                           orderby f.ThuTu
+                           select new { f.MaLoi, Fix = new AiFix(e.MaBaiTap, e.TenBaiTap, f.SoHiep, f.SoLan, f.NguonThamKhao) })
+            .ToListAsync(cancellationToken);
+        return new AiRuleSet(exerciseId, config.PhienBanLuat, config.HuongDanDatMay, config.NhacThuLai, config.DoRoToiThieu, config.CuaSoLamMuot,
+            config.GiayMatKhung, config.GocDung, config.GocXuong, config.SoRepLoiToiThieu,
+            rules.Select(r => new AiRule(r.MaLoi, r.TenLoi, r.ChiSo, r.DonVi, r.NguongMin, r.NguongMax, r.MucDo, r.LoiKhuyen, r.CauDat,
+                r.ChiSoGoc, r.SoRepGop, r.SoRepToiThieu, r.NguonThamKhao,
+                fixes.Where(f => f.MaLoi == r.MaLoi).Select(f => f.Fix).ToList())).ToList());
+    }
+
+    public async Task<OperationResult<int>> AddCorrectiveAsync(int memberId, string faultCode, int exerciseId, DateTime today, CancellationToken cancellationToken = default)
+    {
+        var fix = await db.BaiSuaLoi.AsNoTracking().FirstOrDefaultAsync(x => x.MaLoi == faultCode && x.MaBaiTapSua == exerciseId, cancellationToken);
+        if (fix is null) return OperationResult<int>.Failure("Bài này không phải bài sửa của lỗi đã chọn.");
+        // Next coming session of the applied plan; a past, missed session is not "next".
+        var next = await OwnedSessions(memberId)
+            .Where(x => x.TrangThai == SessionStatuses.Scheduled && x.NgayTap >= today.Date)
+            .Join(db.KeHoachTapLuyen.Where(p => p.TrangThai == PlanStatuses.Active), s => s.MaKeHoach, p => p.MaKeHoach, (s, _) => s)
+            .OrderBy(x => x.NgayTap).ThenBy(x => x.MaBuoiTap).Select(x => (int?)x.MaBuoiTap).FirstOrDefaultAsync(cancellationToken);
+        if (next is null) return OperationResult<int>.Failure("Chưa có buổi tập nào sắp tới.");
+        if (!await db.BaiThemBuoiTap.AnyAsync(x => x.MaBuoiTap == next && x.MaBaiTap == exerciseId, cancellationToken))
+        {
+            db.BaiThemBuoiTap.Add(new BaiThemBuoiTap { MaBuoiTap = next.Value, MaBaiTap = exerciseId, SoHiep = fix.SoHiep, SoLan = fix.SoLan,
+                MaLoiNguon = faultCode, NgayThem = DateTime.UtcNow });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        return OperationResult<int>.Success(next.Value);
     }
 
     public async Task<IReadOnlyList<AnalysisRecord>> AnalysesAsync(int memberId, int take, CancellationToken cancellationToken = default) =>

@@ -285,6 +285,20 @@ class ApiClient {
     },
   );
 
+  /// Form rules of an AI-checked exercise from SQL, in the shape SquatConfig.fromJson reads.
+  Future<Map<String, dynamic>> aiRules(int exerciseId) async =>
+      await _get('/api/member/exercises/$exerciseId/ai-rules')
+          as Map<String, dynamic>;
+
+  /// Adds a corrective of [faultCode] to the next scheduled session (BAI_THEM_BUOI_TAP); returns that session's id.
+  Future<int> addCorrective(String faultCode, int exerciseId) async =>
+      ((await _post('/api/member/correctives', {
+                'faultCode': faultCode,
+                'exerciseId': exerciseId,
+              }))
+              as Map<String, dynamic>)['sessionId']
+          as int;
+
   /// Ids of the notices the member has read (THONG_BAO_DA_DOC).
   Future<Set<String>> loadReadNoticeIds() async =>
       ((await _get('/api/member/notifications/read')) as List<dynamic>)
