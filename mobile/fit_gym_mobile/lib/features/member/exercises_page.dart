@@ -632,6 +632,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         guide: guide,
         muscleGroup: exercise.muscleGroup,
         equipmentLabel: equipmentLabelOf(exercise.equipment),
+        goalRules: exercise.goalRules,
       ),
       if (guide.muscles.isNotEmpty) ...[
         const SizedBox(height: 24),

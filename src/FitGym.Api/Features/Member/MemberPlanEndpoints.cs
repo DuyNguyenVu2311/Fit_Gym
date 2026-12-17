@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Api.Features.Member;
 
-public sealed record MemberPlanExerciseDto(int MaBaiTap, string TenBaiTap, string NhomCoChinh, int ThuTrongTuan, int ThuTu, int SoHiep, int SoLan, int SoLanToiDa, int NghiGiay);
+public sealed record MemberPlanExerciseDto(int MaBaiTap, string TenBaiTap, string NhomCoChinh, int ThuTrongTuan, int ThuTu, int SoHiep, int SoLan, int SoLanToiDa, int NghiGiay, string? TenBuoi);
 public sealed record MemberTrainingPlanDto(int MaKeHoach, string TenKeHoach, DateTime NgayBatDau, DateTime NgayKetThuc, IReadOnlyList<MemberPlanExerciseDto> BaiTap, string TrangThai, string? DieuKienTap,
     int PhutCardioMoiBuoi, MemberSafeLossDto? GiamCanAnToan);
 /// Safe weight loss pace (CDC, NHS, NICE CG189: 0.5-1 kg a week) and the weeks it takes to reach the target weight; fat loss goal only.
@@ -183,7 +183,7 @@ public static class MemberPlanEndpoints
     }
 
     private static MemberTrainingPlanDto ToDto(TrainingPlan plan, MemberSafeLossDto? safeLoss) => new(plan.Id, plan.Title, plan.Start, plan.End,
-        plan.Exercises.Select(x => new MemberPlanExerciseDto(x.ExerciseId, x.Name, x.MuscleGroup, x.Weekday, x.Order, x.Sets, x.Reps, x.RepsMax, x.RestSeconds)).ToList(),
+        plan.Exercises.Select(x => new MemberPlanExerciseDto(x.ExerciseId, x.Name, x.MuscleGroup, x.Weekday, x.Order, x.Sets, x.Reps, x.RepsMax, x.RestSeconds, x.DayName)).ToList(),
         plan.Status, plan.Conditions, plan.CardioMinutes, safeLoss);
 
     private static async Task<MemberSafeLossDto?> SafeLossAsync(int memberId, FitGymDbContext db, CancellationToken ct)

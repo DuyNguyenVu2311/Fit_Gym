@@ -780,6 +780,9 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.Property<int>("MaHoiVien")
                         .HasColumnType("int");
 
+                    b.Property<int?>("MaMau")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("NgayBatDau")
                         .HasColumnType("datetime2");
 
@@ -805,6 +808,8 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.HasKey("MaKeHoach");
 
                     b.HasIndex("MaHoiVien");
+
+                    b.HasIndex("MaMau");
 
                     b.ToTable("KE_HOACH_TAP_LUYEN", null, t =>
                         {
@@ -1770,6 +1775,11 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MaHoiVien")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("FitGym.Application.Models.MauLichTap", null)
+                        .WithMany()
+                        .HasForeignKey("MaMau")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("FitGym.Application.Models.KetQuaPhanTichAI", b =>

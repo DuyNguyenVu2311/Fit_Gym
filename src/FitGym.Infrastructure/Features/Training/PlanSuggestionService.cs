@@ -31,7 +31,7 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         var stale = await db.KeHoachTapLuyen.Where(x => x.MaHoiVien == memberId && x.TrangThai == PlanStatuses.Suggested).Select(x => x.MaKeHoach).ToListAsync(cancellationToken);
         db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => stale.Contains(x.MaKeHoach)));
         db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => stale.Contains(x.MaKeHoach)));
-        var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu} · {schedule.TenLich}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested, PhutCardioMoiBuoi = draft.CardioMinutes };
+        var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu} · {schedule.TenLich}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested, PhutCardioMoiBuoi = draft.CardioMinutes, MaMau = schedule.MaMau };
         db.KeHoachTapLuyen.Add(plan);
         await db.SaveChangesAsync(cancellationToken);
         db.ChiTietKeHoach.AddRange(details.Select(x => new ChiTietKeHoach { MaKeHoach = plan.MaKeHoach, MaBaiTap = x.ExerciseId, ThuTrongTuan = x.Weekday, ThuTu = x.Order, SoHiep = x.Sets, SoLan = x.Reps, SoLanToiDa = x.RepsMax, NghiGiay = x.RestSeconds }));
@@ -53,7 +53,12 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
                              join exercise in db.BaiTap.AsNoTracking() on d.MaBaiTap equals exercise.MaBaiTap
                              where d.MaKeHoach == id
                              orderby d.ThuTrongTuan, d.ThuTu
-                             select new PlanExercise(d.MaChiTietKeHoach, d.MaBaiTap, exercise.TenBaiTap, exercise.NhomCoChinh, d.ThuTrongTuan, d.ThuTu, d.SoHiep, d.SoLan, d.SoLanToiDa, d.NghiGiay)).ToListAsync(cancellationToken);
+                             select new PlanExercise(d.MaChiTietKeHoach, d.MaBaiTap, exercise.TenBaiTap, exercise.NhomCoChinh, d.ThuTrongTuan, d.ThuTu, d.SoHiep, d.SoLan, d.SoLanToiDa, d.NghiGiay, null)).ToListAsync(cancellationToken);
+        // Session names (Push, Upper A...) come from the template days; a day the member added by hand has none.
+        var dayNames = row.Plan.MaMau is int template
+            ? await db.MauBuoiTap.AsNoTracking().Where(x => x.MaMau == template).ToDictionaryAsync(x => x.ThuTrongTuan, x => x.TenBuoi, cancellationToken)
+            : [];
+        details = details.Select(x => x with { DayName = dayNames.GetValueOrDefault(x.Weekday) }).ToList();
         return new TrainingPlan(id, row.Plan.MaHoiVien, row.HoTen, row.Plan.TenKeHoach, row.Plan.NgayBatDau, row.Plan.NgayKetThuc, row.Plan.TrangThai, row.Conditions, details, row.Plan.PhutCardioMoiBuoi);
     }
 

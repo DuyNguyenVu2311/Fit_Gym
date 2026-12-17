@@ -93,6 +93,7 @@ class ExerciseDetail extends ExerciseSummary {
     this.description,
     this.videoUrl,
     this.guide,
+    this.goalRules = const [],
   });
 
   factory ExerciseDetail.fromJson(Map<String, dynamic> json) => ExerciseDetail(
@@ -107,6 +108,10 @@ class ExerciseDetail extends ExerciseSummary {
     guide: json['guide'] is Map<String, dynamic>
         ? ExerciseGuide.fromJson(json['guide'] as Map<String, dynamic>)
         : null,
+    goalRules: [
+      for (final x in json['goiYMucTieu'] as List? ?? const [])
+        GoalRule.fromJson(x as Map<String, dynamic>),
+    ],
   );
 
   final String? description;
@@ -114,6 +119,22 @@ class ExerciseDetail extends ExerciseSummary {
 
   /// Step-by-step guide with sources (BAI_TAP.HuongDan); null when the exercise has only a description.
   final ExerciseGuide? guide;
+
+  /// Sets, reps and rest per goal for this exercise (MUC_TIEU_TAP), as plan suggestion uses them.
+  final List<GoalRule> goalRules;
+}
+
+class GoalRule {
+  const GoalRule(this.goal, this.sets, this.repsMin, this.repsMax, this.restSeconds);
+  factory GoalRule.fromJson(Map<String, dynamic> json) => GoalRule(
+    json['tenMucTieu'] as String,
+    json['soHiep'] as int,
+    json['soLanToiThieu'] as int,
+    json['soLanToiDa'] as int,
+    json['nghiGiay'] as int,
+  );
+  final String goal;
+  final int sets, repsMin, repsMax, restSeconds;
 }
 
 List<int> _src(Object? v) => [

@@ -257,6 +257,7 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             });
             e.HasKey(x => x.MaKeHoach);
             e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<MauLichTap>().WithMany().HasForeignKey(x => x.MaMau).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ChiTietKeHoach>(e =>
         {

@@ -138,7 +138,8 @@ class _HomeTabState extends State<HomeTab> {
     for (final x in exercises) {
       if (!names.contains(x.group)) names.add(x.group);
     }
-    return names.isEmpty ? 'Buổi tập' : names.join(', ');
+    if (names.isEmpty) return 'Buổi tập';
+    return [?exercises.first.dayName, names.join(', ')].join(' · ');
   }
 
   @override

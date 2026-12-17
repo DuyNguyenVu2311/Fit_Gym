@@ -269,7 +269,10 @@ class _SchedulePageState extends State<SchedulePage> {
             children: [
               Expanded(
                 child: Text(
-                  '${fitWeekdayLong(selected.weekday)}, ${fitShortDate(selected)}',
+                  [
+                    '${fitWeekdayLong(selected.weekday)}, ${fitShortDate(selected)}',
+                    if (daySession != null) ?exercises.firstOrNull?.dayName,
+                  ].join(' · '),
                   style: FitText.section15.copyWith(fontSize: 17),
                 ),
               ),

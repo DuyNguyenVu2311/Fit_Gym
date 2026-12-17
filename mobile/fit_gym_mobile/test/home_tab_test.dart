@@ -121,6 +121,7 @@ class _Fixture {
                   'soHiep': 2,
                   'soLan': 12,
                   'nghiGiay': 60,
+                  'tenBuoi': 'Legs',
                 },
               {
                 'maBaiTap': 9,
@@ -265,6 +266,8 @@ void main() {
       await _pumpHome(tester, _Fixture());
       expect(find.text('3 bài'), findsOneWidget);
       expect(find.text('6 hiệp'), findsOneWidget);
+      // The session name from the schedule template leads the title.
+      expect(find.text('Legs · Đùi trước, Mông, Đùi sau'), findsOneWidget);
       expect(find.text('Bắt đầu buổi tập'), findsOneWidget);
       expect(find.text('AI Squat'), findsNothing);
       // Without the door-device key (a member release) Check-in opens the QR code directly.

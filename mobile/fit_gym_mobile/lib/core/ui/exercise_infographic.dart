@@ -477,9 +477,13 @@ class ExerciseInfographicSection extends StatelessWidget {
     required this.guide,
     required this.muscleGroup,
     required this.equipmentLabel,
+    this.goalRules = const [],
   });
 
   final ExerciseGuide guide;
+
+  /// Rows of the sets/reps table, from the API (MUC_TIEU_TAP); the table is hidden when empty.
+  final List<GoalRule> goalRules;
   final String muscleGroup;
 
   /// Short catalog label for the equipment badge ("Cáp kéo"); the guide's long text sits under the title.
@@ -567,7 +571,7 @@ class ExerciseInfographicSection extends StatelessWidget {
       ),
   ];
 
-  static Widget _repTable(bool isolation) {
+  static Widget _repTable(List<GoalRule> rules) {
     Widget cell(String t, {bool head = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       child: Text(t, style: head ? FitText.label12 : FitText.body14),
@@ -588,15 +592,13 @@ class ExerciseInfographicSection extends StatelessWidget {
           ),
           children: [
             row(['Mục tiêu', 'Sets', 'Reps', 'Nghỉ'], head: true),
-            if (isolation) ...[
-              row(['Tăng sức mạnh', '3–4', '6–8', '90–120 giây']),
-              row(['Tăng cơ', '3–4', '10–15', '60–90 giây']),
-              row(['Sức bền cơ', '2–3', '15–20', '30–60 giây']),
-            ] else ...[
-              row(['Tăng sức mạnh', '3–5', '4–6', '2–3 phút']),
-              row(['Tăng cơ', '3–4', '8–12', '60–90 giây']),
-              row(['Sức bền cơ', '2–3', '12–20', '30–60 giây']),
-            ],
+            for (final x in rules)
+              row([
+                x.goal,
+                '${x.sets}',
+                '${x.repsMin}–${x.repsMax}',
+                '${x.restSeconds} giây',
+              ]),
           ],
         ),
       ),
@@ -757,14 +759,16 @@ class ExerciseInfographicSection extends StatelessWidget {
               x.text,
             ),
         ],
-        const SizedBox(height: 24),
-        const FitSectionTitle('Gợi ý Sets và Reps'),
-        _repTable(exerciseKind(guide.motion) == 'Isolation'),
-        const SizedBox(height: 6),
-        Text(
-          'Mức tham khảo theo mục tiêu tập, chỉnh theo sức của bạn',
-          style: FitText.caption13,
-        ),
+        if (goalRules.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          const FitSectionTitle('Gợi ý Sets và Reps'),
+          _repTable(goalRules),
+          const SizedBox(height: 6),
+          Text(
+            'Số liệu kế hoạch gợi ý dùng cho từng mục tiêu; buổi thiếu giờ giảm còn 2 hiệp',
+            style: FitText.caption13,
+          ),
+        ],
       ],
     );
   }

@@ -1,4 +1,4 @@
-﻿-- Script tạo CSDL FitGym từ 27 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
+﻿-- Script tạo CSDL FitGym từ 28 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
 -- Sinh lại: dotnet ef migrations script --idempotent -p src/FitGym.Infrastructure -s src/FitGym.Api -o database/FitGym_schema.sql
 --          rồi chép lại phần đầu này (3 lệnh SET cần cho chỉ mục có điều kiện lọc khi chạy bằng sqlcmd).
 -- Chạy: sqlcmd -S .\SQLEXPRESS -E -C -d <TenCSDL> -b -f 65001 -i database/FitGym_schema.sql
@@ -2659,6 +2659,47 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261217064556_GoalRulesAndScheduleTemplates', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217074816_PlanScheduleTemplate'
+)
+BEGIN
+    ALTER TABLE [KE_HOACH_TAP_LUYEN] ADD [MaMau] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217074816_PlanScheduleTemplate'
+)
+BEGIN
+    UPDATE p SET MaMau = l.MaMau FROM KE_HOACH_TAP_LUYEN p JOIN MAU_LICH_TAP l ON p.TenKeHoach LIKE N'% · ' + l.TenLich;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217074816_PlanScheduleTemplate'
+)
+BEGIN
+    CREATE INDEX [IX_KE_HOACH_TAP_LUYEN_MaMau] ON [KE_HOACH_TAP_LUYEN] ([MaMau]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217074816_PlanScheduleTemplate'
+)
+BEGIN
+    ALTER TABLE [KE_HOACH_TAP_LUYEN] ADD CONSTRAINT [FK_KE_HOACH_TAP_LUYEN_MAU_LICH_TAP_MaMau] FOREIGN KEY ([MaMau]) REFERENCES [MAU_LICH_TAP] ([MaMau]) ON DELETE NO ACTION;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217074816_PlanScheduleTemplate'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217074816_PlanScheduleTemplate', N'9.0.0');
 END;
 
 COMMIT;

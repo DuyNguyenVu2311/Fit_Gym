@@ -61,6 +61,11 @@ Future<ApiClient> _squatClient() async {
               'dungCu': 'Barbell',
               'moTa': 'Hạ người rồi đứng lên',
               'guide': guide,
+              'goiYMucTieu': [
+                {'tenMucTieu': 'Giảm mỡ', 'soHiep': 3, 'soLanToiThieu': 12, 'soLanToiDa': 15, 'nghiGiay': 45},
+                {'tenMucTieu': 'Tăng cơ', 'soHiep': 3, 'soLanToiThieu': 6, 'soLanToiDa': 8, 'nghiGiay': 120},
+                {'tenMucTieu': 'Duy trì sức khỏe', 'soHiep': 2, 'soLanToiThieu': 8, 'soLanToiDa': 12, 'nghiGiay': 90},
+              ],
             }),
           ),
           200,
@@ -213,7 +218,12 @@ void main() {
         find.byKey(const ValueKey('rep-table')),
         300,
       );
+      // Rows come from the API (MUC_TIEU_TAP), the same rules plan suggestion uses.
       expect(find.text('Tăng cơ'), findsOneWidget);
+      expect(find.text('Duy trì sức khỏe'), findsOneWidget);
+      expect(find.text('6–8'), findsOneWidget);
+      expect(find.text('120 giây'), findsOneWidget);
+      expect(find.text('Tăng sức mạnh'), findsNothing);
       // Sources sit last, collapsed; opening lists them numbered as in the steps' citations.
       final refs = find.textContaining('Nguồn tham khảo (');
       await tester.scrollUntilVisible(refs, 300);

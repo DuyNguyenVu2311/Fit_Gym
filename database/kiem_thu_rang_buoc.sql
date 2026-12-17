@@ -1,4 +1,4 @@
-﻿-- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL: 44 CHECK, 17 UNIQUE, 48 khóa ngoại và các khóa chính kép (sau migration GoalRulesAndScheduleTemplates).
+﻿-- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL: 44 CHECK, 17 UNIQUE, 49 khóa ngoại và các khóa chính kép (sau migration PlanScheduleTemplate).
 -- Cần chạy FitGym_danh_muc.sql trước (nạp lịch mẫu).
 -- Mỗi phép thử chạy trong một savepoint; toàn bộ script nằm trong một transaction và ROLLBACK ở cuối,
 -- nên CSDL không thay đổi. Chạy trên CSDL tạo mới từ FitGym_schema.sql + FitGym_danh_muc.sql:
@@ -278,8 +278,8 @@ EXEC #thu 'FKC2', N'CASCADE AspNetRoles: xóa vai trò xóa luôn claim và gán
 
 EXEC #thu 'FKC3', N'CASCADE KET_QUA_PHAN_TICH_AI: xóa lần phân tích xóa luôn chi tiết lỗi', 'OK',
     N'DELETE FROM KET_QUA_PHAN_TICH_AI WHERE MaPhanTich = {ai}; IF EXISTS (SELECT 1 FROM CHI_TIET_LOI_AI WHERE MaPhanTich = {ai}) THROW 50003, N''Còn chi tiết lỗi'', 1;';
-EXEC #thu 'FKC4', N'CASCADE MAU_LICH_TAP: xóa lịch mẫu 3 buổi xóa luôn buổi mẫu và bài mẫu', 'OK',
-    N'DECLARE @m int = (SELECT MaMau FROM MAU_LICH_TAP WHERE SoBuoiTuan = 3); DELETE FROM MAU_LICH_TAP WHERE MaMau = @m; IF EXISTS (SELECT 1 FROM MAU_BUOI_TAP WHERE MaMau = @m) OR EXISTS (SELECT 1 FROM MAU_BAI_TAP WHERE MaMau = @m) THROW 50004, N''Còn dòng con'', 1;';
+EXEC #thu 'FKC4', N'CASCADE MAU_LICH_TAP: xóa lịch mẫu 3 buổi (sau khi gỡ kế hoạch đang dùng, FK32b chặn) xóa luôn buổi mẫu và bài mẫu', 'OK',
+    N'DECLARE @m int = (SELECT MaMau FROM MAU_LICH_TAP WHERE SoBuoiTuan = 3); UPDATE KE_HOACH_TAP_LUYEN SET MaMau = NULL WHERE MaMau = @m; DELETE FROM MAU_LICH_TAP WHERE MaMau = @m; IF EXISTS (SELECT 1 FROM MAU_BUOI_TAP WHERE MaMau = @m) OR EXISTS (SELECT 1 FROM MAU_BAI_TAP WHERE MaMau = @m) THROW 50004, N''Còn dòng con'', 1;';
 
 -- Biến bảng không bị ROLLBACK hoàn tác, nên chép kết quả ra trước khi hoàn tác dữ liệu nền.
 DECLARE @kq TABLE (STT int, Ma nvarchar(12), RangBuoc nvarchar(220), MongDoi varchar(3), ThucTe varchar(3), KetQua nvarchar(10), Loi nvarchar(300));

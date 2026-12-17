@@ -11,6 +11,7 @@ class PlanExercise {
     this.reps,
     this.restSeconds, {
     int? repsMax,
+    this.dayName,
   }) : repsMax = repsMax ?? reps;
   factory PlanExercise.fromJson(Map<String, dynamic> json) => PlanExercise(
     json['maBaiTap'] as int,
@@ -22,10 +23,14 @@ class PlanExercise {
     json['soLan'] as int,
     json['nghiGiay'] as int,
     repsMax: json['soLanToiDa'] as int?,
+    dayName: json['tenBuoi'] as String?,
   );
   final int id, weekday, order, sets, reps, repsMax, restSeconds;
 
   final String name, group;
+
+  /// Session name from the schedule template (Push, Upper A...); null for older plans.
+  final String? dayName;
 
   /// One set's target, e.g. "6–8 lần" or "12 lần".
   String get perSet => repsMax > reps ? '$reps–$repsMax lần' : '$reps lần';

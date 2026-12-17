@@ -218,6 +218,8 @@ public sealed class KeHoachTapLuyen
     public DateTime? NgayDuyet { get; set; }
     public string TrangThai { get; set; } = string.Empty;
     public int PhutCardioMoiBuoi { get; set; }
+    /// Schedule template the plan was built from; null for plans made before templates (17/12/2026).
+    public int? MaMau { get; set; }
 }
 
 /// Training rules per goal (rep ranges, sets, rest, cardio share). Sources: WHO 2020, ACSM 2009/2026, user decisions 17/12/2026.

@@ -251,6 +251,14 @@ try
                detail.RootElement.GetProperty("dungCu").GetString() == "Barbell" &&
                detail.RootElement.GetProperty("guide").GetProperty("steps")[0].GetProperty("text").GetString() == "Đẩy hông ra sau",
             "Exercise detail must expose its description, video link, equipment code and guide.");
+    using (var detail = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}")))
+    {
+        var rules = detail.RootElement.GetProperty("goiYMucTieu").EnumerateArray().ToList();
+        var gain = rules.Single(x => x.GetProperty("tenMucTieu").GetString() == "Tăng cơ");
+        Ensure(rules.Count == 3 && gain.GetProperty("soHiep").GetInt32() == 3 && gain.GetProperty("soLanToiThieu").GetInt32() == 10 &&
+               gain.GetProperty("soLanToiDa").GetInt32() == 12 && gain.GetProperty("nghiGiay").GetInt32() == 60,
+            "Exercise detail must list the three goal rules from MUC_TIEU_TAP, Isolation ranges for an Isolation lift.");
+    }
     Ensure((int)(await http.GetAsync("/api/member/exercises/2147483647")).StatusCode == 404,
         "An unknown exercise must return 404.");
 
@@ -271,6 +279,8 @@ try
                preview.RootElement.GetProperty("phutCardioMoiBuoi").GetInt32() == 0 &&
                preview.RootElement.GetProperty("giamCanAnToan").ValueKind == JsonValueKind.Null,
             "A muscle gain plan must show rep ranges, no cardio and no weight loss reminder.");
+        Ensure(preview.RootElement.GetProperty("baiTap").EnumerateArray().All(x => x.GetProperty("tenBuoi").GetString() is "Push" or "Pull" or "Legs"),
+            "A 3-day plan must name each day Push, Pull or Legs.");
     }
     Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 204,
         "Suggested plan must remain hidden from the member.");

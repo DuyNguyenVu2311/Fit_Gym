@@ -126,6 +126,8 @@ try
     var proposedPlan = (await plans.GetAsync(proposed.Value!))!;
     Ensure(proposedPlan.Title == "Kế hoạch Tăng cơ · Đẩy/Kéo/Chân 3 buổi" && proposedPlan.CardioMinutes == 0
         && proposedPlan.Exercises.All(x => x.RepsMax >= x.Reps), "The plan must take its name from the template and store the rep range.");
+    Ensure(proposedPlan.Exercises.Where(x => x.Weekday == 1).All(x => x.DayName == "Push") && proposedPlan.Exercises.Where(x => x.Weekday == 3).All(x => x.DayName == "Pull")
+        && proposedPlan.Exercises.Where(x => x.Weekday == 5).All(x => x.DayName == "Legs"), "Each day must carry the session name of its schedule template (MAU_BUOI_TAP).");
     Ensure(await plans.GetCurrentAsync(member.MaHoiVien, monday) is null, "Member must not see unapproved plan.");
     Ensure((await plans.SessionsAsync(member.MaHoiVien, monday, monday.AddDays(27))).Count == 0, "Unapproved plan must have no sessions.");
     Ensure(!(await plans.ApplyAsync(member.MaHoiVien + 999999, proposed.Value!)).Succeeded, "Another member must not apply this plan.");

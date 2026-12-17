@@ -270,7 +270,10 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(groups.join(', '), style: FitText.section15),
+                Text(
+                  [?exercises.first.dayName, groups.join(', ')].join(' · '),
+                  style: FitText.section15,
+                ),
                 const SizedBox(height: 4),
                 for (final x in exercises)
                   Padding(

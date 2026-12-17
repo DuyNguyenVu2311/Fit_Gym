@@ -49,6 +49,7 @@ void main() {
                 'soHiep': 2,
                 'soLan': 8,
                 'nghiGiay': 90,
+                'tenBuoi': 'Legs',
               },
             ],
           });
@@ -84,6 +85,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Squat'), findsOneWidget);
+    // The template's session name follows the date.
+    expect(find.textContaining('· Legs'), findsOneWidget);
     expect(find.text('Đánh dấu hoàn thành'), findsNothing);
     await tester.tap(find.text('Bắt đầu buổi tập'));
     await tester.pump();
@@ -119,6 +122,7 @@ void main() {
           'soHiep': 3,
           'soLan': 12,
           'nghiGiay': 60,
+          'tenBuoi': 'Legs',
         },
       ],
     };
@@ -168,6 +172,7 @@ void main() {
     await tester.tap(find.text('Đề xuất kế hoạch'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Squat'), findsOneWidget);
+    expect(find.text('Legs · Chân'), findsOneWidget);
     expect(find.textContaining('Đau gối'), findsOneWidget);
     expect(applies, 0);
     await tester.tap(find.text('Áp dụng kế hoạch'));

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using FitGym.Application.Features.Training;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Api.Features.Member;
 
@@ -119,11 +120,17 @@ public static class MemberTrainingEndpoints
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, cancellationToken);
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
         var exercise = await training.GetExerciseAsync(id, cancellationToken);
-        return exercise is null
-            ? Results.NotFound(new { message = "Không tìm thấy bài tập." })
-            : Results.Ok(new MemberExerciseDetailDto(exercise.MaBaiTap, exercise.TenBaiTap,
-                exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI, exercise.CoTa, exercise.DungCu,
-                exercise.HuongDan is null ? null : System.Text.Json.JsonDocument.Parse(exercise.HuongDan).RootElement.Clone()));
+        if (exercise is null) return Results.NotFound(new { message = "Không tìm thấy bài tập." });
+        // Compound lifts take the main rep range and rest, Isolation lifts the accessory ones, as in PlanSuggestionRules.
+        var rules = (await db.MucTieuTap.AsNoTracking().ToListAsync(cancellationToken))
+            .OrderBy(x => Array.IndexOf(OnboardingOptions.Goals, x.TenMucTieu))
+            .Select(x => exercise.LaBaiChinh
+                ? new MemberGoalRuleDto(x.TenMucTieu, x.SoHiepToiDa, x.SoLanChinhToiThieu, x.SoLanChinhToiDa, x.NghiChinhGiay)
+                : new MemberGoalRuleDto(x.TenMucTieu, x.SoHiepToiDa, x.SoLanPhuToiThieu, x.SoLanPhuToiDa, x.NghiPhuGiay))
+            .ToList();
+        return Results.Ok(new MemberExerciseDetailDto(exercise.MaBaiTap, exercise.TenBaiTap,
+            exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI, exercise.CoTa, exercise.DungCu,
+            exercise.HuongDan is null ? null : System.Text.Json.JsonDocument.Parse(exercise.HuongDan).RootElement.Clone(), rules));
     }
 
     private static async Task<IResult> ChangePasswordAsync(

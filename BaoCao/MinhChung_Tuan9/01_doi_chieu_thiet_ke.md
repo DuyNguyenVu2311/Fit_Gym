@@ -41,6 +41,7 @@ Nguồn thiết kế: `BaoCao/BÁO CÁO TUẦN 3.docx`, mục 2.4 (22 lược đ
 | BAI_TAP | HuongDan | AddExerciseGuide | Hướng dẫn kỹ thuật có trích nguồn hiển thị trong app |
 | KE_HOACH_TAP_LUYEN | NgayDuyet | AddTrainingPlanApprovalTime | Lưu thời điểm hội viên áp dụng kế hoạch |
 | KE_HOACH_TAP_LUYEN | PhutCardioMoiBuoi | ? | [CẦN BỔ SUNG LÝ DO] |
+| KE_HOACH_TAP_LUYEN | MaMau | ? | [CẦN BỔ SUNG LÝ DO] |
 | CHI_TIET_KE_HOACH | SoLanToiDa | ? | [CẦN BỔ SUNG LÝ DO] |
 | KET_QUA_PHAN_TICH_AI | Fps | ? | [CẦN BỔ SUNG LÝ DO] |
 | KET_QUA_PHAN_TICH_AI | MaHoiVien | ? | [CẦN BỔ SUNG LÝ DO] |
