@@ -60,3 +60,4 @@ Cả 27 bài đều 2 pha: `Stretch` và `Contract` (quyết định 17/12/2026)
 5. Màu đúng bó cơ, đúng bên, không loang sang cơ khác (cẳng tay chỉ tô khi danh sách có `brachioradialis`).
 6. `audit_assets.py` đạt: 960x720, R−B ≤ 10.
 7. Xem ảnh trên màn bài tập của app trước khi chốt.
+8. Khóa khung (17/12/2026): khai báo `pha_goc` và `vung_dong` (khung ôm người tập và vật chuyển động, đệm ít nhất 12 px, không cắt qua chi đang cử động, cáp kéo tới chỗ chạm ròng rọc) trong `tools/visuals/phase_targets.json`, chạy `python -m tools.visuals.khoa_khung khoa <bài> <ảnh pha mới>`. Máy, ghế, sàn, chồng tạ của pha còn lại chép từ pha gốc. `python -m tools.visuals.khoa_khung kiem` phải ra ĐẠT: `ngoai` ≤ 2, `vien` ≤ 12, `dich` ≤ 1 px, `lech_net` ≤ 1 px. Số đo không thay mắt: xem ảnh nét hai màu và soi mép khung ở cỡ thật (cáp gãy, chi bị cắt). Dụng cụ phải giữ cỡ giữa hai pha khi không lại gần hoặc ra xa máy ảnh (đo đĩa tạ).

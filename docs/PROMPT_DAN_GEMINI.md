@@ -2,6 +2,63 @@
 
 Sinh từ `tools/visuals/phase_targets.json` bằng `make_prompts.py` (13/12/2026). Đợt 1 là 9 bài của kế hoạch 146 (tài khoản `Duy`, đang áp dụng; trừ Plank) và Lying Leg Curl.
 
+## Khóa khung: sửa pha thứ hai từ ảnh gốc (17/12/2026, thay cách tạo cả tờ cho bài bị lệch khung)
+
+Áp dụng cho bài có `pha_goc` và `vung_dong` trong `tools/visuals/phase_targets.json`. Gemini không vẽ tờ mới mà sửa ảnh pha gốc, rồi `tools/visuals/khoa_khung.py` chép lại mọi điểm ảnh ngoài vùng được đổi từ ảnh gốc, nên máy, sàn, góc máy hai pha trùng nhau.
+
+1. Mở **cuộc trò chuyện mới** trong Gemini (không dùng Gem cũ, mỗi bài một cuộc), bấm `+` → **Tạo hình ảnh**, đính kèm đúng **một** ảnh ghi ở từng bài.
+2. Dán prompt (dưới 80 từ), gửi. Báo lỗi thì bấm thử lại, tối đa 2 lần; vẫn lỗi thì báo Claude.
+3. Tải ảnh kích thước đầy đủ, lưu vào `tools/visuals/raw/gemini/` với đúng tên ghi ở từng bài.
+4. Claude chạy `.venv-ai-eval\Scripts\python.exe -m tools.visuals.khoa_khung khoa <bài> tools/visuals/raw/gemini/<tên file>`. Lệnh ghi đè ảnh pha còn lại (bản cũ cất ở `tools/visuals/raw/staging/backup/khung_1712/`) và in kết quả `kiem`: `ti_le` (tỷ lệ máy, phải sát 1), `meo` (máy bị kéo ngang hoặc dọc, phải sát 0), `dich` (góc ảnh dời bao nhiêu px, ≤ 1), `vien` (mép chỗ ghép, ≤ 12). `dat: False` thì tạo lại.
+
+### Khóa khung 1: Standing Calf Raise → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/calfRaise_stretch.png` → lưu `calfRaise_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera, background, floor mat, lighting and the whole machine exactly as they are: same size, shape and position of every part. Change only the person's pose: rise onto the balls of the feet as high as possible, heels well above the step edge, knees straight. The shoulder pads and lever arm rise with the shoulders. Keep the calves red. Same image size, no text.
+```
+
+### Khóa khung 2: Cable Chest Fly → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/cableFly_stretch.png` → lưu `cableFly_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera, background, floor mat, lighting, both cable towers and pulleys exactly as they are: same size, shape and position. Change only the arms: bring both handles together in front of the lower chest, elbows slightly bent, hands almost touching. Each cable runs straight from its same pulley to its handle. Head, torso and legs stay in place. Keep the chest red. Same image size, no text.
+```
+
+### Khóa khung 3: Lat Pulldown → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/latPulldown_stretch.png` → lưu `latPulldown_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera, background, floor, lighting and the whole machine exactly as they are: same frame, tower, seat and thigh pads. Change only the pose: pull the bar down in front of the face to the upper chest, elbows down and back beside the ribs, torso leaning back about 10 degrees, thighs under the pads. The cable follows the bar. Keep the same red and orange muscles. Same image size, no text.
+```
+
+### Khóa khung 4: Pull-up → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/pullUp_stretch.png` → lưu `pullUp_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera, background, floor, lighting, pull-up bar and frame exactly as they are: same size, shape and position. Change only the pose: pull up until the chin is clearly above the bar, elbows down beside the ribs, hands at the same spots on the bar, legs straight together, feet off the floor. Keep the same red and orange muscles. Same image size, no text.
+```
+
+### Khóa khung 5: Seated Dumbbell Shoulder Press → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/shoulderPress_stretch.png` → lưu `shoulderPress_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera, background, floor, lighting and the bench exactly as they are: same size, shape and position. Change only the arms: press both dumbbells up until the elbows are almost straight, dumbbells above the head, elbows slightly forward of the body. Back stays on the backrest, feet flat in the same spots. Dumbbells keep the same size. Keep the same red and orange muscles. Same image size, no text.
+```
+
+### Khóa khung 6: Conventional Deadlift → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/deadlift_stretch.png` → lưu `deadlift_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera angle, background, floor mat and lighting exactly as they are; do not rotate the view. Change only the pose: stand tall at lockout, hips and knees straight, barbell against the upper thighs, arms straight, no backward lean, feet in the same spots, facing the same direction. Barbell and plates keep exactly the same size. Keep the same red and orange muscles. Same image size, no text.
+```
+
+### Khóa khung 7: Romanian Deadlift → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/romanianDeadlift_stretch.png` → lưu `romanianDeadlift_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera angle, background, floor mat and lighting exactly as they are; do not rotate the view. Change only the pose: stand tall with hips fully extended, knees still slightly bent, barbell against the front of the thighs, arms straight, flat back, feet in the same spots, facing the same direction. Barbell and plates keep exactly the same size. Keep the same red and orange muscles. Same image size, no text.
+```
+
+### Khóa khung 8: Barbell Bent-over Row → đính kèm `mobile/fit_gym_mobile/assets/exercise_visuals/barbellRow_stretch.png` → lưu `barbellRow_contract.png`
+
+```
+Edit this image. Anatomical fitness education chart. Keep the camera angle, background, floor mat and lighting exactly as they are. Change only the arms: pull the barbell up to touch the lower abdomen, elbows behind the torso, shoulder blades squeezed. Torso angle, knees, head and feet stay exactly as they are. Barbell and plates keep exactly the same size as in this image. Keep the same red and orange muscles. Same image size, no text.
+```
+
 ## Cách làm mỗi bài
 1. Mở Gem `FitGym Muscle Sheets` (mục kế tiếp), mở **cuộc trò chuyện mới**, bấm `+` → **Tạo hình ảnh**.
 2. Chọn **Tỷ lệ khung hình** đúng như ghi ở từng bài.

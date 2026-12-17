@@ -2,6 +2,8 @@
   "_note": "Checklist ảnh pha cơ bắp. Góc khớp chỉ lấy từ bảng mục 4 docs/PHAN_TICH_CO_SINH_HOC_27_BAI_TAP.md (source=degrees); bài không có số độ trong bảng ghi mô tả chữ (source=text). Cơ lấy từ docs/exercise-guides/guides.json.",
   "exercises": {
     "squat": {
+      "pha_goc": "stretch",
+      "vung_dong": [[170, 19, 871, 703]],
       "name": "Barbell Back Squat",
       "camera": "three-quarter view from the front-left at 45 degrees, camera at hip height, full body visible head to feet",
       "equipment": "one Olympic barbell with two black plates resting on the upper back (high-bar)",
@@ -16,6 +18,8 @@
       "source": "degrees"
     },
     "lunge": {
+      "pha_goc": "stretch",
+      "vung_dong": [[240, 30, 750, 665]],
       "name": "Bodyweight Forward Lunge",
       "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
       "equipment": "no equipment, bodyweight only",
@@ -30,6 +34,8 @@
       "source": "degrees"
     },
     "pushUp": {
+      "pha_goc": "stretch",
+      "vung_dong": [[102, 13, 926, 589]],
       "name": "Push-up",
       "camera": "three-quarter view from the front-left at 30 degrees, camera 40 cm above the floor, whole body visible",
       "equipment": "no equipment, exercise mat",
@@ -45,6 +51,8 @@
       "source": "degrees"
     },
     "benchPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[231, 31, 535, 441]],
       "name": "Dumbbell Bench Press",
       "camera": "three-quarter view from the lifter's left side at 45 degrees, camera slightly above bench height, whole body and bench visible",
       "equipment": "one flat bench and two hexagonal dumbbells",
@@ -60,6 +68,8 @@
       "source": "degrees"
     },
     "row": {
+      "pha_goc": "stretch",
+      "vung_dong": [[195, 110, 715, 437], [305, 437, 450, 578]],
       "name": "One-arm Dumbbell Row",
       "camera": "three-quarter rear view from the right side at 45 degrees so the working right arm faces the camera, whole body and bench visible",
       "equipment": "one flat bench and one hexagonal dumbbell in the right hand",
@@ -75,6 +85,8 @@
       "source": "text"
     },
     "pullUp": {
+      "pha_goc": "stretch",
+      "vung_dong": [[340, 0, 650, 700]],
       "name": "Pull-up",
       "camera": "three-quarter rear view from behind-left at 30 degrees, whole body and the bar visible",
       "equipment": "one straight pull-up bar",
@@ -90,6 +102,8 @@
       "source": "text"
     },
     "shoulderPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[270, 0, 676, 315]],
       "name": "Seated Dumbbell Shoulder Press",
       "camera": "three-quarter view from the front-left at 30 degrees, whole body and bench visible",
       "equipment": "one upright bench with back support and two hexagonal dumbbells",
@@ -105,6 +119,8 @@
       "source": "degrees"
     },
     "romanianDeadlift": {
+      "pha_goc": "stretch",
+      "vung_dong": [[205, 9, 833, 691]],
       "name": "Romanian Deadlift",
       "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
       "equipment": "one Olympic barbell with two black plates, held in both hands",
@@ -119,6 +135,8 @@
       "source": "degrees"
     },
     "cableCrunch": {
+      "pha_goc": "stretch",
+      "vung_dong": [[358, 49, 731, 666]],
       "name": "Kneeling Cable Crunch",
       "camera": "pure side view from the left (90 degrees), whole body and cable machine visible",
       "equipment": "one cable tower with the pulley set high and a rope attachment, lifter kneeling on a mat facing the machine",
@@ -133,6 +151,8 @@
       "source": "text"
     },
     "bicepsCurl": {
+      "pha_goc": "stretch",
+      "vung_dong": [[300, 122, 677, 436]],
       "name": "Dumbbell Biceps Curl",
       "camera": "three-quarter view from the front-left at 30 degrees, full body visible",
       "equipment": "two hexagonal dumbbells, palms facing forward",
@@ -147,6 +167,8 @@
       "source": "degrees"
     },
     "barbellBenchPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[175, 11, 697, 518]],
       "name": "Barbell Bench Press",
       "camera": "three-quarter view from the lifter's left side at 45 degrees, camera slightly above bench height, whole body, bench and rack visible",
       "equipment": "one flat bench with a rack and one Olympic barbell with two black plates",
@@ -162,6 +184,8 @@
       "source": "degrees"
     },
     "inclinePress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[195, 15, 650, 425]],
       "name": "Incline Dumbbell Press",
       "camera": "three-quarter view from the lifter's left side at 45 degrees, whole body and bench visible",
       "equipment": "one adjustable bench set to a 30 degree incline and two hexagonal dumbbells",
@@ -177,6 +201,8 @@
       "source": "degrees"
     },
     "latPulldown": {
+      "pha_goc": "stretch",
+      "vung_dong": [[240, 58, 636, 418]],
       "name": "Lat Pulldown",
       "camera": "left side view rotated 20 degrees toward the back, so the bar path in front of the face and the left side of the back are both visible, whole machine visible",
       "equipment": "one lat pulldown machine with a wide curved bar and thigh pads",
@@ -192,6 +218,8 @@
       "source": "degrees"
     },
     "seatedRow": {
+      "pha_goc": "stretch",
+      "vung_dong": [[285, 95, 800, 465]],
       "name": "Seated Cable Row",
       "camera": "pure side view from the left (90 degrees), whole body and machine visible",
       "equipment": "one seated cable row machine with a V-handle and foot plate",
@@ -207,6 +235,8 @@
       "source": "text"
     },
     "legPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[355, 110, 905, 565]],
       "name": "45-degree Leg Press",
       "camera": "pure side view from the left (90 degrees), whole body and machine visible",
       "equipment": "one 45 degree sled leg press machine with plates",
@@ -221,6 +251,8 @@
       "source": "degrees"
     },
     "hipThrust": {
+      "pha_goc": "stretch",
+      "vung_dong": [[219, 153, 824, 570]],
       "name": "Barbell Hip Thrust",
       "camera": "pure side view from the left (90 degrees), whole body and bench visible",
       "equipment": "one flat bench and one padded Olympic barbell with plates across the hips",
@@ -235,6 +267,8 @@
       "source": "degrees"
     },
     "lyingLegCurl": {
+      "pha_goc": "stretch",
+      "vung_dong": [[548, 229, 863, 528]],
       "name": "Lying Leg Curl",
       "camera": "pure side view from the left (90 degrees), whole body and machine visible",
       "equipment": "one lying leg curl machine with an ankle roller pad",
@@ -249,6 +283,8 @@
       "source": "degrees"
     },
     "legExtension": {
+      "pha_goc": "stretch",
+      "vung_dong": [[224, 357, 580, 662]],
       "name": "Leg Extension",
       "camera": "pure side view from the left (90 degrees), whole body and machine visible",
       "equipment": "one leg extension machine with an ankle roller pad",
@@ -263,6 +299,8 @@
       "source": "degrees"
     },
     "calfRaise": {
+      "pha_goc": "stretch",
+      "vung_dong": [[290, 0, 545, 280], [540, 110, 650, 200], [290, 280, 500, 565], [280, 540, 385, 600]],
       "name": "Standing Calf Raise",
       "camera": "pure side view from the left (90 degrees), whole body and machine visible, feet clearly visible",
       "equipment": "one standing calf raise machine with shoulder pads and a step platform",
@@ -277,6 +315,8 @@
       "source": "text"
     },
     "lateralRaise": {
+      "pha_goc": "stretch",
+      "vung_dong": [[181, 129, 475, 458], [509, 132, 772, 431]],
       "name": "Dumbbell Lateral Raise",
       "camera": "front view rotated 20 degrees to the left, full body visible",
       "equipment": "two hexagonal dumbbells",
@@ -292,6 +332,8 @@
       "source": "degrees"
     },
     "tricepsPushdown": {
+      "pha_goc": "stretch",
+      "vung_dong": [[377, 149, 574, 432]],
       "name": "Cable Triceps Pushdown",
       "camera": "pure side view from the left (90 degrees), whole body and cable machine visible",
       "equipment": "one high-pulley cable machine with a rope attachment",
@@ -306,6 +348,8 @@
       "source": "degrees"
     },
     "hammerCurl": {
+      "pha_goc": "stretch",
+      "vung_dong": [[321, 115, 651, 440]],
       "name": "Hammer Curl",
       "camera": "three-quarter view from the front-left at 30 degrees, full body visible",
       "equipment": "two hexagonal dumbbells, palms facing each other (neutral grip)",
@@ -320,6 +364,8 @@
       "source": "text"
     },
     "deadlift": {
+      "pha_goc": "stretch",
+      "vung_dong": [[157, 14, 873, 720]],
       "name": "Conventional Deadlift",
       "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
       "equipment": "one Olympic barbell with two black plates",
@@ -335,6 +381,8 @@
       "source": "text"
     },
     "barbellRow": {
+      "pha_goc": "stretch",
+      "vung_dong": [[151, 100, 891, 615]],
       "name": "Barbell Bent-over Row",
       "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
       "equipment": "one Olympic barbell with two black plates",
@@ -350,6 +398,8 @@
       "source": "degrees"
     },
     "cableFly": {
+      "pha_goc": "stretch",
+      "vung_dong": [[330, 120, 700, 340]],
       "name": "Cable Chest Fly",
       "camera": "front view rotated 30 degrees to the left, whole body and both cable towers visible",
       "equipment": "one dual cable crossover machine with single handles",
@@ -365,6 +415,8 @@
       "source": "degrees"
     },
     "facePull": {
+      "pha_goc": "stretch",
+      "vung_dong": [[348, 75, 730, 655]],
       "name": "Face Pull",
       "camera": "three-quarter rear view from behind-left at 45 degrees, whole body and cable tower visible",
       "equipment": "one cable tower with a rope attachment at face height",
@@ -380,6 +432,8 @@
       "source": "text"
     },
     "overheadTriceps": {
+      "pha_goc": "stretch",
+      "vung_dong": [[174, 40, 560, 251]],
       "name": "Cable Overhead Triceps Extension",
       "camera": "pure side view from the left (90 degrees), whole body and cable tower visible",
       "equipment": "one cable tower with the pulley set high (above head height) and a rope attachment, lifter facing away from the machine",
