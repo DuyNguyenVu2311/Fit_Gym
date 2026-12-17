@@ -1,27 +1,29 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
-/// Light set of the shared Fit_Gym tokens (docs/design/web/Web nhân viên và quản lý/FitGym Web Token.dc.html),
-/// the same values the staff web uses in light mode.
+/// Light set of the shared Fit_Gym v4 tokens (docs/design/v4/BO_MAU.md).
+/// Two cool muted grounds (#F2F4F7, #E5E9F0) and one deep teal accent (#0F766E).
 /// Plate colors are for data (muscle maps, charts) only, never for chrome.
 class FitColors {
   const FitColors._();
 
-  static const bg = Color(0xFFECE9E2);
+  static const bg = Color(0xFFF2F4F7);
   static const card = Color(0xFFFFFFFF);
-  static const raised = Color(0xFFE0DACF);
-  static const line = Color(0xFFD0CDC7);
+  static const raised = Color(0xFFE5E9F0);
+  static const line = Color(0xFFCBD5E1);
   // Input outlines need 3:1 against card and page (WCAG 1.4.11); `line` is for dividers only.
-  static const fieldLine = Color(0xFF78756F);
-  static const t1 = Color(0xFF212121);
-  static const t2 = Color(0xFF52525B);
-  static const t3 = Color(0xFF52525B);
-  static const accent = Color(0xFF212121);
+  static const fieldLine = Color(0xFF64748B);
+  static const t1 = Color(0xFF0F172A);
+  static const t2 = Color(0xFF475569);
+  static const t3 = Color(0xFF526073);
+  static const accent = Color(0xFF0F766E);
+  static const accentPressed = Color(0xFF115E59);
   static const onAccent = Color(0xFFFFFFFF);
-  static const negative = Color(0xFFDC2626);
+  static const negative = Color(0xFFB91C1C);
+  static const negativeSoft = Color(0xFFFEE2E2);
   static const positive = Color(0xFF166534);
-  // Soft grounds for status chips and calendar marks (v3).
-  static const accentSoft = Color(0xFFE0DACF);
+  // Soft grounds for status chips and calendar marks.
+  static const accentSoft = Color(0xFFD9F3EF);
   static const positiveSoft = Color(0xFFE3F3E8);
   static const warn = Color(0xFFA14A08);
   static const warnSoft = Color(0xFFFDF0DC);
@@ -30,9 +32,9 @@ class FitColors {
   static const plateYellow = Color(0xFFF2B200);
   static const plateGreen = Color(0xFF16A34A);
   static const plateOff = Color(0xFFE4E0D7);
-  // Muted text on the dark "today" card.
-  static const onDarkMuted = Color(0xFFBDB8AD);
-  static const onDarkFaint = Color(0xFF8F8A7F);
+  // Muted text on dark #0F172A surfaces.
+  static const onDarkMuted = Color(0xFFCBD5E1);
+  static const onDarkFaint = Color(0xFF94A3B8);
 }
 
 class FitText {

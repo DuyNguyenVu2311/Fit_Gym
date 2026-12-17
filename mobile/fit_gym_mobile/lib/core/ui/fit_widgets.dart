@@ -3,11 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import 'fit_effects.dart';
 import 'fit_tokens.dart';
 
 enum FitButtonKind { primary, dark, ghost, light, danger }
 
-class FitButton extends StatefulWidget {
+class FitButton extends StatelessWidget {
   const FitButton({
     super.key,
     required this.label,
@@ -24,82 +25,86 @@ class FitButton extends StatefulWidget {
   final bool busy;
 
   @override
-  State<FitButton> createState() => _FitButtonState();
-}
-
-class _FitButtonState extends State<FitButton> {
-  bool _down = false;
-
-  @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null && !widget.busy;
-    final (bg, fg) = switch (widget.kind) {
-      FitButtonKind.primary => (FitColors.accent, FitColors.onAccent),
-      FitButtonKind.dark => (FitColors.t1, Colors.white),
+    final enabled = onPressed != null && !busy;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration = reduceMotion ? Duration.zero : FitMotion.press;
+    final (bg, pressedBg, fg) = switch (kind) {
+      FitButtonKind.primary => (
+        FitColors.accent,
+        FitColors.accentPressed,
+        FitColors.onAccent,
+      ),
+      FitButtonKind.dark => (
+        FitColors.t1,
+        Color.lerp(FitColors.t1, Colors.white, 0.14)!,
+        Colors.white,
+      ),
       // For dark surfaces, where the dark primary would vanish.
-      FitButtonKind.light => (Colors.white, FitColors.t1),
-      FitButtonKind.ghost => (Colors.transparent, FitColors.t2),
+      FitButtonKind.light => (Colors.white, FitColors.raised, FitColors.t1),
+      FitButtonKind.ghost => (
+        Colors.transparent,
+        FitColors.raised,
+        FitColors.t2,
+      ),
       // Ghost with a red label, for destructive actions.
-      FitButtonKind.danger => (Colors.transparent, FitColors.negative),
+      FitButtonKind.danger => (
+        Colors.transparent,
+        FitColors.negativeSoft,
+        FitColors.negative,
+      ),
     };
     return Semantics(
       button: true,
       enabled: enabled,
-      label: widget.label,
+      label: label,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-        onTap: enabled ? widget.onPressed : null,
-        child: AnimatedScale(
-          scale: _down ? 0.98 : 1,
-          duration: FitMotion.press,
-          curve: FitMotion.curve,
-          child: AnimatedOpacity(
-            opacity: enabled || widget.busy ? 1 : 0.4,
-            duration: FitMotion.press,
-            child: Container(
-              height:
-                  widget.kind == FitButtonKind.ghost ||
-                      widget.kind == FitButtonKind.danger
-                  ? 44
-                  : 52,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(FitRadius.pill),
-              ),
-              alignment: Alignment.center,
-              child: widget.busy
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: fg,
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.icon != null) ...[
-                          Icon(widget.icon, size: 18, color: fg),
-                          const SizedBox(width: 8),
-                        ],
-                        Flexible(
-                          child: Text(
-                            widget.label,
-                            overflow: TextOverflow.ellipsis,
-                            style: FitText.section15.copyWith(
-                              fontSize: 16,
-                              color: fg,
-                            ),
+      child: FitPressEffect(
+        enabled: enabled,
+        onTap: onPressed,
+        builder: (context, pressed) => AnimatedOpacity(
+          opacity: enabled || busy ? 1 : 0.4,
+          duration: duration,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: FitMotion.curve,
+            height: kind == FitButtonKind.ghost || kind == FitButtonKind.danger
+                ? 44
+                : 52,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: pressed ? pressedBg : bg,
+              borderRadius: BorderRadius.circular(FitRadius.pill),
+            ),
+            alignment: Alignment.center,
+            child: busy
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: fg,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 18, color: fg),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: FitText.section15.copyWith(
+                            fontSize: 16,
+                            color: fg,
                           ),
                         ),
-                      ],
-                    ),
-            ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

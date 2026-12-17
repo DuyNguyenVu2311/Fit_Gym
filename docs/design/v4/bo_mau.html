@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fit_Gym v4 - Đối chiếu bộ màu và ảnh cơ</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 24px 64px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #e5e7eb;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 32px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 24px;
+      font-weight: 600;
+    }
+    .sub {
+      margin: 0;
+      color: #475569;
+      font-size: 14px;
+    }
+    .scheme {
+      border-radius: 20px;
+      padding: 24px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .scheme-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .scheme-head h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .swatch {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .swatch-box {
+      height: 44px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .swatch-name {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .swatch-hex {
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #475569;
+    }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .preview-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .field-label {
+      display: block;
+      font-size: 13px;
+      margin: 14px 0 6px;
+    }
+    .input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 4px;
+      font-size: 14px;
+      background: #ffffff;
+    }
+    .btn {
+      margin-top: 16px;
+      width: 100%;
+      height: 48px;
+      border: 0;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .btn-soft {
+      flex: 1;
+      height: 40px;
+      border: 0;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .visuals {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .visuals { grid-template-columns: 1fr; }
+    }
+    .visual-card {
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .visual-card img {
+      width: 100%;
+      height: 210px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #f5f5f5;
+    }
+    .visual-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .visual-meta {
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Đối chiếu bộ màu Fit_Gym v4 với ảnh mô hình cơ</h1>
+      <p class="sub">Kiểm tra độ tách biệt giữa màu nền, màu nổi và vùng cơ đỏ/cam trên ảnh bài tập.</p>
+    </header>
+
+    <!-- Phương án chính -->
+    <section class="scheme" style="background: #F2F4F7; color: #0F172A;">
+      <div class="scheme-head">
+        <h2>Phương án chính: Thép lạnh và Xanh ngọc sâu</h2>
+        <span class="badge" style="background: #D9F3EF; color: #0F766E;">Đang áp dụng</span>
+      </div>
+
+      <div class="swatches">
+        <div class="swatch"><div class="swatch-box" style="background:#F2F4F7"></div><div class="swatch-name">bg (Trầm 1)</div><div class="swatch-hex">#F2F4F7</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#E5E9F0"></div><div class="swatch-name">raised (Trầm 2)</div><div class="swatch-hex">#E5E9F0</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#FFFFFF"></div><div class="swatch-name">card</div><div class="swatch-hex">#FFFFFF</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#0F766E"></div><div class="swatch-name">accent (Nổi)</div><div class="swatch-hex">#0F766E</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#D9F3EF"></div><div class="swatch-name">accentSoft</div><div class="swatch-hex">#D9F3EF</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#0F172A"></div><div class="swatch-name">t1</div><div class="swatch-hex">#0F172A</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#475569"></div><div class="swatch-name">t2</div><div class="swatch-hex">#475569</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#64748B"></div><div class="swatch-name">fieldLine</div><div class="swatch-hex">#64748B</div></div>
+      </div>
+
+      <div class="preview-grid">
+        <div class="card" style="background:#FFFFFF; border: 1px solid #CBD5E1;">
+          <h3 style="color:#0F172A;">Mẫu thẻ và ô nhập</h3>
+          <p style="margin:0; font-size:13px; color:#475569;">Tương phản chữ t1 17,83:1, viền ô 4,76:1.</p>
+          <label class="field-label" style="color:#475569;">Tên đăng nhập</label>
+          <input class="input" type="text" value="hoi.vien01" style="border: 1.5px solid #64748B; color:#0F172A;">
+          <label class="field-label" style="color:#475569;">Ô đang chọn (focus)</label>
+          <input class="input" type="text" value="••••••••" style="border: 1.5px solid #0F766E; color:#0F172A;">
+          <button class="btn" style="background:#0F766E; color:#FFFFFF;">Đăng nhập</button>
+          <div class="btn-row">
+            <button class="btn-soft" style="background:#D9F3EF; color:#0F766E;">Có vào phòng</button>
+            <button class="btn-soft" style="background:#E5E9F0; color:#526073;">Chưa tập</button>
+          </div>
+        </div>
+
+        <div class="visuals">
+          <div class="visual-card" style="background:#FFFFFF; border: 1px solid #CBD5E1;">
+            <img src="../../../mobile/fit_gym_mobile/assets/exercise_visuals/squat_contract.png" alt="Squat">
+            <div class="visual-title" style="color:#0F172A;">Squat</div>
+            <div class="visual-meta" style="color:#475569;">Đùi trước, mông</div>
+          </div>
+          <div class="visual-card" style="background:#FFFFFF; border: 1px solid #CBD5E1;">
+            <img src="../../../mobile/fit_gym_mobile/assets/exercise_visuals/benchPress_contract.png" alt="Bench Press">
+            <div class="visual-title" style="color:#0F172A;">Bench Press</div>
+            <div class="visual-meta" style="color:#475569;">Ngực, tay sau</div>
+          </div>
+          <div class="visual-card" style="background:#FFFFFF; border: 1px solid #CBD5E1;">
+            <img src="../../../mobile/fit_gym_mobile/assets/exercise_visuals/deadlift_stretch.png" alt="Deadlift">
+            <div class="visual-title" style="color:#0F172A;">Deadlift</div>
+            <div class="visual-meta" style="color:#475569;">Đùi sau, lưng dưới</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Phương án dự phòng -->
+    <section class="scheme" style="background: #EFECE6; color: #18181B;">
+      <div class="scheme-head">
+        <h2>Phương án dự phòng: Xi măng ấm và Xanh dương Cobalt</h2>
+        <span class="badge" style="background: #DBEAFE; color: #1D4ED8;">Dự phòng</span>
+      </div>
+
+      <div class="swatches">
+        <div class="swatch"><div class="swatch-box" style="background:#EFECE6"></div><div class="swatch-name">bg (Trầm 1)</div><div class="swatch-hex">#EFECE6</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#E2DDD5"></div><div class="swatch-name">raised (Trầm 2)</div><div class="swatch-hex">#E2DDD5</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#FFFFFF"></div><div class="swatch-name">card</div><div class="swatch-hex">#FFFFFF</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#1D4ED8"></div><div class="swatch-name">accent (Nổi)</div><div class="swatch-hex">#1D4ED8</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#DBEAFE"></div><div class="swatch-name">accentSoft</div><div class="swatch-hex">#DBEAFE</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#18181B"></div><div class="swatch-name">t1</div><div class="swatch-hex">#18181B</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#52525B"></div><div class="swatch-name">t2</div><div class="swatch-hex">#52525B</div></div>
+        <div class="swatch"><div class="swatch-box" style="background:#6B6862"></div><div class="swatch-name">fieldLine</div><div class="swatch-hex">#6B6862</div></div>
+      </div>
+
+      <div class="preview-grid">
+        <div class="card" style="background:#FFFFFF; border: 1px solid #D4D0C8;">
+          <h3 style="color:#18181B;">Mẫu thẻ và ô nhập</h3>
+          <p style="margin:0; font-size:13px; color:#52525B;">Tương phản chữ t1 17,40:1, viền ô 5,53:1.</p>
+          <label class="field-label" style="color:#52525B;">Tên đăng nhập</label>
+          <input class="input" type="text" value="hoi.vien01" style="border: 1.5px solid #6B6862; color:#18181B;">
+          <label class="field-label" style="color:#52525B;">Ô đang chọn (focus)</label>
+          <input class="input" type="text" value="••••••••" style="border: 1.5px solid #1D4ED8; color:#18181B;">
+          <button class="btn" style="background:#1D4ED8; color:#FFFFFF;">Đăng nhập</button>
+          <div class="btn-row">
+            <button class="btn-soft" style="background:#DBEAFE; color:#1D4ED8;">Có vào phòng</button>
+            <button class="btn-soft" style="background:#E2DDD5; color:#52525B;">Chưa tập</button>
+          </div>
+        </div>
+
+        <div class="visuals">
+          <div class="visual-card" style="background:#FFFFFF; border: 1px solid #D4D0C8;">
+            <img src="../../../mobile/fit_gym_mobile/assets/exercise_visuals/squat_contract.png" alt="Squat">
+            <div class="visual-title" style="color:#18181B;">Squat</div>
+            <div class="visual-meta" style="color:#52525B;">Đùi trước, mông</div>
+          </div>
+          <div class="visual-card" style="background:#FFFFFF; border: 1px solid #D4D0C8;">
+            <img src="../../../mobile/fit_gym_mobile/assets/exercise_visuals/benchPress_contract.png" alt="Bench Press">
+            <div class="visual-title" style="color:#18181B;">Bench Press</div>
+            <div class="visual-meta" style="color:#52525B;">Ngực, tay sau</div>
+          </div>
+          <div class="visual-card" style="background:#FFFFFF; border: 1px solid #D4D0C8;">
+            <img src="../../../mobile/fit_gym_mobile/assets/exercise_visuals/deadlift_stretch.png" alt="Deadlift">
+            <div class="visual-title" style="color:#18181B;">Deadlift</div>
+            <div class="visual-meta" style="color:#52525B;">Đùi sau, lưng dưới</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
