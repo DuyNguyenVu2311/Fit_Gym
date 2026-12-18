@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -10,6 +11,7 @@ import '../../core/ui/fit_widgets.dart';
 import '../ai/ai_history_page.dart';
 import '../member/change_password_page.dart';
 import '../member/exercises_page.dart';
+import '../member/freeze_models.dart';
 import '../member/history_page.dart';
 import '../member/member_models.dart';
 import '../member/progress_models.dart';
@@ -46,6 +48,8 @@ class _AccountTab extends StatelessWidget {
     required this.onOpenPassword,
     required this.onLogout,
     required this.onRefresh,
+    required this.onOpenFreeze,
+    this.freezes = const [],
     this.gym,
     this.settings,
     this.savingReminder = false,
@@ -53,6 +57,8 @@ class _AccountTab extends StatelessWidget {
     this.onPickReminderTime,
   });
   final Future<void> Function() onRefresh;
+  final VoidCallback onOpenFreeze;
+  final List<MemberFreeze> freezes;
   final GymContact? gym;
   final MemberSettings? settings;
   final bool savingReminder;
@@ -97,47 +103,58 @@ class _AccountTab extends StatelessWidget {
     if (ok == true) onLogout();
   }
 
-  void _showFreezeSheet(BuildContext context) {
-    final phone = gym?.phone?.trim();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: FitColors.card,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Bảo lưu gói tập', style: FitText.title22),
-              const SizedBox(height: 8),
-              Text(
-                'Bảo lưu làm tại quầy, nhân viên kiểm tra gói của bạn',
-                style: FitText.body14,
+  (String, FitTone) _freezeStatus(String status) => switch (status) {
+    'ChoDuyet' => ('Chờ duyệt', FitTone.warn),
+    'DaDuyet' => ('Đã duyệt', FitTone.ok),
+    'TuChoi' => ('Từ chối', FitTone.off),
+    _ => (status, FitTone.off),
+  };
+
+  Widget _freezeHistoryCard() {
+    final recent = freezes.take(3).toList();
+    return FitCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          for (final (i, item) in recent.indexed) ...[
+            if (i > 0) const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${fitDate(item.start)} · ${item.days} ngày',
+                          style: FitText.body15,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item.reason != null && item.reason!.trim().isNotEmpty
+                              ? '${item.packageName} · ${item.reason!.trim()}'
+                              : item.packageName,
+                          style: FitText.label12,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Builder(
+                    builder: (_) {
+                      final (label, tone) = _freezeStatus(item.status);
+                      return FitStatusChip(label, tone: tone);
+                    },
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              FitButton(
-                label: 'Xem gói tập & hợp đồng',
-                kind: FitButtonKind.dark,
-                onPressed: () {
-                  Navigator.pop(sheet);
-                  onOpenPackage();
-                },
-              ),
-              if (phone != null && phone.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                FitButton(
-                  label: 'Gọi quầy ($phone)',
-                  kind: FitButtonKind.ghost,
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    launchUrl(Uri(scheme: 'tel', path: phone));
-                  },
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -185,9 +202,12 @@ class _AccountTab extends StatelessWidget {
               .join()
               .toUpperCase();
     final sub = data.subscription;
-    final remaining = sub == null
+    final effectiveEnd = sub == null
+        ? null
+        : (sub.effectiveEndDate ?? sub.endDate);
+    final remaining = effectiveEnd == null
         ? 0
-        : fitDaysLeft(sub.endDate, DateTime.now());
+        : fitDaysLeft(effectiveEnd, DateTime.now());
     final nearExpiry = sub != null && remaining <= 7;
 
     return RefreshIndicator(
@@ -257,7 +277,20 @@ class _AccountTab extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          FitEntrance(child: _packageHeroCard(context, sub, remaining, nearExpiry)),
+          FitEntrance(
+            child: _packageHeroCard(
+              context,
+              sub,
+              effectiveEnd,
+              remaining,
+              nearExpiry,
+            ),
+          ),
+          if (freezes.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            const FitSectionTitle('Lịch sử bảo lưu'),
+            _freezeHistoryCard(),
+          ],
           const SizedBox(height: 20),
           const FitSectionTitle('Mục tiêu & chỉ số cơ thể'),
           _group([
@@ -380,19 +413,20 @@ class _AccountTab extends StatelessWidget {
   Widget _packageHeroCard(
     BuildContext context,
     CurrentSubscription? sub,
+    DateTime? effectiveEnd,
     int remaining,
     bool nearExpiry,
   ) {
     final actions = <(IconData, String, VoidCallback)>[
       (Icons.autorenew_rounded, 'Gia hạn', onOpenRenewal),
-      (
-        Icons.pause_circle_outline_rounded,
-        'Bảo lưu',
-        () => _showFreezeSheet(context),
-      ),
+      (Icons.pause_circle_outline_rounded, 'Bảo lưu', onOpenFreeze),
       (LucideIcons300.banknote, 'Thanh toán', onOpenHistory),
       (LucideIcons300.doorOpen, 'Check-in', onOpenHistory),
     ];
+    final hasFreezeExtension =
+        sub != null &&
+        effectiveEnd != null &&
+        !DateUtils.isSameDay(effectiveEnd, sub.endDate);
 
     return FitCard(
       child: Column(
@@ -457,13 +491,15 @@ class _AccountTab extends StatelessWidget {
                     )
                   else
                     Text('Chưa có gói dùng được', style: FitText.body14),
-                  if (sub != null) ...[
+                  if (sub != null && effectiveEnd != null) ...[
                     const SizedBox(height: 4),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            'Hạn đến ${fitDate(sub.endDate)}',
+                            hasFreezeExtension
+                                ? 'Hạn đến ${fitDate(effectiveEnd)} (đã cộng ngày bảo lưu)'
+                                : 'Hạn đến ${fitDate(effectiveEnd)}',
                             style: FitText.label12,
                           ),
                         ),
@@ -474,6 +510,42 @@ class _AccountTab extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (sub.frozenUntil != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FitColors.warnSoft,
+                          borderRadius: BorderRadius.circular(FitRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: FitColors.warn,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'Đang bảo lưu đến ${fitShortDate(sub.frozenUntil!)}',
+                                style: FitText.label12.copyWith(
+                                  color: FitColors.warn,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -702,6 +774,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
   int? _noticeCount;
   GymContact? _gym;
   MemberSettings? _settings;
+  List<MemberFreeze> _freezes = const [];
   bool _savingReminder = false;
   bool _reminderAppliedOnce = false;
   final RestReminder _reminder = RestReminder();
@@ -802,6 +875,148 @@ class _MemberHomePageState extends State<MemberHomePage> {
       }
     } catch (_) {
       /* Optional reminder settings. */
+    }
+    try {
+      final freezes = await widget.apiClient.loadFreezes();
+      if (mounted) setState(() => _freezes = freezes);
+    } catch (_) {
+      /* Optional freeze history. */
+    }
+  }
+
+  Future<void> _openFreezeSheet() async {
+    final sub = _data?.subscription;
+    if (sub == null) {
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: FitColors.card,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Bảo lưu gói tập', style: FitText.title22),
+                const SizedBox(height: 8),
+                Text(
+                  'Chưa có gói tập đang hiệu lực để bảo lưu',
+                  style: FitText.body14,
+                ),
+                const SizedBox(height: 16),
+                FitButton(
+                  label: 'Đóng',
+                  kind: FitButtonKind.dark,
+                  onPressed: () => Navigator.pop(sheet),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (sub.pendingFreeze) {
+      MemberFreeze? pending;
+      for (final item in _freezes) {
+        if (item.status == 'ChoDuyet') {
+          pending = item;
+          break;
+        }
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: FitColors.card,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Bảo lưu gói tập', style: FitText.title22),
+                const SizedBox(height: 8),
+                Text('Đang chờ quầy duyệt', style: FitText.section15),
+                if (pending != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Bắt đầu ${fitDate(pending.start)} · ${pending.days} ngày',
+                    style: FitText.body14,
+                  ),
+                  if (pending.reason != null &&
+                      pending.reason!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Lý do: ${pending.reason!.trim()}',
+                      style: FitText.caption13,
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 16),
+                FitButton(
+                  label: 'Đóng',
+                  kind: FitButtonKind.dark,
+                  onPressed: () => Navigator.pop(sheet),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (sub.maxFreezeDays == 0) {
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: FitColors.card,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Bảo lưu gói tập', style: FitText.title22),
+                const SizedBox(height: 8),
+                Text(
+                  'Gói hiện tại không áp dụng bảo lưu',
+                  style: FitText.body14,
+                ),
+                const SizedBox(height: 16),
+                FitButton(
+                  label: 'Đóng',
+                  kind: FitButtonKind.dark,
+                  onPressed: () => Navigator.pop(sheet),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final submitted = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: FitColors.card,
+      builder: (_) => _FreezeRequestSheet(
+        apiClient: widget.apiClient,
+        subscription: sub,
+      ),
+    );
+    if (submitted == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Đã gửi yêu cầu bảo lưu, chờ quầy duyệt'),
+          ),
+        );
+      await _load();
+      await _loadAccountDetails();
     }
   }
 
@@ -922,7 +1137,10 @@ class _MemberHomePageState extends State<MemberHomePage> {
       case 1:
         return SchedulePage(apiClient: widget.apiClient);
       case 2:
-        return ProgressPage(apiClient: widget.apiClient);
+        return ProgressPage(
+          apiClient: widget.apiClient,
+          onOpenSchedule: () => setState(() => _tab = 1),
+        );
       case 3:
         return ExercisesPage(apiClient: widget.apiClient);
       default:
@@ -931,6 +1149,8 @@ class _MemberHomePageState extends State<MemberHomePage> {
           trainingProfile: _trainingProfile,
           onboarding: _onboarding,
           noticeCount: _noticeCount,
+          freezes: _freezes,
+          onOpenFreeze: _openFreezeSheet,
           onOpenPackage: () =>
               _open(SubscriptionsPage(apiClient: widget.apiClient)),
           onOpenRenewal: () => _open(RenewalPage(apiClient: widget.apiClient)),
@@ -1070,4 +1290,217 @@ class _FitTabBar extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _FreezeRequestSheet extends StatefulWidget {
+  const _FreezeRequestSheet({
+    required this.apiClient,
+    required this.subscription,
+  });
+
+  final ApiClient apiClient;
+  final CurrentSubscription subscription;
+
+  @override
+  State<_FreezeRequestSheet> createState() => _FreezeRequestSheetState();
+}
+
+class _FreezeRequestSheetState extends State<_FreezeRequestSheet> {
+  late DateTime _start;
+  late final TextEditingController _daysController;
+  late final TextEditingController _reasonController;
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start = DateUtils.dateOnly(DateTime.now());
+    _daysController = TextEditingController(text: '1');
+    _reasonController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _daysController.dispose();
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  DateTime get _today => DateUtils.dateOnly(DateTime.now());
+
+  DateTime get _maxDate {
+    final end = DateUtils.dateOnly(
+      widget.subscription.effectiveEndDate ?? widget.subscription.endDate,
+    );
+    return end.isBefore(_today) ? _today : end;
+  }
+
+  Future<void> _pickStartDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _start.isAfter(_maxDate) ? _maxDate : _start,
+      firstDate: _today,
+      lastDate: _maxDate,
+    );
+    if (picked != null && mounted) {
+      setState(() => _start = DateUtils.dateOnly(picked));
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    final maxDays = widget.subscription.maxFreezeDays;
+    final days = int.tryParse(_daysController.text.trim());
+    if (days == null || days < 1 || days > maxDays) {
+      setState(() => _error = 'Nhập số ngày từ 1 đến $maxDays');
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final reason = _reasonController.text.trim();
+    try {
+      await widget.apiClient.requestFreeze(
+        FreezeRequest(
+          start: _start,
+          days: days,
+          reason: reason.isEmpty ? null : reason,
+        ),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Không gửi được yêu cầu bảo lưu, hãy thử lại');
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxDays = widget.subscription.maxFreezeDays;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bảo lưu gói tập', style: FitText.title22),
+              const SizedBox(height: 4),
+              Text(
+                'Tối đa $maxDays ngày, gửi quầy duyệt trước khi áp dụng',
+                style: FitText.caption13,
+              ),
+              const SizedBox(height: 16),
+              InkWell(
+                key: const Key('freeze-start'),
+                onTap: _submitting ? null : _pickStartDate,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: FitColors.fieldLine),
+                    borderRadius: BorderRadius.circular(FitRadius.input),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons300.calendarDays,
+                        size: 18,
+                        color: FitColors.t2,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Ngày bắt đầu', style: FitText.label12),
+                            Text(fitDate(_start), style: FitText.body15),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        LucideIcons300.chevronRight,
+                        size: 18,
+                        color: FitColors.t3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('freeze-days'),
+                controller: _daysController,
+                enabled: !_submitting,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: 'Số ngày bảo lưu (1–$maxDays ngày)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('freeze-reason'),
+                controller: _reasonController,
+                enabled: !_submitting,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Lý do (tùy chọn)',
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FitColors.negativeSoft,
+                    borderRadius: BorderRadius.circular(FitRadius.control),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: FitText.caption13.copyWith(
+                      color: FitColors.negative,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              FitButton(
+                key: const Key('freeze-submit'),
+                label: 'Gửi yêu cầu bảo lưu',
+                kind: FitButtonKind.primary,
+                busy: _submitting,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: 8),
+              FitButton(
+                label: 'Đóng',
+                kind: FitButtonKind.ghost,
+                onPressed: _submitting
+                    ? null
+                    : () => Navigator.pop(context, false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

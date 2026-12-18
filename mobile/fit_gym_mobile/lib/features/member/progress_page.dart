@@ -47,8 +47,13 @@ enum _Metric {
 }
 
 class ProgressPage extends StatefulWidget {
-  const ProgressPage({super.key, required this.apiClient});
+  const ProgressPage({
+    super.key,
+    required this.apiClient,
+    this.onOpenSchedule,
+  });
   final ApiClient apiClient;
+  final VoidCallback? onOpenSchedule;
   @override
   State<ProgressPage> createState() => _ProgressPageState();
 }
@@ -58,6 +63,8 @@ class _ProgressPageState extends State<ProgressPage> {
   ProgressSummary? _summary;
   ProgressInsights? _insights;
   String? _insightsError;
+  PlanProgress? _planProgress;
+  bool _planProgressLoaded = false;
   // null = not loaded or failed: the recovery card hides, the rest of the tab stays.
   List<MuscleActivity>? _muscles;
   String? _error;
@@ -95,6 +102,25 @@ class _ProgressPageState extends State<ProgressPage> {
       if (mounted) setState(() => _muscles = rows);
     } catch (_) {
       if (mounted) setState(() => _muscles = null);
+    }
+  }
+
+  Future<void> _loadPlanProgress() async {
+    try {
+      final data = await widget.apiClient.loadPlanProgress();
+      if (mounted) {
+        setState(() {
+          _planProgress = data;
+          _planProgressLoaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _planProgress = null;
+          _planProgressLoaded = false;
+        });
+      }
     }
   }
 
@@ -180,6 +206,7 @@ class _ProgressPageState extends State<ProgressPage> {
     try {
       final muscles = _loadMuscles();
       final insights = _loadInsights();
+      final planProgress = _loadPlanProgress();
       final results = await Future.wait<dynamic>([
         widget.apiClient.loadProgress('week'),
         widget.apiClient.loadProgressSummary(weeks: 8),
@@ -190,7 +217,7 @@ class _ProgressPageState extends State<ProgressPage> {
           _summary = results[1] as ProgressSummary;
         });
       }
-      await Future.wait([muscles, insights]);
+      await Future.wait([muscles, insights, planProgress]);
     } catch (e) {
       final message = e is ApiException
           ? e.message
@@ -237,6 +264,11 @@ class _ProgressPageState extends State<ProgressPage> {
           const SizedBox(height: 16),
           FitEntrance(child: _weeklyHeroCard(weeks)),
           const SizedBox(height: 20),
+          if (_planProgressLoaded) ...[
+            const FitSectionTitle('Theo kế hoạch'),
+            FitEntrance(child: _planProgressCard(_planProgress)),
+            const SizedBox(height: 20),
+          ],
           if (_insights != null) ...[
             FitSectionTitle(
               'Check-in nghỉ ngơi',
@@ -429,6 +461,239 @@ class _ProgressPageState extends State<ProgressPage> {
       return aiNextStep(_insights!.aiFaults);
     }
     return 'Nhịp tập tuần này ổn định, tiếp tục giữ đều sang tuần tới';
+  }
+
+  Widget _planProgressCard(PlanProgress? plan) {
+    if (plan == null) {
+      return FitCard(
+        key: const Key('plan-progress'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Áp dụng một kế hoạch để theo dõi tiến độ',
+              style: FitText.body14.copyWith(color: FitColors.t1),
+            ),
+            if (widget.onOpenSchedule != null) ...[
+              const SizedBox(height: 12),
+              FitButton(
+                label: 'Mở lịch tập',
+                kind: FitButtonKind.primary,
+                onPressed: widget.onOpenSchedule,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    final planned = plan.thisWeek.planned;
+    final completed = plan.thisWeek.completed;
+    final missed = plan.thisWeek.missed;
+    final ratio = planned > 0 ? completed / planned : 0.0;
+    final recentTiles = <(String, int)>[
+      ('Ngày check-in cửa', plan.last4Weeks.checkInDays),
+      ('Ngày có ghi hiệp', plan.last4Weeks.trainedDays),
+      ('Ngày vào không ghi hiệp', plan.last4Weeks.checkInWithoutTraining),
+    ];
+
+    return FitCard(
+      key: const Key('plan-progress'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  plan.planName,
+                  style: FitText.section15,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: FitColors.accentSoft,
+                  borderRadius: BorderRadius.circular(FitRadius.pill),
+                ),
+                child: Text(
+                  'Tuần ${plan.weekIndex}/${plan.totalWeeks}',
+                  style: FitText.label12.copyWith(
+                    color: FitColors.accent,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              FitProgressRing(
+                progress: ratio,
+                size: 64,
+                strokeWidth: 6,
+                color: FitColors.accent,
+                trackColor: FitColors.raised,
+                semanticsLabel:
+                    'Hoàn thành $completed trên $planned buổi tuần này',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$completed/$planned',
+                      style: FitText.number(18, color: FitColors.accent),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hoàn thành $completed/$planned buổi tuần này',
+                      style: FitText.body15,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Còn ${plan.sessionsLeft} buổi · kết thúc ${fitDate(plan.endDate)}',
+                      style: FitText.caption13,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (missed > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: FitColors.bg,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$missed buổi lỡ',
+                    style: FitText.caption13.copyWith(
+                      color: FitColors.t1,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Có thể dời buổi lỡ sang ngày trống trong tuần',
+                    style: FitText.caption13.copyWith(color: FitColors.t2),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            Text(
+              '0 buổi lỡ tuần này',
+              style: FitText.caption13.copyWith(color: FitColors.t2),
+            ),
+          ],
+          const Divider(height: 22),
+          Text(
+            '4 tuần gần nhất',
+            style: FitText.caption13.copyWith(
+              color: FitColors.t1,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final scaled = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+              final cols = scaled || constraints.maxWidth < 300 ? 1 : 3;
+              if (cols == 1) {
+                return Column(
+                  children: [
+                    for (final (i, item) in recentTiles.indexed) ...[
+                      if (i > 0) const Divider(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(item.$1, style: FitText.body14),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '${item.$2}',
+                                style: FitText.number(24),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                );
+              }
+              final width = ((constraints.maxWidth - 16) / 3).floorToDouble();
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in recentTiles)
+                    SizedBox(
+                      width: width,
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: FitColors.bg,
+                          borderRadius: BorderRadius.circular(
+                            FitRadius.control,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '${item.$2}',
+                                style: FitText.number(24),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              item.$1,
+                              style: FitText.label12,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _weeklyHeroCard(List<WeekVolume> weeks) {

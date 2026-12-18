@@ -21,6 +21,7 @@ Future<ApiClient> _api({
   Set<String> failing = const {},
   int target = 3,
   List<Object?>? saved,
+  http.Response? planProgressResponse,
 }) async {
   final api = ApiClient(
     client: MockClient((request) async {
@@ -78,6 +79,8 @@ Future<ApiClient> _api({
               },
             ],
           });
+        case '/api/member/progress/plan':
+          return planProgressResponse ?? http.Response('', 204);
         case '/api/member/progress/insights':
           return _json({
             'muscleSets': [
@@ -504,5 +507,101 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('plan progress shows this week and the last four weeks', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ProgressPage(
+        apiClient: await _api(
+          planProgressResponse: _json({
+            'planName': 'Kế hoạch tăng cơ',
+            'weekIndex': 4,
+            'totalWeeks': 8,
+            'endDate': '2027-01-12T00:00:00',
+            'thisWeek': {'planned': 3, 'completed': 2, 'missed': 1},
+            'sessionsLeft': 5,
+            'last4Weeks': {
+              'checkInDays': 12,
+              'trainedDays': 9,
+              'checkInWithoutTraining': 3,
+            },
+          }),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('plan-progress'));
+    await tester.scrollUntilVisible(card, 200);
+    for (final text in [
+      'Kế hoạch tăng cơ',
+      'Tuần 4/8',
+      'Hoàn thành 2/3 buổi tuần này',
+      '1 buổi lỡ',
+      'Có thể dời buổi lỡ sang ngày trống trong tuần',
+      'Còn 5 buổi · kết thúc 12/01/2027',
+      '4 tuần gần nhất',
+      'Ngày check-in cửa',
+      'Ngày có ghi hiệp',
+      'Ngày vào không ghi hiệp',
+    ]) {
+      expect(
+        find.descendant(of: card, matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+    for (final count in ['12', '9', '3']) {
+      expect(
+        find.descendant(of: card, matching: find.text(count)),
+        findsOneWidget,
+        reason: count,
+      );
+    }
+  });
+
+  testWidgets('missing plan progress shows the invitation card', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ProgressPage(
+        apiClient: await _api(planProgressResponse: http.Response('', 204)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('plan-progress'));
+    await tester.scrollUntilVisible(card, 200);
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text('Áp dụng một kế hoạch để theo dõi tiến độ'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed plan progress call hides only its card', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ProgressPage(
+        apiClient: await _api(failing: {'/api/member/progress/plan'}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('plan-progress')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('this-week')),
+        matching: find.text('2/3'),
+      ),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(find.text('Squat'), 200);
+    expect(find.text('Squat'), findsOneWidget);
   });
 }
