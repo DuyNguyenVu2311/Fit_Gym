@@ -1020,9 +1020,9 @@
     "semantic_hash": ""
   },
   "src/FitGym.Infrastructure/Persistence/FitGymDbContext.cs": {
-    "mtime": 1797579735.6530485,
-    "seen": 1797586924.5726812,
-    "ast_hash": "9cf6ea6d7bc5d8db2e6e336aac7dcf65",
+    "mtime": 1797588829.9640255,
+    "seen": 1797590285.1474502,
+    "ast_hash": "38d11a643827ec1cdca4de1880eda276",
     "semantic_hash": ""
   },
   "src/FitGym.Infrastructure/Persistence/FitGymDbContextFactory.cs": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "src/FitGym.Infrastructure/Persistence/Migrations/FitGymDbContextModelSnapshot.cs": {
-    "mtime": 1797579752.2191198,
-    "seen": 1797586924.5796347,
-    "ast_hash": "4d558c5ce8b8edce82468783856b3073",
+    "mtime": 1797588831.9353733,
+    "seen": 1797590285.1499312,
+    "ast_hash": "24ee8f27c6e137a3ee0c7c6e69cddd26",
     "semantic_hash": ""
   },
   "src/FitGym.Web/Controllers/AccountController.cs": {
@@ -1980,9 +1980,9 @@
     "semantic_hash": ""
   },
   "tests/FitGym.ApiFunctionalTests/Program.cs": {
-    "mtime": 1797586661.0525055,
-    "seen": 1797586924.5919278,
-    "ast_hash": "fa4b1116e3f3368c4fed8931f274902c",
+    "mtime": 1797590022.5475807,
+    "seen": 1797590285.164176,
+    "ast_hash": "e136296346188863e68cc189b922584a",
     "semantic_hash": ""
   },
   "tests/FitGym.DataImporter/FitGym.DataImporter.csproj": {
@@ -2076,9 +2076,9 @@
     "semantic_hash": ""
   },
   "tests/FitGym.TrainingFunctionalTests/Program.cs": {
-    "mtime": 1797578667.6133103,
-    "seen": 1797586924.5934973,
-    "ast_hash": "bc81d3c47897b7f9e38337bd6a46d39f",
+    "mtime": 1797589676.0941448,
+    "seen": 1797590285.164176,
+    "ast_hash": "d27f3d9c2acbdfea2702337716652cbf",
     "semantic_hash": ""
   },
   "tests/FitGym.WarehouseFunctionalTests/FitGym.WarehouseFunctionalTests.csproj": {
@@ -6726,15 +6726,15 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/nutrition/nutrition_models.dart": {
-    "mtime": 1797585973.7333043,
-    "seen": 1797586924.5698702,
-    "ast_hash": "6d2ead52bb747fe5b3baeaece9289fc3",
+    "mtime": 1797588457.3172011,
+    "seen": 1797590285.1360996,
+    "ast_hash": "2a804d9ba94c14b74472337f95ef56a4",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/lib/features/nutrition/nutrition_page.dart": {
-    "mtime": 1797586211.5956736,
-    "seen": 1797586924.5698702,
-    "ast_hash": "7b1c9b4d9a8a6ee672ce3c30dade803d",
+    "mtime": 1797590100.234586,
+    "seen": 1797590285.1360996,
+    "ast_hash": "af6c997dc8e988f9ef8db55ead40db28",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/freeze_models_test.dart": {
@@ -6750,9 +6750,9 @@
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/nutrition_page_test.dart": {
-    "mtime": 1797584801.3524196,
-    "seen": 1797586924.570421,
-    "ast_hash": "16ea37c5af01eac761688e0d680963d9",
+    "mtime": 1797589793.0719783,
+    "seen": 1797590285.138584,
+    "ast_hash": "4eaed9d37ed69634699b68591b399ca9",
     "semantic_hash": ""
   },
   "mobile/fit_gym_mobile/test/progress_models_test.dart": {
@@ -6786,15 +6786,15 @@
     "semantic_hash": ""
   },
   "src/FitGym.Application/Features/Nutrition/INutritionService.cs": {
-    "mtime": 1797585398.4532118,
-    "seen": 1797586924.5726812,
-    "ast_hash": "48cdf100c40f12c7647954d93ac3341b",
+    "mtime": 1797588377.253214,
+    "seen": 1797590285.142982,
+    "ast_hash": "9bcfca486e932134808fa9f80d8496cc",
     "semantic_hash": ""
   },
   "src/FitGym.Application/Features/Nutrition/NutritionRules.cs": {
-    "mtime": 1797557079.1194363,
-    "seen": 1797586924.5726812,
-    "ast_hash": "8387ddd71ccf26191f5d7055eb99e165",
+    "mtime": 1797588124.4154232,
+    "seen": 1797590285.142982,
+    "ast_hash": "514e6f1145916044a6799d67f2310bdf",
     "semantic_hash": ""
   },
   "src/FitGym.Application/Features/Training/IProgressService.cs": {
@@ -6804,15 +6804,15 @@
     "semantic_hash": ""
   },
   "src/FitGym.Application/Models/NutritionEntities.cs": {
-    "mtime": 1797576325.5426247,
-    "seen": 1797586924.5726812,
-    "ast_hash": "e7af60e654fa06c4435ead4a17006d11",
+    "mtime": 1797588376.7080672,
+    "seen": 1797590285.1454444,
+    "ast_hash": "1ce2aac034ecceb241f6ed8d5273c7b4",
     "semantic_hash": ""
   },
   "src/FitGym.Infrastructure/Features/Nutrition/NutritionService.cs": {
-    "mtime": 1797585429.1630702,
-    "seen": 1797586924.5726812,
-    "ast_hash": "4187c34cc8960e763653e967befc00ae",
+    "mtime": 1797590056.897297,
+    "seen": 1797590285.1454444,
+    "ast_hash": "a7afe0cd6a8faa3fb26f0039772eb3f2",
     "semantic_hash": ""
   },
   "src/FitGym.Infrastructure/Features/Training/ProgressService.cs": {
@@ -6888,9 +6888,9 @@
     "semantic_hash": ""
   },
   "tests/FitGym.NutritionTests/Program.cs": {
-    "mtime": 1797557292.759804,
-    "seen": 1797586924.592754,
-    "ast_hash": "018b3ffea56ecae3278ea4017fd281ed",
+    "mtime": 1797588062.6379166,
+    "seen": 1797590285.164176,
+    "ast_hash": "73702fd4845991781dd15c608dbea912",
     "semantic_hash": ""
   },
   "tools/ai_eval/luat/pushup_rules.json": {
@@ -8004,9 +8004,9 @@
     "semantic_hash": ""
   },
   "docs/handoff/CODEX_VONG_14.md": {
-    "mtime": 1797586828.414068,
-    "seen": 1797586924.603108,
-    "ast_hash": "96d327f0e8382b1e4ca3fc37aeea5203",
+    "mtime": 1797590257.0470498,
+    "seen": 1797590285.192632,
+    "ast_hash": "96ecec665d4c081edc000210944ccb3c",
     "semantic_hash": ""
   },
   "docs/handoff/CODEX_VONG_8B.md": {
@@ -15057,6 +15057,54 @@
     "mtime": 1797577018.757333,
     "seen": 1797586924.620253,
     "ast_hash": "f856f035bf2a96aef87d83b613d2b57a",
+    "semantic_hash": ""
+  },
+  ".codex-build/pw-edge-profile/Default/arbitration_service_config.json": {
+    "mtime": 1797589555.268461,
+    "seen": 1797590285.1301463,
+    "ast_hash": "64940a064201f2d934b2507b1cade72e",
+    "semantic_hash": ""
+  },
+  ".codex-build/pw-localappdata/ms-playwright/cli-update-check.json": {
+    "mtime": 1797589547.529546,
+    "seen": 1797590285.1301463,
+    "ast_hash": "aaf3d495ca531eb5498e244e41ecf445",
+    "semantic_hash": ""
+  },
+  "src/FitGym.Infrastructure/Persistence/Migrations/20261218101227_MealPortion.Designer.cs": {
+    "mtime": 1797588831.2130733,
+    "seen": 1797590285.1499312,
+    "ast_hash": "ca821bf5150d8b11ac5a876986b182d9",
+    "semantic_hash": ""
+  },
+  "src/FitGym.Infrastructure/Persistence/Migrations/20261218101227_MealPortion.cs": {
+    "mtime": 1797588830.570784,
+    "seen": 1797590285.1499312,
+    "ast_hash": "95d154fc62354b727b5d2953f4796b6c",
+    "semantic_hash": ""
+  },
+  ".codex-build/pw-edge-profile/Crashpad/temp/edge_shutdown_crash.txt": {
+    "mtime": 1797589555.506803,
+    "seen": 1797590285.1850426,
+    "ast_hash": "c4ca4238a0b923820dcc509a6f75849b",
+    "semantic_hash": ""
+  },
+  "docs/handoff/CODEX_VONG_15.md": {
+    "mtime": 1797590257.0976644,
+    "seen": 1797590285.192632,
+    "ast_hash": "2337ce8c51b771819652e87acf2f814e",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/lo7/thucdon_daan.png": {
+    "mtime": 1797590257.0040586,
+    "seen": 1797590285.3097587,
+    "ast_hash": "78269477f7cc679ce6d42ef8c1be3df7",
+    "semantic_hash": ""
+  },
+  "BaoCao/MinhChung_Tuan9/lo7/thucdon_khauphan.png": {
+    "mtime": 1797590256.9608178,
+    "seen": 1797590285.3097587,
+    "ast_hash": "0eb4a774c816efad975c942075d556be",
     "semantic_hash": ""
   }
 }

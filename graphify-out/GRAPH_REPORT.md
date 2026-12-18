@@ -1,17 +1,17 @@
 # Graph Report - Fit_Gym  (2026-12-18)
 
 ## Corpus Check
-- 947 files · ~1,645,780 words
+- 952 files · ~1,651,780 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 47 file(s) not represented in the graph (top: (none) 10, .xml 6, .ttf 4)
+- Unclassified: 309 file(s) not represented in the graph (top: (none) 243, .db 6, .xml 6)
 
 ## Summary
-- 9345 nodes · 18137 edges · 474 communities (360 shown, 114 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 1106 edges (avg confidence: 0.86)
+- 9408 nodes · 18186 edges · 480 communities (368 shown, 112 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 1114 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4a6ab869`
+- Built from commit: `672e52d5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - lib
 - fit_effects.dart
 - api_client.dart
-- CancellationToken
+- Task
 - fit_widgets.dart
 - squat_analyzer.dart
 - align_phases.py
@@ -31,7 +31,7 @@
 - notifications_page.dart
 - _
 - sales-search.test.cjs
-- FitGymIdentityInitializer.InitializeAsync
+- AppUser
 - exercises_page.dart
 - training_models.dart
 - squat_check.dart
@@ -50,7 +50,7 @@
 - exercise_detail_guide_test.dart
 - scenes/lib.js
 - onboarding_page.dart
-- ErrorViewModel
+- FitGym.Application.Features.Registrations
 - FitGym.Application.Security
 - Muscles worked in 6 lower-body compound lifts (primary / secondary / stabilizer)
 - Design System Inspired by Allbirds
@@ -67,17 +67,17 @@
 - package:flutter/material.dart
 - body_figure.dart
 - progress_page_test.dart
-- Review Focus
+- ChiTietBuoiTap
 - pose_camera_test_page.dart
 - door_scanner_page.dart
 - support.js
 - consistency.mjs
 - photos.mjs
 - face_test.dart
-- NutritionRules.cs
-- DangKyGoiTap
+- NutritionService.WarningsAsync
+- RegistrationCreateViewModel
 - exercise_infographic.dart
-- MucTieuTap
+- MemberTrainingEndpoints.PutOnboardingAsync
 - progress_models.dart
 - KetQuaPhanTichAI
 - check_in_sheet.dart
@@ -90,11 +90,11 @@
 - Kế hoạch triển khai Fit_Gym: web lên mạng và app lên iPhone
 - String?
 - squat_frames.dart
-- RegistrationCreateViewModel
+- RenewalViewModel
 - ReportService.GetAsync
 - PlanSuggestionService
 - AppDelegate
-- app.dart
+- rest_reminder.dart
 - FlutterWindow
 - Thiết kế: làm lại app hội viên Fit_Gym và phân tích động tác Squat
 - workout_log_test.dart
@@ -103,7 +103,7 @@
 - capture_design_05_09.dart
 - split
 - KetQuaPhanTichAI
-- DependencyInjection.cs
+- EquipmentService
 - CheckInCodeService
 - getReact
 - C. Từng bài
@@ -112,12 +112,12 @@
 - ChiTietBuoiTap
 - WarehouseViewModels.cs
 - shader
-- pose_frame.dart
+- State
 - GymEntities.cs
-- ITrainingFoundationService
+- OnboardingService.SaveAsync
 - createExternalModules
 - StatelessWidget
-- FitGymDbContext
+- IResult
 - http
 - fit_theme.dart
 - icons.mjs
@@ -126,7 +126,7 @@
 - ai_store.dart
 - Fit_Gym baseline: bài tập, cơ, media, ghi buổi tập, AI form check (để so với 2 repo ngoài)
 - IActionResult
-- Thiết kế v2: đại tu app hội viên Fit_Gym theo các app gym trên thị trường
+- MemberDtos.cs
 - build.js
 - 5. TOÀN BỘ QUY TẮC NGHIỆP VỤ & RÀNG BUỘC CỐT LÕI (BUSINESS RULES)
 - convert_to_webp.py
@@ -135,7 +135,7 @@
 - sinh_tu_dien_du_lieu.py
 - createRuntime
 - Review Focus
-- IReadOnlyList
+- WarehouseService
 - Fit_Gym
 - ThanhToan
 - MemberFaceEndpoints.EnrollAsync
@@ -164,17 +164,17 @@
 - FitGym.sln
 - token_store.dart
 - .MessageHandler
-- Kế hoạch: AI Squat (đợt 3), tab Tiến bộ (2D), bộ câu hỏi lần đầu (2E)
+- face_settings_page.dart
 - mountPrint
 - Học ý tưởng từ openGym, không lấy media Gym visual
 - Q1. Biceps curl (supinated) vs hammer curl (neutral): biceps, brachialis, brachioradialis
 - generated_plugin_registrant.cc
 - Check-in bằng khuôn mặt
 - cv2
-- BaiTap
+- ChiTietKeHoach
 - ui.js
 - CheckInIndexViewModel
-- 8. HƯỚNG DẪN KHỞI CHẠY & KIỂM THỬ (RUN & VERIFICATION)
+- PromotionsController.Create
 - PlanBarModel
 - Nhật ký phiên làm việc với Claude Code, đêm 10/12 sang 11/12/2026
 - photo.js
@@ -183,8 +183,8 @@
 - eval_video.py
 - Phân tích cơ sinh học, điện cơ (EMG) và biên độ khớp của 27 bài tập Fit_Gym
 - bake.mjs
-- OrganizationEndpoints.cs
-- Báo cáo nghiên cứu và tối ưu danh mục 27 bài tập Fit_Gym theo dữ liệu thực tế
+- TimeOnly
+- Thiết kế v2: đại tu app hội viên Fit_Gym theo các app gym trên thị trường
 - Kịch bản đánh giá AI Squat (bước 2.1 – 2.5)
 - Nhật ký quyết định nâng cấp AI Squat và công cụ đánh giá
 - OpenCvFaceEmbedder
@@ -193,9 +193,9 @@
 - WorkoutLogService
 - start.mjs
 - Hướng dẫn tạo clip chuyển động AI bằng Gemini (chuẩn cơ sinh học Gym)
-- MaintenanceFormViewModel
+- DateTime
 - Kế hoạch ECC: Thẻ Infographic Bài tập & Bộ ảnh 3D Cơ bắp (Song song Antigravity + Claude Code)
-- FitGym.Infrastructure.Persistence
+- FitGym.Application.Models
 - MemberFormViewModel
 - registration-wizard.js
 - moments.mjs
@@ -207,7 +207,7 @@
 - PackageFormViewModel
 - duotone-grade/effect.js
 - AuditAssetsTest
-- FitGym.Infrastructure.Persistence.Migrations
+- FitGym.Infrastructure.Persistence
 - Câu hỏi chờ bạn quyết (tuần 9)
 - Test cases
 - copy-lint.mjs
@@ -215,10 +215,11 @@
 - FitGym hội viên
 - AGENTS.md – Fit_Gym
 - Nhật ký quyết định hoàn thiện 30 ảnh PNG cơ bắp (33/63 -> 63/63)
-- PhieuNhapXuatKho
+- WebSample.RunAsync
 - Bằng chứng EMG sắp lại màu cơ cho 27 bài
+- MigrationBuilder
 - Giá bán lẻ bổ sung cho thực phẩm rẻ ở Việt Nam (TP.HCM), đọc ngày 17/12/2026
-- DateTime
+- IReadOnlyList
 - FitGym.Web.csproj
 - dashboard-refresh.js
 - registration-payment-runtime-smoke.ps1
@@ -258,22 +259,23 @@
 - Members/Edit.cshtml
 - Packages/Create.cshtml
 - Packages/Edit.cshtml
-- PasswordChangeFilter
+- ShiftsController.Index
 - Rà bảo mật cơ sở dữ liệu (bước 4.1), 09/12/2026
 - moments/lib.js
 - motion.js
 - kit.js
 - Ngưỡng an toàn và quy tắc cảnh báo cho tính năng gợi ý bữa ăn (người lớn 18+)
-- Sơ đồ dự án Fit_Gym (lấy từ Graphify)
+- CODEX vòng 15 — thực đơn tuần: xoay vòng món và khẩu phần theo kcal (TDD)
 - Cited Findings
+- DependencyInjection.AddFitGymInfrastructure
 - ref_node_path
 - scripts/shoot.mjs
 - backgrounds/check.mjs
 - system.js
 - Nhu cầu năng lượng, macro theo mục tiêu và sinh thực đơn theo ngân sách
-- renewal_models.dart
+- NutritionRules.cs
 - rng
-- FitGymDbContext.OnModelCreating
+- FitGymDbContext
 - Cited Findings
 - Diagram
 - mount
@@ -296,8 +298,8 @@
 - photoGL
 - CLAUDE_HANDOFF — Vòng 8: thiết kế lại màn Tiến bộ và tab Tôi
 - bag
-- deal.mjs
-- package:flutter_test/flutter_test.dart
+- DangKyGoiTap
+- MemberPlanEndpoints.ProgressAsync
 - DanhMucLoiAI
 - Copy registers
 - stage
@@ -305,7 +307,7 @@
 - mountProduct
 - Cards
 - Giá chợ là khoảng trống Fit_Gym lấp được
-- ThucPham
+- FitGym.Application.Features.Equipment
 - make_body_map.py
 - fx-feature-card/component.js
 - 4. Place
@@ -320,16 +322,16 @@
 - Effects beyond backgrounds
 - Antigravity — Đợt 3 Phần B: Tập luyện (lịch, xem trước kế hoạch, ghi buổi tập, tổng kết buổi)
 - freeze_models.dart
-- FaceScan
-- HoSoTapLuyen
-- RegistrationCreateViewModel
+- HoSoDinhDuong
+- lintRead
+- refsOf
 - init
 - Copy moves
 - readHtml
-- fontLink
+- FitGym.Application.Features.Packages
 - Antigravity — Đợt 2 Phần B: Hôm nay, check-in sheet, recovery sheet
 - AccountAdministrationService
-- CauHinhAIBaiTap
+- CustomPainter
 - .build
 - halftone-screen/effect.js
 - orb-sphere/effect.js
@@ -337,7 +339,7 @@
 - product-turntable/object.js
 - package:fit_gym_mobile/core/ui/fit_theme.dart
 - CODEX vòng 13 — sửa lỗi dinh dưỡng và hạn gói sau bảo lưu (TDD)
-- NutritionService.SaveProfileAsync
+- NutritionService
 - CaLam
 - gradient-mesh/effect.js
 - Product render (`assets/objects/product-render`)
@@ -369,16 +371,16 @@
 - Diagrams
 - sections-library.md
 - Sections for a kind of content
-- Photographs, rooms, services and people
+- NutritionService.LoadDishesAsync
 - Bộ màu giao diện Fit_Gym (v4)
 - Antigravity — Đợt 7: giao diện Dinh dưỡng
 - Quyết định thiết kế lại app hội viên (chốt 17/12/2026)
 - BaiSuaLoi
 - DuLieuKhuonMat
-- LichSuBaoTri
+- NutritionService.CreateWeekAsync
 - NhanVien
 - BuaAnGoiY
-- NguongAnToan
+- MemberExerciseLogDto
 - EditAccountViewModel
 - silk-folds/effect.js
 - print-globe/object.js
@@ -386,19 +388,19 @@
 - Icons
 - Big scenes
 - CODEX vòng 8b — sửa test sau khi Antigravity thiết kế lại Tiến bộ và tab Tôi
-- 2. Nhu cầu dinh dưỡng khuyến nghị và lời khuyên dinh dưỡng (Viện Dinh dưỡng, Bộ Y tế)
+- 1. Bảng thành phần thực phẩm Việt Nam (Viện Dinh dưỡng Quốc gia, NIN)
 - 1. Thực phẩm chủ lực rẻ, dễ mua ở chợ, cửa hàng tiện lợi, siêu thị
-- ChiTietPhieuKho
-- DongYSinhTracHoc
-- ThietBi
-- GiaRiengHoiVien
+- MemberPlanEndpoints.ToDto
+- MemberWorkoutEndpoints.SummaryAsync
+- MemberWorkoutEndpoints.PlanProgressAsync
+- BaiThemBuoiTap
 - CreateAccountViewModel
 - _print-core/auto.js
 - Scene objects (`assets/objects/<id>`, runtime in `_scenes`)
 - Backgrounds
 - The finish gate
 - Page plans
-- Navigation
+- sales-search.test.cjs
 - CODEX vòng 10 — widget test cho giao diện Phần A
 - CODEX vòng 12 — widget test cho màn Dinh dưỡng
 - CODEX vòng 14 — bổ sung giá thật để bữa tối tạo được thực đơn
@@ -408,16 +410,16 @@
 - Price and questions
 - Footers
 - Thiết kế lại Tiến bộ và tab Tôi (vòng 8)
-- 1. Bảng thành phần thực phẩm Việt Nam (Viện Dinh dưỡng Quốc gia, NIN)
-- 3. App và website đếm calo, gợi ý thực đơn món Việt
-- 4. Cơ sở dữ liệu quốc tế làm nguồn dự phòng
-- 2. Lựa chọn lành mạnh, rẻ tại cửa hàng tiện lợi (Circle K, FamilyMart, GS25, Ministop)
-- 3. Bài viết tiếng Việt về ăn lành mạnh tiết kiệm và thực phẩm được khuyến nghị
-- 4. Thực phẩm cần gắn cờ siêu chế biến (NOVA 4) cho quy tắc "ít chế biến sẵn"
+- LichSuCheckIn
+- dotOf
+- applyFlags
+- browserChecks
+- staticChecks
+- opt
 - OperationResult
-- CustomerInstallation
+- microsoft_aspnetcore_identity
 - Performance budget
-- Closes
+- Hiệu năng truy vấn báo cáo (bước 1.9)
 - photo-chapters/moment.js
 - pipeline-board/fragment.js
 - FitGym.ApiFunctionalTests.csproj
@@ -428,13 +430,19 @@
 - NutritionPage
 - _PriceEditSheet
 - { color, normalizePalette, readPalette, GLSL_LIB }
+- ThamSoHeThong
+- PromotionService.cs
+- runSweep
+- shaderLint
+- So sánh số liệu báo cáo với truy vấn SQL độc lập (bước 1.8)
+- MemberPlanEndpoints.BuildNoticesAsync
 
 ## God Nodes (most connected - your core abstractions)
 1. `FitGymDbContext` - 220 edges
 2. `lib()` - 148 edges
-3. `FitGym.Infrastructure.Persistence` - 90 edges
+3. `FitGym.Infrastructure.Persistence` - 91 edges
 4. `OperationResult` - 81 edges
-5. `FitGym.Infrastructure.Persistence.Migrations` - 65 edges
+5. `FitGym.Infrastructure.Persistence.Migrations` - 67 edges
 6. `shader()` - 60 edges
 7. `_` - 54 edges
 8. `sel()` - 48 edges
@@ -442,21 +450,21 @@
 10. `shown()` - 45 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Rủi ro và phần chưa kiểm` --references--> `pump()`  [INFERRED]
-  docs/handoff/AGY_DOT2.md → .agents/skills/design-taste-frontend/assets/ui/ui.js
-- `Task 3.2: API lưu kết quả` --references--> `ExerciseLog`  [INFERRED]
-  docs/superpowers/plans/2026-11-30-ai-squat-progress-onboarding.md → src/FitGym.Application/Features/Training/IWorkoutLogService.cs
-- `Cited Findings` --references--> `AnalysisInput`  [INFERRED]
-  research_notes/Đánh giá hai repo dữ liệu bài tập/fitgym_baseline.md → src/FitGym.Application/Features/Training/IWorkoutLogService.cs
-- `1. Tài khoản kết nối của ứng dụng` --references--> `NhanVien`  [INFERRED]
-  BaoCao/MinhChung_Tuan9/09_bao_mat_csdl.md → src/FitGym.Application/Models/GymEntities.cs
-- `4. Hướng dẫn sửa lỗi dựa trên gì` --references--> `BaiTap`  [INFERRED]
-  docs/AI_FORM_CHECK.md → src/FitGym.Application/Models/GymEntities.cs
+- `Inferences` --references--> `ThucPham`  [INFERRED]
+  research_notes/Khảo sát dinh dưỡng tiến độ/nguon_du_lieu_dinh_duong_vn.md → src/FitGym.Application/Models/NutritionEntities.cs
+- `Inferences` --references--> `ThucPham`  [INFERRED]
+  research_notes/Khảo sát dinh dưỡng tiến độ/nguon_du_lieu_dinh_duong_vn.md → src/FitGym.Application/Models/NutritionEntities.cs
+- `Inferences` --references--> `ThucPham`  [INFERRED]
+  research_notes/Khảo sát dinh dưỡng tiến độ/thuc_pham_re_gia_vn.md → src/FitGym.Application/Models/NutritionEntities.cs
+- `7. Kiểm thử` --references--> `FitGymDbContext`  [INFERRED]
+  docs/SO_DO_DU_AN.md → src/FitGym.Infrastructure/Persistence/FitGymDbContext.cs
+- `Chi tiết từng Bảng:` --references--> `OverhaulWorkoutLogging`  [INFERRED]
+  PROJECT_KNOWLEDGE_BASE.md → src/FitGym.Infrastructure/Persistence/Migrations/20261130125020_OverhaulWorkoutLogging.Designer.cs
 
 ## Import Cycles
 - None detected.
 
-## Communities (474 total, 114 thin omitted)
+## Communities (480 total, 112 thin omitted)
 
 ### Community 0 - "25 bài còn lại (100% khớp pha `0.0s` với ảnh PNG hiện có)"
 Cohesion: 0.06
@@ -467,16 +475,16 @@ Cohesion: 0.06
 Nodes (135): lib(), add(), arrive(), audit(), backdrop(), barRoot(), beneath(), bordered() (+127 more)
 
 ### Community 2 - "fit_effects.dart"
-Cohesion: 0.04
-Nodes (51): ExerciseMuscleVisual, _ExerciseMuscleVisualState, build, builder, child, color, _controller, createState (+43 more)
+Cohesion: 0.05
+Nodes (41): build, builder, child, color, _controller, createState, _curved, didChangeDependencies (+33 more)
 
 ### Community 3 - "api_client.dart"
 Cohesion: 0.02
 Nodes (86): _accessToken, addCorrective, aiRules, applyPlan, _authorizedHeaders, baseUrl, changePassword, clearSession (+78 more)
 
-### Community 4 - "CancellationToken"
-Cohesion: 0.04
-Nodes (27): OperationResult, EquipmentCreateRequest, EquipmentDetail, EquipmentStatuses, EquipmentSummary, EquipmentUpdateRequest, IEquipmentService, MaintenanceCreateRequest (+19 more)
+### Community 4 - "Task"
+Cohesion: 0.05
+Nodes (16): TASK, Đã thực hiện, OperationResult, IFreezeService, NutritionPriceUpdate, IMembershipPaymentConfirmation, PromotionPrice, IRegistrationService (+8 more)
 
 ### Community 5 - "fit_widgets.dart"
 Cohesion: 0.03
@@ -495,8 +503,8 @@ Cohesion: 0.04
 Nodes (47): AnalysisRecord, bestReps, bestSetVolumeKg, bestWeightKg, BodyMetric, completed, confidence, date (+39 more)
 
 ### Community 9 - "renewal_page.dart"
-Cohesion: 0.06
-Nodes (31): amount, apiClient, build, createState, _currentCard, _error, fromHistory, _hasPending (+23 more)
+Cohesion: 0.03
+Nodes (54): canRenew, durationMonths, endDate, fromJson, isUsable, MemberPackage, MemberRegistration, name (+46 more)
 
 ### Community 10 - "member_home_page.dart"
 Cohesion: 0.03
@@ -504,7 +512,7 @@ Nodes (67): build, _openFaceScan, _push, apiClient, _applyReminder, _bodyMetrics
 
 ### Community 11 - "schedule_page.dart"
 Cohesion: 0.04
-Nodes (42): apiClient, build, checkIns, _chevron, _counts, _countsFor, _countsForSelected, createState (+34 more)
+Nodes (41): apiClient, build, checkIns, _chevron, _counts, _countsFor, _countsForSelected, createState (+33 more)
 
 ### Community 12 - "notifications_page.dart"
 Cohesion: 0.04
@@ -515,12 +523,16 @@ Cohesion: 0.04
 Nodes (49): _, accent, accentPressed, accentSoft, _base, bg, body14, body15 (+41 more)
 
 ### Community 14 - "sales-search.test.cjs"
-Cohesion: 0.05
-Nodes (29): canProceed(), canSubmit(), assert, fs, scenario(), source, tick(), vm (+21 more)
+Cohesion: 0.06
+Nodes (22): canProceed(), canSubmit(), assert, fs, scenario(), source, tick(), vm (+14 more)
+
+### Community 15 - "AppUser"
+Cohesion: 0.06
+Nodes (10): CurrentMemberSubscriptionDto, MemberEndpoints, MemberFreezeDto, MemberFreezeEndpoints, AccountSession, FitGymIdentityInitializer, AppUser, PhaiDoiMatKhau (+2 more)
 
 ### Community 16 - "exercises_page.dart"
 Cohesion: 0.04
-Nodes (49): guideMuscleGroups, key, label, _legacy, MuscleGroup, muscleGroupsFor, apiClient, _body (+41 more)
+Nodes (51): guideMuscleGroups, key, label, _legacy, MuscleGroup, muscleGroupsFor, apiClient, _body (+43 more)
 
 ### Community 17 - "training_models.dart"
 Cohesion: 0.04
@@ -535,8 +547,8 @@ Cohesion: 0.02
 Nodes (82): _activityChoiceTile, _ActivityOption, _activityOptions, apiClient, _breastfeeding, _budgetCard, _budgetController, _budgetTierTile (+74 more)
 
 ### Community 20 - "Week9Constraints"
-Cohesion: 0.09
-Nodes (16): 1. Số lượng ràng buộc cài trong CSDL, 3. Miền giá trị trạng thái, 4. Điểm chưa đạt, 5. Chuẩn hóa 8 bảng thêm sau tuần 3, Ràng buộc toàn vẹn và chuẩn hóa (bước 1.3, 1.4), 08. ERD mẫu để vẽ lại bằng StarUML (bước 1.10), 1. Sơ đồ (Mermaid), 2. Danh sách quan hệ (dùng khi nối Relationship trong StarUML) (+8 more)
+Cohesion: 0.07
+Nodes (19): 1. Số lượng ràng buộc cài trong CSDL, 3. Miền giá trị trạng thái, 4. Điểm chưa đạt, 5. Chuẩn hóa 8 bảng thêm sau tuần 3, 6. Quy ước thời gian, Ràng buộc toàn vẹn và chuẩn hóa (bước 1.3, 1.4), 08. ERD mẫu để vẽ lại bằng StarUML (bước 1.10), 1. Sơ đồ (Mermaid) (+11 more)
 
 ### Community 21 - "squat_check_test.dart"
 Cohesion: 0.05
@@ -563,8 +575,8 @@ Cohesion: 0.05
 Nodes (37): _account, apiClient, build, _clearServerError, createState, dispose, _error, _errorBanner (+29 more)
 
 ### Community 27 - "gate.mjs"
-Cohesion: 0.04
-Nodes (70): applyFlags(), args, attrs(), base, browserChecks(), children, codeOnly(), copyChecks() (+62 more)
+Cohesion: 0.05
+Nodes (37): args, base, children, dot, FAMILY, files, fp, gateDir (+29 more)
 
 ### Community 28 - "home_tab.dart"
 Cohesion: 0.04
@@ -572,14 +584,14 @@ Nodes (41): apiClient, _brand, build, _cardStat, createState, _data, _error, _ex
 
 ### Community 29 - "face_source.dart"
 Cohesion: 0.03
-Nodes (55): _aspect, aspectRatio, _camera, _clock, fps, frames, _landmarker, _lastTimestamp (+47 more)
+Nodes (52): _aspect, aspectRatio, _camera, _clock, fps, frames, _landmarker, _lastTimestamp (+44 more)
 
 ### Community 30 - "Prompt 27 bài"
 Cohesion: 0.06
 Nodes (30): barbellBenchPress, barbellRow, benchPress, bicepsCurl, cableFly, calfRaise, deadlift, facePull (+22 more)
 
 ### Community 31 - "exercise_detail_guide_test.dart"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (9): client, data, ex, guide, keys, login, main, muscles (+1 more)
 
 ### Community 32 - "scenes/lib.js"
@@ -590,13 +602,13 @@ Nodes (52): destroy(), cloudCanvas(), mount(), mount(), mount(), mount(), mount(
 Cohesion: 0.03
 Nodes (55): _a, _advance, _answered, apiClient, _back, build, _Choice, _choices (+47 more)
 
-### Community 34 - "ErrorViewModel"
-Cohesion: 0.50
-Nodes (3): ErrorViewModel, RequestId, ShowRequestId
+### Community 34 - "FitGym.Application.Features.Registrations"
+Cohesion: 0.04
+Nodes (34): FitGym.Web.Features.Registrations, FitGym.Application.Features.Payments, FitGym.Web.Features.Members, FitGym.Application.Features.Reports, FitGym.Infrastructure.Features.Warehouse, FitGym.Application.Features.Registrations, FitGym.Web.Models, FitGym.Infrastructure.Features.Registrations (+26 more)
 
 ### Community 35 - "FitGym.Application.Security"
-Cohesion: 0.03
-Nodes (55): FitGym.Web.Features.Registrations, FitGym.Web.Features.Packages, FitGym.Web.Features.Members, FitGym.Web.Features.Equipment, FitGym.Web.Features.AuditLog, FitGym.Web.Features.Training, FitGym.Web.Features.Reports, FitGym.Web.Features.Shared (+47 more)
+Cohesion: 0.05
+Nodes (27): FitGym.Web.Features.Packages, FitGym.Web.Features.Equipment, FitGym.Web.Features.AuditLog, FitGym.Web.Features.Training, FitGym.Web.Features.Reports, FitGym.Web.Features.Shared, FitGym.Web.Models.Account, FitGym.Web.Features.Warehouse (+19 more)
 
 ### Community 36 - "Muscles worked in 6 lower-body compound lifts (primary / secondary / stabilizer)"
 Cohesion: 0.05
@@ -607,8 +619,8 @@ Cohesion: 0.05
 Nodes (36): 10. Known Gaps, 1. Visual Theme & Atmosphere, 2. Color Palette & Roles, 3. Typography Rules, 4. Component Stylings, 5. Layout Principles, 6. Depth & Elevation, 7. Do's and Don'ts (+28 more)
 
 ### Community 38 - "package:flutter/material.dart"
-Cohesion: 0.08
-Nodes (16): ApiException, PlateRow, _client, main, main, main, main, jsonResponse (+8 more)
+Cohesion: 0.06
+Nodes (21): ApiException, PlateRow, _client, main, main, main, main, main (+13 more)
 
 ### Community 39 - "pushup_check_test.dart"
 Cohesion: 0.06
@@ -647,8 +659,8 @@ Cohesion: 0.14
 Nodes (8): Scale(), Point, x, y, Size, height, width, Win32Window::Win32Window()
 
 ### Community 48 - "package:flutter/material.dart"
-Cohesion: 0.03
-Nodes (68): AiHistoryPage, _AiHistoryPageState, apiClient, _body, build, _confidenceColor, createState, _error (+60 more)
+Cohesion: 0.04
+Nodes (52): AiHistoryPage, _AiHistoryPageState, apiClient, _body, build, _confidenceColor, createState, _error (+44 more)
 
 ### Community 49 - "body_figure.dart"
 Cohesion: 0.06
@@ -658,9 +670,9 @@ Nodes (30): back, _backGroups, base, BodySide, _both, build, cmd, empty (+22 mor
 Cohesion: 0.10
 Nodes (14): BodyFigure, api, bodyweightOnly, emptyHistory, failing, _json, login, main (+6 more)
 
-### Community 51 - "Review Focus"
-Cohesion: 0.33
-Nodes (6): Review Focus, Task 2: Mobile models for the new exercise fields, Task 3: Set logging service and API, Task 5: Workout logger and summary in the app, Task 6: Verify and document, DependencyInjection
+### Community 51 - "ChiTietBuoiTap"
+Cohesion: 0.08
+Nodes (23): Review Focus, Task 1: Migration, entities and fixed muscle groups, Task 2: Mobile models for the new exercise fields, Task 3: Set logging service and API, Task 5: Workout logger and summary in the app, Task 6: Verify and document, MuscleGroups, ChiSoCoThe (+15 more)
 
 ### Community 52 - "pose_camera_test_page.dart"
 Cohesion: 0.06
@@ -668,7 +680,7 @@ Nodes (29): build, _camera, _clock, _completed, createState, dispose, _dropped, 
 
 ### Community 53 - "door_scanner_page.dart"
 Cohesion: 0.05
-Nodes (41): apiClient, _banner, build, _busy, _check, _clear, _configured, createState (+33 more)
+Nodes (44): apiClient, _banner, build, _busy, _check, _clear, _configured, createState (+36 more)
 
 ### Community 54 - "support.js"
 Cohesion: 0.10
@@ -676,7 +688,7 @@ Nodes (18): cdnScriptFor(), compileTemplate(), contentKey(), createPseudoSheet()
 
 ### Community 55 - "consistency.mjs"
 Cohesion: 0.03
-Nodes (62): argv, asJson, AUDIENCE, BANNED, BUSY_EDGE, BUSY_RNG, CATEGORY, CHECKS (+54 more)
+Nodes (56): argv, asJson, AUDIENCE, BANNED, BUSY_EDGE, BUSY_RNG, CATEGORY, CHECKS (+48 more)
 
 ### Community 56 - "photos.mjs"
 Cohesion: 0.06
@@ -686,29 +698,29 @@ Nodes (69): ALIAS, argv, byId, cmdPath(), craftFits(), craftOf(), CRAFTS, credit
 Cohesion: 0.07
 Nodes (21): blink, capture, captures, client, emit, enrolled, enrollError, main (+13 more)
 
-### Community 58 - "NutritionRules.cs"
-Cohesion: 0.05
-Nodes (36): NutritionMealDto, NutritionWarningDto, NutritionWeekDto, BudgetMath, BudgetTier, BudgetTiers, DishOption, MenuPlanner (+28 more)
+### Community 58 - "NutritionService.WarningsAsync"
+Cohesion: 0.21
+Nodes (7): NutritionWarningDto, NutritionTotals, SafetyAlert, SafetyFlags, SafetyThreshold, Defaults, DishPortion
 
-### Community 59 - "DangKyGoiTap"
-Cohesion: 0.04
-Nodes (41): 2. Đối chiếu 14 ràng buộc của thiết kế tuần 3 với nơi cài đặt, PromotionPrice, OnlineRenewalCreateRequest, OnlineRenewalResult, PaymentMethods, PaymentStatuses, RegistrationCreateRequest, RegistrationDetail (+33 more)
+### Community 59 - "RegistrationCreateViewModel"
+Cohesion: 0.05
+Nodes (29): IMemberService, MemberCreateRequest, MemberDetail, MemberStatuses, MemberSummary, MemberUpdateRequest, OnlineRenewalCreateRequest, OnlineRenewalResult (+21 more)
 
 ### Community 60 - "exercise_infographic.dart"
 Cohesion: 0.04
-Nodes (44): assets, _badge, build, _bundled, contains, _core, createState, dispose (+36 more)
+Nodes (46): assets, _badge, build, _bundled, contains, _core, createState, dispose (+38 more)
 
-### Community 61 - "MucTieuTap"
-Cohesion: 0.15
-Nodes (13): MucTieuTap, NghiChinhGiay, NghiPhuGiay, PhutCardioToiThieu, SoBaiToiDa, SoHiepToiDa, SoLanChinhToiDa, SoLanChinhToiThieu (+5 more)
+### Community 61 - "MemberTrainingEndpoints.PutOnboardingAsync"
+Cohesion: 0.10
+Nodes (11): MemberBodyMetricDto, MemberBodyMetricRequest, MemberChangePasswordRequest, MemberExerciseDetailDto, MemberExerciseDto, MemberGoalRuleDto, MemberOnboardingDto, MemberOnboardingRequest (+3 more)
 
 ### Community 62 - "progress_models.dart"
 Cohesion: 0.03
 Nodes (59): advice, aiFaults, AiFaultWeek, aiNextStep, before, change, checkInDays, checkInWithoutTraining (+51 more)
 
 ### Community 63 - "KetQuaPhanTichAI"
-Cohesion: 0.14
-Nodes (13): 10. Đánh giá bắt buộc (không bịa số liệu), 11. Giới hạn cần ghi vào báo cáo, 12. Tiêu chí nghiệm thu, 1. Yêu cầu của chủ dự án, 2. Phạm vi tuần 7, 3. Quyền riêng tư và đồng ý (bắt buộc), 4. Hướng dẫn sửa lỗi dựa trên gì, 5. Luồng xử lý trên điện thoại (+5 more)
+Cohesion: 0.08
+Nodes (24): 10. Đánh giá bắt buộc (không bịa số liệu), 11. Giới hạn cần ghi vào báo cáo, 12. Tiêu chí nghiệm thu, 1. Yêu cầu của chủ dự án, 2. Phạm vi tuần 7, 3. Quyền riêng tư và đồng ý (bắt buộc), 4. Hướng dẫn sửa lỗi dựa trên gì, 5. Luồng xử lý trên điện thoại (+16 more)
 
 ### Community 64 - "check_in_sheet.dart"
 Cohesion: 0.08
@@ -719,16 +731,16 @@ Cohesion: 0.08
 Nodes (18): api, client, codeRequests, _day, _Fixture, _json, login, main (+10 more)
 
 ### Community 66 - "squat_replay_page.dart"
-Cohesion: 0.06
-Nodes (27): _BodyPainter, _FitProgressRingPainter, _TrendPainter, SquatAnalysis, _LivePainter, analysis, _BodyPainter, build (+19 more)
+Cohesion: 0.05
+Nodes (36): ankle, elbow, fromJson, heel, hip, Joint, joints, knee (+28 more)
 
 ### Community 67 - "dotted-globe/effect.js"
 Cohesion: 0.07
 Nodes (61): at(), L(), mount(), params, tones(), uniforms(), CITIES, earthSampler() (+53 more)
 
 ### Community 68 - "OperationsDashboardViewModel"
-Cohesion: 0.11
-Nodes (17): OperationsDashboardViewModel, Current, CurrentAccountId, Date, Days, EmployeeProfileMissing, From, HasNext (+9 more)
+Cohesion: 0.09
+Nodes (19): CompareDay, OperationsDashboardViewModel, Current, CurrentAccountId, Date, Days, EmployeeProfileMissing, From (+11 more)
 
 ### Community 69 - "Muscles worked in 6 pulling exercises (One-arm DB Row, Pull-up, Lat Pulldown, Seated Cable Row, Barbell Bent-over Row, Face Pull)"
 Cohesion: 0.07
@@ -743,32 +755,32 @@ Cohesion: 0.09
 Nodes (21): A. Thay đổi so với bản trước (09/12/2026), App trên iPhone (máy bạn chỉ có Windows), B. Phạm vi và thứ tự ưu tiên, C. Hiện trạng đã kiểm tra, Các phương án đã tìm hiểu, Cơ sở dữ liệu, D. Các giai đoạn, E. Điểm chưa đạt đã biết (+13 more)
 
 ### Community 72 - "String?"
-Cohesion: 0.09
-Nodes (18): api, build, _completeWith, createState, _energy, _error, _haptic, _popped (+10 more)
+Cohesion: 0.07
+Nodes (26): api, build, _completeWith, createState, _energy, _error, _haptic, _popped (+18 more)
 
 ### Community 73 - "squat_frames.dart"
 Cohesion: 0.09
 Nodes (20): add, ankle, frames, fx, heel, heelRise, hip, jitter (+12 more)
 
-### Community 74 - "RegistrationCreateViewModel"
+### Community 74 - "RenewalViewModel"
 Cohesion: 0.08
-Nodes (20): PackageSummary, IPromotionService, PromotionRequest, PromotionSummary, PromotionService, PackageIndexViewModel, Packages, Search (+12 more)
+Nodes (18): PackageCreateRequest, PackageDetail, PackageStatuses, PackageSummary, PackageUpdateRequest, PackageService, PackageIndexViewModel, Packages (+10 more)
 
 ### Community 75 - "ReportService.GetAsync"
-Cohesion: 0.12
-Nodes (15): 6. Quy ước thời gian, So sánh số liệu báo cáo với truy vấn SQL độc lập (bước 1.8), Tháng 11/2026, Toàn bộ dữ liệu mẫu (01/08/2026 đến 09/12/2026), 1. Ba truy vấn nặng nhất của phần báo cáo, 2. Toàn bộ hàm báo cáo, 3. Nhận xét từ kế hoạch thực thi và mã nguồn (chưa đo ở quy mô lớn), Hiệu năng truy vấn báo cáo (bước 1.9) (+7 more)
+Cohesion: 0.24
+Nodes (5): IReportService, OperationsReport, ReportBucket, ReportTransaction, ReportsController
 
 ### Community 76 - "PlanSuggestionService"
-Cohesion: 0.16
-Nodes (7): MemberPlanExerciseDto, MemberSafeLossDto, MemberTrainingPlanDto, PlanExercise, TrainingPlan, TrainingSession, PlanSuggestionService
+Cohesion: 0.36
+Nodes (3): PlanExercise, TrainingPlan, PlanSuggestionService
 
 ### Community 77 - "AppDelegate"
 Cohesion: 0.11
 Nodes (6): Flutter, AppDelegate, SceneDelegate, RunnerTests, UIKit, XCTest
 
-### Community 78 - "app.dart"
-Cohesion: 0.05
-Nodes (25): apiClient, _authenticated, _brand, build, _checkingSession, createState, FitGymApp, _FitGymAppState (+17 more)
+### Community 78 - "rest_reminder.dart"
+Cohesion: 0.06
+Nodes (23): apply, _baseId, _body, first, _init, _isWindows, nextReminderTimes, _plugin (+15 more)
 
 ### Community 79 - "FlutterWindow"
 Cohesion: 0.11
@@ -779,7 +791,7 @@ Cohesion: 0.10
 Nodes (19): 10. Để người làm tự quyết, 11. Kiểm tra, 1. Ý định, 2. Thứ tự và mốc, 3. Không làm, 4. Thất bại dù chạy được nếu, 5. Hướng thiết kế (đã duyệt), 6. Đợt 1: 11 màn đang có (+11 more)
 
 ### Community 81 - "workout_log_test.dart"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (17): api, client, daysAgo, deletes, _field, finishes, _json, login (+9 more)
 
 ### Community 82 - "onboarding_test.dart"
@@ -799,15 +811,15 @@ Cohesion: 0.15
 Nodes (5): _cells(), _fit_4_3(), main(), split(), SplitSheetTest
 
 ### Community 86 - "KetQuaPhanTichAI"
-Cohesion: 0.10
-Nodes (20): ChiTietLoiAI, MaLoi, MaPhanTich, SoLanLoi, KetQuaPhanTichAI, ChiTietLoi, DoTinCay, Fps (+12 more)
-
-### Community 87 - "DependencyInjection.cs"
 Cohesion: 0.07
-Nodes (6): FitGym.Infrastructure.Features.Nutrition, FitGym.Application.Features.Freezes, FitGym.Infrastructure.Features.Freezes, IReadOnlyList<FitGym.Application.Features.Freezes.FreezeSummary>, MemberFreezeRequest, FreezeStatuses
+Nodes (29): Kế hoạch: AI Squat (đợt 3), tab Tiến bộ (2D), bộ câu hỏi lần đầu (2E), Mẫu cần theo, Quyết định đã chốt (30/11/2026), Rủi ro, Task 3.1: Lõi phân tích Dart thuần, Task 3.2: API lưu kết quả, Task 3.3: Màn hình, Task 3.4: Kiểm tra và tài liệu (+21 more)
+
+### Community 87 - "EquipmentService"
+Cohesion: 0.13
+Nodes (12): EquipmentCreateRequest, EquipmentDetail, EquipmentStatuses, EquipmentSummary, IEquipmentService, MaintenanceCreateRequest, MaintenanceItem, EquipmentService (+4 more)
 
 ### Community 88 - "CheckInCodeService"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (7): CheckInCodeClaim, CheckInCodes, CheckInCodeTicket, ICheckInCodeService, CheckInCodeService, Payload, ShiftedTime
 
 ### Community 89 - "getReact"
@@ -820,15 +832,15 @@ Nodes (17): 10. Dumbbell Biceps Curl (cuốn tạ đơn), 1. Squat (bodyweight s
 
 ### Community 91 - "nutrition_models.dart"
 Cohesion: 0.03
-Nodes (59): activityFactor, breastfeeding, budgetTiers, carbG, code, costVnd, dailyBudgetVnd, dailyMaxVnd (+51 more)
+Nodes (60): activityFactor, breastfeeding, budgetTiers, carbG, code, costVnd, dailyBudgetVnd, dailyMaxVnd (+52 more)
 
 ### Community 92 - "TÀI LIỆU DỰ ÁN TOÀN DIỆN FIT_GYM (DÀNH CHO AI & NHÀ PHÁT TRIỂN)"
-Cohesion: 0.13
-Nodes (14): 1.1. Mục tiêu & Định vị, 1.2. Hai kênh tương tác chính, 1. TỔNG QUAN DỰ ÁN & ĐỊNH VỊ SẢN PHẨM, 2. NGĂN XẾP CÔNG NGHỆ & MÔI TRƯỜNG TRIỂN KHAI, 3. CẤU TRÚC THƯ MỤC & GIẢI PHÁP (SOLUTION ARCHITECTURE), 4.1. Lược đồ các Bảng (Table Schema & Constraints), 4.2. Dữ liệu Thực tế Hiện có trong Database (`FitGymDev`), 4. LƯỢC ĐỒ CƠ SỞ DỮ LIỆU TOÀN DIỆN (DATABASE SCHEMA & REAL DATA) (+6 more)
+Cohesion: 0.11
+Nodes (17): 2. NGĂN XẾP CÔNG NGHỆ & MÔI TRƯỜNG TRIỂN KHAI, 3. CẤU TRÚC THƯ MỤC & GIẢI PHÁP (SOLUTION ARCHITECTURE), 4.1. Lược đồ các Bảng (Table Schema & Constraints), 4.2. Dữ liệu Thực tế Hiện có trong Database (`FitGymDev`), 4. LƯỢC ĐỒ CƠ SỞ DỮ LIỆU TOÀN DIỆN (DATABASE SCHEMA & REAL DATA), 6.2. Phân hệ Web API (FitGym.Api), 6.3. Phân hệ Ứng dụng Di động Hội viên (fit_gym_mobile), 6. CHI TIẾT TỪNG PHÂN HỆ NGHIỆP VỤ (MODULE DETAILS) (+9 more)
 
 ### Community 93 - "ChiTietBuoiTap"
-Cohesion: 0.08
-Nodes (24): 3. Cơ sở dữ liệu, ChiTietBuoiTap, HiepSo, KhoiLuongKg, LaKhoiDong, MaBaiTap, MaBuoiTap, MaChiTietBuoiTap (+16 more)
+Cohesion: 0.09
+Nodes (20): 1. Các tầng, 2. Đăng ký service (DependencyInjection.cs), 3. Cơ sở dữ liệu, 4. API cho app (src/FitGym.Api/Features), 6. App Flutter (mobile/fit_gym_mobile/lib), 7. Kiểm thử, Sơ đồ dự án Fit_Gym (lấy từ Graphify), CoSo (+12 more)
 
 ### Community 94 - "WarehouseViewModels.cs"
 Cohesion: 0.17
@@ -838,17 +850,17 @@ Nodes (12): CartLineInput, MaHangHoa, SoLuong, SaleForm, Lines, PhuongThuc, Requ
 Cohesion: 0.07
 Nodes (51): mount(), params, tones(), uniforms(), mount(), params, tones(), uniforms() (+43 more)
 
-### Community 96 - "pose_frame.dart"
-Cohesion: 0.06
-Nodes (28): ankle, elbow, fromJson, heel, hip, Joint, joints, knee (+20 more)
+### Community 96 - "State"
+Cohesion: 0.09
+Nodes (15): apiClient, _authenticated, _brand, build, _checkingSession, createState, FitGymApp, _FitGymAppState (+7 more)
 
 ### Community 98 - "GymEntities.cs"
-Cohesion: 0.07
-Nodes (29): CaiDatHoiVien, BatDinhDuong, BatNhacNghiNgoi, GioNhacNghiNgoi, MaHoiVien, HangHoa, DonViTinh, GiaBan (+21 more)
+Cohesion: 0.06
+Nodes (34): CaiDatHoiVien, BatDinhDuong, BatNhacNghiNgoi, GioNhacNghiNgoi, MaHoiVien, CauHinhAIBaiTap, CuaSoLamMuot, DoRoToiThieu (+26 more)
 
-### Community 99 - "ITrainingFoundationService"
-Cohesion: 0.16
-Nodes (7): ExerciseRequest, ExerciseSummary, ITrainingFoundationService, MemberTrainingProfile, ExerciseIndexViewModel, Exercises, Search
+### Community 99 - "OnboardingService.SaveAsync"
+Cohesion: 0.08
+Nodes (16): 5.8. Nền tảng Tập luyện & AI (Training & AI Rules), BodyMetric, EquipmentCodes, IOnboardingService, OnboardingProfile, OnboardingUpdate, Tdee, ExerciseRequest (+8 more)
 
 ### Community 100 - "createExternalModules"
 Cohesion: 0.17
@@ -858,9 +870,9 @@ Nodes (14): bundledBlob(), createExternalModules(), ensureBabel(), load(), resol
 Cohesion: 0.08
 Nodes (25): ExerciseInfographicSection, ExerciseVisualThumb, FitHapticPress, FitProgressRing, FitStateSwitcher, FitBackButton, FitBackHeader, FitCard (+17 more)
 
-### Community 102 - "FitGymDbContext"
-Cohesion: 0.03
-Nodes (47): Overhaul Wave 2A–2C Implementation Plan, MemberPackageDto, CurrentMemberSubscriptionDto, MemberEndpoints, MemberFreezeDto, MemberFreezeEndpoints, MemberNutritionEndpoints, MemberAnalysisDto (+39 more)
+### Community 102 - "IResult"
+Cohesion: 0.09
+Nodes (16): MemberNutritionEndpoints, NutritionMealStatusRequest, MemberAnalysisDto, MemberNoticeReadRequest, MemberPlanEndpoints, MemberAnalysisRecordDto, MemberExerciseHistoryDto, MemberMuscleActivityDto (+8 more)
 
 ### Community 103 - "http"
 Cohesion: 0.13
@@ -891,20 +903,20 @@ Cohesion: 0.10
 Nodes (21): 1. Danh mục bài tập: số bài, tên/khóa, trường dữ liệu, taxonomy cơ, dụng cụ, 2. Media: ảnh pha cơ, clip, cách tạo, giấy phép, 4. AI form check, 5. Ràng buộc khi tái sử dụng dữ liệu/mã ngoài, Cited Findings, Cited Findings, Cited Findings, Cited Findings (+13 more)
 
 ### Community 110 - "IActionResult"
-Cohesion: 0.04
-Nodes (44): Rà phân quyền web/API (bước 3.2, đọc mã), VERIFY, 6.1. Phân hệ Web Quản trị (FitGym.Web), IMemberService, MemberCreateRequest, IPackageService, PackageCreateRequest, IRegistrationService (+36 more)
+Cohesion: 0.03
+Nodes (44): Rà phân quyền web/API (bước 3.2, đọc mã), VERIFY, 5. Web quản trị (src/FitGym.Web), 6.1. Phân hệ Web Quản trị (FitGym.Web), EquipmentUpdateRequest, IPackageService, AccountController, HomeController (+36 more)
 
-### Community 111 - "Thiết kế v2: đại tu app hội viên Fit_Gym theo các app gym trên thị trường"
-Cohesion: 0.18
-Nodes (10): 1. Vì sao đại tu, 2. Phạm vi, 3. Cấu trúc điều hướng mới (5 tab), 4. Màn ghi buổi tập (trọng tâm), 5. Dữ liệu (một migration `OverhaulWorkoutLogging`), 6. API mới (nhóm hội viên, mã hội viên từ token, người khác 404), 7. Luật đề xuất kế hoạch mới (giá trị khởi đầu, chưa có huấn luyện viên xác nhận, đặt trong cấu hình), 8. Thứ tự làm (+2 more)
+### Community 111 - "MemberDtos.cs"
+Cohesion: 0.13
+Nodes (7): ApiLoginRequest, ApiRefreshRequest, MemberCheckInDto, MemberPackageDto, MemberPaymentDto, MemberProfileDto, MemberRegistrationDto
 
 ### Community 112 - "build.js"
 Cohesion: 0.08
 Nodes (50): add(), AXES, axisAngle(), axisOf(), build(), BUILTIN, checkSpec(), colorOf() (+42 more)
 
 ### Community 113 - "5. TOÀN BỘ QUY TẮC NGHIỆP VỤ & RÀNG BUỘC CỐT LÕI (BUSINESS RULES)"
-Cohesion: 0.22
-Nodes (9): 5.1. Phân quyền & Quản lý Tài khoản (Security & Role Rules), 5.2. Đơn vị & Cơ sở (Organization Rules), 5.3. Gói tập, Đăng ký & Gia hạn (Package & Registration Rules), 5.4. Thanh toán (Payment Rules), 5.5. Check-in & Kiểm soát Lượt vào (Check-in Rules), 5.5b. Tổng quan (Dashboard, chỉ Quản lý), 5.6. Quản lý Kho & Vật tư (Warehouse Rules), 5.7. Thiết bị & Bảo trì (Equipment Rules) (+1 more)
+Cohesion: 0.25
+Nodes (8): 5.1. Phân quyền & Quản lý Tài khoản (Security & Role Rules), 5.2. Đơn vị & Cơ sở (Organization Rules), 5.3. Gói tập, Đăng ký & Gia hạn (Package & Registration Rules), 5.4. Thanh toán (Payment Rules), 5.5b. Tổng quan (Dashboard, chỉ Quản lý), 5.6. Quản lý Kho & Vật tư (Warehouse Rules), 5.7. Thiết bị & Bảo trì (Equipment Rules), 5. TOÀN BỘ QUY TẮC NGHIỆP VỤ & RÀNG BUỘC CỐT LÕI (BUSINESS RULES)
 
 ### Community 114 - "convert_to_webp.py"
 Cohesion: 0.14
@@ -915,8 +927,8 @@ Cohesion: 0.09
 Nodes (21): Cited Findings, Cited Findings, Cited Findings, Cited Findings (classification per exercise), Gaps, Gaps, Gaps, Gaps (+13 more)
 
 ### Community 116 - "HoiVien"
-Cohesion: 0.17
-Nodes (12): HoiVien, DiaChi, GioiTinh, HoTen, LaHeThong, MaHoiVien, MaTaiKhoan, NgaySinh (+4 more)
+Cohesion: 0.18
+Nodes (11): HoiVien, DiaChi, GioiTinh, HoTen, LaHeThong, MaHoiVien, MaTaiKhoan, NgaySinh (+3 more)
 
 ### Community 117 - "sinh_tu_dien_du_lieu.py"
 Cohesion: 0.16
@@ -930,29 +942,29 @@ Nodes (11): createComponentFactory(), getDC(), createRuntime(), adoptParsed(), d
 Cohesion: 0.15
 Nodes (12): Global Constraints, Member App Redesign, Wave 1 Implementation Plan (v2), Review Focus, Task 1: Design system, shared widgets and body figure, Task 2: App shell, tabs and login, Task 3: Check-in code client, Task 4: Home tab, Task 5: Schedule, plan preview and workout session (+4 more)
 
-### Community 120 - "IReadOnlyList"
-Cohesion: 0.04
-Nodes (43): MemberNoticeReadRequest, DocumentStatuses, GoodsCreateRequest, GoodsDetail, GoodsStatuses, GoodsSummary, IssueReasons, IWarehouseService (+35 more)
+### Community 120 - "WarehouseService"
+Cohesion: 0.06
+Nodes (23): 2. Đối chiếu 14 ràng buộc của thiết kế tuần 3 với nơi cài đặt, PaymentMethods, DocumentStatuses, DocumentTypes, GoodsCreateRequest, GoodsDetail, GoodsStatuses, GoodsUpdateRequest (+15 more)
 
 ### Community 121 - "Fit_Gym"
 Cohesion: 0.15
 Nodes (12): 10. Team members & contributions, 11. Limitations & future improvements, 1. Project overview, 2. Problem statement, 3. Key features, 4. Technology stack, 5. System architecture, 6. Database design (+4 more)
 
 ### Community 122 - "ThanhToan"
-Cohesion: 0.18
-Nodes (11): ThanhToan, MaDangKy, MaNhanVien, MaPhieuKho, MaThanhToan, MaYeuCau, NgayThanhToan, PhuongThuc (+3 more)
+Cohesion: 0.20
+Nodes (10): ThanhToan, MaDangKy, MaNhanVien, MaPhieuKho, MaThanhToan, MaYeuCau, NgayThanhToan, PhuongThuc (+2 more)
 
 ### Community 123 - "MemberFaceEndpoints.EnrollAsync"
-Cohesion: 0.14
-Nodes (8): FaceRequest, MemberFaceEndpoints, MemberFaceEnrollRequest, MemberFaceStatusDto, FaceMatch, FaceStatus, IFaceService, FaceService
+Cohesion: 0.31
+Nodes (4): MemberFaceEndpoints, MemberFaceEnrollRequest, MemberFaceStatusDto, IFaceService
 
 ### Community 124 - "sheet_prompt"
 Cohesion: 0.31
 Nodes (4): _latin(), main(), sheet_prompt(), MakePromptsTest
 
 ### Community 125 - "MembershipPaymentConfirmation.cs"
-Cohesion: 0.18
-Nodes (6): FitGym.Application.Features.Payments, FitGym.Application.Features.Reports.OperationsReport, PaymentQrPayload, VndMoney, Code, System.Globalization
+Cohesion: 0.22
+Nodes (5): FitGym.Application.Features.Reports.OperationsReport, PaymentQrPayload, VndMoney, Code, System.Globalization
 
 ### Community 126 - "Kịch bản đánh giá AI Push-up (2 vòng: chấm video offline + xác nhận webcam)"
 Cohesion: 0.33
@@ -972,11 +984,11 @@ Nodes (15): AccountIndexViewModel, Accounts, Search, AccountListItemViewModel, C
 
 ### Community 130 - "MembersController"
 Cohesion: 0.09
-Nodes (20): MemberSummary, MembersController, MemberIndexViewModel, Current, LastVisits, Members, PackageId, Packages (+12 more)
+Nodes (19): MembersController, MemberIndexViewModel, Current, LastVisits, Members, PackageId, Packages, Plan (+11 more)
 
 ### Community 131 - "IOrganizationService"
 Cohesion: 0.10
-Nodes (8): MemberGymDto, IOrganizationService, OrganizationLogo, OrganizationProfile, OrganizationSetupRequest, OrganizationUpdateRequest, PublicOrganizationProfile, OrganizationService
+Nodes (7): IOrganizationService, OrganizationLogo, OrganizationProfile, OrganizationSetupRequest, OrganizationUpdateRequest, PublicOrganizationProfile, OrganizationService
 
 ### Community 132 - "effects.mjs"
 Cohesion: 0.07
@@ -987,12 +999,12 @@ Cohesion: 0.17
 Nodes (8): net9.0, Microsoft.NET.Sdk, net9.0, Microsoft.NET.Sdk, net9.0, Microsoft.NET.Sdk, net9.0, Microsoft.NET.Sdk
 
 ### Community 134 - "PlanSuggestionRules.Build"
-Cohesion: 0.16
-Nodes (12): Global Constraints, Task 4: Realistic plan rules, 3. Chức năng tập luyện: kế hoạch, ghi buổi tập, sets/reps, tiến bộ, nghỉ, 1RM/PR, progressive overload, Cited Findings, Gaps, Inferences, Takeaway, PlanDraft (+4 more)
+Cohesion: 0.07
+Nodes (29): Global Constraints, Overhaul Wave 2A–2C Implementation Plan, Task 4: Realistic plan rules, 3. Chức năng tập luyện: kế hoạch, ghi buổi tập, sets/reps, tiến bộ, nghỉ, 1RM/PR, progressive overload, Cited Findings, Gaps, Inferences, Takeaway (+21 more)
 
 ### Community 135 - "GoiTap"
-Cohesion: 0.18
-Nodes (10): GoiTap, GiaTien, MaGoiTap, MoTa, TenGoi, ThoiHanNgay, ThoiHanThang, TrangThai (+2 more)
+Cohesion: 0.25
+Nodes (8): GoiTap, GiaTien, MaGoiTap, MoTa, TenGoi, ThoiHanNgay, ThoiHanThang, TrangThai
 
 ### Community 136 - "OrganizationViewModel"
 Cohesion: 0.18
@@ -1011,8 +1023,8 @@ Cohesion: 0.22
 Nodes (8): 0. Số pha, 1. Quy trình hai bước, 2. Phong cách (theo ảnh Squat), 3. Tư thế và biên độ, 4. Dụng cụ đúng cách cầm, 5. Màu cơ, 6. Kiểm trước khi duyệt, Quy tắc làm ảnh pha cơ (27 bài)
 
 ### Community 140 - "BuoiTap"
-Cohesion: 0.12
-Nodes (16): 1. Hướng thiết kế, 2. Token, 3. Sơ đồ điều hướng, 4. Từng màn hình, 5. Việc KHÔNG đưa vào app, 6. Gợi ý dựng bằng Flutter, 7. Bổ sung: luồng phân tích động tác (18 màn), Thiết kế giao diện app hội viên FitGym (iOS) (+8 more)
+Cohesion: 0.07
+Nodes (27): 1. Hướng thiết kế, 2. Token, 3. Sơ đồ điều hướng, 4. Từng màn hình, 5. Việc KHÔNG đưa vào app, 6. Gợi ý dựng bằng Flutter, 7. Bổ sung: luồng phân tích động tác (18 màn), Thiết kế giao diện app hội viên FitGym (iOS) (+19 more)
 
 ### Community 141 - "fx.js"
 Cohesion: 0.07
@@ -1027,8 +1039,8 @@ Cohesion: 0.20
 Nodes (10): ExerciseFormViewModel, CoTa, DungCu, HoTroAI, LaBaiChinh, LinkVideo, MaBaiTap, MoTa (+2 more)
 
 ### Community 145 - "ICheckInService"
-Cohesion: 0.08
-Nodes (16): GateEndpoints, AccessRequest, EntryPermit, EntryRequest, CheckInCandidate, CheckInHistoryItem, CheckInMethods, CheckInResult (+8 more)
+Cohesion: 0.09
+Nodes (14): 5.5. Check-in & Kiểm soát Lượt vào (Check-in Rules), GateEndpoints, AccessRequest, EntryPermit, EntryRequest, FaceRequest, CheckInCandidate, CheckInHistoryItem (+6 more)
 
 ### Community 146 - "FitGym.sln"
 Cohesion: 0.20
@@ -1038,9 +1050,9 @@ Nodes (5): net9.0, Microsoft.NET.Sdk, FitGym.FaceTests, net9.0, Microsoft.NET.Sd
 Cohesion: 0.22
 Nodes (8): clear, _key, read, SecureTokenStore, _storage, TokenStore, write, _MemoryTokenStore
 
-### Community 149 - "Kế hoạch: AI Squat (đợt 3), tab Tiến bộ (2D), bộ câu hỏi lần đầu (2E)"
-Cohesion: 0.17
-Nodes (11): Kế hoạch: AI Squat (đợt 3), tab Tiến bộ (2D), bộ câu hỏi lần đầu (2E), Mẫu cần theo, Quyết định đã chốt (30/11/2026), Rủi ro, Task 3.1: Lõi phân tích Dart thuần, Task 3.2: API lưu kết quả, Task 3.3: Màn hình, Task 3.4: Kiểm tra và tài liệu (+3 more)
+### Community 149 - "face_settings_page.dart"
+Cohesion: 0.12
+Nodes (13): apiClient, _body, build, createState, _delete, _enrol, _error, FaceSettingsPage (+5 more)
 
 ### Community 150 - "mountPrint"
 Cohesion: 0.10
@@ -1062,24 +1074,24 @@ Nodes (8): 1. Bối cảnh và quyết định, 2. Luồng, 3. Nhận dạng, 4.
 Cohesion: 0.13
 Nodes (16): _affine(), score(), _affine_sift(), _box_mask(), _check_size(), _edges(), khoa(), kiem() (+8 more)
 
-### Community 156 - "BaiTap"
-Cohesion: 0.05
-Nodes (35): Task 1: Migration, entities and fixed muscle groups, MuscleGroups, BaiTap, CoTa, DungCu, HoTroAI, HuongDan, LaBaiChinh (+27 more)
+### Community 156 - "ChiTietKeHoach"
+Cohesion: 0.13
+Nodes (13): ChiTietKeHoach, MaBaiTap, MaChiTietKeHoach, MaKeHoach, NghiGiay, SoHiep, SoLan, SoLanToiDa (+5 more)
 
 ### Community 157 - "ui.js"
 Cohesion: 0.08
 Nodes (43): addPause(), AGAIN, bakeDpr(), bakeDraw(), bakeOne(), bakeQueue, BASE, boxes (+35 more)
 
 ### Community 158 - "CheckInIndexViewModel"
-Cohesion: 0.14
-Nodes (12): CheckInIndexViewModel, Date, DayPass, EmployeeProfileMissing, History, MoreCandidates, Query, Search (+4 more)
+Cohesion: 0.13
+Nodes (13): CheckInIndexViewModel, Candidates, Date, DayPass, EmployeeProfileMissing, History, MoreCandidates, Query (+5 more)
 
-### Community 159 - "8. HƯỚNG DẪN KHỞI CHẠY & KIỂM THỬ (RUN & VERIFICATION)"
-Cohesion: 0.33
-Nodes (6): 8.1. Cấu hình Môi trường Phát triển, 8.2. Khởi chạy Ứng dụng Web MVC (Vận hành), 8.3. Khởi chạy Web API (Cổng vào & Mobile), 8.4. Khởi chạy Ứng dụng Mobile Flutter, 8.5. Chạy Kiểm thử Toàn bộ Hệ thống (Automated Verification), 8. HƯỚNG DẪN KHỞI CHẠY & KIỂM THỬ (RUN & VERIFICATION)
+### Community 159 - "PromotionsController.Create"
+Cohesion: 0.18
+Nodes (8): IPromotionService, PromotionRequest, PromotionStatuses, PromotionSummary, PromotionService, PromotionIndexViewModel, Packages, Promotions
 
 ### Community 160 - "PlanBarModel"
-Cohesion: 0.22
+Cohesion: 0.20
 Nodes (8): PlanBarModel, DaysLeft, Ending, NotStarted, Over, TotalDays, UsedPercent, VietnamToday
 
 ### Community 161 - "Nhật ký phiên làm việc với Claude Code, đêm 10/12 sang 11/12/2026"
@@ -1103,16 +1115,20 @@ Cohesion: 0.17
 Nodes (12): analyze_pushup_frames(), analyze_squat_frames(), angle_deg(), ensure_model(), extract_pose_frames(), main(), _rule_limit(), _rule_map() (+4 more)
 
 ### Community 166 - "Phân tích cơ sinh học, điện cơ (EMG) và biên độ khớp của 27 bài tập Fit_Gym"
-Cohesion: 0.15
-Nodes (12): 1. Nhóm đẩy thân trên (9 bài: Ngực, Vai, Tay sau), 2. Nhóm kéo thân trên (8 bài: Lưng, Vai sau, Tay trước), 3. Nhóm thân dưới và Core (10 bài: Đùi trước, Đùi sau, Mông, Bắp chân, Bụng), 4. Bảng chuẩn cơ sinh học thực tế cho 27/27 bài tập (dùng đối chiếu kỹ thuật & dựng clip AI), 5. Khuyến nghị áp dụng ngay cho Fit_Gym, 6. Nguồn tham khảo học thuật, 7. Phương pháp nghiên cứu, Dữ liệu thực nghiệm chính (+4 more)
+Cohesion: 0.12
+Nodes (13): 1. Nhóm đẩy thân trên (9 bài: Ngực, Vai, Tay sau), 2. Nhóm kéo thân trên (8 bài: Lưng, Vai sau, Tay trước), 3. Nhóm thân dưới và Core (10 bài: Đùi trước, Đùi sau, Mông, Bắp chân, Bụng), 4. Bảng chuẩn cơ sinh học thực tế cho 27/27 bài tập (dùng đối chiếu kỹ thuật & dựng clip AI), 5. Khuyến nghị áp dụng ngay cho Fit_Gym, 6. Nguồn tham khảo học thuật, 7. Phương pháp nghiên cứu, Dữ liệu thực nghiệm chính (+5 more)
 
 ### Community 167 - "bake.mjs"
 Cohesion: 0.07
 Nodes (38): addRing(), area(), args, bb, BOX, chains(), clipLine(), clipRing() (+30 more)
 
-### Community 169 - "Báo cáo nghiên cứu và tối ưu danh mục 27 bài tập Fit_Gym theo dữ liệu thực tế"
+### Community 168 - "TimeOnly"
 Cohesion: 0.17
-Nodes (11): 1. Nguồn gốc 27 bài tập hiện có trong Fit_Gym, 2.1. Tần suất tập thực tế (StrengthLog & Jefit), 2.2. Hiệu quả tăng cơ và an toàn theo nghiên cứu MRI / EMG, 2. Dữ liệu thực tế từ nền tảng ghi chép tập luyện và nghiên cứu cơ sinh học, 3.1. Nhóm giữ lại (22 bài cốt lõi và cần thiết), 3.2. Nhóm đề xuất XÓA hoặc THAY THẾ (5 bài), 3.3. Gợi ý 2 phương án chốt danh mục, 3. Đối chiếu 27 bài hiện tại của Fit_Gym (+3 more)
+Nodes (3): ProgressRecovery, MemberFreezeRequest, MealPortion
+
+### Community 169 - "Thiết kế v2: đại tu app hội viên Fit_Gym theo các app gym trên thị trường"
+Cohesion: 0.07
+Nodes (22): 1. Nguồn gốc 27 bài tập hiện có trong Fit_Gym, 2.1. Tần suất tập thực tế (StrengthLog & Jefit), 2.2. Hiệu quả tăng cơ và an toàn theo nghiên cứu MRI / EMG, 2. Dữ liệu thực tế từ nền tảng ghi chép tập luyện và nghiên cứu cơ sinh học, 3.1. Nhóm giữ lại (22 bài cốt lõi và cần thiết), 3.2. Nhóm đề xuất XÓA hoặc THAY THẾ (5 bài), 3.3. Gợi ý 2 phương án chốt danh mục, 3. Đối chiếu 27 bài hiện tại của Fit_Gym (+14 more)
 
 ### Community 170 - "Kịch bản đánh giá AI Squat (bước 2.1 – 2.5)"
 Cohesion: 0.15
@@ -1123,40 +1139,40 @@ Cohesion: 0.33
 Nodes (5): 1. Các quyết định kỹ thuật đã chốt, 2. Kết quả kiểm chứng đã chạy thật, Nhật ký quyết định nâng cấp AI Squat và công cụ đánh giá, add(), render()
 
 ### Community 172 - "OpenCvFaceEmbedder"
-Cohesion: 0.15
-Nodes (6): FaceSettings, DetectThreshold, MatchThreshold, ModelDirectory, OpenCvFaceEmbedder, ModelVersion
+Cohesion: 0.09
+Nodes (17): FaceMatch, FaceScan, FaceScanStatus, MultipleFaces, NoFace, Ok, FaceSettings, DetectThreshold (+9 more)
 
 ### Community 173 - "Nguồn tham chiếu khoa học cho quy ước bài tập và đánh giá AI (chuẩn IEEE)"
 Cohesion: 0.40
 Nodes (4): 1. Bảng ánh xạ nguồn theo nội dung, 2. Danh mục tài liệu tham khảo (định dạng IEEE), 3. Giới hạn bắt buộc ghi trong báo cáo, Nguồn tham chiếu khoa học cho quy ước bài tập và đánh giá AI (chuẩn IEEE)
 
 ### Community 174 - "BaoLuu"
-Cohesion: 0.15
-Nodes (13): BaoLuu, LyDo, MaBaoLuu, MaDangKy, MaHoiVienYeuCau, MaNguoiDuyet, MaNguoiTao, NgayBatDau (+5 more)
+Cohesion: 0.17
+Nodes (12): BaoLuu, LyDo, MaBaoLuu, MaDangKy, MaHoiVienYeuCau, MaNguoiDuyet, MaNguoiTao, NgayBatDau (+4 more)
 
 ### Community 175 - "WorkoutLogService"
-Cohesion: 0.05
-Nodes (22): 5.8. Nền tảng Tập luyện & AI (Training & AI Rules), MemberExerciseLogDto, MemberLoggedSetDto, MemberSessionLogDto, AiFaultCount, AiFix, AiRule, AiRuleSet (+14 more)
+Cohesion: 0.06
+Nodes (20): BudgetMath, AiFaultCount, AiFix, AiRule, AiRuleSet, AnalysisInput, AnalysisRecord, ExerciseHistoryPoint (+12 more)
 
 ### Community 176 - "start.mjs"
-Cohesion: 0.06
-Nodes (33): ALIAS, allTypes, args, block(), buttonInk(), dealTypes(), DEFAULT_MONO, FONT_TAGS() (+25 more)
+Cohesion: 0.05
+Nodes (45): ALIAS, allTypes, args, axisOrder(), axisVal(), block(), buttonInk(), dealTypes() (+37 more)
 
 ### Community 177 - "Hướng dẫn tạo clip chuyển động AI bằng Gemini (chuẩn cơ sinh học Gym)"
 Cohesion: 0.17
 Nodes (11): 1. Năm nguyên tắc bắt buộc để clip mượt và đúng kỹ thuật, 2. Khung Prompt chuẩn 6 khối (chép dán và điền các mục trong `[...]`), 3. Ba mẫu prompt hoàn chỉnh áp dụng đúng khung 6 khối, 4. Hai cách chạy thực tế, 5. Bước nén sang WebP mượt cho app Flutter (chỉ chạy sau khi duyệt đạt), Cách 1: Chạy trực tiếp trên Gemini Desktop / Web (khuyên dùng nếu đang dùng gói Gemini Pro sẵn có), Cách 2: Chạy tự động qua dòng lệnh `gemini-api` CLI (khi có `GEMINI_API_KEY`), Hướng dẫn tạo clip chuyển động AI bằng Gemini (chuẩn cơ sinh học Gym) (+3 more)
 
-### Community 178 - "MaintenanceFormViewModel"
-Cohesion: 0.33
-Nodes (6): MaintenanceFormViewModel, ChiPhi, MaThietBi, MoTa, NgayBaoTri, TenThietBi
+### Community 178 - "DateTime"
+Cohesion: 0.06
+Nodes (17): 7. Dữ liệu lưu, CurrentSubscriptionDto, OnlineRenewalRequest, MemberTrainingSessionDto, MemberFinishSessionRequest, RecoveryCheckIn, AddTrainingPlanApprovalTime, Promotions (+9 more)
 
 ### Community 179 - "Kế hoạch ECC: Thẻ Infographic Bài tập & Bộ ảnh 3D Cơ bắp (Song song Antigravity + Claude Code)"
 Cohesion: 0.33
 Nodes (5): 1. Kiến trúc nội dung (thay thế khối mô tả dưới `ExerciseFigure3D`), 2. Phân chia công việc song song (Zero File Conflict), 3. Danh sách 8 bài đợt 1 (mapping theo `guide.motion`), 4. Cổng nghiệm thu (Verification Gates), Kế hoạch ECC: Thẻ Infographic Bài tập & Bộ ảnh 3D Cơ bắp (Song song Antigravity + Claude Code)
 
-### Community 180 - "FitGym.Infrastructure.Persistence"
+### Community 180 - "FitGym.Application.Models"
 Cohesion: 0.04
-Nodes (42): FitGym.Application.Features.Organization, FitGym.Infrastructure.Features.Warehouse, FitGym.Application.Features.Nutrition, FitGym.Infrastructure.Persistence, FitGym.Application.Features.Equipment, FitGym.Application.Features.Training, FitGym.Application.Features.Promotions, FitGym.Infrastructure.Features.Training (+34 more)
+Nodes (21): FitGym.Application.Features.Nutrition, FitGym.Application.Features.Training, FitGym.Infrastructure.Features.Training, FitGym.Application.Models, FitGym.Infrastructure.Features.Nutrition, FitGym.Application.Features.Freezes, FitGym.Infrastructure.Features.Freezes, FitGym.Api.Features.Member (+13 more)
 
 ### Community 181 - "MemberFormViewModel"
 Cohesion: 0.22
@@ -1198,10 +1214,6 @@ Nodes (9): PackageFormViewModel, DurationLocked, GiaTien, IsDayPass, MaGoiTap, M
 Cohesion: 0.13
 Nodes (36): calmMax(), clamp01(), coverScale(), finish(), guard(), hueDist(), isMuddy(), isViolet() (+28 more)
 
-### Community 193 - "FitGym.Infrastructure.Persistence.Migrations"
-Cohesion: 0.04
-Nodes (34): FitGym.Infrastructure.Persistence.Migrations, 7. Dữ liệu lưu, Giai đoạn 2. AI form check Squat và Push-up, InitialSchema, AlignAccountWithErd, AddOperatorProfileAndInitialSite, AddOnlineRenewalOrigin, AddGateEventId (+26 more)
-
 ### Community 194 - "Câu hỏi chờ bạn quyết (tuần 9)"
 Cohesion: 0.40
 Nodes (4): A. Cơ sở dữ liệu (chi tiết ở `04_rang_buoc_va_chuan_hoa.md`, mục 4–5), B. Đánh giá AI Squat, C. Câu hỏi còn từ trước, Câu hỏi chờ bạn quyết (tuần 9)
@@ -1212,7 +1224,7 @@ Nodes (4): Automated suites, End-to-end and error cases, Not yet measured, Test 
 
 ### Community 196 - "copy-lint.mjs"
 Cohesion: 0.07
-Nodes (35): APART, args, BLOCK, CAST, CAST_CO, clip(), COINED, cross (+27 more)
+Nodes (26): APART, args, BLOCK, CAST, CAST_CO, COINED, cross, ENT (+18 more)
 
 ### Community 197 - "nutrition_page_test.dart"
 Cohesion: 0.05
@@ -1230,21 +1242,25 @@ Nodes (6): AGENTS.md – Fit_Gym, Chế độ trả lời mặc định, Format 
 Cohesion: 0.50
 Nodes (3): 1. Lựa chọn phương án sinh ảnh, 2. Nhật ký từng đợt (30 ảnh), Nhật ký quyết định hoàn thiện 30 ảnh PNG cơ bắp (33/63 -> 63/63)
 
-### Community 201 - "PhieuNhapXuatKho"
-Cohesion: 0.20
-Nodes (10): PhieuNhapXuatKho, GhiChu, LoaiPhieu, MaNguoiXacNhan, MaNhanVien, MaPhieu, NgayLap, NgayXacNhan (+2 more)
+### Community 201 - "WebSample.RunAsync"
+Cohesion: 0.06
+Nodes (29): ChiTietPhieuKho, DonGia, MaChiTiet, MaHangHoa, MaPhieu, SoLuong, LichSuBaoTri, ChiPhi (+21 more)
 
 ### Community 202 - "Bằng chứng EMG sắp lại màu cơ cho 27 bài"
 Cohesion: 0.18
 Nodes (10): Bài kéo: latissimusDorsi dẫn đầu, cơ gập khuỷu luôn ở mức cam, Bài đẩy: pectoralisMajor trội, deltoid và tricepsBrachii lùi về cam, Bảng tổng hợp 27 bài theo nghiên cứu, Bằng chứng EMG sắp lại màu cơ cho 27 bài, Các điểm bạn cần chốt vì nguồn không thống nhất, Cơ tay và cẳng tay: có làm việc ở bài kéo và curl, không tô ở bài đẩy, Giới hạn của bằng chứng, Kết luận (+2 more)
 
+### Community 203 - "MigrationBuilder"
+Cohesion: 0.05
+Nodes (19): AlignAccountWithErd, AddOperatorProfileAndInitialSite, AddOnlineRenewalOrigin, AddGateEventId, DayPassSchema, DayPassData, ExerciseGuideData, ExerciseCatalogData (+11 more)
+
 ### Community 204 - "Giá bán lẻ bổ sung cho thực phẩm rẻ ở Việt Nam (TP.HCM), đọc ngày 17/12/2026"
 Cohesion: 0.06
 Nodes (35): 1. Cá và hải sản (cá basa/tra, cá nục, cá rô phi, cá ngừ, tôm thẻ), 2. Đạm thực vật (đậu hũ, đậu xanh, đậu đen, đậu phộng, sữa đậu nành không đường), 3. Tinh bột (gạo trắng, gạo lứt, khoai lang, yến mạch, bánh mì, bún tươi), 4. Sữa (sữa tươi không đường, sữa chua không đường), 5. Rau củ, trái cây (chuối, đu đủ, bắp cải, cà chua, cà rốt, dưa leo), 6. Chất béo (dầu ăn 1 L), 7. Cửa hàng tiện lợi (Circle K, FamilyMart, GS25, Ministop, 7-Eleven), Cited Findings (+27 more)
 
-### Community 205 - "DateTime"
+### Community 205 - "IReadOnlyList"
 Cohesion: 0.04
-Nodes (30): TASK, Đã thực hiện, ApiLoginRequest, ApiRefreshRequest, CurrentSubscriptionDto, MemberCheckInDto, MemberPaymentDto, MemberProfileDto (+22 more)
+Nodes (34): FreezeSummary, NutritionPriceDto, RegistrationSummary, AiFaultWeek, MuscleWeekSets, RecoveryAdvice, WeightPoint, GoodsSummary (+26 more)
 
 ### Community 206 - "FitGym.Web.csproj"
 Cohesion: 0.50
@@ -1259,16 +1275,16 @@ Cohesion: 1.00
 Nodes (3): createRegistry(), bump(), get()
 
 ### Community 212 - "KeHoachTapLuyen"
-Cohesion: 0.18
-Nodes (11): KeHoachTapLuyen, MaHoiVien, MaKeHoach, MaMau, NgayBatDau, NgayDuyet, NgayKetThuc, PhutCardioMoiBuoi (+3 more)
+Cohesion: 0.20
+Nodes (10): KeHoachTapLuyen, MaHoiVien, MaKeHoach, MaMau, NgayBatDau, NgayDuyet, NgayKetThuc, PhutCardioMoiBuoi (+2 more)
 
 ### Community 214 - "LoginViewModel"
 Cohesion: 0.33
 Nodes (6): LoginViewModel, Password, RememberMe, ReturnUrl, Role, UserNameOrEmail
 
 ### Community 217 - "GiaThucPham"
-Cohesion: 0.06
-Nodes (35): 5. Sinh thực đơn theo ngân sách, Cited Findings, Gaps, Inferences, Takeaway, CongThucMon, MaMonAn, MaThucPham (+27 more)
+Cohesion: 0.05
+Nodes (37): 5. Sinh thực đơn theo ngân sách, Cited Findings, Gaps, Inferences, Takeaway, GiaThucPham, GiaVnd, KhoiLuongGram (+29 more)
 
 ### Community 220 - "split-reveal/object.js"
 Cohesion: 0.17
@@ -1285,6 +1301,10 @@ Nodes (31): argv, buildIndex(), chrome(), cmdMake(), cmdProbe(), cmdShoot(), COS
 ### Community 238 - "loop"
 Cohesion: 0.09
 Nodes (21): init(), words(), init(), init(), init(), init(), init(), init() (+13 more)
+
+### Community 284 - "ShiftsController.Index"
+Cohesion: 0.21
+Nodes (8): OpenShift, ShiftRow, ShiftSource, ShiftViewModel, History, IsManager, NoEmployee, Open
 
 ### Community 285 - "Rà bảo mật cơ sở dữ liệu (bước 4.1), 09/12/2026"
 Cohesion: 0.25
@@ -1306,17 +1326,17 @@ Nodes (27): demo(), esc(), q, creditsLine(), photoCredit(), demo(), esc(), PALET
 Cohesion: 0.06
 Nodes (31): 1. Trứng và cholesterol trong khẩu phần, 2. Giới hạn trên của protein và nguy cơ thận, 3. Các giới hạn của WHO và thịt đỏ / thịt chế biến, 4. Cá và thủy ngân, 5. Năng lượng tối thiểu và nhóm cần loại trừ, 6. Đề xuất bộ quy tắc cảnh báo cho app, Cited Findings, Cited Findings (+23 more)
 
-### Community 290 - "Sơ đồ dự án Fit_Gym (lấy từ Graphify)"
-Cohesion: 0.25
-Nodes (7): 1. Các tầng, 2. Đăng ký service (DependencyInjection.cs), 4. API cho app (src/FitGym.Api/Features), 5. Web quản trị (src/FitGym.Web), 6. App Flutter (mobile/fit_gym_mobile/lib), 7. Kiểm thử, Sơ đồ dự án Fit_Gym (lấy từ Graphify)
+### Community 290 - "CODEX vòng 15 — thực đơn tuần: xoay vòng món và khẩu phần theo kcal (TDD)"
+Cohesion: 0.26
+Nodes (6): CODEX vòng 15 — thực đơn tuần: xoay vòng món và khẩu phần theo kcal (TDD), NO-TOUCH, REPORT, REPORT (Claude ghi: Codex hết hạn mức sử dụng trước khi ghi REPORT), VERIFY, MenuPlanner
 
 ### Community 291 - "Cited Findings"
 Cohesion: 0.06
 Nodes (30): Bánh mì sandwich và bún tươi, Bắp cải, cà chua, cà rốt, rau muống, Chuối, Cited Findings, Cited Findings, Cá basa, Cá ngừ hộp, Dầu ăn (dầu đậu nành) (+22 more)
 
 ### Community 293 - "ref_node_path"
-Cohesion: 0.08
-Nodes (20): DARK, deal(), FLAT_TYPES, HERE, OWN_LOUD, random(), roleOf(), strHash() (+12 more)
+Cohesion: 0.06
+Nodes (36): DARK, deal(), FLAT_TYPES, HERE, OWN_LOUD, random(), roleOf(), strHash() (+28 more)
 
 ### Community 294 - "scripts/shoot.mjs"
 Cohesion: 0.09
@@ -1334,17 +1354,17 @@ Nodes (26): actionbar(), DAY_NAMES, DAYS, daySet(), faq(), forms(), glowOnHover(
 Cohesion: 0.07
 Nodes (26): 1. BMR/TDEE: công thức và hệ số vận động, 2. Điều chỉnh năng lượng theo mục tiêu, 3. Protein, chất béo, carb, chất xơ; khác biệt với khuyến nghị Việt Nam, 4. Hiệu chỉnh thích nghi (adaptive TDEE), 6. Quy tắc an toàn, Cited Findings, Cited Findings, Cited Findings (+18 more)
 
-### Community 298 - "renewal_models.dart"
-Cohesion: 0.08
-Nodes (23): canRenew, durationMonths, endDate, fromJson, isUsable, MemberPackage, MemberRegistration, name (+15 more)
+### Community 298 - "NutritionRules.cs"
+Cohesion: 0.20
+Nodes (8): BudgetTier, BudgetTiers, NutritionGoals, NutritionStatuses, SafetyCheck, SafetyThresholdDefaults, Values, WeeklyPriceItem
 
 ### Community 299 - "rng"
 Cohesion: 0.16
 Nodes (23): BAYER4, fallbackCSS(), hash2(), makeNoise(), mountAscii(), buildAtlas(), draw(), layout() (+15 more)
 
-### Community 300 - "FitGymDbContext.OnModelCreating"
-Cohesion: 0.08
-Nodes (22): BaiThemBuoiTap, MaBaiTap, MaBuoiTap, MaLoiNguon, NgayThem, SoHiep, SoLan, ThamSoHeThong (+14 more)
+### Community 300 - "FitGymDbContext"
+Cohesion: 0.04
+Nodes (42): FitGymDbContext, BaiSuaLoi, BaiTap, BaiThemBuoiTap, BaoLuu, BuoiTap, CaiDatHoiVien, CaLam (+34 more)
 
 ### Community 301 - "Cited Findings"
 Cohesion: 0.08
@@ -1368,7 +1388,7 @@ Nodes (19): args, child, chrome, defaultProfile(), guard, here, { heroes }, kill
 
 ### Community 306 - "runWidth"
 Cohesion: 0.12
-Nodes (23): auditFindings(), bySev(), clean(), clusterLooks(), extrasFindings(), groupLike(), groupSame(), invertedLook() (+15 more)
+Nodes (21): auditFindings(), clusterLooks(), extrasFindings(), groupLike(), groupSame(), invertedLook(), isLocal(), lookName() (+13 more)
 
 ### Community 307 - "1. Chi tiêu ăn uống thực tế của sinh viên, dân văn phòng TP.HCM 2025-2026"
 Cohesion: 0.09
@@ -1407,8 +1427,8 @@ Cohesion: 0.22
 Nodes (14): cropTo(), deadIoPass(), glFallbackPass(), hiddenNow(), hiddenWalk(), lose(), narrowPass(), reducedPass() (+6 more)
 
 ### Community 316 - "block"
-Cohesion: 0.15
-Nodes (20): activeIn(), allow(), applyWaivers(), below(), block(), dotOf(), errorReason(), findProject() (+12 more)
+Cohesion: 0.21
+Nodes (14): allow(), applyWaivers(), block(), errorReason(), guard, killTree(), readJson(), readLedger() (+6 more)
 
 ### Community 317 - "shared.js"
 Cohesion: 0.16
@@ -1434,17 +1454,17 @@ Nodes (17): Chuỗi và kỳ vọng test có thể hỏng (để Codex cập nh�
 Cohesion: 0.25
 Nodes (13): FILL, init(), init(), STILL, init(), PARAMS, init(), PARAMS (+5 more)
 
-### Community 323 - "deal.mjs"
-Cohesion: 0.15
-Nodes (16): args, darkIds(), dealOnce(), draw(), fits(), HAS, here, hero (+8 more)
+### Community 323 - "DangKyGoiTap"
+Cohesion: 0.17
+Nodes (12): DangKyGoiTap, GiaGoc, MaDangKy, MaDangKyGoc, MaGoiTap, MaHoiVien, MaKhuyenMai, MaNhanVien (+4 more)
 
-### Community 324 - "package:flutter_test/flutter_test.dart"
-Cohesion: 0.12
-Nodes (5): main, main, main, main, main
+### Community 324 - "MemberPlanEndpoints.ProgressAsync"
+Cohesion: 0.31
+Nodes (3): MemberProgressDto, MemberProgressWeekDto, TrainingSession
 
 ### Community 325 - "DanhMucLoiAI"
 Cohesion: 0.12
-Nodes (17): DanhMucLoiAI, CauDat, ChiSo, ChiSoGoc, DonVi, LoiKhuyen, MaBaiTap, MaLoi (+9 more)
+Nodes (16): DanhMucLoiAI, CauDat, ChiSo, ChiSoGoc, DonVi, LoiKhuyen, MaBaiTap, MaLoi (+8 more)
 
 ### Community 326 - "Copy registers"
 Cohesion: 0.12
@@ -1470,9 +1490,9 @@ Nodes (14): loadAll(), plan(), startAll(), Cards, Edges and fades, Effects that 
 Cohesion: 0.13
 Nodes (14): AI form check, AI form check nên phán bằng luật, không bằng mô hình ngôn ngữ, Bảng NIN 2007 là chuẩn thực tế, nhưng chỉ được trích tay, Conclusion, Câu hỏi cần người dùng chốt, Dinh dưỡng, Giá chợ là khoảng trống Fit_Gym lấp được, Khoảng trống dữ liệu còn lại (+6 more)
 
-### Community 332 - "ThucPham"
-Cohesion: 0.13
-Nodes (15): ThucPham, ChatBeoBaoHoaGMoi100G, ChatBeoGMoi100G, DuongTuDoGMoi100G, KcalMoi100G, LaCaNhieuThuyNgan, LaThitCheBien, LaThitDo (+7 more)
+### Community 332 - "FitGym.Application.Features.Equipment"
+Cohesion: 0.22
+Nodes (5): FitGym.Application.Features.Equipment, FitGym.Infrastructure.Features.Equipment, FitGym.Application.Features.Equipment.EquipmentDetail, FitGym.Web.Features.Equipment.EquipmentIndexViewModel, FitGym.Web.Features.Equipment.EquipmentFormViewModel
 
 ### Community 333 - "make_body_map.py"
 Cohesion: 0.25
@@ -1503,8 +1523,8 @@ Cohesion: 0.14
 Nodes (13): Antigravity — Đợt 6 Phần B: Onboarding, hồ sơ tập luyện, khuôn mặt, rà màn đăng nhập, Chuỗi chữ và ràng buộc, File đã sửa (chỉ trong OWN), Lỗi đợt 2 cần tránh, Lỗi đợt 3 cần tránh, Mục tiêu, NO-TOUCH, OWN (chỉ sửa các file này, KHÔNG tạo file mới) (+5 more)
 
 ### Community 340 - "Kế hoạch thiết kế lại app hội viên (bắt đầu 17/12/2026)"
-Cohesion: 0.14
-Nodes (13): Giai đoạn 1. Kế hoạch và vòng 1 Antigravity, Giai đoạn 3. Tiến độ và check-in nghỉ ngơi, Giai đoạn 4. Dinh dưỡng, Giai đoạn 5. Ráp giao diện và tab Tôi, Hiện trạng đã đọc trong mã nguồn, Kế hoạch thiết kế lại app hội viên (bắt đầu 17/12/2026), Phần A: đổi nghiệp vụ Tiến bộ và tab Tôi (duyệt 18/12/2026), Phần B: phong cách hiện đại thể thao cho các màn còn lại (duyệt 18/12/2026) (+5 more)
+Cohesion: 0.11
+Nodes (15): Giai đoạn 1. Kế hoạch và vòng 1 Antigravity, Giai đoạn 2. AI form check Squat và Push-up, Giai đoạn 3. Tiến độ và check-in nghỉ ngơi, Giai đoạn 4. Dinh dưỡng, Giai đoạn 5. Ráp giao diện và tab Tôi, Hiện trạng đã đọc trong mã nguồn, Kế hoạch thiết kế lại app hội viên (bắt đầu 17/12/2026), Phần A: đổi nghiệp vụ Tiến bộ và tab Tôi (duyệt 18/12/2026) (+7 more)
 
 ### Community 342 - "line-engraving/effect.js"
 Cohesion: 0.32
@@ -1526,17 +1546,17 @@ Nodes (12): Antigravity — Đợt 3 Phần B: Tập luyện (lịch, xem trư�
 Cohesion: 0.15
 Nodes (12): createdAt, days, FreezeRequest, fromJson, id, MemberFreeze, packageName, reason (+4 more)
 
-### Community 347 - "FaceScan"
+### Community 347 - "HoSoDinhDuong"
+Cohesion: 0.20
+Nodes (10): HoSoDinhDuong, BenhNenKhac, BenhThan, ChoConBu, HeSoVanDong, MaHoiVien, MangThai, MucTieu (+2 more)
+
+### Community 348 - "lintRead"
+Cohesion: 0.31
+Nodes (9): clip(), esc(), lintRead(), literal(), sentenceAt(), sentencesOf(), unabbr(), virtueLiteral() (+1 more)
+
+### Community 349 - "refsOf"
 Cohesion: 0.22
-Nodes (9): FaceScan, FaceScanStatus, MultipleFaces, NoFace, Ok, IFaceEmbedder, ModelVersion, FakeEmbedder (+1 more)
-
-### Community 348 - "HoSoTapLuyen"
-Cohesion: 0.15
-Nodes (13): HoSoTapLuyen, CanNangMucTieuKg, DieuKienTap, DungCu, MaHoiVien, MaHoSo, MucTieu, NhomCoUuTien (+5 more)
-
-### Community 349 - "RegistrationCreateViewModel"
-Cohesion: 0.15
-Nodes (13): RegistrationCreateViewModel, CashReceived, GioiTinhMoi, HoTenMoi, MaGoiTap, MaHoiVien, Members, NgayBatDau (+5 more)
+Nodes (9): attrs(), cssRefs(), jsRefs(), kindOf(), local(), metas(), refsOf(), stripRef() (+1 more)
 
 ### Community 350 - "init"
 Cohesion: 0.17
@@ -1550,17 +1570,17 @@ Nodes (11): About and story, Buttons and the close, Copy moves, Features and how
 Cohesion: 0.27
 Nodes (12): attrOf(), brandsOf(), declaredKind(), decode(), hasAttr(), hiddenOrMock(), lint(), readHtml() (+4 more)
 
-### Community 353 - "fontLink"
-Cohesion: 0.21
-Nodes (12): axisOrder(), axisVal(), describe(), fontLink(), isLower(), monoOf(), opt(), pc() (+4 more)
+### Community 353 - "FitGym.Application.Features.Packages"
+Cohesion: 0.22
+Nodes (5): FitGym.Application.Features.Packages, FitGym.Infrastructure.Features.Packages, FitGym.Application.Features.Packages.PackageDetail, FitGym.Web.Features.Packages.PackageIndexViewModel, FitGym.Web.Features.Packages.PackageFormViewModel
 
 ### Community 354 - "Antigravity — Đợt 2 Phần B: Hôm nay, check-in sheet, recovery sheet"
 Cohesion: 0.17
 Nodes (11): Antigravity — Đợt 2 Phần B: Hôm nay, check-in sheet, recovery sheet, Chuỗi chữ đã đổi, File đã sửa, Mục tiêu, NO-TOUCH, OWN (chỉ sửa các file này, KHÔNG tạo file mới), REPORT, REPORT_DOT2 (+3 more)
 
-### Community 356 - "CauHinhAIBaiTap"
-Cohesion: 0.17
-Nodes (12): CauHinhAIBaiTap, CuaSoLamMuot, DoRoToiThieu, GiayMatKhung, GocDung, GocXuong, HuongDanDatMay, MaBaiTap (+4 more)
+### Community 356 - "CustomPainter"
+Cohesion: 0.22
+Nodes (8): _BodyPainter, _FitProgressRingPainter, _TrendPainter, _LivePainter, _BodyPainter, _GuidePainter, _WeightTrendPainter, _PosePainter
 
 ### Community 357 - ".build"
 Cohesion: 0.20
@@ -1590,13 +1610,13 @@ Nodes (3): main, _wrap, main
 Cohesion: 0.18
 Nodes (10): CODEX vòng 13 — sửa lỗi dinh dưỡng và hạn gói sau bảo lưu (TDD), Dữ liệu giá, Kiểm chứng, Lỗi, NO-TOUCH, OWN, REPORT, Trạng thái TDD (+2 more)
 
-### Community 364 - "NutritionService.SaveProfileAsync"
-Cohesion: 0.27
-Nodes (3): NutritionPriceDto, NutritionProfileDto, NutritionProfileUpdate
+### Community 364 - "NutritionService"
+Cohesion: 0.19
+Nodes (6): NutritionProfileDto, NutritionProfileUpdate, NutritionInput, NutritionResult, NutritionTargets, NutritionService
 
 ### Community 365 - "CaLam"
-Cohesion: 0.18
-Nodes (11): CaLam, ChenhLech, DenLuc, GhiChu, MaCa, MaNhanVien, QrHeThong, TienMatHeThong (+3 more)
+Cohesion: 0.20
+Nodes (10): CaLam, ChenhLech, DenLuc, GhiChu, MaCa, MaNhanVien, QrHeThong, TienMatHeThong (+2 more)
 
 ### Community 366 - "gradient-mesh/effect.js"
 Cohesion: 0.33
@@ -1627,12 +1647,12 @@ Cohesion: 0.20
 Nodes (9): 1. The kind of business decides everything, 2. The page plan by kind, 3. What serves which page, 4. The run, 5. Checklist, 6. Never, House rules, References (+1 more)
 
 ### Community 374 - "CODEX_HANDOFF — Vòng 9: Phần A backend (bảo lưu từ app, tiến độ theo kế hoạch)"
-Cohesion: 0.20
-Nodes (9): CODEX_HANDOFF_REPORT, CODEX_HANDOFF — Vòng 9: Phần A backend (bảo lưu từ app, tiến độ theo kế hoạch), Endpoint và JSON mẫu, NO-TOUCH, OWN, REPORT, Rủi ro và phần còn lại, Tiếp theo sẽ làm gì (+1 more)
+Cohesion: 0.14
+Nodes (10): CODEX_HANDOFF_REPORT, CODEX_HANDOFF — Vòng 9: Phần A backend (bảo lưu từ app, tiến độ theo kế hoạch), Endpoint và JSON mẫu, NO-TOUCH, OWN, REPORT, Rủi ro và phần còn lại, Tiếp theo sẽ làm gì (+2 more)
 
 ### Community 375 - "NhatKyThaoTac"
-Cohesion: 0.20
-Nodes (10): NhatKyThaoTac, ChiTiet, DoiTuong, HanhDong, MaDoiTuong, MaNhatKy, MaTaiKhoan, TenDangNhap (+2 more)
+Cohesion: 0.22
+Nodes (9): NhatKyThaoTac, ChiTiet, DoiTuong, HanhDong, MaDoiTuong, MaNhatKy, MaTaiKhoan, TenDangNhap (+1 more)
 
 ### Community 376 - "fx-map/component.js"
 Cohesion: 0.28
@@ -1671,12 +1691,12 @@ Cohesion: 0.22
 Nodes (8): CODEX vòng 11 — dữ liệu thực phẩm, món ăn, giá (kết hợp NIN + USDA FDC), NO-TOUCH, OWN, Quy tắc nguồn (bắt buộc, không ngoại lệ), REPORT, TASK, VERIFY, Ưu tiên của người dùng (18/12, bổ sung)
 
 ### Community 385 - "CheckInNghiNgoi"
-Cohesion: 0.22
-Nodes (9): CheckInNghiNgoi, DauCo, GioNgu, MaCheckIn, MaHoiVien, NangLuong, Ngay, ThoiDiem (+1 more)
+Cohesion: 0.25
+Nodes (8): CheckInNghiNgoi, DauCo, GioNgu, MaCheckIn, MaHoiVien, NangLuong, Ngay, ThoiDiem
 
 ### Community 386 - "KhuyenMai"
-Cohesion: 0.22
-Nodes (9): KhuyenMai, MaGoiTap, MaKhuyenMai, NgayBatDau, NgayKetThuc, PhanTramGiam, TenKhuyenMai, TrangThai (+1 more)
+Cohesion: 0.25
+Nodes (8): KhuyenMai, MaGoiTap, MaKhuyenMai, NgayBatDau, NgayKetThuc, PhanTramGiam, TenKhuyenMai, TrangThai
 
 ### Community 387 - ".render"
 Cohesion: 0.32
@@ -1707,16 +1727,16 @@ Cohesion: 0.25
 Nodes (7): Diagrams, Icons: one resolver, run it last, Labels plain, Motion: one cycle of 2.5 to 4 s, Pick a layout and a preset, The builder page (the tool for building one fast), When a diagram, when a UI fragment
 
 ### Community 394 - "sections-library.md"
-Cohesion: 0.25
-Nodes (7): customer-proof-row, Heroes, logo-row, Proof, quote-stat, Section library, What every recipe assumes
+Cohesion: 0.10
+Nodes (19): close-photo, close-type, close-word, Closes, customer-proof-row, Heroes, line-up, logo-row (+11 more)
 
 ### Community 395 - "Sections for a kind of content"
 Cohesion: 0.25
 Nodes (8): booking-form, calendar-frame, client-slots, integrations-grid, menu-in-type, Sections for a kind of content, timeline-rail, visit-map
 
-### Community 396 - "Photographs, rooms, services and people"
-Cohesion: 0.25
-Nodes (8): line-up, peek-list, people-row, photo-band, photo-pair, Photographs, rooms, services and people, rooms-list, services-list
+### Community 396 - "NutritionService.LoadDishesAsync"
+Cohesion: 0.31
+Nodes (4): DishOption, PlannedDay, WeeklyMenu, DishData
 
 ### Community 397 - "Bộ màu giao diện Fit_Gym (v4)"
 Cohesion: 0.25
@@ -1731,28 +1751,28 @@ Cohesion: 0.25
 Nodes (7): AI form check (Squat, Push-up trước), Dinh dưỡng, Giao diện, Phân công, Phạm vi, Quyết định thiết kế lại app hội viên (chốt 17/12/2026), Tiến độ
 
 ### Community 400 - "BaiSuaLoi"
-Cohesion: 0.25
-Nodes (8): BaiSuaLoi, MaBaiTapSua, MaLoi, NguonThamKhao, SoHiep, SoLan, ThuTu, BaiSuaLoi
+Cohesion: 0.29
+Nodes (7): BaiSuaLoi, MaBaiTapSua, MaLoi, NguonThamKhao, SoHiep, SoLan, ThuTu
 
 ### Community 401 - "DuLieuKhuonMat"
-Cohesion: 0.25
-Nodes (8): DuLieuKhuonMat, DangHoatDong, MaDuLieuMat, MaHoiVien, NgayTao, PhienBanMoHinh, VectorKhuonMat, DuLieuKhuonMat
+Cohesion: 0.29
+Nodes (7): DuLieuKhuonMat, DangHoatDong, MaDuLieuMat, MaHoiVien, NgayTao, PhienBanMoHinh, VectorKhuonMat
 
-### Community 402 - "LichSuBaoTri"
-Cohesion: 0.25
-Nodes (8): LichSuBaoTri, ChiPhi, MaBaoTri, MaNhanVien, MaThietBi, MoTa, NgayBaoTri, LichSuBaoTri
+### Community 402 - "NutritionService.CreateWeekAsync"
+Cohesion: 0.39
+Nodes (3): Việc, NutritionMealDto, NutritionWeekDto
 
 ### Community 403 - "NhanVien"
-Cohesion: 0.25
-Nodes (8): NhanVien, ChucVu, HoTen, MaNhanVien, MaTaiKhoan, NgayVaoLam, TrangThai, NhanVien
+Cohesion: 0.20
+Nodes (10): 1.1. Mục tiêu & Định vị, 1.2. Hai kênh tương tác chính, 1. TỔNG QUAN DỰ ÁN & ĐỊNH VỊ SẢN PHẨM, NhanVien, ChucVu, HoTen, MaNhanVien, MaTaiKhoan (+2 more)
 
 ### Community 404 - "BuaAnGoiY"
-Cohesion: 0.25
-Nodes (8): BuaAnGoiY, LoaiBua, MaBuaAn, MaHoiVien, MaMonAn, Ngay, TrangThai, BuaAnGoiY
+Cohesion: 0.05
+Nodes (38): OWN, BuaAnGoiY, LoaiBua, MaBuaAn, MaHoiVien, MaMonAn, Ngay, SoPhan (+30 more)
 
-### Community 405 - "NguongAnToan"
-Cohesion: 0.25
-Nodes (8): NguongAnToan, DieuKienApDung, DonVi, GiaTri, MaNguong, MucCanhBao, Nguon, NguongAnToan
+### Community 405 - "MemberExerciseLogDto"
+Cohesion: 0.32
+Nodes (3): MemberExerciseLogDto, MemberLoggedSetDto, MemberSessionLogDto
 
 ### Community 406 - "EditAccountViewModel"
 Cohesion: 0.25
@@ -1778,29 +1798,29 @@ Nodes (6): Big scenes, Check it, Its height (rule 3), Put one on the page, Rules
 Cohesion: 0.29
 Nodes (6): Bối cảnh, CODEX vòng 8b — sửa test sau khi Antigravity thiết kế lại Tiến bộ và tab Tôi, OWN, REPORT, TASK, VERIFY
 
-### Community 413 - "2. Nhu cầu dinh dưỡng khuyến nghị và lời khuyên dinh dưỡng (Viện Dinh dưỡng, Bộ Y tế)"
-Cohesion: 0.29
-Nodes (6): 2. Nhu cầu dinh dưỡng khuyến nghị và lời khuyên dinh dưỡng (Viện Dinh dưỡng, Bộ Y tế), Cited Findings, Gaps, Inferences, Nguồn dữ liệu dinh dưỡng Việt Nam và các nền tảng dinh dưỡng đang dùng tại Việt Nam, Takeaway
+### Community 413 - "1. Bảng thành phần thực phẩm Việt Nam (Viện Dinh dưỡng Quốc gia, NIN)"
+Cohesion: 0.09
+Nodes (21): 1. Bảng thành phần thực phẩm Việt Nam (Viện Dinh dưỡng Quốc gia, NIN), 2. Nhu cầu dinh dưỡng khuyến nghị và lời khuyên dinh dưỡng (Viện Dinh dưỡng, Bộ Y tế), 3. App và website đếm calo, gợi ý thực đơn món Việt, 4. Cơ sở dữ liệu quốc tế làm nguồn dự phòng, Cited Findings, Cited Findings, Cited Findings, Cited Findings (+13 more)
 
 ### Community 414 - "1. Thực phẩm chủ lực rẻ, dễ mua ở chợ, cửa hàng tiện lợi, siêu thị"
-Cohesion: 0.29
-Nodes (6): 1. Thực phẩm chủ lực rẻ, dễ mua ở chợ, cửa hàng tiện lợi, siêu thị, Cited Findings, Gaps, Inferences, Takeaway, Thực phẩm rẻ, ít chế biến, dễ mua ở Việt Nam (TP.HCM): giá tham khảo 2025-2026
+Cohesion: 0.09
+Nodes (21): 1. Thực phẩm chủ lực rẻ, dễ mua ở chợ, cửa hàng tiện lợi, siêu thị, 2. Lựa chọn lành mạnh, rẻ tại cửa hàng tiện lợi (Circle K, FamilyMart, GS25, Ministop), 3. Bài viết tiếng Việt về ăn lành mạnh tiết kiệm và thực phẩm được khuyến nghị, 4. Thực phẩm cần gắn cờ siêu chế biến (NOVA 4) cho quy tắc "ít chế biến sẵn", Cited Findings, Cited Findings, Cited Findings, Cited Findings (+13 more)
 
-### Community 415 - "ChiTietPhieuKho"
-Cohesion: 0.29
-Nodes (7): ChiTietPhieuKho, DonGia, MaChiTiet, MaHangHoa, MaPhieu, SoLuong, ChiTietPhieuKho
+### Community 415 - "MemberPlanEndpoints.ToDto"
+Cohesion: 0.43
+Nodes (3): MemberPlanExerciseDto, MemberSafeLossDto, MemberTrainingPlanDto
 
-### Community 416 - "DongYSinhTracHoc"
-Cohesion: 0.29
-Nodes (7): DongYSinhTracHoc, MaDongY, MaHoiVien, NgayDongY, NgayRutLai, PhienBanNoiDung, DongYSinhTracHoc
+### Community 416 - "MemberWorkoutEndpoints.SummaryAsync"
+Cohesion: 0.52
+Nodes (3): MemberExerciseRecordDto, MemberProgressSummaryDto, MemberWeekProgressDto
 
-### Community 417 - "ThietBi"
-Cohesion: 0.29
-Nodes (7): ThietBi, MaThietBi, NgayMua, PhanLoai, TenThietBi, TrangThai, ThietBi
+### Community 417 - "MemberWorkoutEndpoints.PlanProgressAsync"
+Cohesion: 0.52
+Nodes (3): MemberPlanProgressDto, MemberPlanRecentProgressDto, MemberPlanWeekProgressDto
 
-### Community 418 - "GiaRiengHoiVien"
+### Community 418 - "BaiThemBuoiTap"
 Cohesion: 0.29
-Nodes (7): GiaRiengHoiVien, GiaVnd, KhoiLuongGram, MaHoiVien, MaThucPham, NgayCapNhat, GiaRiengHoiVien
+Nodes (7): BaiThemBuoiTap, MaBaiTap, MaBuoiTap, MaLoiNguon, NgayThem, SoHiep, SoLan
 
 ### Community 419 - "CreateAccountViewModel"
 Cohesion: 0.29
@@ -1826,9 +1846,9 @@ Nodes (5): Arm it, As a hook, The finish gate, The manual gate, What it does
 Cohesion: 0.33
 Nodes (6): Gaming, Page plans, Place, Product, Service, Software
 
-### Community 425 - "Navigation"
-Cohesion: 0.33
-Nodes (6): nav-cards, nav-centre, nav-mega, nav-split, Navigation, preventDefault()
+### Community 425 - "sales-search.test.cjs"
+Cohesion: 0.13
+Nodes (13): nav-cards, nav-centre, nav-mega, nav-split, Navigation, assert, element(), form (+5 more)
 
 ### Community 426 - "CODEX vòng 10 — widget test cho giao diện Phần A"
 Cohesion: 0.33
@@ -1839,8 +1859,8 @@ Cohesion: 0.33
 Nodes (5): CODEX vòng 12 — widget test cho màn Dinh dưỡng, OWN, REPORT, TASK (chỉ test, không sửa lib), VERIFY
 
 ### Community 428 - "CODEX vòng 14 — bổ sung giá thật để bữa tối tạo được thực đơn"
-Cohesion: 0.33
-Nodes (5): CODEX vòng 14 — bổ sung giá thật để bữa tối tạo được thực đơn, NO-TOUCH, OWN, REPORT, Việc
+Cohesion: 0.29
+Nodes (6): CODEX vòng 14 — bổ sung giá thật để bữa tối tạo được thực đơn, NO-TOUCH, OWN, REPORT, REPORT (Claude ghi, Codex ghi bảng nguồn trong chú thích cuối `database/FitGym_thuc_pham.sql`), Việc
 
 ### Community 429 - "7.1. Các Phân hệ ĐÃ HOÀN THÀNH 100% (Production Ready)"
 Cohesion: 0.33
@@ -1858,64 +1878,84 @@ Nodes (5): footer-columns, footer-dark, footer-statement, footer-visit, Footers
 Cohesion: 0.40
 Nodes (4): Màn Tiến bộ (`progress_page.dart`), Quy chuẩn màu, chuyển động và tiếp cận, Tab Tôi (`member_home_page.dart`), Thiết kế lại Tiến bộ và tab Tôi (vòng 8)
 
-### Community 435 - "1. Bảng thành phần thực phẩm Việt Nam (Viện Dinh dưỡng Quốc gia, NIN)"
-Cohesion: 0.40
-Nodes (5): 1. Bảng thành phần thực phẩm Việt Nam (Viện Dinh dưỡng Quốc gia, NIN), Cited Findings, Gaps, Inferences, Takeaway
+### Community 435 - "LichSuCheckIn"
+Cohesion: 0.29
+Nodes (7): LichSuCheckIn, MaCheckIn, MaDangKy, MaSuKien, PhuongThuc, ThoiGianVao, TrangThai
 
-### Community 436 - "3. App và website đếm calo, gợi ý thực đơn món Việt"
-Cohesion: 0.40
-Nodes (5): 3. App và website đếm calo, gợi ý thực đơn món Việt, Cited Findings, Gaps, Inferences, Takeaway
+### Community 436 - "dotOf"
+Cohesion: 0.47
+Nodes (6): activeIn(), below(), dotOf(), findProject(), lastTouch(), unarmedPage()
 
-### Community 437 - "4. Cơ sở dữ liệu quốc tế làm nguồn dự phòng"
+### Community 437 - "applyFlags"
 Cohesion: 0.40
-Nodes (5): 4. Cơ sở dữ liệu quốc tế làm nguồn dự phòng, Cited Findings, Gaps, Inferences, Takeaway
+Nodes (6): applyFlags(), fileAt(), findPage(), isUrl(), kindArg(), slash()
 
-### Community 438 - "2. Lựa chọn lành mạnh, rẻ tại cửa hàng tiện lợi (Circle K, FamilyMart, GS25, Ministop)"
+### Community 438 - "browserChecks"
 Cohesion: 0.40
-Nodes (5): 2. Lựa chọn lành mạnh, rẻ tại cửa hàng tiện lợi (Circle K, FamilyMart, GS25, Ministop), Cited Findings, Gaps, Inferences, Takeaway
+Nodes (6): browserChecks(), copyChecks(), errLine(), left(), parseJson(), rmProfile()
 
-### Community 439 - "3. Bài viết tiếng Việt về ăn lành mạnh tiết kiệm và thực phẩm được khuyến nghị"
+### Community 439 - "staticChecks"
 Cohesion: 0.40
-Nodes (5): 3. Bài viết tiếng Việt về ăn lành mạnh tiết kiệm và thực phẩm được khuyến nghị, Cited Findings, Gaps, Inferences, Takeaway
+Nodes (6): codeOnly(), hashOf(), kitIndex(), kitTwin(), norm(), staticChecks()
 
-### Community 440 - "4. Thực phẩm cần gắn cờ siêu chế biến (NOVA 4) cho quy tắc "ít chế biến sẵn""
-Cohesion: 0.40
-Nodes (5): 4. Thực phẩm cần gắn cờ siêu chế biến (NOVA 4) cho quy tắc "ít chế biến sẵn", Cited Findings, Gaps, Inferences, Takeaway
+### Community 440 - "opt"
+Cohesion: 0.33
+Nodes (6): freshProfile(), inProject(), opt(), profileBase(), roundsArg(), str()
 
-### Community 442 - "CustomerInstallation"
-Cohesion: 0.40
-Nodes (3): CustomerInstallation, ApplicationName, CookieName
+### Community 442 - "microsoft_aspnetcore_identity"
+Cohesion: 0.06
+Nodes (12): FitGym.Application.Features.Organization, FitGym.Web.Features.Accounts, FitGym.Infrastructure, FitGym.Infrastructure.Identity, FitGym.Infrastructure.Features.Organization, FitGym.Api.Features.Organization, FitGym.Web.Features.Accounts.AccountIndexViewModel, FitGym.Web.Features.Accounts.EditAccountViewModel (+4 more)
 
 ### Community 443 - "Performance budget"
 Cohesion: 0.50
 Nodes (3): Every visual renders, Performance budget, Usual fixes
 
-### Community 444 - "Closes"
-Cohesion: 0.50
-Nodes (4): close-photo, close-type, close-word, Closes
+### Community 444 - "Hiệu năng truy vấn báo cáo (bước 1.9)"
+Cohesion: 0.33
+Nodes (5): 1. Ba truy vấn nặng nhất của phần báo cáo, 2. Toàn bộ hàm báo cáo, 3. Nhận xét từ kế hoạch thực thi và mã nguồn (chưa đo ở quy mô lớn), Hiệu năng truy vấn báo cáo (bước 1.9), Phụ lục: truy vấn đo
 
 ### Community 450 - "FitGym.SampleData"
 Cohesion: 0.67
 Nodes (3): FitGym.SampleData, net9.0, Microsoft.NET.Sdk
 
+### Community 474 - "ThamSoHeThong"
+Cohesion: 0.33
+Nodes (6): ThamSoHeThong, DonVi, GiaTri, MaThamSo, MoTa, NguonThamKhao
+
+### Community 475 - "PromotionService.cs"
+Cohesion: 0.40
+Nodes (3): FitGym.Application.Features.Promotions, FitGym.Infrastructure.Features.Promotions, FitGym.Web.Features.Promotions.PromotionIndexViewModel
+
+### Community 476 - "runSweep"
+Cohesion: 0.67
+Nodes (4): bySev(), clean(), lostFindings(), runSweep()
+
+### Community 477 - "shaderLint"
+Cohesion: 0.50
+Nodes (4): glslIn(), isGLSL(), lintGLSL(), shaderLint()
+
+### Community 478 - "So sánh số liệu báo cáo với truy vấn SQL độc lập (bước 1.8)"
+Cohesion: 0.50
+Nodes (3): So sánh số liệu báo cáo với truy vấn SQL độc lập (bước 1.8), Tháng 11/2026, Toàn bộ dữ liệu mẫu (01/08/2026 đến 09/12/2026)
+
 ## Knowledge Gaps
-- **2450 isolated node(s):** `message`, `statusCode`, `_configuredBaseUrl`, `baseUrl`, `_client` (+2445 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 5032 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **114 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **2452 isolated node(s):** `NutritionTargetModel`, `NutritionBudgetTierModel`, `NutritionProfileUpdateModel`, `NutritionMealModel`, `NutritionMealStatusUpdateModel` (+2447 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 5041 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **112 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `FitGymDbContext` connect `FitGymDbContext` to `CheckInNghiNgoi`, `KhuyenMai`, `IOrganizationService`, `CancellationToken`, `MembersController`, `GoiTap`, `BuoiTap`, `FitGymIdentityInitializer.InitializeAsync`, `BaiSuaLoi`, `ICheckInService`, `DuLieuKhuonMat`, `LichSuBaoTri`, `NhanVien`, `BuaAnGoiY`, `NguongAnToan`, `BaiTap`, `ChiTietPhieuKho`, `DongYSinhTracHoc`, `ThietBi`, `Sơ đồ dự án Fit_Gym (lấy từ Graphify)`, `GiaRiengHoiVien`, `DependencyInjection.AddFitGymInfrastructure`, `FitGymDbContext.OnModelCreating`, `BaoLuu`, `WorkoutLogService`, `FitGym.Infrastructure.Persistence`, `NutritionRules.cs`, `DangKyGoiTap`, `MucTieuTap`, `DanhMucLoiAI`, `PhieuNhapXuatKho`, `RegistrationCreateViewModel`, `ReportService.GetAsync`, `PlanSuggestionService`, `DateTime`, `ThucPham`, `KeHoachTapLuyen`, `TrainingFoundationService`, `KetQuaPhanTichAI`, `GiaThucPham`, `HoSoTapLuyen`, `ChiTietBuoiTap`, `GymEntities.cs`, `AccountAdministrationService`, `CauHinhAIBaiTap`, `CaLam`, `IActionResult`, `HoiVien`, `NhatKyThaoTac`, `IReadOnlyList`, `ThanhToan`, `MemberFaceEndpoints.EnrollAsync`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `FitGymDbContext` connect `FitGymDbContext` to `MembersController`, `IOrganizationService`, `Task`, `AppUser`, `ICheckInService`, `Week9Constraints`, `BuaAnGoiY`, `PromotionsController.Create`, `MemberWorkoutEndpoints.SummaryAsync`, `MemberWorkoutEndpoints.PlanProgressAsync`, `DependencyInjection.AddFitGymInfrastructure`, `WorkoutLogService`, `microsoft_aspnetcore_identity`, `RegistrationCreateViewModel`, `MemberTrainingEndpoints.PutOnboardingAsync`, `MemberPlanEndpoints.ProgressAsync`, `WebSample.RunAsync`, `RenewalViewModel`, `PlanSuggestionService`, `IReadOnlyList`, `TrainingFoundationService`, `EquipmentService`, `GiaThucPham`, `HoSoDinhDuong`, `ChiTietBuoiTap`, `MemberPlanEndpoints.BuildNoticesAsync`, `OnboardingService.SaveAsync`, `AccountAdministrationService`, `IResult`, `NutritionService`, `IActionResult`, `MemberDtos.cs`, `WarehouseService`, `MemberFaceEndpoints.EnrollAsync`?**
+  _High betweenness centrality (0.042) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `FitGymDbContext` (e.g. with `3. Cơ sở dữ liệu` and `7. Kiểm thử`) actually correct?**
   _`FitGymDbContext` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `message`, `statusCode`, `_configuredBaseUrl` to the rest of the system?**
-  _2450 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **What connects `NutritionTargetModel`, `NutritionBudgetTierModel`, `NutritionProfileUpdateModel` to the rest of the system?**
+  _2452 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `25 bài còn lại (100% khớp pha `0.0s` với ảnh PNG hiện có)` be split into smaller, more focused modules?**
   _Cohesion score 0.06451612903225806 - nodes in this community are weakly interconnected._
-- **Why does `ThucPham` connect `ThucPham` to `FitGymDbContext`, `FitGymDbContext.OnModelCreating`, `1. Bảng thành phần thực phẩm Việt Nam (Viện Dinh dưỡng Quốc gia, NIN)`, `3. App và website đếm calo, gợi ý thực đơn món Việt`, `4. Thực phẩm cần gắn cờ siêu chế biến (NOVA 4) cho quy tắc "ít chế biến sẵn"`, `GiaThucPham`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+- **Why does `WarehouseDocumentIndexViewModel` connect `IReadOnlyList` to `FitGym.Application.Security`, `IActionResult`?**
+  _High betweenness centrality (0.012) - this node is a cross-community bridge._
 - **Are the 51 inferred relationships involving `lib()` (e.g. with `arrive()` and `audit()`) actually correct?**
   _`lib()` has 51 INFERRED edges - model-reasoned connections that need verification._
 - **Should `lib` be split into smaller, more focused modules?**
