@@ -208,6 +208,8 @@ void main() {
       ),
     );
     expect(find.text('Đồng ý và đăng ký khuôn mặt'), findsOneWidget);
+    await tester.ensureVisible(find.text('Tôi không đồng ý'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tôi không đồng ý'));
     await tester.pumpAndSettle();
     expect(source.started, isFalse);

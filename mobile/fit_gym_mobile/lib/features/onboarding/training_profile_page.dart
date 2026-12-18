@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../member/plan_preview_page.dart';
@@ -58,13 +59,27 @@ class _TrainingProfilePageState extends State<TrainingProfilePage> {
   Future<void> _offerPlan() => showModalBottomSheet<void>(
     context: context,
     backgroundColor: FitColors.card,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(FitRadius.card)),
+    ),
     builder: (sheet) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: FitColors.line,
+                  borderRadius: BorderRadius.circular(FitRadius.pill),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             Text('Đề xuất kế hoạch mới?', style: FitText.title22),
             const SizedBox(height: 8),
             Text(
@@ -103,84 +118,287 @@ class _TrainingProfilePageState extends State<TrainingProfilePage> {
       child: Column(
         children: [
           const FitBackHeader('Hồ sơ tập luyện'),
-          Expanded(child: _body()),
+          Expanded(child: FitStateSwitcher(child: _body())),
         ],
       ),
     ),
   );
 
+  String _formatMetric(num? v) {
+    if (v == null) return '--';
+    return v == v.roundToDouble()
+        ? v.toInt().toString()
+        : v.toString().replaceAll('.', ',');
+  }
+
   Widget _body() {
     if (_error != null) {
-      return FitEmptyState(
-        icon: LucideIcons300.cloudOff,
-        message: _error!,
-        onAction: _load,
+      return KeyedSubtree(
+        key: const ValueKey('profile-error'),
+        child: FitEmptyState(
+          icon: LucideIcons300.cloudOff,
+          message: _error!,
+          onAction: _load,
+        ),
       );
     }
     final p = _profile;
-    if (p == null) return const Center(child: CircularProgressIndicator());
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-      children: [
-        if (p.tdee != null) ...[
-          FitCard(
-            child: Row(
+    if (p == null) {
+      return const KeyedSubtree(
+        key: ValueKey('profile-loading'),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final heightVal = p.answers['heightCm'] as num?;
+    final weightVal = p.answers['weightKg'] as num?;
+    final targetVal = p.answers['targetWeightKg'] as num?;
+    return KeyedSubtree(
+      key: const ValueKey('profile-ready'),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: [
+          FitStaggerEntrance(
+            index: 0,
+            child: _scoreboard(p, heightVal, weightVal, targetVal),
+          ),
+          const SizedBox(height: 12),
+          FitStaggerEntrance(
+            index: 1,
+            child: FitCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (final (i, step) in allSteps.indexed) ...[
+                    if (i > 0)
+                      const Divider(height: 1, color: FitColors.line),
+                    _row(step, answerText(step, p.answers)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          FitStaggerEntrance(
+            index: 2,
+            child: Text(
+              'Bấm một dòng để sửa đúng câu đó',
+              style: FitText.caption13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _scoreboard(
+    OnboardingProfile p,
+    num? heightVal,
+    num? weightVal,
+    num? targetVal,
+  ) {
+    final compact = MediaQuery.textScalerOf(context).scale(1) > 1.25;
+    final tiles = [
+      _metricTile(
+        label: 'Cao',
+        value: _formatMetric(heightVal),
+        unit: heightVal == null ? '' : 'cm',
+        onTap: () => _edit('height'),
+      ),
+      _metricTile(
+        label: 'Nặng',
+        value: _formatMetric(weightVal),
+        unit: weightVal == null ? '' : 'kg',
+        onTap: () => _edit('weight'),
+      ),
+      _metricTile(
+        label: 'Cân mục tiêu',
+        value: _formatMetric(targetVal),
+        unit: targetVal == null ? '' : 'kg',
+        onTap: () => _edit('targetWeight'),
+      ),
+    ];
+    return FitCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (p.tdee != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(LucideIcons300.flame, color: FitColors.accent),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: FitColors.accentSoft,
+                    borderRadius: BorderRadius.circular(FitRadius.control),
+                  ),
+                  child: const Icon(
+                    LucideIcons300.flame,
+                    size: 20,
+                    color: FitColors.accent,
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Năng lượng tiêu hao ước tính ${fitNumber(p.tdee!)} kcal/ngày. Chỉ để tham khảo.',
-                    style: FitText.body14,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              fitNumber(p.tdee!),
+                              style: FitText.number(
+                                34,
+                                color: FitColors.accent,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text('kcal/ngày', style: FitText.caption13),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Năng lượng tiêu hao ước tính. Chỉ để tham khảo.',
+                        style: FitText.label12,
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        FitCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (final (i, step) in allSteps.indexed) ...[
-                if (i > 0) const Divider(height: 1),
-                _row(step, answerText(step, p.answers)),
+            const SizedBox(height: 14),
+            const Divider(height: 1, color: FitColors.line),
+            const SizedBox(height: 14),
+          ],
+          if (compact)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  tiles[i],
+                ],
               ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text('Bấm một dòng để sửa đúng câu đó', style: FitText.caption13),
-      ],
+            )
+          else
+            Row(
+              children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(child: tiles[i]),
+                ],
+              ],
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _row(String step, String? value) => InkWell(
-    onTap: () => _edit(step),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Flexible(child: Text(stepTitles[step]!, style: FitText.body14)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value ?? 'Thêm',
-              textAlign: TextAlign.end,
-              style: FitText.body15.copyWith(
-                color: value == null ? FitColors.accent : FitColors.t1,
+  Widget _metricTile({
+    required String label,
+    required String value,
+    required String unit,
+    required VoidCallback onTap,
+  }) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      label: '$label $value $unit'.trim(),
+      excludeSemantics: true,
+      child: FitHapticPress(
+        enabled: true,
+        scale: 0.97,
+        onTap: onTap,
+        builder: (context, pressed) => AnimatedContainer(
+          duration: reduceMotion ? Duration.zero : FitMotion.press,
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: pressed ? FitColors.line : FitColors.bg,
+            borderRadius: BorderRadius.circular(FitRadius.button),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      value,
+                      style: FitText.number(
+                        28,
+                        color: value == '--' ? FitColors.t3 : FitColors.t1,
+                      ),
+                    ),
+                    if (unit.isNotEmpty) ...[
+                      const SizedBox(width: 3),
+                      Text(unit, style: FitText.label12),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FitText.label12,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String step, String? value) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return FitHapticPress(
+      enabled: true,
+      scale: 0.99,
+      onTap: () => _edit(step),
+      builder: (context, pressed) => AnimatedContainer(
+        duration: reduceMotion ? Duration.zero : FitMotion.press,
+        color: pressed ? FitColors.raised : Colors.transparent,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Flexible(child: Text(stepTitles[step]!, style: FitText.body14)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                value ?? 'Thêm',
+                textAlign: TextAlign.end,
+                style: FitText.body15.copyWith(
+                  fontWeight: value == null ? FontWeight.w500 : FontWeight.w400,
+                  color: value == null ? FitColors.accent : FitColors.t1,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 6),
-          const Icon(
-            LucideIcons300.chevronRight,
-            size: 18,
-            color: FitColors.t3,
-          ),
-        ],
+            const SizedBox(width: 6),
+            const Icon(
+              LucideIcons300.chevronRight,
+              size: 18,
+              color: FitColors.t3,
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

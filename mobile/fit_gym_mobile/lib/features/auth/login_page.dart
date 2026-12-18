@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
@@ -183,9 +184,13 @@ class _LoginPageState extends State<LoginPage> {
                             ],
                           ),
                           const SizedBox(height: 24),
-                          Text(
-                            widget.organizationName,
-                            style: FitText.number(48),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              widget.organizationName,
+                              style: FitText.number(48),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -239,9 +244,20 @@ class _LoginPageState extends State<LoginPage> {
                                       tooltip: _showPassword
                                           ? 'Ẩn mật khẩu'
                                           : 'Hiện mật khẩu',
-                                      onPressed: () => setState(
-                                        () => _showPassword = !_showPassword,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
                                       ),
+                                      onPressed: () {
+                                        if (!MediaQuery.disableAnimationsOf(
+                                          context,
+                                        )) {
+                                          HapticFeedback.lightImpact();
+                                        }
+                                        setState(
+                                          () => _showPassword = !_showPassword,
+                                        );
+                                      },
                                       icon: Icon(
                                         _showPassword
                                             ? LucideIcons300.eyeOff
@@ -257,10 +273,17 @@ class _LoginPageState extends State<LoginPage> {
                                       : null,
                                 ),
                               ),
-                              if (_error != null) ...[
-                                const SizedBox(height: 16),
-                                _errorBanner(_error!),
-                              ],
+                              FitStateSwitcher(
+                                child: _error != null
+                                    ? Padding(
+                                        key: ValueKey(_error),
+                                        padding: const EdgeInsets.only(top: 16),
+                                        child: _errorBanner(_error!),
+                                      )
+                                    : const SizedBox.shrink(
+                                        key: ValueKey('no-error'),
+                                      ),
+                              ),
                               const SizedBox(height: 24),
                               FitButton(
                                 label: 'Đăng nhập',
@@ -273,19 +296,26 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: FitColors.raised,
-                        borderRadius: BorderRadius.circular(FitRadius.control),
-                      ),
-                      child: Text(
-                        'Chưa có tài khoản? Nhân viên tại quầy sẽ cấp cho bạn',
-                        textAlign: TextAlign.center,
-                        style: FitText.caption13.copyWith(color: FitColors.t2),
+                    FitStaggerEntrance(
+                      index: 2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FitColors.raised,
+                          borderRadius: BorderRadius.circular(
+                            FitRadius.control,
+                          ),
+                        ),
+                        child: Text(
+                          'Chưa có tài khoản? Nhân viên tại quầy sẽ cấp cho bạn',
+                          textAlign: TextAlign.center,
+                          style: FitText.caption13.copyWith(
+                            color: FitColors.t2,
+                          ),
+                        ),
                       ),
                     ),
                   ],

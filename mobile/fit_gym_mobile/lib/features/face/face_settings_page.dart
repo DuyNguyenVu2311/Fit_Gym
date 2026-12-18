@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../onboarding/onboarding_models.dart';
@@ -99,7 +100,7 @@ class _FaceSettingsPageState extends State<FaceSettingsPage> {
       child: Column(
         children: [
           const FitBackHeader('Khuôn mặt vào cửa'),
-          Expanded(child: _body()),
+          Expanded(child: FitStateSwitcher(child: _body())),
         ],
       ),
     ),
@@ -107,90 +108,161 @@ class _FaceSettingsPageState extends State<FaceSettingsPage> {
 
   Widget _body() {
     if (_error != null) {
-      return FitEmptyState(
-        icon: LucideIcons300.cloudOff,
-        message: _error!,
-        onAction: _load,
+      return KeyedSubtree(
+        key: const ValueKey('face-settings-error'),
+        child: FitEmptyState(
+          icon: LucideIcons300.cloudOff,
+          message: _error!,
+          onAction: _load,
+        ),
       );
     }
     final s = _status;
-    if (s == null) return const Center(child: CircularProgressIndicator());
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-            children: [
-              FitCard(
-                child: Row(
-                  children: [
-                    Icon(
-                      s.enrolled
-                          ? LucideIcons300.scanFace
-                          : LucideIcons300.qrCode,
-                      color: s.enrolled ? FitColors.positive : FitColors.t3,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text('Trạng thái', style: FitText.body15)),
-                    s.enrolled
-                        ? const FitStatusChip('Đã đăng ký')
-                        : const FitStatusChip(
-                            'Chưa đăng ký',
-                            tone: FitTone.off,
+    if (s == null) {
+      return const KeyedSubtree(
+        key: ValueKey('face-settings-loading'),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return KeyedSubtree(
+      key: ValueKey('face-settings-${s.enrolled}'),
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+              children: [
+                FitStaggerEntrance(
+                  index: 0,
+                  child: FitCard(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: s.enrolled
+                                ? FitColors.positiveSoft
+                                : FitColors.raised,
+                            borderRadius: BorderRadius.circular(
+                              FitRadius.button,
+                            ),
                           ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              FitCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    for (final (i, (icon, title)) in const [
-                      (LucideIcons300.doorOpen, 'Nhìn vào máy ở cửa là vào'),
-                      (LucideIcons300.shieldCheck, 'Không lưu ảnh của bạn'),
-                      (LucideIcons300.trash2, 'Xóa bất cứ lúc nào'),
-                    ].indexed) ...[
-                      if (i > 0) const Divider(),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: Row(
-                          children: [
-                            Icon(icon, size: 20, color: FitColors.accent),
-                            const SizedBox(width: 12),
-                            Expanded(child: Text(title, style: FitText.body15)),
-                          ],
+                          child: Icon(
+                            s.enrolled
+                                ? LucideIcons300.scanFace
+                                : LucideIcons300.qrCode,
+                            size: 22,
+                            color: s.enrolled
+                                ? FitColors.positive
+                                : FitColors.t3,
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              Text('Trạng thái', style: FitText.section15),
+                              s.enrolled
+                                  ? const FitStatusChip('Đã đăng ký')
+                                  : const FitStatusChip(
+                                      'Chưa đăng ký',
+                                      tone: FitTone.off,
+                                    ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FitButton(
-                label: s.enrolled ? 'Đăng ký lại' : 'Đăng ký khuôn mặt',
-                kind: FitButtonKind.dark,
-                onPressed: _enrol,
-              ),
-              if (s.enrolled) ...[
-                const SizedBox(height: 8),
-                FitButton(
-                  label: 'Xóa dữ liệu khuôn mặt',
-                  kind: FitButtonKind.danger,
-                  onPressed: _delete,
+                const SizedBox(height: 12),
+                FitStaggerEntrance(
+                  index: 1,
+                  child: FitCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: Column(
+                      children: [
+                        for (final (i, (icon, title)) in const [
+                          (
+                            LucideIcons300.doorOpen,
+                            'Nhìn vào máy ở cửa là vào',
+                          ),
+                          (LucideIcons300.shieldCheck, 'Không lưu ảnh của bạn'),
+                          (LucideIcons300.trash2, 'Xóa bất cứ lúc nào'),
+                        ].indexed) ...[
+                          if (i > 0)
+                            const Divider(height: 1, color: FitColors.line),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 52),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: FitColors.accentSoft,
+                                      borderRadius: BorderRadius.circular(
+                                        FitRadius.control,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      icon,
+                                      size: 18,
+                                      color: FitColors.accent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(title, style: FitText.body15),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: FitStaggerEntrance(
+              index: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FitButton(
+                    label: s.enrolled ? 'Đăng ký lại' : 'Đăng ký khuôn mặt',
+                    kind: FitButtonKind.dark,
+                    onPressed: _enrol,
+                  ),
+                  if (s.enrolled) ...[
+                    const SizedBox(height: 8),
+                    FitButton(
+                      label: 'Xóa dữ liệu khuôn mặt',
+                      kind: FitButtonKind.danger,
+                      onPressed: _delete,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
