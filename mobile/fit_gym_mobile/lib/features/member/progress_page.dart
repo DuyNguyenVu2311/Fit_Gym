@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart';
+import '../../core/ui/body_map_image.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -1979,19 +1980,33 @@ class MuscleRecoveryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              BodyFigure(
-                fills: fills,
-                side: BodySide.front,
-                height: 180,
-                empty: _untrained,
+              Expanded(
+                child: Column(
+                  children: [
+                    BodyMapImage(
+                      fills: fills,
+                      side: BodySide.front,
+                      height: 180,
+                    ),
+                    const SizedBox(height: 6),
+                    Text('Trước', style: FitText.label12),
+                  ],
+                ),
               ),
-              BodyFigure(
-                fills: fills,
-                side: BodySide.back,
-                height: 180,
-                empty: _untrained,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  children: [
+                    BodyMapImage(
+                      fills: fills,
+                      side: BodySide.back,
+                      height: 180,
+                    ),
+                    const SizedBox(height: 6),
+                    Text('Sau', style: FitText.label12),
+                  ],
+                ),
               ),
             ],
           ),

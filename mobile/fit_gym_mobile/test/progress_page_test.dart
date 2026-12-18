@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/body_figure.dart';
+import 'package:fit_gym_mobile/core/ui/body_map_image.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
 import 'package:fit_gym_mobile/core/ui/muscle_groups.dart';
@@ -227,10 +228,9 @@ void main() {
       find.byKey(const ValueKey('recovery')),
       200,
     );
-    final figures = tester.widgetList<BodyFigure>(find.byType(BodyFigure));
-    // Untrained groups use the same grey as the phase images.
-    expect(figures.map((x) => x.empty), everyElement(muscleOther));
-    final fills = figures.first.fills;
+    final maps = tester.widgetList<BodyMapImage>(find.byType(BodyMapImage));
+    expect(maps.map((x) => x.side), [BodySide.front, BodySide.back]);
+    final fills = maps.first.fills;
     expect(fills[MuscleGroup.quads], const Color(0xFFA82A09));
     expect(fills[MuscleGroup.back], const Color(0xFFD9603A));
     expect(fills[MuscleGroup.chest], const Color(0xFFE9997B));

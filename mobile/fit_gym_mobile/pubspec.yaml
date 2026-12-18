@@ -85,6 +85,8 @@ flutter:
     - assets/mediapipe/
     # Anatomy renders per exercise motion: <motion>_stretch.png, <motion>_contract.png or <motion>.png.
     - assets/exercise_visuals/
+    # Muscle-recovery body map: {front|back}_base.png and {side}_{MuscleGroup.name}.png overlays (tools/visuals/make_body_map.py).
+    - assets/body_map/
 
 hooks:
   user_defines:
