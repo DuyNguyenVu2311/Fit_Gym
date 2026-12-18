@@ -28,6 +28,7 @@ import '../member/progress_page.dart';
 import '../member/notice_store.dart';
 import '../member/notifications_page.dart';
 import '../member/training_models.dart';
+import '../nutrition/nutrition_page.dart';
 
 class _AccountTab extends StatelessWidget {
   const _AccountTab({
@@ -333,7 +334,11 @@ class _AccountTab extends StatelessWidget {
               Icons.restaurant_menu_rounded,
               'Dinh dưỡng',
               onOpenNutrition,
-              'Sắp có',
+              settings == null
+                  ? 'Thực đơn theo mục tiêu và ngân sách'
+                  : settings!.nutritionOn
+                  ? 'Đang bật'
+                  : 'Chưa thiết lập',
             ),
             _row(
               LucideIcons300.bell,
@@ -721,27 +726,6 @@ class _AccountTab extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    ),
-  );
-}
-
-class _NutritionPlaceholderPage extends StatelessWidget {
-  const _NutritionPlaceholderPage();
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: SafeArea(
-      child: Column(
-        children: [
-          FitBackHeader('Dinh dưỡng'),
-          Expanded(
-            child: FitEmptyState(
-              icon: Icons.restaurant_menu_rounded,
-              message: 'Tính năng dinh dưỡng sắp có',
-            ),
-          ),
-        ],
       ),
     ),
   );
@@ -1175,7 +1159,8 @@ class _MemberHomePageState extends State<MemberHomePage> {
           onOpenAiHistory: () =>
               _open(AiHistoryPage(apiClient: widget.apiClient)),
           onOpenHistory: () => _open(HistoryPage(apiClient: widget.apiClient)),
-          onOpenNutrition: () => _open(const _NutritionPlaceholderPage()),
+          onOpenNutrition: () =>
+              _open(NutritionPage(apiClient: widget.apiClient)),
           onOpenNotifications: () =>
               _open(NotificationsPage(apiClient: widget.apiClient)),
           onOpenPassword: () => Navigator.of(context).push(

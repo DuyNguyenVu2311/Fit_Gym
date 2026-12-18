@@ -1,0 +1,359 @@
+import 'dart:convert';
+
+import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
+import 'package:fit_gym_mobile/features/nutrition/nutrition_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+http.Response _json(Object body, {int status = 200}) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+DateTime _weekStart() {
+  final today = DateUtils.dateOnly(DateTime.now());
+  return today.subtract(Duration(days: today.weekday - 1));
+}
+
+Map<String, dynamic> _profile({
+  String goal = 'Duy trì',
+  num dailyBudgetVnd = 180000,
+  int kcal = 2347,
+  num proteinG = 123.5,
+}) => {
+  'enabled': true,
+  'goal': goal,
+  'activityFactor': 1.55,
+  'dailyBudgetVnd': dailyBudgetVnd,
+  'kidneyDisease': false,
+  'pregnant': false,
+  'breastfeeding': false,
+  'otherCondition': false,
+  'targets': {
+    'kcal': kcal,
+    'proteinG': proteinG,
+    'fatG': 65,
+    'carbG': 280,
+    'status': 'BinhThuong',
+    'notes': <String>[],
+  },
+  'recommendation': null,
+  'budgetTiers': <Object>[],
+};
+
+Map<String, dynamic> _meal({
+  int id = 41,
+  DateTime? date,
+  String status = 'GoiY',
+}) => {
+  'id': id,
+  'date': (date ?? _weekStart()).toIso8601String(),
+  'meal': 'Sang',
+  'dish': 'Yến mạch, sữa chua và chuối',
+  'kcal': 512,
+  'proteinG': 28.5,
+  'costVnd': 24000,
+  'status': status,
+};
+
+Map<String, dynamic> _week({
+  DateTime? start,
+  List<Map<String, dynamic>> meals = const [],
+}) => {
+  'start': (start ?? _weekStart()).toIso8601String(),
+  'meals': meals,
+  'minBudgetPerDayVnd': 0,
+  'notes': <String>[],
+};
+
+class _NutritionServer {
+  _NutritionServer({
+    this.hasProfile = true,
+    this.errorPath,
+    this.errorMessage = 'Máy chủ đang bảo trì, thử lại sau.',
+    Map<String, dynamic>? initialProfile,
+    Map<String, dynamic>? initialWeek,
+    List<Object?>? initialWarnings,
+  }) : profile = initialProfile ?? _profile(),
+       week = initialWeek ?? _week(),
+       warnings = initialWarnings ?? [];
+
+  bool hasProfile;
+  final String? errorPath;
+  final String errorMessage;
+  Map<String, dynamic> profile;
+  Map<String, dynamic> week;
+  final List<Object?> warnings;
+  final requests = <http.Request>[];
+
+  Future<ApiClient> client() async {
+    final api = ApiClient(client: MockClient(_respond));
+    await api.login('member', 'password');
+    return api;
+  }
+
+  Future<http.Response> _respond(http.Request request) async {
+    requests.add(request);
+    if (request.url.path == '/api/auth/login') {
+      return _json({'accessToken': 'test-token'});
+    }
+    if (request.url.path == errorPath) {
+      return _json({'message': errorMessage}, status: 503);
+    }
+
+    switch ('${request.method} ${request.url.path}') {
+      case 'GET /api/member/nutrition/profile':
+        if (!hasProfile) {
+          return _json({'message': 'Chưa có hồ sơ dinh dưỡng.'}, status: 404);
+        }
+        return _json(profile);
+      case 'PUT /api/member/nutrition/profile':
+        final body = _requestBody(request);
+        hasProfile = true;
+        profile = _profile(
+          goal: body['goal'] as String,
+          dailyBudgetVnd: body['dailyBudgetVnd'] as num,
+        );
+        return _json(profile);
+      case 'GET /api/member/nutrition/week':
+        return _json(week);
+      case 'POST /api/member/nutrition/week':
+        final body = _requestBody(request);
+        week = _week(start: DateTime.parse(body['start'] as String));
+        return _json(week);
+      case 'PUT /api/member/nutrition/meals/41':
+        return http.Response('', 204);
+      case 'GET /api/member/nutrition/warnings':
+        return _json(warnings);
+      case 'GET /api/member/nutrition/prices':
+        return _json(<Object>[]);
+      default:
+        return _json({'message': 'Không tìm thấy endpoint.'}, status: 404);
+    }
+  }
+
+  Map<String, dynamic> _requestBody(http.Request request) =>
+      jsonDecode(utf8.decode(request.bodyBytes)) as Map<String, dynamic>;
+
+  Iterable<http.Request> requestsTo(String method, String path) => requests
+      .where((request) => request.method == method && request.url.path == path);
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  ApiClient api, {
+  double width = 393,
+}) async {
+  tester.view.physicalSize = Size(width, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildFitTheme(),
+      home: NutritionPage(apiClient: api),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _expectDashboardFits(
+  WidgetTester tester, {
+  required double width,
+  bool largeText = false,
+}) async {
+  if (largeText) {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+  final server = _NutritionServer(
+    initialWeek: _week(meals: [_meal()]),
+    initialWarnings: [
+      {
+        'date': _weekStart().toIso8601String(),
+        'alert': {
+          'code': 'protein_limit',
+          'level': 'red',
+          'message': 'Mức đạm trong thực đơn vượt ngưỡng an toàn đã khai báo, cần kiểm tra lại khẩu phần và thông tin sức khỏe.',
+          'source': 'Ngưỡng dinh dưỡng an toàn',
+        },
+      },
+    ],
+  );
+  await _pump(tester, await server.client(), width: width);
+  expect(tester.takeException(), isNull);
+
+  final list = find.byType(Scrollable).first;
+  for (final target in [
+    find.text('Cảnh báo an toàn'),
+    find.byKey(const Key('meal-eaten-41')),
+    find.text('Giá thực phẩm'),
+  ]) {
+    await tester.scrollUntilVisible(target, 220, scrollable: list);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
+}
+
+Future<Map<String, dynamic>> _saveProfileWithGoal(
+  WidgetTester tester,
+  String goalCode,
+) async {
+  final server = _NutritionServer(hasProfile: false);
+  await _pump(tester, await server.client());
+  expect(find.text('Thiết lập dinh dưỡng'), findsOneWidget);
+  final list = find.byType(Scrollable).first;
+  final goal = find.byKey(Key('nutrition-goal-$goalCode'));
+  await tester.scrollUntilVisible(goal, 220, scrollable: list);
+  await tester.tap(goal);
+  // Only one text field on the setup form; `.first` would throw before it is built.
+  final budget = find.byType(TextField);
+  await tester.scrollUntilVisible(budget, 220, scrollable: list);
+  await tester.enterText(budget, '185000');
+  final save = find.byKey(const Key('nutrition-save-profile'));
+  await tester.scrollUntilVisible(save, 220, scrollable: list);
+  await tester.tap(save);
+  await tester.pumpAndSettle();
+
+  final requests = server
+      .requestsTo('PUT', '/api/member/nutrition/profile')
+      .toList();
+  expect(requests, hasLength(1));
+  return jsonDecode(utf8.decode(requests.single.bodyBytes))
+      as Map<String, dynamic>;
+}
+
+void main() {
+  for (final (code, value) in const [
+    ('giam-can', 'Giảm cân'),
+    ('tang-can', 'Tăng cân'),
+    ('duy-tri', 'Duy trì'),
+    ('tang-co-giam-mo', 'Tăng cơ giảm mỡ'),
+  ]) {
+    testWidgets('profile PUT sends the CHECK goal "$value"', (tester) async {
+      final body = await _saveProfileWithGoal(tester, code);
+      expect(body, {
+        'goal': value,
+        'activityFactor': 1.55,
+        'dailyBudgetVnd': 185000.0,
+        'kidneyDisease': false,
+        'pregnant': false,
+        'breastfeeding': false,
+        'otherCondition': false,
+      });
+    });
+  }
+
+  testWidgets('daily kcal and protein are rendered from the profile response', (
+    tester,
+  ) async {
+    final server = _NutritionServer(
+      initialProfile: _profile(kcal: 2347, proteinG: 123.5),
+    );
+    await _pump(tester, await server.client());
+
+    expect(find.text('Năng lượng ngày'), findsOneWidget);
+    expect(find.text('2.347'), findsOneWidget);
+    expect(find.text('Đạm ngày'), findsOneWidget);
+    expect(find.text('123,5'), findsOneWidget);
+  });
+
+  testWidgets('an empty week can be created with a POST request', (
+    tester,
+  ) async {
+    final server = _NutritionServer(initialWeek: _week());
+    await _pump(tester, await server.client());
+
+    final create = find.byKey(const Key('nutrition-create-week'));
+    await tester.scrollUntilVisible(
+      create,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+
+    final requests = server
+        .requestsTo('POST', '/api/member/nutrition/week')
+        .toList();
+    expect(requests, hasLength(1));
+    final body = jsonDecode(utf8.decode(requests.single.bodyBytes));
+    expect(body, isA<Map<String, dynamic>>());
+    expect((body as Map<String, dynamic>).keys.toSet(), {'start'});
+    expect(DateTime.tryParse(body['start'] as String), isNotNull);
+  });
+
+  testWidgets('marking a meal eaten sends its ID and status', (tester) async {
+    final server = _NutritionServer(initialWeek: _week(meals: [_meal()]));
+    await _pump(tester, await server.client());
+
+    final eaten = find.byKey(const Key('meal-eaten-41'));
+    await tester.scrollUntilVisible(
+      eaten,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(eaten);
+    await tester.pumpAndSettle();
+
+    final requests = server
+        .requestsTo('PUT', '/api/member/nutrition/meals/41')
+        .toList();
+    expect(requests, hasLength(1));
+    expect(jsonDecode(utf8.decode(requests.single.bodyBytes)), {
+      'status': 'DaAn',
+    });
+  });
+
+  testWidgets('warnings returned by the server are shown', (tester) async {
+    const message = 'Kiểm tra lượng đạm trong thực đơn.';
+    final server = _NutritionServer(
+      initialWarnings: [
+        {
+          'date': _weekStart().toIso8601String(),
+          'alert': {
+            'code': 'protein_limit',
+            'level': 'red',
+            'message': message,
+            'source': 'Ngưỡng dinh dưỡng an toàn',
+          },
+        },
+      ],
+    );
+    await _pump(tester, await server.client());
+    await tester.scrollUntilVisible(find.text(message), 220);
+
+    expect(find.text(message), findsOneWidget);
+    expect(
+      server.requestsTo('GET', '/api/member/nutrition/warnings'),
+      isNotEmpty,
+    );
+  });
+
+  testWidgets('server error messages are displayed without rewriting', (
+    tester,
+  ) async {
+    const message = 'Hồ sơ dinh dưỡng tạm khóa, vui lòng thử lại sau.';
+    final server = _NutritionServer(
+      errorPath: '/api/member/nutrition/profile',
+      errorMessage: message,
+    );
+    await _pump(tester, await server.client());
+
+    expect(find.text(message), findsOneWidget);
+  });
+
+  testWidgets('dashboard fits a 360 px window', (tester) async {
+    await _expectDashboardFits(tester, width: 360);
+  });
+
+  testWidgets('dashboard fits a 360 px window at 1.5× text', (tester) async {
+    await _expectDashboardFits(tester, width: 360, largeText: true);
+  });
+}
