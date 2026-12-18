@@ -69,40 +69,103 @@ public static class BudgetTiers
 }
 
 public sealed record DishOption(string Id, string Bua, decimal Kcal, decimal ProteinG, decimal FatG, decimal SatFatG,
-    decimal FreeSugarG, decimal SaltG, int Eggs, decimal RedMeatG, bool ProcessedMeat, bool HighMercuryFish, decimal CostVnd);
+    decimal FreeSugarG, decimal SaltG, int Eggs, decimal RedMeatG, bool ProcessedMeat, bool HighMercuryFish, decimal CostVnd,
+    decimal Portion = 1m);
 public sealed record PlannedDay(IReadOnlyList<DishOption> Meals);
 public sealed record WeeklyMenu(IReadOnlyList<PlannedDay> Days, decimal MinBudgetPerDayVnd, IReadOnlyList<string> Notes);
 
 public static class MenuPlanner
 {
     private static readonly string[] Meals = ["Sang", "Trua", "Toi"];
+    private const decimal PortionStep = 0.5m;
+    private const decimal MaxPortion = 3m;
+
     public static WeeklyMenu PlanWeek(IReadOnlyList<DishOption> dishes, decimal budgetPerDayVnd, decimal kcalTarget, decimal proteinTarget)
     {
         var groups = Meals.ToDictionary(m => m, m => dishes.Where(d => d.Bua == m).OrderBy(d => d.Id, StringComparer.Ordinal).ToArray());
         if (groups.Values.Any(g => g.Length == 0)) throw new ArgumentException("Cần ít nhất một món cho mỗi bữa", nameof(dishes));
         var days = new List<PlannedDay>();
+        var used = new Dictionary<string, int>(StringComparer.Ordinal);
+        var portionReducedForBudget = false;
+        var minimumPortionExceedsBudget = false;
         for (var day = 0; day < 7; day++)
         {
             DishOption[]? best = null;
+            decimal bestPortion = PortionStep;
+            var bestReuse = int.MaxValue;
+            var bestRepeatsPrevious = true;
             decimal bestScore = decimal.MaxValue;
+            DishOption[]? cheapest = null;
+            decimal cheapestCost = decimal.MaxValue;
             foreach (var breakfast in Rotate(groups["Sang"], day))
             foreach (var lunch in Rotate(groups["Trua"], day))
             foreach (var dinner in Rotate(groups["Toi"], day))
             {
                 var candidate = new[] { breakfast, lunch, dinner };
-                var cost = candidate.Sum(x => x.CostVnd);
-                if (cost > budgetPerDayVnd) continue;
-                var kcal = candidate.Sum(x => x.Kcal);
-                var protein = candidate.Sum(x => x.ProteinG);
-                var score = Math.Abs(kcal - kcalTarget) + Math.Max(0, proteinTarget - protein) * 20m - protein / Math.Max(1m, cost);
-                if (score < bestScore) { best = candidate; bestScore = score; }
+                var baseCost = candidate.Sum(x => x.CostVnd);
+                if (baseCost < cheapestCost)
+                {
+                    cheapest = candidate;
+                    cheapestCost = baseCost;
+                }
+                var reuse = candidate.Sum(x => used.GetValueOrDefault(x.Id));
+                var repeatsPrevious = days.Count > 0 && candidate.Select(x => x.Id)
+                    .SequenceEqual(days[^1].Meals.Select(x => x.Id));
+                var baseKcal = candidate.Sum(x => x.Kcal);
+                var baseProtein = candidate.Sum(x => x.ProteinG);
+                for (var portion = PortionStep; portion <= MaxPortion; portion += PortionStep)
+                {
+                    var cost = baseCost * portion;
+                    if (cost > budgetPerDayVnd) continue;
+                    var kcal = baseKcal * portion;
+                    var protein = baseProtein * portion;
+                    var score = Math.Abs(kcal - kcalTarget) + Math.Max(0, proteinTarget - protein) * 20m - protein / Math.Max(1m, cost);
+                    if (reuse < bestReuse || reuse == bestReuse && bestRepeatsPrevious && !repeatsPrevious ||
+                        reuse == bestReuse && repeatsPrevious == bestRepeatsPrevious && score < bestScore)
+                    {
+                        best = candidate;
+                        bestPortion = portion;
+                        bestReuse = reuse;
+                        bestRepeatsPrevious = repeatsPrevious;
+                        bestScore = score;
+                    }
+                }
             }
-            best ??= groups.Values.Select(g => g.OrderBy(x => x.CostVnd).ThenBy(x => x.Id, StringComparer.Ordinal).First()).ToArray();
+            if (best is null)
+            {
+                best = cheapest!;
+                bestPortion = PortionStep;
+                minimumPortionExceedsBudget = true;
+            }
+            var desiredPortion = ClosestPortion(best.Sum(x => x.Kcal), kcalTarget);
+            if (bestPortion < desiredPortion && best.Sum(x => x.CostVnd) * desiredPortion > budgetPerDayVnd)
+                portionReducedForBudget = true;
+            best = best.Select(x => x with { Portion = bestPortion }).ToArray();
             days.Add(new(best));
+            foreach (var dish in best) used[dish.Id] = used.GetValueOrDefault(dish.Id) + 1;
         }
         var minBudget = MinimumBudget(groups, proteinTarget);
-        var notes = budgetPerDayVnd < minBudget ? new[] { $"Ngân sách tối thiểu để đạt đạm mục tiêu: {minBudget:0} đ/ngày" } : Array.Empty<string>();
+        var notes = new List<string>();
+        if (budgetPerDayVnd < minBudget) notes.Add($"Ngân sách tối thiểu để đạt đạm mục tiêu: {minBudget:0} đ/ngày");
+        if (portionReducedForBudget) notes.Add("Đã giảm khẩu phần để tổng chi mỗi ngày không vượt ngân sách.");
+        if (minimumPortionExceedsBudget) notes.Add("Ngân sách thấp hơn chi phí của khẩu phần tối thiểu 0,5 phần.");
         return new(days, minBudget, notes);
+    }
+
+    private static decimal ClosestPortion(decimal baseKcal, decimal kcalTarget)
+    {
+        decimal bestPortion = PortionStep;
+        var bestDifference = decimal.MaxValue;
+        for (var portion = PortionStep; portion <= MaxPortion; portion += PortionStep)
+        {
+            var difference = Math.Abs(baseKcal * portion - kcalTarget);
+            if (difference < bestDifference)
+            {
+                bestPortion = portion;
+                bestDifference = difference;
+            }
+        }
+        return bestPortion;
     }
 
     private static IEnumerable<DishOption> Rotate(DishOption[] dishes, int day) => dishes.Length >= 7
@@ -112,8 +175,22 @@ public static class MenuPlanner
     {
         decimal best = decimal.MaxValue;
         foreach (var a in groups["Sang"]) foreach (var b in groups["Trua"]) foreach (var c in groups["Toi"])
-            if (a.ProteinG + b.ProteinG + c.ProteinG >= proteinTarget) best = Math.Min(best, a.CostVnd + b.CostVnd + c.CostVnd);
-        return best == decimal.MaxValue ? groups.Values.Sum(g => g.Min(x => x.CostVnd)) : best;
+        {
+            var protein = a.ProteinG + b.ProteinG + c.ProteinG;
+            var cost = a.CostVnd + b.CostVnd + c.CostVnd;
+            var portion = ClosestProteinPortion(protein, proteinTarget);
+            if (protein * portion >= proteinTarget) best = Math.Min(best, cost * portion);
+        }
+        return best == decimal.MaxValue
+            ? groups.Values.Sum(g => g.Min(x => x.CostVnd)) * PortionStep
+            : best;
+    }
+
+    private static decimal ClosestProteinPortion(decimal baseProtein, decimal proteinTarget)
+    {
+        for (var portion = PortionStep; portion <= MaxPortion; portion += PortionStep)
+            if (baseProtein * portion >= proteinTarget) return portion;
+        return MaxPortion;
     }
 }
 

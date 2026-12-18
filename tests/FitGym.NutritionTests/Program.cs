@@ -16,6 +16,42 @@ var dishes = new[] {
 var menu = MenuPlanner.PlanWeek(dishes, 70000, 1800, 100);
 Ensure(menu.Days.Count == 7 && menu.Days.All(d => d.Meals.Count == 3), "A week contains 7 days and 3 meals per day.");
 Ensure(MenuPlanner.PlanWeek(dishes, 1, 1800, 100).MinBudgetPerDayVnd > 1, "Insufficient budgets report a minimum instead of throwing.");
+var rotationDishes = new[]
+{
+    new DishOption("s1", "Sang", 600, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 5000),
+    new DishOption("s2", "Sang", 200, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 5000),
+    new DishOption("l1", "Trua", 600, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 5000),
+    new DishOption("l2", "Trua", 200, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 5000),
+    new DishOption("d1", "Toi", 600, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 5000),
+    new DishOption("d2", "Toi", 200, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 5000),
+};
+var rotatedMenu = MenuPlanner.PlanWeek(rotationDishes, 100_000, 1500, 60);
+Ensure(rotatedMenu.Days.Zip(rotatedMenu.Days.Skip(1), (a, b) =>
+    a.Meals.Select(x => x.Id).OrderBy(x => x).SequenceEqual(b.Meals.Select(x => x.Id).OrderBy(x => x))).All(same => !same),
+    "Adjacent days must not repeat all three dishes when alternatives fit the budget.");
+foreach (var mealType in new[] { "Sang", "Trua", "Toi" })
+    Ensure(rotatedMenu.Days.SelectMany(x => x.Meals).Where(x => x.Bua == mealType).Select(x => x.Id).Distinct().Count() == 2,
+        $"The week must use both affordable {mealType} dishes.");
+var portionDishes = new[]
+{
+    new DishOption("ps", "Sang", 400, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 20_000),
+    new DishOption("pl", "Trua", 400, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 20_000),
+    new DishOption("pd", "Toi", 400, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 20_000),
+};
+var sufficientPortions = MenuPlanner.PlanWeek(portionDishes, 100_000, 1800, 60);
+Ensure(sufficientPortions.Days.All(day => day.Meals.All(meal => meal.Portion == 1.5m)),
+    "A sufficient budget must scale every meal to 1.5 portions for 1800 kcal.");
+Ensure(sufficientPortions.Days.All(day => day.Meals.Sum(meal => meal.Kcal * meal.Portion) is >= 1620m and <= 1980m),
+    "A sufficient budget must keep daily calories within 10 percent of the target.");
+Ensure(sufficientPortions.Days.All(day => day.Meals.Sum(meal => meal.CostVnd * meal.Portion) <= 100_000m),
+    "Daily costs must include portions and stay within budget.");
+var limitedPortions = MenuPlanner.PlanWeek(portionDishes, 70_000, 1800, 60);
+Ensure(limitedPortions.Days.All(day => day.Meals.All(meal => meal.Portion == 1m)) &&
+       limitedPortions.Days.All(day => day.Meals.Sum(meal => meal.CostVnd * meal.Portion) <= 70_000m),
+    "An insufficient calorie budget must reduce portions until the daily cost fits.");
+Ensure(limitedPortions.Notes.Count > 0, "Reduced portions must include a budget note.");
+Ensure(limitedPortions.Days.SelectMany(day => day.Meals).All(meal => meal.Portion is >= 0.5m and <= 3m && meal.Portion * 2m % 1m == 0),
+    "Portions must be in the 0.5 to 3 range in half-portion steps.");
 Ensure(SafetyCheck.Evaluate(new NutritionTotals(3, 0, 0, 0, 0, 1000, 0, 0, 0), 70m, new SafetyFlags(), SafetyThreshold.Defaults).Any(x => x.Code == "EGGS_RED"), "Safety thresholds produce coded alerts.");
 Ensure(BudgetMath.WeeklySavings(new[] { new WeeklyPriceItem(100m, 600m), new WeeklyPriceItem(100m, 800m) }) == 100m, "A weekly pack dearer than 7 daily buys adds 0, not a negative saving (100 + 0).");
 Ensure(BudgetMath.WeeklySavings(new[] { new WeeklyPriceItem(100m, 600m) }) == 100m, "Weekly savings compare seven daily purchases with the weekly price.");

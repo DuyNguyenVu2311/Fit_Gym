@@ -61,6 +61,8 @@ try
     {
         MaTaiKhoan = otherUser.Id,
         HoTen = testMarker + " OTHER MEMBER",
+        NgaySinh = DateTime.Today.AddYears(-30),
+        GioiTinh = "Nam",
         SoDienThoai = "0900000002",
         NgayThamGia = DateTime.Today,
         TrangThai = "HoatDong"
@@ -185,6 +187,50 @@ try
         HiepSo = 1, SoLan = 10, ThoiDiem = DateTime.UtcNow
     });
     await db.SaveChangesAsync();
+
+    var realStore = new NoiBan { TenNoiBan = testMarker + " REAL STORE", LoaiNoiBan = "SieuThi" };
+    var sampleStore = new NoiBan { TenNoiBan = testMarker + " SAMPLE STORE", LoaiNoiBan = "SieuThi" };
+    var realOnlyFood = TestFood(testMarker + " FOOD REAL ONLY");
+    var priorityFood = TestFood(testMarker + " FOOD REAL PRIORITY");
+    var sampleOnlyFood = TestFood(testMarker + " FOOD SAMPLE ONLY");
+    var overrideFood = TestFood(testMarker + " FOOD MEMBER OVERRIDE");
+    var unpricedFood = TestFood(testMarker + " FOOD WITHOUT PRICE");
+    db.NoiBan.AddRange(realStore, sampleStore);
+    db.ThucPham.AddRange(realOnlyFood, priorityFood, sampleOnlyFood, overrideFood, unpricedFood);
+    db.HoSoDinhDuong.Add(new HoSoDinhDuong
+    {
+        MaHoiVien = otherMember.MaHoiVien, MucTieu = "Duy trì", HeSoVanDong = 1.2m, NganSachNgayVnd = 80_000
+    });
+    db.ChiSoCoThe.Add(new ChiSoCoThe
+    {
+        MaHoiVien = otherMember.MaHoiVien, NgayDo = DateTime.Today, ChieuCaoCm = 180m, CanNangKg = 80m
+    });
+    await db.SaveChangesAsync();
+
+    db.GiaThucPham.AddRange(
+        TestMarketPrice(realOnlyFood, realStore, 10_000m, false),
+        TestMarketPrice(priorityFood, realStore, 20_000m, false),
+        TestMarketPrice(priorityFood, sampleStore, 1_000m, true),
+        TestMarketPrice(sampleOnlyFood, sampleStore, 15_000m, true),
+        TestMarketPrice(overrideFood, realStore, 25_000m, false),
+        TestMarketPrice(overrideFood, sampleStore, 15_000m, true));
+    db.GiaRiengHoiVien.Add(new GiaRiengHoiVien
+    {
+        MaHoiVien = otherMember.MaHoiVien, MaThucPham = overrideFood.MaThucPham,
+        GiaVnd = 5_000m, KhoiLuongGram = 100m, NgayCapNhat = DateTime.Today
+    });
+    var breakfast = new MonAn { TenMon = testMarker + " BREAKFAST", LoaiBua = "Sang", CachCheBien = "Luoc" };
+    var lunch = new MonAn { TenMon = testMarker + " LUNCH", LoaiBua = "Trua", CachCheBien = "Luoc" };
+    var dinner = new MonAn { TenMon = testMarker + " DINNER", LoaiBua = "Toi", CachCheBien = "Luoc" };
+    db.MonAn.AddRange(breakfast, lunch, dinner);
+    await db.SaveChangesAsync();
+    db.CongThucMon.AddRange(
+        new CongThucMon { MaMonAn = breakfast.MaMonAn, MaThucPham = realOnlyFood.MaThucPham, SoGram = 100m },
+        new CongThucMon { MaMonAn = breakfast.MaMonAn, MaThucPham = priorityFood.MaThucPham, SoGram = 100m },
+        new CongThucMon { MaMonAn = lunch.MaMonAn, MaThucPham = sampleOnlyFood.MaThucPham, SoGram = 100m },
+        new CongThucMon { MaMonAn = dinner.MaMonAn, MaThucPham = overrideFood.MaThucPham, SoGram = 100m });
+    await db.SaveChangesAsync();
+
     apiProcess = StartApi(connectionString);
     using var http = new HttpClient
     {
@@ -245,6 +291,71 @@ try
     using (var otherLogin = JsonDocument.Parse(await otherLoginResponse.Content.ReadAsStringAsync()))
         otherHttp.DefaultRequestHeaders.Authorization = new("Bearer", otherLogin.RootElement.GetProperty("accessToken").GetString());
 
+    using (var pricesResponse = await otherHttp.GetAsync("/api/member/nutrition/prices"))
+    {
+        Ensure((int)pricesResponse.StatusCode == 200, "Nutrition prices must load for a signed-in member.");
+        using var pricesJson = JsonDocument.Parse(await pricesResponse.Content.ReadAsStringAsync());
+        var prices = pricesJson.RootElement.EnumerateArray().ToArray();
+        var realOnlyPrice = prices.FirstOrDefault(x => x.GetProperty("foodName").GetString() == testMarker + " FOOD REAL ONLY");
+        Ensure(realOnlyPrice.ValueKind != JsonValueKind.Undefined && !realOnlyPrice.GetProperty("sampleData").GetBoolean() &&
+               realOnlyPrice.GetProperty("priceVnd").GetDecimal() == 10_000m,
+            "A real market price must be listed even when it is not sample data.");
+        var priorityPrices = prices.Where(x => x.GetProperty("foodName").GetString() == testMarker + " FOOD REAL PRIORITY").ToArray();
+        Ensure(priorityPrices.Length == 1 && !priorityPrices[0].GetProperty("sampleData").GetBoolean() &&
+               priorityPrices[0].GetProperty("priceVnd").GetDecimal() == 20_000m,
+            "Real market prices must take priority over sample prices.");
+        var sampleOnlyPrice = prices.Single(x => x.GetProperty("foodName").GetString() == testMarker + " FOOD SAMPLE ONLY");
+        Ensure(sampleOnlyPrice.GetProperty("sampleData").GetBoolean() &&
+               sampleOnlyPrice.GetProperty("priceVnd").GetDecimal() == 15_000m,
+            "Sample prices must remain available when a food has no real market price.");
+        var ownPrice = prices.Single(x => x.GetProperty("foodName").GetString() == testMarker + " FOOD MEMBER OVERRIDE");
+        Ensure(ownPrice.GetProperty("memberOverride").GetBoolean() && ownPrice.GetProperty("priceVnd").GetDecimal() == 5_000m,
+            "A member's personal price must take priority over market prices.");
+        var unpriced = prices.Single(x => x.GetProperty("foodName").GetString() == testMarker + " FOOD WITHOUT PRICE");
+        Ensure(unpriced.GetProperty("priceVnd").ValueKind == JsonValueKind.Null &&
+               unpriced.GetProperty("packageWeightGram").ValueKind == JsonValueKind.Null &&
+               unpriced.GetProperty("recordedAt").ValueKind == JsonValueKind.Null,
+            "Foods without market or member prices must still be listed with null price fields.");
+    }
+    using (var weekResponse = await otherHttp.PostAsJsonAsync("/api/member/nutrition/week", new { start = todayVn.ToString("yyyy-MM-dd") }))
+    {
+        Ensure((int)weekResponse.StatusCode == 200,
+            "A weekly menu must be created from real-only, sample, and member-specific food prices.");
+        using var weekJson = JsonDocument.Parse(await weekResponse.Content.ReadAsStringAsync());
+        var meals = weekJson.RootElement.GetProperty("meals").EnumerateArray().ToArray();
+        Ensure(meals.Length == 21, "A generated nutrition week contains 21 meals.");
+        // Real dishes share the catalogue, so only the fixture dishes the planner picked have known costs.
+        var fixtureCosts = new Dictionary<string, decimal>
+        {
+            [testMarker + " BREAKFAST"] = 30_000m, [testMarker + " LUNCH"] = 15_000m, [testMarker + " DINNER"] = 5_000m
+        };
+        var fixtureMeals = meals.Where(x => fixtureCosts.ContainsKey(x.GetProperty("dish").GetString()!)).ToArray();
+        Ensure(fixtureMeals.All(x =>
+            {
+                var portion = x.GetProperty("portion").GetDecimal();
+                return portion is >= 0.5m and <= 3m && portion * 2m % 1m == 0 &&
+                       x.GetProperty("costVnd").GetDecimal() / portion == fixtureCosts[x.GetProperty("dish").GetString()!];
+            }),
+            "Menu costs must include the persisted portion and retain real, sample, and member price priority.");
+    }
+    var saveUnpricedResponse = await otherHttp.PutAsJsonAsync("/api/member/nutrition/prices", new
+    {
+        foodId = unpricedFood.MaThucPham,
+        priceVnd = 12_000m,
+        packageWeightGram = 250m
+    });
+    Ensure((int)saveUnpricedResponse.StatusCode == 204,
+        "A member must be able to add a personal price for a food without a market price.");
+    using (var updatedPrices = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/nutrition/prices")))
+    {
+        var updatedUnpriced = updatedPrices.RootElement.EnumerateArray()
+            .Single(x => x.GetProperty("foodId").GetInt32() == unpricedFood.MaThucPham);
+        Ensure(updatedUnpriced.GetProperty("memberOverride").GetBoolean() &&
+               updatedUnpriced.GetProperty("priceVnd").GetDecimal() == 12_000m &&
+               updatedUnpriced.GetProperty("packageWeightGram").GetDecimal() == 250m,
+            "A saved personal price must replace null market price fields for that member.");
+    }
+
     using (var currentSubscription = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/subscriptions/current")))
     {
         var subscriptionJson = currentSubscription.RootElement;
@@ -270,6 +381,23 @@ try
         Ensure(pendingSubscription.RootElement.GetProperty("pendingFreeze").GetBoolean(), "The current subscription must show its pending freeze request.");
     var duplicateFreeze = await otherHttp.PostAsJsonAsync("/api/member/freezes", new { start = freezeDate, days = 1 });
     Ensure((int)duplicateFreeze.StatusCode == 400, "A second pending freeze request must be rejected.");
+
+    db.ChangeTracker.Clear();
+    var approvedFreeze = await db.BaoLuu.SingleAsync(x => x.MaBaoLuu == requestedFreezeId);
+    approvedFreeze.TrangThai = "DaDuyet";
+    approvedFreeze.MaNguoiDuyet = employee.MaNhanVien;
+    approvedFreeze.NgayDuyet = DateTime.UtcNow;
+    var extendedRegistration = await db.DangKyGoiTap.SingleAsync(x => x.MaDangKy == otherRegistration.MaDangKy);
+    extendedRegistration.NgayKetThuc = extendedRegistration.NgayKetThuc.AddDays(approvedFreeze.SoNgay);
+    var effectiveEndDate = extendedRegistration.NgayKetThuc.Date;
+    await db.SaveChangesAsync();
+    using (var approvedSubscription = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/subscriptions/current")))
+    {
+        var subscriptionJson = approvedSubscription.RootElement;
+        Ensure(subscriptionJson.GetProperty("endDate").GetDateTime().Date == effectiveEndDate.AddDays(-approvedFreeze.SoNgay) &&
+               subscriptionJson.GetProperty("effectiveEndDate").GetDateTime().Date == effectiveEndDate,
+            "An approved freeze must restore the original end date and retain the extended effective end date.");
+    }
 
     using (var planProgress = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/progress/plan")))
     {
@@ -366,13 +494,16 @@ try
         goal = "Duy trì", activityFactor = 1.55m, dailyBudgetVnd = 80000m
     });
     healthyNutritionProfile.EnsureSuccessStatusCode();
-    var noNutritionData = await http.PostAsJsonAsync("/api/member/nutrition/week", new { start = nutritionStart });
-    Ensure((int)noNutritionData.StatusCode == 400 &&
-           (await noNutritionData.Content.ReadAsStringAsync()).Contains("Chưa có đủ thực phẩm", StringComparison.Ordinal),
-        "Week generation must report when sourced foods, prices and recipes are missing.");
+    var healthyWeek = await http.PostAsJsonAsync("/api/member/nutrition/week", new { start = nutritionStart });
+    Ensure((int)healthyWeek.StatusCode == 200,
+        "A healthy member must get a week from the sourced foods, prices and recipes in the database.");
     using (var nutritionWeek = JsonDocument.Parse(await http.GetStringAsync($"/api/member/nutrition/week?start={nutritionStart}")))
-        Ensure(nutritionWeek.RootElement.GetProperty("meals").GetArrayLength() == 0,
-            "A week without sourced meals must return an empty list.");
+        Ensure(nutritionWeek.RootElement.GetProperty("meals").GetArrayLength() == 21,
+            "The created week must be read back with 21 meals.");
+    using (var orderedWeek = JsonDocument.Parse(await http.GetStringAsync($"/api/member/nutrition/week?start={nutritionStart}")))
+        Ensure(orderedWeek.RootElement.GetProperty("meals").EnumerateArray().Take(3).Select(x => x.GetProperty("meal").GetString())
+                   .SequenceEqual(["Sang", "Trua", "Toi"]),
+            "Meals of a day must be listed breakfast, lunch, dinner.");
     Ensure((int)(await http.PutAsJsonAsync("/api/member/nutrition/prices", new
         { foodId = 0, priceVnd = -1m, packageWeightGram = 0m })).StatusCode == 400,
         "An invalid personal food price must be rejected.");
@@ -861,6 +992,30 @@ static AppUser CreateUser(string userName, string email) => new()
     TrangThai = "HoatDong"
 };
 
+static ThucPham TestFood(string name) => new()
+{
+    TenThucPham = name,
+    NhomNOVA = 1,
+    KcalMoi100G = 200m,
+    ProteinGMoi100G = 20m,
+    ChatBeoGMoi100G = 5m,
+    ChatBeoBaoHoaGMoi100G = 1m,
+    DuongTuDoGMoi100G = 0m,
+    MuoiGMoi100G = 0m,
+    Nguon = "API functional test"
+};
+
+static GiaThucPham TestMarketPrice(ThucPham food, NoiBan store, decimal priceVnd, bool sampleData) => new()
+{
+    MaThucPham = food.MaThucPham,
+    MaNoiBan = store.MaNoiBan,
+    GiaVnd = priceVnd,
+    KhoiLuongGram = 100m,
+    NgayGhiNhan = DateTime.Today,
+    LaDuLieuMau = sampleData,
+    NguonUrl = "https://example.test/nutrition-price"
+};
+
 static Process StartApi(string connectionString)
 {
     var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
@@ -912,6 +1067,8 @@ static async Task CleanupAsync(FitGymDbContext db)
     var memberIds = await db.HoiVien.Where(x => x.HoTen.StartsWith(testMarker)).Select(x => x.MaHoiVien).ToListAsync();
     var employeeIds = await db.NhanVien.Where(x => x.HoTen.StartsWith(testMarker)).Select(x => x.MaNhanVien).ToListAsync();
     var packageIds = await db.GoiTap.Where(x => x.TenGoi.StartsWith(testMarker)).Select(x => x.MaGoiTap).ToListAsync();
+    var nutritionFoodIds = await db.ThucPham.Where(x => x.TenThucPham.StartsWith(testMarker)).Select(x => x.MaThucPham).ToListAsync();
+    var nutritionDishIds = await db.MonAn.Where(x => x.TenMon.StartsWith(testMarker)).Select(x => x.MaMonAn).ToListAsync();
     var registrationIds = await db.DangKyGoiTap
         .Where(x => memberIds.Contains(x.MaHoiVien) || packageIds.Contains(x.MaGoiTap))
         .Select(x => x.MaDangKy)
@@ -937,6 +1094,11 @@ static async Task CleanupAsync(FitGymDbContext db)
     db.BuaAnGoiY.RemoveRange(db.BuaAnGoiY.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.GiaRiengHoiVien.RemoveRange(db.GiaRiengHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoDinhDuong.RemoveRange(db.HoSoDinhDuong.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.CongThucMon.RemoveRange(db.CongThucMon.Where(x => nutritionDishIds.Contains(x.MaMonAn)));
+    db.GiaThucPham.RemoveRange(db.GiaThucPham.Where(x => nutritionFoodIds.Contains(x.MaThucPham)));
+    db.MonAn.RemoveRange(db.MonAn.Where(x => nutritionDishIds.Contains(x.MaMonAn)));
+    db.ThucPham.RemoveRange(db.ThucPham.Where(x => nutritionFoodIds.Contains(x.MaThucPham)));
+    db.NoiBan.RemoveRange(db.NoiBan.Where(x => x.TenNoiBan.StartsWith(testMarker)));
     db.CaiDatHoiVien.RemoveRange(db.CaiDatHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(testMarker)));

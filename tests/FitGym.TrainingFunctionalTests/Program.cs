@@ -506,9 +506,11 @@ try
         new NutritionProfileUpdate(NutritionGoals.DuyTri, 1.55m, 80000m));
     Ensure(nutritionProfile.Succeeded && nutritionProfile.Value is { Enabled: true, Targets: not null },
         "A valid nutrition profile must calculate targets from member data and enable nutrition.");
-    var missingCatalog = await nutrition.CreateWeekAsync(newbie.MaHoiVien, today);
-    Ensure(!missingCatalog.Succeeded && missingCatalog.Error!.Contains("Chưa có đủ thực phẩm", StringComparison.Ordinal),
-        "A week cannot be generated until sourced foods, prices and recipes exist.");
+    var sourcedWeek = await nutrition.CreateWeekAsync(newbie.MaHoiVien, today);
+    Ensure(sourcedWeek.Succeeded && sourcedWeek.Value!.Meals.Count == 21 &&
+           sourcedWeek.Value.Meals.All(x => x.Portion is >= 0.5m and <= 3m) &&
+           sourcedWeek.Value.Meals.GroupBy(x => x.Date).All(d => d.Sum(x => x.CostVnd) <= 80000m),
+        "A week from the sourced catalogue must have 21 meals, portions 0.5-3 and stay within the daily budget.");
     var kidneyProfile = await nutrition.SaveProfileAsync(newbie.MaHoiVien,
         new NutritionProfileUpdate(NutritionGoals.DuyTri, 1.55m, 80000m, KidneyDisease: true));
     Ensure(kidneyProfile.Succeeded && kidneyProfile.Value is { Targets: null, Recommendation: not null }

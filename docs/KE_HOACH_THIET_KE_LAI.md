@@ -58,12 +58,12 @@ SQL (`database/FitGym_dinh_duong.sql` + migration):
 Logic (Application, hàm thuần, test trước; [~] giao Codex vòng 3 ngày 18/12, `docs/CODEX_HANDOFF.md`): Mifflin-St Jeor, kcal theo mục tiêu (chặn ≤ 800), protein theo kg, chọn món theo ngân sách và đạm, xoay vòng không lặp món trong tuần, kiểm ngưỡng an toàn, số tiền tiết kiệm khi mua theo tuần.
 API: hồ sơ, thực đơn tuần, đánh dấu bữa, giá riêng, cảnh báo.
 App: bước dinh dưỡng trong onboarding (tùy chọn), Cài đặt dinh dưỡng, thực đơn ngày, sửa giá.
-- [ ] Dữ liệu giá ghi nơi bán, ngày, nhãn "dữ liệu mẫu" (từ `research_notes/Dinh dưỡng ngân sách an toàn/`).
+- [x] (18/12, `database/FitGym_thuc_pham.sql`: giá thật có URL trang sản phẩm, `LaDuLieuMau = 0`) Dữ liệu giá ghi nơi bán, ngày, nhãn "dữ liệu mẫu" (từ `research_notes/Dinh dưỡng ngân sách an toàn/`).
 
 ## Giai đoạn 5. Ráp giao diện và tab Tôi
-- [~] Giao Antigravity các màn còn lại theo bộ màu đã duyệt (vòng 2, 18/12, `docs/CLAUDE_HANDOFF.md`; `progress_page.dart` để sau giai đoạn 3).
-- [ ] Tab Tôi mới: gói tập, ngày còn lại, gia hạn, bảo lưu, thanh toán, check-in; sửa mục tiêu và chỉ số tại chỗ; gom cài đặt.
-- [ ] Review `ecc:flutter-dart-code-review`, `ponytail-review`; cập nhật `context.md` mục 7, 8; `graphify update .`.
+- [x] Giao Antigravity các màn còn lại theo bộ màu đã duyệt (vòng 2, 18/12, `docs/CLAUDE_HANDOFF.md`; `progress_page.dart` để sau giai đoạn 3).
+- [x] (18/12, lô 1 và Phần A) Tab Tôi mới: gói tập, ngày còn lại, gia hạn, bảo lưu, thanh toán, check-in; sửa mục tiêu và chỉ số tại chỗ; gom cài đặt.
+- [x] (18/12; sửa EndDate sau bảo lưu, giá thật bị lọc, nhãn tuần lệch ngày) Review `ecc:flutter-dart-code-review`, `ponytail-review`; cập nhật `context.md` mục 7, 8; `graphify update .`.
 
 ## Thứ tự và phụ thuộc
 - Antigravity làm giao diện song song; Claude làm nghiệp vụ theo thứ tự 2 → 3 → 4.
@@ -83,13 +83,13 @@ App: bước dinh dưỡng trong onboarding (tùy chọn), Cài đặt dinh dư�
 Vai trò: Antigravity thiết kế và code giao diện (`ui-ux-pro-max:design`, `unslop:unslop`, `superpowers`, tìm thêm bằng `find-skills`); Codex hỗ trợ (sửa test theo chuỗi đã đổi, việc cần chạy lệnh); Claude đặt yêu cầu, ràng buộc, kiểm tra và test lại bằng `playwright-cli`.
 Ràng buộc: chỉ đổi phần hiển thị; không đổi API, model, SQL, đích điều hướng, kiểm tra dữ liệu nhập, `Key` test dùng; không thêm/bớt chức năng, không thêm thư viện; màu chữ khoảng cách từ `fit_tokens.dart`; 360 px với chữ 1,5× không tràn; vùng bấm 48 px; `Semantics`; tắt hiệu ứng khi `disableAnimations`.
 Kiểm mỗi đợt: diff không chạm `api_client.dart`, `*_models.dart`, `src/**`, `database/**`; số lời gọi `api.` và `Navigator.` mỗi file không đổi; `flutter analyze` 0 lỗi; `flutter test` đạt (test chỉ đổi chuỗi); `playwright-cli` trên bản web + API thật, 0 lỗi console; ảnh gửi người dùng duyệt.
-- [~] Đợt 1: Tiến bộ, tab Tôi (vòng 8; analyze 0, test 200/200, web 0 lỗi console; chờ người dùng duyệt ảnh `BaoCao/MinhChung_Tuan9/lo1_tien_bo_toi/`)
-- [~] Đợt 2: Hôm nay, check-in sheet, recovery sheet (test 194/194, web 0 lỗi console; chờ duyệt ảnh `lo2_hom_nay/`)
-- [~] Đợt 3: Tập luyện (schedule, plan_preview, workout_log, workout_summary)
-- [ ] Đợt 4: Thư viện, AI (exercises, ai_history, squat_replay, pose_camera_test)
-- [ ] Đợt 5: Hội viên (subscriptions, renewal, history, notifications, change_password)
-- [ ] Đợt 6: Onboarding, hồ sơ tập, khuôn mặt, rà đăng nhập
-- [ ] Đợt 7: Dinh dưỡng (sau backend giai đoạn 4)
+- [x] Đợt 1: Tiến bộ, tab Tôi (vòng 8; analyze 0, test 200/200, web 0 lỗi console; chờ người dùng duyệt ảnh `BaoCao/MinhChung_Tuan9/lo1_tien_bo_toi/`)
+- [x] Đợt 2: Hôm nay, check-in sheet, recovery sheet (test 194/194, web 0 lỗi console; chờ duyệt ảnh `lo2_hom_nay/`)
+- [x] (`82c0db8`) Đợt 3: Tập luyện (schedule, plan_preview, workout_log, workout_summary)
+- [x] (`59ec864`) Đợt 4: Thư viện, AI (exercises, ai_history, squat_replay, pose_camera_test)
+- [x] (`ff1de91`) Đợt 5: Hội viên (subscriptions, renewal, history, notifications, change_password)
+- [x] (`d56c8d7`) Đợt 6: Onboarding, hồ sơ tập, khuôn mặt, rà đăng nhập
+- [x] (`4a6ab86`) Đợt 7: Dinh dưỡng (sau backend giai đoạn 4)
 
 ## Phần A: đổi nghiệp vụ Tiến bộ và tab Tôi (duyệt 18/12/2026)
 Quy tắc: dữ liệu trong SQL, ràng buộc đủ, migration + script `.sql`, test .NET + API + kiểm thử ràng buộc, dữ liệu mẫu cho Duy. Codex làm backend + model Dart, Antigravity làm giao diện, Claude kiểm.
@@ -110,10 +110,10 @@ Quy tắc: dữ liệu trong SQL, ràng buộc đủ, migration + script `.sql`,
    - API: `GET /api/member/progress/plan` → `{planName, weekIndex, totalWeeks, endDate, thisWeek: {planned, completed, missed}, sessionsLeft, last4Weeks: {checkInDays, trainedDays, checkInWithoutTraining}}`.
 4. Giữ các phần giai đoạn 3.
 
-- [ ] A-backend (Codex, sau vòng 7)
-- [ ] A-migration (người dùng chạy)
-- [ ] A-giao diện (Antigravity)
-- [ ] A-kiểm (Claude, playwright-cli)
+- [x] A-backend (Codex, sau vòng 7)
+- [x] A-migration (Claude chạy theo đồng ý của người dùng 18/12, sao lưu `FitGymDev_truoc_BaoLuuHoiVien_1812.bak`)
+- [x] A-giao diện (Antigravity)
+- [x] A-kiểm (Claude, playwright-cli)
 
 ## Phần B: phong cách hiện đại thể thao cho các màn còn lại (duyệt 18/12/2026)
 Đợt 2–6 ở trên, chỉ đổi trình bày. Hướng: số liệu chữ đậm hẹp cỡ lớn kiểu bảng điểm; nút ấn lún + rung nhẹ (HapticFeedback); thẻ hiện lần lượt khi vào màn; hiệu ứng mừng khi xong buổi, đạt PR, xong check-in; vòng tiến độ, thanh góc vát; chuyển màn trượt. Tắt khi `disableAnimations`, không thêm thư viện, màu theo bộ v4.

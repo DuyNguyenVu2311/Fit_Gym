@@ -9,11 +9,11 @@ public sealed record NutritionProfileDto(bool Enabled, string? Goal, decimal? Ac
     bool KidneyDisease, bool Pregnant, bool Breastfeeding, bool OtherCondition, NutritionResult? Targets,
     string? Recommendation, IReadOnlyList<BudgetTier> BudgetTiers);
 public sealed record NutritionMealDto(int Id, DateTime Date, string Meal, string Dish, decimal Kcal,
-    decimal ProteinG, decimal CostVnd, string Status);
+    decimal ProteinG, decimal CostVnd, decimal Portion, string Status);
 public sealed record NutritionWeekDto(DateTime Start, IReadOnlyList<NutritionMealDto> Meals,
     decimal MinBudgetPerDayVnd, IReadOnlyList<string> Notes);
-public sealed record NutritionPriceDto(int FoodId, string FoodName, decimal PriceVnd, decimal PackageWeightGram,
-    DateTime RecordedAt, string? Seller, bool MemberOverride, bool SampleData, string? SourceUrl);
+public sealed record NutritionPriceDto(int FoodId, string FoodName, decimal? PriceVnd, decimal? PackageWeightGram,
+    DateTime? RecordedAt, string? Seller, bool MemberOverride, bool SampleData, string? SourceUrl);
 public sealed record NutritionPriceUpdate(int FoodId, decimal PriceVnd, decimal PackageWeightGram);
 public sealed record NutritionWarningDto(DateTime? Date, SafetyAlert Alert);
 

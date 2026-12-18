@@ -577,10 +577,12 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             {
                 t.HasCheckConstraint("CK_BUA_AN_GOI_Y_LoaiBua", "[LoaiBua] IN ('Sang','Trua','Toi')");
                 t.HasCheckConstraint("CK_BUA_AN_GOI_Y_TrangThai", "[TrangThai] IN ('GoiY','DaAn','AnKhac')");
+                t.HasCheckConstraint("CK_BUA_AN_GOI_Y_SoPhan", "[SoPhan] BETWEEN 0.5 AND 3");
             });
             e.HasKey(x => x.MaBuaAn);
             e.Property(x => x.Ngay).HasColumnType("date");
             e.Property(x => x.LoaiBua).HasMaxLength(12).IsUnicode(false);
+            e.Property(x => x.SoPhan).HasColumnType("decimal(3,1)").HasPrecision(3, 1).HasDefaultValue(1m);
             e.Property(x => x.TrangThai).HasMaxLength(12).IsUnicode(false).HasDefaultValue("GoiY");
             e.HasIndex(x => new { x.MaHoiVien, x.Ngay, x.LoaiBua }).IsUnique();
             e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);

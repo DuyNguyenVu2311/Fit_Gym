@@ -223,6 +223,12 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("Ngay")
                         .HasColumnType("date");
 
+                    b.Property<decimal>("SoPhan")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3, 1)
+                        .HasColumnType("decimal(3,1)")
+                        .HasDefaultValue(1m);
+
                     b.Property<string>("TrangThai")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -241,6 +247,8 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.ToTable("BUA_AN_GOI_Y", null, t =>
                         {
                             t.HasCheckConstraint("CK_BUA_AN_GOI_Y_LoaiBua", "[LoaiBua] IN ('Sang','Trua','Toi')");
+
+                            t.HasCheckConstraint("CK_BUA_AN_GOI_Y_SoPhan", "[SoPhan] BETWEEN 0.5 AND 3");
 
                             t.HasCheckConstraint("CK_BUA_AN_GOI_Y_TrangThai", "[TrangThai] IN ('GoiY','DaAn','AnKhac')");
                         });

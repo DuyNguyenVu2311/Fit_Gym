@@ -214,11 +214,7 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   Future<void> _loadDetails() async {
-    await Future.wait<void>([
-      _loadWeek(),
-      _loadWarnings(),
-      _loadPrices(),
-    ]);
+    await Future.wait<void>([_loadWeek(), _loadWarnings(), _loadPrices()]);
   }
 
   Future<void> _loadWeek() async {
@@ -370,6 +366,7 @@ class _NutritionPageState extends State<NutritionPage> {
                     kcal: item.kcal,
                     proteinG: item.proteinG,
                     costVnd: item.costVnd,
+                    portion: item.portion,
                     status: status,
                   )
                 : item,
@@ -407,10 +404,7 @@ class _NutritionPageState extends State<NutritionPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: FitColors.card,
-      builder: (_) => _PriceEditSheet(
-        apiClient: widget.apiClient,
-        item: item,
-      ),
+      builder: (_) => _PriceEditSheet(apiClient: widget.apiClient, item: item),
     );
     if (saved == true && mounted) {
       await Future.wait<void>([_loadPrices(), _loadWeek()]);
@@ -834,10 +828,7 @@ class _NutritionPageState extends State<NutritionPage> {
     child: Row(
       children: [
         Expanded(child: Text(label, style: FitText.body15)),
-        Switch(
-          value: value,
-          onChanged: _savingProfile ? null : onChanged,
-        ),
+        Switch(value: value, onChanged: _savingProfile ? null : onChanged),
       ],
     ),
   );
@@ -862,40 +853,22 @@ class _NutritionPageState extends State<NutritionPage> {
           ],
           if (targetNotes.isNotEmpty) ...[
             for (final note in targetNotes) ...[
-              _messageBanner(
-                note,
-                critical: targets?.status != 'BinhThuong',
-              ),
+              _messageBanner(note, critical: targets?.status != 'BinhThuong'),
               const SizedBox(height: 10),
             ],
             const SizedBox(height: 4),
           ],
-          FitStaggerEntrance(
-            index: 1,
-            child: _targetsScoreboardCard(profile),
-          ),
+          FitStaggerEntrance(index: 1, child: _targetsScoreboardCard(profile)),
           const SizedBox(height: 14),
-          FitStaggerEntrance(
-            index: 2,
-            child: _budgetCard(profile),
-          ),
+          FitStaggerEntrance(index: 2, child: _budgetCard(profile)),
           if (_warningsError != null || _warnings.isNotEmpty) ...[
             const SizedBox(height: 20),
-            FitStaggerEntrance(
-              index: 3,
-              child: _warningsSection(),
-            ),
+            FitStaggerEntrance(index: 3, child: _warningsSection()),
           ],
           const SizedBox(height: 20),
-          FitStaggerEntrance(
-            index: 4,
-            child: _weeklyMenuSection(),
-          ),
+          FitStaggerEntrance(index: 4, child: _weeklyMenuSection()),
           const SizedBox(height: 20),
-          FitStaggerEntrance(
-            index: 5,
-            child: _pricesSection(),
-          ),
+          FitStaggerEntrance(index: 5, child: _pricesSection()),
         ],
       ),
     );
@@ -910,7 +883,9 @@ class _NutritionPageState extends State<NutritionPage> {
         .toList();
     final progressPool = todayMeals.isNotEmpty ? todayMeals : meals;
     final eatenCount = progressPool.where((m) => m.status == 'DaAn').length;
-    final progress = progressPool.isEmpty ? 0.0 : eatenCount / progressPool.length;
+    final progress = progressPool.isEmpty
+        ? 0.0
+        : eatenCount / progressPool.length;
     final percent = (progress * 100).round();
 
     return FitCard(
@@ -937,7 +912,8 @@ class _NutritionPageState extends State<NutritionPage> {
                 progress: progress,
                 size: 56,
                 strokeWidth: 5,
-                semanticsLabel: 'Đã ăn $eatenCount trên ${progressPool.length} bữa, $percent phần trăm',
+                semanticsLabel:
+                    'Đã ăn $eatenCount trên ${progressPool.length} bữa, $percent phần trăm',
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -1084,9 +1060,7 @@ class _NutritionPageState extends State<NutritionPage> {
           if (daily != null && weekly != null)
             Row(
               children: [
-                Expanded(
-                  child: _moneyCell('Mỗi ngày', fitMoney(daily)),
-                ),
+                Expanded(child: _moneyCell('Mỗi ngày', fitMoney(daily))),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _moneyCell('Mỗi tuần (7 ngày)', fitMoney(weekly)),
@@ -1392,7 +1366,7 @@ class _NutritionPageState extends State<NutritionPage> {
           ),
           const SizedBox(height: 2),
           Text(
-            '${fitKg(totalProtein)} g đạm · ${fitMoney(totalCost)}',
+            '${fitKg((totalProtein * 10).round() / 10)} g đạm · ${fitMoney(totalCost)}',
             style: FitText.label12,
           ),
           const Divider(height: 20),
@@ -1433,8 +1407,18 @@ class _NutritionPageState extends State<NutritionPage> {
           ],
         ),
         const SizedBox(height: 4),
-        Text(
-          meal.dish.trim().isEmpty ? 'Chưa có tên món' : meal.dish,
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: meal.dish.trim().isEmpty ? 'Chưa có tên món' : meal.dish,
+              ),
+              TextSpan(
+                text: ' · ${fitKg(meal.portion)} phần',
+                style: FitText.caption13.copyWith(color: FitColors.t2),
+              ),
+            ],
+          ),
           style: FitText.body15.copyWith(fontWeight: FontWeight.w500),
         ),
         const SizedBox(height: 4),
@@ -1443,7 +1427,10 @@ class _NutritionPageState extends State<NutritionPage> {
           runSpacing: 4,
           children: [
             Text('${fitNumber(meal.kcal)} kcal', style: FitText.caption13),
-            Text('${fitKg(meal.proteinG)} g đạm', style: FitText.caption13),
+            Text(
+              '${fitKg((meal.proteinG * 10).round() / 10)} g đạm',
+              style: FitText.caption13,
+            ),
             Text(fitMoney(meal.costVnd), style: FitText.caption13),
           ],
         ),
@@ -1507,9 +1494,7 @@ class _NutritionPageState extends State<NutritionPage> {
               ? FitColors.raised
               : FitColors.bg,
           borderRadius: BorderRadius.circular(FitRadius.button),
-          border: Border.all(
-            color: selected ? selectedFg : FitColors.line,
-          ),
+          border: Border.all(color: selected ? selectedFg : FitColors.line),
         ),
         child: Text(
           label,
@@ -1569,6 +1554,8 @@ class _NutritionPageState extends State<NutritionPage> {
   );
 
   Widget _priceRow(NutritionPriceModel item, {required bool includeEditKey}) {
+    final priceVnd = item.priceVnd;
+    final packageWeightGram = item.packageWeightGram;
     final sellerLabel = item.seller != null && item.seller!.trim().isNotEmpty
         ? item.seller!.trim()
         : item.memberOverride
@@ -1596,21 +1583,27 @@ class _NutritionPageState extends State<NutritionPage> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          fitMoney(item.priceVnd),
+                          priceVnd == null ? 'Chưa có giá' : fitMoney(priceVnd),
                           style: FitText.number(20, color: FitColors.accent),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '/ ${fitNumber(item.packageWeightGram)} g',
-                      style: FitText.caption13,
-                    ),
+                    if (packageWeightGram != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '/ ${fitNumber(packageWeightGram)} g',
+                        style: FitText.caption13,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$sellerLabel · ${fitDate(item.recordedAt)}',
+                  priceVnd == null
+                      ? 'Thêm giá riêng để tính món'
+                      : item.recordedAt == null
+                      ? sellerLabel
+                      : '$sellerLabel · ${fitDate(item.recordedAt!)}',
                   style: FitText.label12,
                 ),
                 if (item.sampleData || item.memberOverride) ...[
@@ -1714,10 +1707,7 @@ class _NutritionPageState extends State<NutritionPage> {
 }
 
 class _PriceEditSheet extends StatefulWidget {
-  const _PriceEditSheet({
-    required this.apiClient,
-    required this.item,
-  });
+  const _PriceEditSheet({required this.apiClient, required this.item});
 
   final ApiClient apiClient;
   final NutritionPriceModel item;
@@ -1736,10 +1726,10 @@ class _PriceEditSheetState extends State<_PriceEditSheet> {
   void initState() {
     super.initState();
     _priceController = TextEditingController(
-      text: widget.item.priceVnd.round().toString(),
+      text: widget.item.priceVnd?.round().toString() ?? '',
     );
     _weightController = TextEditingController(
-      text: widget.item.packageWeightGram.round().toString(),
+      text: widget.item.packageWeightGram?.round().toString() ?? '',
     );
   }
 
@@ -1805,9 +1795,7 @@ class _PriceEditSheetState extends State<_PriceEditSheet> {
               enabled: !_saving,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: 'Giá (đồng)',
-              ),
+              decoration: const InputDecoration(labelText: 'Giá (đồng)'),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -1855,4 +1843,3 @@ class _PriceEditSheetState extends State<_PriceEditSheet> {
     ),
   );
 }
-

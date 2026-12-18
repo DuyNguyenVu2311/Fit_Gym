@@ -193,4 +193,5 @@ FROM CHI_TIET_BUOI_TAP d
 JOIN HiepKhoiDong h ON h.MaChiTietBuoiTap = d.MaChiTietBuoiTap
 WHERE d.LaKhoiDong = 0;
 
--- 8. Hồ sơ và thực đơn dinh dưỡng của Duy chưa nạp vì ghi chú chưa có mục tiêu, ngân sách và dữ liệu món ăn có nguồn NIN/USDA.
+-- 8. Chưa nạp hồ sơ và thực đơn dinh dưỡng của Duy vì ghi chú chưa có mục tiêu và ngân sách đã được xác nhận.
+-- Dữ liệu thực phẩm/món ăn có nguồn được nạp riêng bằng database/FitGym_thuc_pham.sql; ứng dụng sinh thực đơn theo NutritionService.

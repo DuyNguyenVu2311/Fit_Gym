@@ -166,12 +166,17 @@ public static class MemberEndpoints
             .FirstOrDefaultAsync(cancellationToken);
         if (subscription is null) return Results.NoContent();
         var frozenUntil = await FreezeService.FrozenUntilAsync(db, subscription.MaDangKy, today, cancellationToken);
+        var approvedFreezeDays = await db.BaoLuu.AsNoTracking()
+            .Where(x => x.MaDangKy == subscription.MaDangKy && x.TrangThai == FreezeStatuses.Approved)
+            .SumAsync(x => (int?)x.SoNgay, cancellationToken) ?? 0;
         var pendingFreeze = await db.BaoLuu.AsNoTracking()
             .AnyAsync(x => x.MaDangKy == subscription.MaDangKy && x.TrangThai == FreezeStatuses.Pending, cancellationToken);
+        var effectiveEndDate = subscription.NgayKetThuc;
         return Results.Ok(new CurrentMemberSubscriptionDto(
-            subscription.MaDangKy, subscription.TenGoi, subscription.NgayBatDau, subscription.NgayKetThuc,
+            subscription.MaDangKy, subscription.TenGoi, subscription.NgayBatDau,
+            effectiveEndDate.AddDays(-approvedFreezeDays),
             subscription.TongTien, subscription.TrangThai, subscription.PaymentMethod, subscription.PaymentStatus,
-            subscription.PaymentRequestCode, subscription.NgayKetThuc, frozenUntil,
+            subscription.PaymentRequestCode, effectiveEndDate, frozenUntil,
             IFreezeService.MaxDays(subscription.ThoiHanThang), pendingFreeze));
     }
     private static async Task<IResult> GetSubscriptionsAsync(

@@ -88,7 +88,7 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
         start = start.Date;
         var stored = await db.BuaAnGoiY.AsNoTracking()
             .Where(x => x.MaHoiVien == memberId && x.Ngay >= start && x.Ngay < start.AddDays(7))
-            .OrderBy(x => x.Ngay).ThenBy(x => x.LoaiBua)
+            .OrderBy(x => x.Ngay).ThenBy(x => x.LoaiBua == "Sang" ? 0 : x.LoaiBua == "Trua" ? 1 : 2)
             .ToListAsync(cancellationToken);
         var dishes = await LoadDishesAsync(memberId, cancellationToken);
         var byId = dishes.ToDictionary(x => int.Parse(x.Option.Id), x => x);
@@ -96,8 +96,9 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
         {
             byId.TryGetValue(row.MaMonAn, out var dish);
             return new NutritionMealDto(row.MaBuaAn, row.Ngay, row.LoaiBua,
-                dish?.Name ?? string.Empty, dish?.Option.Kcal ?? 0, dish?.Option.ProteinG ?? 0,
-                dish?.Option.CostVnd ?? 0, row.TrangThai);
+                dish?.Name ?? string.Empty, (dish?.Option.Kcal ?? 0) * row.SoPhan,
+                (dish?.Option.ProteinG ?? 0) * row.SoPhan, (dish?.Option.CostVnd ?? 0) * row.SoPhan,
+                row.SoPhan, row.TrangThai);
         }).ToList();
         var profile = await db.HoSoDinhDuong.AsNoTracking().SingleOrDefaultAsync(x => x.MaHoiVien == memberId, cancellationToken);
         var targets = await GetProfileAsync(memberId, cancellationToken);
@@ -135,6 +136,7 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
             Ngay = start.AddDays(offset),
             LoaiBua = option.Bua,
             MaMonAn = int.Parse(option.Id),
+            SoPhan = option.Portion,
             TrangThai = "GoiY"
         })).ToList();
 
@@ -163,38 +165,35 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
     {
         var overrides = await db.GiaRiengHoiVien.AsNoTracking().Where(x => x.MaHoiVien == memberId)
             .ToDictionaryAsync(x => x.MaThucPham, cancellationToken);
-        var samples = await (from price in db.GiaThucPham.AsNoTracking()
-                             join store in db.NoiBan.AsNoTracking() on price.MaNoiBan equals store.MaNoiBan
-                             join food in db.ThucPham.AsNoTracking() on price.MaThucPham equals food.MaThucPham
-                             where price.LaDuLieuMau
-                             orderby food.TenThucPham, price.NgayGhiNhan descending
-                             select new { price, store.TenNoiBan, food.TenThucPham }).ToListAsync(cancellationToken);
+        var marketPrices = await (from price in db.GiaThucPham.AsNoTracking()
+                                  join store in db.NoiBan.AsNoTracking() on price.MaNoiBan equals store.MaNoiBan
+                                  join food in db.ThucPham.AsNoTracking() on price.MaThucPham equals food.MaThucPham
+                                  orderby food.TenThucPham, price.NgayGhiNhan descending
+                                  select new { price, store.TenNoiBan, food.TenThucPham }).ToListAsync(cancellationToken);
+        var foods = await db.ThucPham.AsNoTracking()
+            .Select(x => new { x.MaThucPham, x.TenThucPham }).ToListAsync(cancellationToken);
+        var marketPricesByFood = marketPrices.GroupBy(x => x.price.MaThucPham)
+            .ToDictionary(x => x.Key, x => x.ToArray());
         var result = new List<NutritionPriceDto>();
-        foreach (var group in samples.GroupBy(x => x.price.MaThucPham))
+        foreach (var food in foods)
         {
-            if (overrides.TryGetValue(group.Key, out var own))
+            if (overrides.TryGetValue(food.MaThucPham, out var own))
             {
-                var first = group.First();
-                result.Add(new(group.Key, first.TenThucPham, own.GiaVnd, own.KhoiLuongGram, own.NgayCapNhat,
+                result.Add(new(food.MaThucPham, food.TenThucPham, own.GiaVnd, own.KhoiLuongGram, own.NgayCapNhat,
                     null, true, false, null));
                 continue;
             }
-            result.AddRange(group.Select(x => new NutritionPriceDto(group.Key, x.TenThucPham,
-                x.price.GiaVnd, x.price.KhoiLuongGram, x.price.NgayGhiNhan, x.TenNoiBan,
-                false, x.price.LaDuLieuMau, x.price.NguonUrl)));
-        }
+            if (!marketPricesByFood.TryGetValue(food.MaThucPham, out var foodPrices))
+            {
+                result.Add(new(food.MaThucPham, food.TenThucPham, null, null, null, null, false, false, null));
+                continue;
+            }
 
-        var sampleIds = samples.Select(x => x.price.MaThucPham).ToHashSet();
-        var overrideIdsWithoutSample = overrides.Keys.Where(x => !sampleIds.Contains(x)).ToArray();
-        var foodsWithoutSample = await db.ThucPham.AsNoTracking()
-            .Where(x => overrideIdsWithoutSample.Contains(x.MaThucPham))
-            .Select(x => new { x.MaThucPham, x.TenThucPham }).ToListAsync(cancellationToken);
-        result.AddRange(foodsWithoutSample.Select(x =>
-        {
-            var own = overrides[x.MaThucPham];
-            return new NutritionPriceDto(x.MaThucPham, x.TenThucPham, own.GiaVnd, own.KhoiLuongGram,
-                own.NgayCapNhat, null, true, false, null);
-        }));
+            var realPrices = foodPrices.Where(x => !x.price.LaDuLieuMau).ToArray();
+            result.AddRange((realPrices.Length > 0 ? realPrices : foodPrices).Select(x => new NutritionPriceDto(
+                food.MaThucPham, food.TenThucPham, x.price.GiaVnd, x.price.KhoiLuongGram,
+                x.price.NgayGhiNhan, x.TenNoiBan, false, x.price.LaDuLieuMau, x.price.NguonUrl)));
+        }
         return result.OrderBy(x => x.FoodName).ThenBy(x => x.Seller).ToList();
     }
 
@@ -253,14 +252,15 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
         var alerts = new List<NutritionWarningDto>();
         foreach (var day in Enumerable.Range(0, 7).Select(offset => start.AddDays(offset)))
         {
-            var selected = meals.Where(x => x.Ngay == day).Select(x => dishes[x.MaMonAn]).ToList();
+            var selected = meals.Where(x => x.Ngay == day)
+                .Select(x => new DishPortion(dishes[x.MaMonAn], x.SoPhan)).ToList();
             if (selected.Count == 0) continue;
             var totals = Totals(selected);
             alerts.AddRange(SafetyCheck.Evaluate(totals, metricWeight.Value, flags,
                     rules.Where(x => x.AppliesTo != "WeeklyRedMeat").ToList())
                 .Select(x => new NutritionWarningDto(day, x)));
         }
-        var weekTotals = Totals(meals.Select(x => dishes[x.MaMonAn]).ToList());
+        var weekTotals = Totals(meals.Select(x => new DishPortion(dishes[x.MaMonAn], x.SoPhan)).ToList());
         alerts.AddRange(SafetyCheck.Evaluate(weekTotals, metricWeight.Value, flags,
                 rules.Where(x => x.AppliesTo == "WeeklyRedMeat").ToList())
             .Select(x => new NutritionWarningDto(null, x)));
@@ -275,7 +275,7 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
                                  select new { recipe, dish, food }).ToListAsync(cancellationToken);
         var ownPrices = await db.GiaRiengHoiVien.AsNoTracking().Where(x => x.MaHoiVien == memberId)
             .ToDictionaryAsync(x => x.MaThucPham, cancellationToken);
-        var marketPrices = await db.GiaThucPham.AsNoTracking().Where(x => x.LaDuLieuMau)
+        var marketPrices = await db.GiaThucPham.AsNoTracking()
             .OrderByDescending(x => x.NgayGhiNhan).ToListAsync(cancellationToken);
         var groups = ingredients.GroupBy(x => x.dish.MaMonAn);
         var result = new List<DishData>();
@@ -306,10 +306,13 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
                     cost += own.GiaVnd * grams / own.KhoiLuongGram;
                 else
                 {
-                    var sample = marketPrices.Where(x => x.MaThucPham == row.food.MaThucPham && x.KhoiLuongGram > 0)
-                        .OrderBy(x => x.GiaVnd / x.KhoiLuongGram).FirstOrDefault();
-                    if (sample is null) missingPrice = true;
-                    else cost += sample.GiaVnd * grams / sample.KhoiLuongGram;
+                    var availablePrices = marketPrices.Where(x => x.MaThucPham == row.food.MaThucPham && x.KhoiLuongGram > 0).ToArray();
+                    var realPrices = availablePrices.Where(x => !x.LaDuLieuMau).ToArray();
+                    var preferredPrices = realPrices.Length > 0 ? realPrices : availablePrices;
+                    var marketPrice = preferredPrices.OrderBy(x => x.GiaVnd / x.KhoiLuongGram)
+                        .ThenByDescending(x => x.NgayGhiNhan).FirstOrDefault();
+                    if (marketPrice is null) missingPrice = true;
+                    else cost += marketPrice.GiaVnd * grams / marketPrice.KhoiLuongGram;
                 }
             }
             if (missingPrice || name is null || meal is null) continue;
@@ -321,13 +324,14 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
         return result;
     }
 
-    private static NutritionTotals Totals(IEnumerable<DishData> dishes)
+    private static NutritionTotals Totals(IEnumerable<DishPortion> dishes)
     {
         var list = dishes.ToList();
-        return new NutritionTotals(list.Sum(x => x.Option.Eggs), list.Sum(x => x.Option.ProteinG),
-            list.Sum(x => x.Option.SaltG), list.Sum(x => x.Option.FreeSugarG), list.Sum(x => x.Option.SatFatG),
-            list.Sum(x => x.Option.Kcal), list.Sum(x => x.RedMeatG), list.Sum(x => x.ProcessedMeatG),
-            list.Sum(x => x.HighMercuryServings));
+        return new NutritionTotals(list.Sum(x => x.Dish.Option.Eggs * x.Portion),
+            list.Sum(x => x.Dish.Option.ProteinG * x.Portion), list.Sum(x => x.Dish.Option.SaltG * x.Portion),
+            list.Sum(x => x.Dish.Option.FreeSugarG * x.Portion), list.Sum(x => x.Dish.Option.SatFatG * x.Portion),
+            list.Sum(x => x.Dish.Option.Kcal * x.Portion), list.Sum(x => x.Dish.RedMeatG * x.Portion),
+            list.Sum(x => x.Dish.ProcessedMeatG * x.Portion), list.Sum(x => x.Dish.HighMercuryServings * x.Portion));
     }
 
     private static NutritionProfileDto MakeProfile(HoSoDinhDuong profile, string? gender, DateTime? birthDate,
@@ -365,4 +369,5 @@ public sealed class NutritionService(FitGymDbContext db) : INutritionService
 
     private sealed record DishData(string Name, DishOption Option, decimal RedMeatG,
         decimal ProcessedMeatG, decimal HighMercuryServings);
+    private sealed record DishPortion(DishData Dish, decimal Portion);
 }

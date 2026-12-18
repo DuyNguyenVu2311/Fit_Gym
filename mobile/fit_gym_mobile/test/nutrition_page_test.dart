@@ -49,6 +49,7 @@ Map<String, dynamic> _meal({
   int id = 41,
   DateTime? date,
   String status = 'GoiY',
+  num portion = 1,
 }) => {
   'id': id,
   'date': (date ?? _weekStart()).toIso8601String(),
@@ -57,6 +58,7 @@ Map<String, dynamic> _meal({
   'kcal': 512,
   'proteinG': 28.5,
   'costVnd': 24000,
+  'portion': portion,
   'status': status,
 };
 
@@ -77,9 +79,11 @@ class _NutritionServer {
     this.errorMessage = 'Máy chủ đang bảo trì, thử lại sau.',
     Map<String, dynamic>? initialProfile,
     Map<String, dynamic>? initialWeek,
+    List<Object?>? initialPrices,
     List<Object?>? initialWarnings,
   }) : profile = initialProfile ?? _profile(),
        week = initialWeek ?? _week(),
+       prices = initialPrices ?? [],
        warnings = initialWarnings ?? [];
 
   bool hasProfile;
@@ -87,6 +91,7 @@ class _NutritionServer {
   final String errorMessage;
   Map<String, dynamic> profile;
   Map<String, dynamic> week;
+  final List<Object?> prices;
   final List<Object?> warnings;
   final requests = <http.Request>[];
 
@@ -130,7 +135,7 @@ class _NutritionServer {
       case 'GET /api/member/nutrition/warnings':
         return _json(warnings);
       case 'GET /api/member/nutrition/prices':
-        return _json(<Object>[]);
+        return _json(prices);
       default:
         return _json({'message': 'Không tìm thấy endpoint.'}, status: 404);
     }
@@ -264,6 +269,23 @@ void main() {
     expect(find.text('123,5'), findsOneWidget);
   });
 
+  testWidgets('meal row shows its portion beside the dish name', (
+    tester,
+  ) async {
+    final server = _NutritionServer(
+      initialWeek: _week(meals: [_meal(portion: 1.5)]),
+    );
+    await _pump(tester, await server.client());
+
+    final portion = find.textContaining('1,5 phần');
+    await tester.scrollUntilVisible(
+      portion,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(portion, findsOneWidget);
+  });
+
   testWidgets('an empty week can be created with a POST request', (
     tester,
   ) async {
@@ -334,6 +356,40 @@ void main() {
       server.requestsTo('GET', '/api/member/nutrition/warnings'),
       isNotEmpty,
     );
+  });
+
+  testWidgets('an unpriced food can be opened in the price editor', (
+    tester,
+  ) async {
+    final server = _NutritionServer(
+      initialPrices: [
+        {
+          'foodId': 99,
+          'foodName': 'Đậu nành',
+          'priceVnd': null,
+          'packageWeightGram': null,
+          'recordedAt': null,
+          'seller': null,
+          'memberOverride': false,
+          'sampleData': false,
+          'sourceUrl': null,
+        },
+      ],
+    );
+    await _pump(tester, await server.client());
+
+    final edit = find.byKey(const Key('price-edit-99'));
+    await tester.scrollUntilVisible(
+      edit,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Chưa có giá'), findsOneWidget);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sửa giá riêng'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
   });
 
   testWidgets('server error messages are displayed without rewriting', (

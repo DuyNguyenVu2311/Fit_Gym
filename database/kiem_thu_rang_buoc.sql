@@ -348,6 +348,8 @@ EXEC #thu 'NCK16', N'CK_GIA_RIENG_HOI_VIEN_Gia: giá bằng 0', 'LOI', N'UPDATE 
 EXEC #thu 'NCK17', N'CK_GIA_RIENG_HOI_VIEN_KhoiLuong: khối lượng bằng 0', 'LOI', N'UPDATE GIA_RIENG_HOI_VIEN SET KhoiLuongGram = 0 WHERE MaHoiVien = {hv} AND MaThucPham = {food}', 'CK_GIA_RIENG_HOI_VIEN_KhoiLuong';
 EXEC #thu 'NCK18', N'CK_CONG_THUC_MON_SoPhanCa: số phần cá âm', 'LOI', N'UPDATE CONG_THUC_MON SET SoPhanCaNhieuThuyNgan = -1 WHERE MaMonAn = {dish} AND MaThucPham = {food}', 'CK_CONG_THUC_MON_SoPhanCa';
 EXEC #thu 'NCK19', N'CK_BUA_AN_GOI_Y_LoaiBua: mã bữa không hợp lệ', 'LOI', N'UPDATE BUA_AN_GOI_Y SET LoaiBua = ''Phu'' WHERE MaBuaAn = {meal}', 'CK_BUA_AN_GOI_Y_LoaiBua';
+EXEC #thu 'NCK20', N'CK_BUA_AN_GOI_Y_SoPhan: khẩu phần dưới 0,5', 'LOI', N'UPDATE BUA_AN_GOI_Y SET SoPhan = 0.4 WHERE MaBuaAn = {meal}', 'CK_BUA_AN_GOI_Y_SoPhan';
+EXEC #thu 'NCK21', N'CK_BUA_AN_GOI_Y_SoPhan: khẩu phần 1,5 hợp lệ', 'OK', N'UPDATE BUA_AN_GOI_Y SET SoPhan = 1.5 WHERE MaBuaAn = {meal}';
 
 EXEC #thu 'NUQ01', N'IX_THUC_PHAM_TenThucPham: tên thực phẩm trùng', 'LOI', N'INSERT THUC_PHAM (TenThucPham, NhomNOVA, KcalMoi100G, ProteinGMoi100G, ChatBeoGMoi100G, ChatBeoBaoHoaGMoi100G, DuongTuDoGMoi100G, MuoiGMoi100G, LaThitDo, LaThitCheBien, LaCaNhieuThuyNgan, Nguon) SELECT TenThucPham, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, N''KT'' FROM THUC_PHAM WHERE MaThucPham = {food}', 'IX_THUC_PHAM_TenThucPham';
 EXEC #thu 'NUQ07', N'IX_NOI_BAN_TenNoiBan: tên nơi bán trùng', 'LOI', N'INSERT NOI_BAN (TenNoiBan, LoaiNoiBan) SELECT TenNoiBan, LoaiNoiBan FROM NOI_BAN WHERE MaNoiBan = {nban}', 'IX_NOI_BAN_TenNoiBan';

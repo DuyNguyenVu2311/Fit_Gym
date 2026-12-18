@@ -1,4 +1,5 @@
 double _number(Object? value) => (value as num).toDouble();
+DateTime _dateOnly(String value) => DateTime.parse(value.split('T').first);
 String _day(DateTime value) => value.toIso8601String().substring(0, 10);
 
 class NutritionTargetModel {
@@ -147,18 +148,20 @@ class NutritionMealModel {
     required this.kcal,
     required this.proteinG,
     required this.costVnd,
+    required this.portion,
     required this.status,
   });
 
   factory NutritionMealModel.fromJson(Map<String, dynamic> json) =>
       NutritionMealModel(
         id: json['id'] as int,
-        date: DateTime.parse(json['date'] as String),
+        date: _dateOnly(json['date'] as String),
         meal: json['meal'] as String,
         dish: json['dish'] as String,
         kcal: _number(json['kcal']),
         proteinG: _number(json['proteinG']),
         costVnd: _number(json['costVnd']),
+        portion: json['portion'] == null ? 1 : _number(json['portion']),
         status: json['status'] as String,
       );
 
@@ -169,6 +172,7 @@ class NutritionMealModel {
   final double kcal;
   final double proteinG;
   final double costVnd;
+  final double portion;
   final String status;
 }
 
@@ -182,7 +186,7 @@ class NutritionWeekModel {
 
   factory NutritionWeekModel.fromJson(Map<String, dynamic> json) =>
       NutritionWeekModel(
-        start: DateTime.parse(json['start'] as String),
+        start: _dateOnly(json['start'] as String),
         meals: [
           for (final meal in json['meals'] as List)
             NutritionMealModel.fromJson(meal as Map<String, dynamic>),
@@ -222,9 +226,13 @@ class NutritionPriceModel {
       NutritionPriceModel(
         foodId: json['foodId'] as int,
         foodName: json['foodName'] as String,
-        priceVnd: _number(json['priceVnd']),
-        packageWeightGram: _number(json['packageWeightGram']),
-        recordedAt: DateTime.parse(json['recordedAt'] as String),
+        priceVnd: json['priceVnd'] == null ? null : _number(json['priceVnd']),
+        packageWeightGram: json['packageWeightGram'] == null
+            ? null
+            : _number(json['packageWeightGram']),
+        recordedAt: json['recordedAt'] == null
+            ? null
+            : _dateOnly(json['recordedAt'] as String),
         seller: json['seller'] as String?,
         memberOverride: json['memberOverride'] as bool,
         sampleData: json['sampleData'] as bool,
@@ -233,9 +241,9 @@ class NutritionPriceModel {
 
   final int foodId;
   final String foodName;
-  final double priceVnd;
-  final double packageWeightGram;
-  final DateTime recordedAt;
+  final double? priceVnd;
+  final double? packageWeightGram;
+  final DateTime? recordedAt;
   final String? seller;
   final bool memberOverride;
   final bool sampleData;
@@ -272,9 +280,7 @@ class NutritionSafetyAlertModel {
   factory NutritionSafetyAlertModel.fromJson(Map<String, dynamic> json) {
     final alert = json['alert'] as Map<String, dynamic>;
     return NutritionSafetyAlertModel(
-      date: json['date'] == null
-          ? null
-          : DateTime.parse(json['date'] as String),
+      date: json['date'] == null ? null : _dateOnly(json['date'] as String),
       code: alert['code'] as String,
       level: alert['level'] as String,
       message: alert['message'] as String,

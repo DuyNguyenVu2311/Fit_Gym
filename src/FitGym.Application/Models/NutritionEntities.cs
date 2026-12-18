@@ -83,6 +83,7 @@ public sealed class BuaAnGoiY
     public DateTime Ngay { get; set; }
     public string LoaiBua { get; set; } = string.Empty;
     public int MaMonAn { get; set; }
+    public decimal SoPhan { get; set; } = 1m;
     public string TrangThai { get; set; } = string.Empty;
 }
 
