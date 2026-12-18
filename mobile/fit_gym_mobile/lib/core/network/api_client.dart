@@ -8,6 +8,7 @@ import '../../features/member/member_models.dart';
 import '../../features/member/renewal_models.dart';
 import '../../features/member/training_models.dart';
 import '../../features/member/plan_models.dart';
+import '../../features/member/progress_models.dart';
 import '../../features/organization/organization_brand.dart';
 import '../../features/onboarding/onboarding_models.dart';
 import '../../features/workout/workout_models.dart';
@@ -298,6 +299,24 @@ class ApiClient {
               }))
               as Map<String, dynamic>)['sessionId']
           as int;
+
+  /// Weekly sets per group, AI faults per week, weight trend and today's rest check-in.
+  Future<ProgressInsights> progressInsights() async =>
+      ProgressInsights.fromJson(await _get('/api/member/progress/insights') as Map<String, dynamic>);
+
+  /// Saves today's rest check-in (CHECKIN_NGHI_NGOI, hội viên tự khai) and returns whether to train lighter.
+  Future<RecoveryAdvice> saveRecovery(double sleepHours, int energy, int soreness) async =>
+      RecoveryAdvice.fromJson(await _post('/api/member/recovery-checkins', {
+            'sleepHours': sleepHours,
+            'energy': energy,
+            'soreness': soreness,
+          }) as Map<String, dynamic>);
+
+  Future<MemberSettings> settings() async =>
+      MemberSettings.fromJson(await _get('/api/member/settings') as Map<String, dynamic>);
+
+  Future<void> saveSettings(MemberSettings settings) =>
+      _put('/api/member/settings', settings.toJson(), allowNoContent: true);
 
   /// Ids of the notices the member has read (THONG_BAO_DA_DOC).
   Future<Set<String>> loadReadNoticeIds() async =>

@@ -156,7 +156,7 @@ class _HistoryPageState extends State<HistoryPage> {
     final pendingQr = p.status == 'ChoThanhToan' && p.method == 'QR';
     final (label, color) = switch (p.status) {
       'ThanhCong' => ('Thành công', FitColors.positive),
-      'ChoThanhToan' => ('Chờ xác nhận', FitColors.accent),
+      'ChoThanhToan' => ('Chờ xác nhận', FitColors.warn),
       _ => ('Không thành công', FitColors.t3),
     };
     return InkWell(

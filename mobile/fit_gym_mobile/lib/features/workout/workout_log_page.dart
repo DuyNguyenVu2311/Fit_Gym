@@ -13,13 +13,17 @@ import 'workout_summary_page.dart';
 import '../ai/squat_check.dart';
 
 class _SetRow {
-  _SetRow({String kg = '', String value = '', this.done = false})
-    : kg = TextEditingController(text: kg),
-      value = TextEditingController(text: value);
+  _SetRow({
+    String kg = '',
+    String value = '',
+    this.done = false,
+    this.warmup = false,
+  }) : kg = TextEditingController(text: kg),
+       value = TextEditingController(text: value);
 
   final TextEditingController kg, value;
   // Typed by the member but not saved with ✓ yet; leaving the page would lose it.
-  bool done, saving = false, edited = false;
+  bool done, warmup, saving = false, edited = false;
 
   void dispose() {
     kg.dispose();
@@ -116,6 +120,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       kg: source?.weightKg == null ? '' : fitKg(source!.weightKg!),
       value: value?.toString() ?? '',
       done: logged != null,
+      warmup: logged?.warmup ?? source?.warmup ?? false,
     );
   }
 
@@ -153,6 +158,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           setNumber: setNumber,
           reps: value,
           weightKg: x.usesWeight ? kg : null,
+          warmup: row.warmup,
         ),
       );
       if (!mounted) return;
@@ -475,6 +481,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         : prev.weightKg == null
         ? '${prev.reps} lần'
         : '${fitKg(prev.weightKg!)} kg × ${prev.reps}';
+    final muted = row.warmup;
     return Container(
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -482,54 +489,119 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         color: row.done ? FitColors.accent.withValues(alpha: 0.08) : null,
         borderRadius: BorderRadius.circular(FitRadius.control),
       ),
-      child: Row(
+      child: Column(
         children: [
-          SizedBox(
-            width: 32,
-            child: Text('$n', style: FitText.number(20, color: FitColors.t2)),
-          ),
-          Expanded(child: Text(prevText, style: FitText.caption13)),
-          if (x.usesWeight)
-            SizedBox(
-              width: 64,
-              child: _field(
-                'kg-${x.exerciseId}-$n',
-                row,
-                row.kg,
-                row.done || !canEdit,
-                true,
-              ),
-            ),
-          SizedBox(
-            width: 60,
-            child: _field(
-              'reps-${x.exerciseId}-$n',
-              row,
-              row.value,
-              row.done || !canEdit,
-              false,
-            ),
-          ),
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              key: ValueKey('done-${x.exerciseId}-$n'),
-              tooltip: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
-              onPressed: canEdit ? () => _toggle(x, i) : null,
-              icon: Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: row.done ? FitColors.accent : FitColors.raised,
-                  borderRadius: BorderRadius.circular(FitRadius.chip),
-                ),
-                child: Icon(
-                  LucideIcons300.check,
-                  size: 18,
-                  color: row.done ? Colors.white : FitColors.t3,
+          Row(
+            children: [
+              SizedBox(
+                width: 32,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$n',
+                      style: FitText.number(
+                        20,
+                        color: muted ? FitColors.t3 : FitColors.t2,
+                      ),
+                    ),
+                    if (muted)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FitColors.raised,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'KĐ',
+                          style: FitText.label12.copyWith(
+                            fontSize: 10,
+                            color: FitColors.t3,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
+              Expanded(
+                child: Text(
+                  prevText,
+                  style: FitText.caption13.copyWith(
+                    color: muted ? FitColors.t3 : null,
+                  ),
+                ),
+              ),
+              if (x.usesWeight)
+                SizedBox(
+                  width: 64,
+                  child: _field(
+                    'kg-${x.exerciseId}-$n',
+                    row,
+                    row.kg,
+                    row.done || !canEdit,
+                    true,
+                  ),
+                ),
+              SizedBox(
+                width: 60,
+                child: _field(
+                  'reps-${x.exerciseId}-$n',
+                  row,
+                  row.value,
+                  row.done || !canEdit,
+                  false,
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: IconButton(
+                  key: ValueKey('done-${x.exerciseId}-$n'),
+                  tooltip: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
+                  onPressed: canEdit ? () => _toggle(x, i) : null,
+                  icon: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: row.done ? FitColors.accent : FitColors.raised,
+                      borderRadius: BorderRadius.circular(FitRadius.chip),
+                    ),
+                    child: Icon(
+                      LucideIcons300.check,
+                      size: 18,
+                      color: row.done ? FitColors.onAccent : FitColors.t3,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              const SizedBox(width: 32),
+              Text(
+                'Khởi động',
+                style: FitText.label12.copyWith(
+                  color: muted ? FitColors.t2 : FitColors.t3,
+                ),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                height: 28,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Switch(
+                    key: Key('warmup-${x.exerciseId}-$n'),
+                    value: row.warmup,
+                    onChanged: canEdit && !row.done
+                        ? (v) => setState(() => row.warmup = v)
+                        : null,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -559,7 +631,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           decimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
         ),
       ],
-      style: FitText.number(20),
+      style: FitText.number(20, color: row.warmup ? FitColors.t3 : FitColors.t1),
       decoration: const InputDecoration(
         isDense: true,
         contentPadding: EdgeInsets.symmetric(vertical: 8),
@@ -577,13 +649,16 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           style: FitText.body15.copyWith(color: FitColors.onDarkMuted),
         ),
         const SizedBox(width: 12),
-        Text(_clock(_restLeft), style: FitText.number(32, color: Colors.white)),
+        Text(
+          _clock(_restLeft),
+          style: FitText.number(32, color: FitColors.onAccent),
+        ),
         const Spacer(),
         TextButton(
           onPressed: _skipRest,
           child: Text(
             'Bỏ qua',
-            style: FitText.body15.copyWith(color: Colors.white),
+            style: FitText.body15.copyWith(color: FitColors.onAccent),
           ),
         ),
       ],

@@ -1,4 +1,4 @@
-﻿-- Script tạo CSDL FitGym từ 29 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
+-- Script tạo CSDL FitGym từ 30 migration (idempotent: chạy lại trên CSDL đã có không tạo trùng).
 -- Sinh lại: dotnet ef migrations script --idempotent -p src/FitGym.Infrastructure -s src/FitGym.Api -o database/FitGym_schema.sql
 --          rồi chép lại phần đầu này (3 lệnh SET cần cho chỉ mục có điều kiện lọc khi chạy bằng sqlcmd).
 -- Chạy: sqlcmd -S .\SQLEXPRESS -E -C -d <TenCSDL> -b -f 65001 -i database/FitGym_schema.sql
@@ -2901,6 +2901,98 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261217173553_AiRulesCatalog', N'9.0.0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218012906_ProgressRecovery'
+)
+BEGIN
+    ALTER TABLE [CHI_TIET_BUOI_TAP] ADD [LaKhoiDong] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218012906_ProgressRecovery'
+)
+BEGIN
+    CREATE TABLE [CAI_DAT_HOI_VIEN] (
+        [MaHoiVien] int NOT NULL,
+        [GioNhacNghiNgoi] time NOT NULL DEFAULT '07:00:00',
+        [BatNhacNghiNgoi] bit NOT NULL DEFAULT CAST(1 AS bit),
+        [BatDinhDuong] bit NOT NULL,
+        CONSTRAINT [PK_CAI_DAT_HOI_VIEN] PRIMARY KEY ([MaHoiVien]),
+        CONSTRAINT [FK_CAI_DAT_HOI_VIEN_HOI_VIEN_MaHoiVien] FOREIGN KEY ([MaHoiVien]) REFERENCES [HOI_VIEN] ([MaHoiVien]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218012906_ProgressRecovery'
+)
+BEGIN
+    CREATE TABLE [CHECKIN_NGHI_NGOI] (
+        [MaCheckIn] int NOT NULL IDENTITY,
+        [MaHoiVien] int NOT NULL,
+        [Ngay] date NOT NULL,
+        [GioNgu] decimal(3,1) NOT NULL,
+        [NangLuong] int NOT NULL,
+        [DauCo] int NOT NULL,
+        [ThoiDiem] datetime2 NOT NULL,
+        CONSTRAINT [PK_CHECKIN_NGHI_NGOI] PRIMARY KEY ([MaCheckIn]),
+        CONSTRAINT [CK_CHECKIN_NGHI_NGOI_GioNgu] CHECK ([GioNgu] BETWEEN 0 AND 16),
+        CONSTRAINT [CK_CHECKIN_NGHI_NGOI_ThangDiem] CHECK ([NangLuong] BETWEEN 1 AND 5 AND [DauCo] BETWEEN 1 AND 5),
+        CONSTRAINT [FK_CHECKIN_NGHI_NGOI_HOI_VIEN_MaHoiVien] FOREIGN KEY ([MaHoiVien]) REFERENCES [HOI_VIEN] ([MaHoiVien]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218012906_ProgressRecovery'
+)
+BEGIN
+    CREATE TABLE [THAM_SO_HE_THONG] (
+        [MaThamSo] varchar(50) NOT NULL,
+        [GiaTri] decimal(9,3) NOT NULL,
+        [DonVi] nvarchar(20) NOT NULL,
+        [MoTa] nvarchar(300) NOT NULL,
+        [NguonThamKhao] nvarchar(500) NOT NULL,
+        CONSTRAINT [PK_THAM_SO_HE_THONG] PRIMARY KEY ([MaThamSo])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218012906_ProgressRecovery'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_CHECKIN_NGHI_NGOI_MaHoiVien_Ngay] ON [CHECKIN_NGHI_NGOI] ([MaHoiVien], [Ngay]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218012906_ProgressRecovery'
+)
+BEGIN
+    INSERT INTO THAM_SO_HE_THONG (MaThamSo, GiaTri, DonVi, MoTa, NguonThamKhao)
+    SELECT v.MaThamSo, v.GiaTri, v.DonVi, v.MoTa, v.NguonThamKhao
+    FROM (VALUES
+        ('HE_SO_HIEP_GIAN_TIEP', 0.5, N'hiệp', N'Một hiệp tính cho nhóm cơ phụ của bài khi đếm số hiệp mỗi tuần',
+         N'Pelland và cộng sự 2025, cách đếm "fractional" (preprint SportRxiv, chưa bình duyệt)'),
+        ('NGU_IT_GIO', 6, N'giờ', N'Ngủ dưới mức này thì gợi ý tập nhẹ hơn', N'Quy ước đồ án'),
+        ('DAU_CO_CAO', 4, N'điểm 1-5', N'Đau cơ từ mức này thì gợi ý tập nhẹ hơn', N'Quy ước đồ án'),
+        ('HE_SO_LAM_MUOT_CAN_NANG', 0.3, N'hệ số', N'Hệ số làm mượt hàm mũ cho đường xu hướng cân nặng', N'Quy ước đồ án')
+    ) v(MaThamSo, GiaTri, DonVi, MoTa, NguonThamKhao)
+    WHERE NOT EXISTS (SELECT 1 FROM THAM_SO_HE_THONG t WHERE t.MaThamSo = v.MaThamSo);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218012906_ProgressRecovery'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261218012906_ProgressRecovery', N'9.0.0');
 END;
 
 COMMIT;

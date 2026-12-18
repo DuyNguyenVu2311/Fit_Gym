@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart';
 import '../../core/ui/exercise_infographic.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
@@ -13,7 +14,9 @@ import '../member/member_models.dart';
 import '../member/notifications_page.dart';
 import '../member/plan_models.dart';
 import '../member/plan_preview_page.dart';
+import '../member/progress_models.dart';
 import '../member/progress_page.dart';
+import '../member/recovery_sheet.dart';
 import '../member/renewal_models.dart';
 import '../member/renewal_page.dart';
 import '../onboarding/onboarding_models.dart';
@@ -55,6 +58,7 @@ class _HomeTabState extends State<HomeTab> {
   bool _inviteClosed = false;
   OrganizationBrand _brand = OrganizationBrand.fallback;
   List<MemberPackage> _packages = const [];
+  ProgressInsights? _insights;
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
   DateTime get _weekStart =>
@@ -66,6 +70,22 @@ class _HomeTabState extends State<HomeTab> {
     _load();
     _loadOnboarding();
     _loadExtras();
+    _loadInsights();
+  }
+
+  // Optional: a failure only hides the rest check-in button on today's card.
+  Future<void> _loadInsights() async {
+    try {
+      final insights = await widget.apiClient.progressInsights();
+      if (mounted) setState(() => _insights = insights);
+    } catch (_) {}
+  }
+
+  Future<void> _openRecoveryCheckIn() async {
+    final advice = await showRecoverySheet(context, widget.apiClient);
+    if (advice == null || !mounted) return;
+    showRecoveryAdviceSnackBar(context, advice);
+    await _loadInsights();
   }
 
   // Optional: the gym name falls back to Fit_Gym, the package row hides.
@@ -169,7 +189,7 @@ class _HomeTabState extends State<HomeTab> {
         .toList();
 
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => Future.wait([_load(), _loadInsights()]),
       child: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
@@ -319,7 +339,7 @@ class _HomeTabState extends State<HomeTab> {
                     height: 36,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white, // sits on the dark band, like the web rail mark
+                      color: FitColors.onAccent, // sits on the dark band, like the web rail mark
                       borderRadius: BorderRadius.circular(FitRadius.control),
                     ),
                     child: Text(
@@ -333,19 +353,23 @@ class _HomeTabState extends State<HomeTab> {
                       _brand.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: FitText.section15.copyWith(color: Colors.white),
+                      style: FitText.section15.copyWith(
+                        color: FitColors.onAccent,
+                      ),
                     ),
                   ),
                   Badge(
                     isLabelVisible: count > 0,
                     label: Text('$count'),
-                    backgroundColor: Colors.white,
+                    backgroundColor: FitColors.onAccent,
                     textColor: FitColors.t1,
                     offset: const Offset(-6, 6),
                     child: IconButton(
                       tooltip: 'Thông báo',
                       style: IconButton.styleFrom(
-                        backgroundColor: const Color(0x14FFFFFF),
+                        backgroundColor: FitColors.onAccent.withValues(
+                          alpha: 0.08,
+                        ),
                         fixedSize: const Size(44, 44),
                       ),
                       onPressed: () =>
@@ -354,7 +378,7 @@ class _HomeTabState extends State<HomeTab> {
                       icon: const Icon(
                         LucideIcons300.bell,
                         size: 20,
-                        color: Colors.white,
+                        color: FitColors.onAccent,
                       ),
                     ),
                   ),
@@ -363,7 +387,7 @@ class _HomeTabState extends State<HomeTab> {
               const SizedBox(height: 18),
               Text(
                 'Chào $name',
-                style: FitText.title22.copyWith(color: Colors.white),
+                style: FitText.title22.copyWith(color: FitColors.onAccent),
               ),
               const SizedBox(height: 4),
               Text(
@@ -512,14 +536,14 @@ class _HomeTabState extends State<HomeTab> {
         itemBuilder: (context, i) {
           final p = _packages[i];
           final mine = p.name == current;
-          return InkWell(
-            borderRadius: BorderRadius.circular(FitRadius.card),
+          return FitPressEffect(
+            enabled: true,
             onTap: () => _push(RenewalPage(apiClient: widget.apiClient)),
-            child: Container(
+            builder: (context, pressed) => Container(
               width: 156,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: FitColors.card,
+                color: pressed ? FitColors.raised : FitColors.card,
                 borderRadius: BorderRadius.circular(FitRadius.card),
                 border: Border.all(
                   color: mine ? FitColors.accent : FitColors.line,
@@ -596,108 +620,129 @@ class _HomeTabState extends State<HomeTab> {
     final groups = _groupsFor(exercises);
     final sets = exercises.fold<int>(0, (sum, x) => sum + x.sets);
     final first = exercises.firstOrNull;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: FitColors.t1,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      session.completed
-                          ? 'Đã tập xong hôm nay'
-                          : session.inProgress
-                          ? 'Buổi hôm nay · đang dở, ${session.loggedSets} hiệp đã ghi'
-                          : 'Buổi hôm nay',
-                      style: FitText.caption13.copyWith(
-                        color: FitColors.onDarkMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _titleFor(exercises),
-                      style: FitText.title28.copyWith(color: Colors.white),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 16,
-                      runSpacing: 4,
-                      children: [
-                        _fact('${exercises.length}', 'bài'),
-                        _fact('$sets', 'hiệp'),
-                        _fact('${session.minutes}', 'phút'),
-                      ],
-                    ),
-                    if (first != null) ...[
-                      const SizedBox(height: 14),
+    return FitEntrance(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: FitColors.t1,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        'Bài đầu tiên',
-                        style: FitText.label12.copyWith(
-                          color: FitColors.onDarkFaint,
+                        session.completed
+                            ? 'Đã tập xong hôm nay'
+                            : session.inProgress
+                            ? 'Buổi hôm nay · đang dở, ${session.loggedSets} hiệp đã ghi'
+                            : 'Buổi hôm nay',
+                        style: FitText.caption13.copyWith(
+                          color: FitColors.onDarkMuted,
                         ),
                       ),
+                      const SizedBox(height: 6),
                       Text(
-                        '${first.name} · ${first.sets} × ${first.perSet}',
-                        style: FitText.body15.copyWith(color: Colors.white),
+                        _titleFor(exercises),
+                        style: FitText.title28.copyWith(
+                          color: FitColors.onAccent,
+                        ),
                       ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 4,
+                        children: [
+                          _fact('${exercises.length}', 'bài'),
+                          _fact('$sets', 'hiệp'),
+                          _fact('${session.minutes}', 'phút'),
+                        ],
+                      ),
+                      if (first != null) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'Bài đầu tiên',
+                          style: FitText.label12.copyWith(
+                            color: FitColors.onDarkFaint,
+                          ),
+                        ),
+                        Text(
+                          '${first.name} · ${first.sets} × ${first.perSet}',
+                          style: FitText.body15.copyWith(
+                            color: FitColors.onAccent,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              ExerciseVisualThumb(
-                exerciseName: first?.name ?? '',
-                size: 104,
-                fallback: BodyFigure(
-                  fills: highlight(groups, musclePrimary),
-                  side: preferredSide(groups),
-                  height: 160,
-                  base: const Color(0xFF3A3833),
-                  empty: const Color(0xFF4A4741),
+                const SizedBox(width: 12),
+                ExerciseVisualThumb(
+                  exerciseName: first?.name ?? '',
+                  size: 104,
+                  fallback: BodyFigure(
+                    fills: highlight(groups, musclePrimary),
+                    side: preferredSide(groups),
+                    height: 160,
+                    base: FitColors.t2,
+                    empty: FitColors.fieldLine,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: FitColors.onAccent,
+                    minimumSize: const Size(0, 44),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: const Icon(LucideIcons300.activity, size: 18),
+                  label: const Text('Xem hồi phục nhóm cơ'),
+                  onPressed: _showRecovery,
+                ),
+                if (_insights != null && _insights!.recovery == null)
+                  TextButton.icon(
+                    key: const Key('home-recovery-checkin'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: FitColors.onAccent,
+                      minimumSize: const Size(0, 44),
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: const Icon(LucideIcons300.moon, size: 18),
+                    label: const Text('Check-in nghỉ ngơi'),
+                    onPressed: _openRecoveryCheckIn,
+                  ),
+              ],
+            ),
+            if (!session.completed) ...[
+              const SizedBox(height: 8),
+              FitButton(
+                label: session.inProgress
+                    ? 'Tiếp tục buổi tập'
+                    : 'Bắt đầu buổi tập',
+                icon: LucideIcons300.play,
+                kind: FitButtonKind.light,
+                onPressed: () => _push(
+                  WorkoutLogPage(
+                    apiClient: widget.apiClient,
+                    sessionId: session.id,
+                  ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 44),
-                padding: EdgeInsets.zero,
-              ),
-              icon: const Icon(LucideIcons300.activity, size: 18),
-              label: const Text('Xem hồi phục nhóm cơ'),
-              onPressed: _showRecovery,
-            ),
-          ),
-          if (!session.completed) ...[
-            const SizedBox(height: 8),
-            FitButton(
-              label: session.inProgress
-                  ? 'Tiếp tục buổi tập'
-                  : 'Bắt đầu buổi tập',
-              icon: LucideIcons300.play,
-              kind: FitButtonKind.light,
-              onPressed: () => _push(
-                WorkoutLogPage(
-                  apiClient: widget.apiClient,
-                  sessionId: session.id,
-                ),
-              ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -738,7 +783,7 @@ class _HomeTabState extends State<HomeTab> {
       children: [
         TextSpan(
           text: value,
-          style: FitText.number(26, color: Colors.white),
+          style: FitText.number(26, color: FitColors.onAccent),
         ),
         TextSpan(
           text: ' $unit',

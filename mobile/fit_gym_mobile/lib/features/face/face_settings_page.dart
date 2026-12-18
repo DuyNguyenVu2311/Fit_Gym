@@ -75,6 +75,7 @@ class _FaceSettingsPageState extends State<FaceSettingsPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, true),
+            style: TextButton.styleFrom(foregroundColor: FitColors.negative),
             child: const Text('Xóa'),
           ),
         ],

@@ -11,8 +11,8 @@ public static class SessionWindow
     public static bool IsOpen(DateTime sessionDate, DateTime today) => sessionDate.Date <= today && sessionDate.Date > today.AddDays(-Days);
 }
 
-/// One logged set; WeightKg only for weighted exercises.
-public sealed record LoggedSet(int ExerciseId, int SetNumber, int Reps, decimal? WeightKg);
+/// One logged set; WeightKg only for weighted exercises. Warm-up sets stay in the log but not in progress figures.
+public sealed record LoggedSet(int ExerciseId, int SetNumber, int Reps, decimal? WeightKg, bool Warmup = false);
 
 public sealed record ExerciseLog(
     int ExerciseId,
@@ -41,7 +41,9 @@ public sealed record AnalysisRecord(int Id, int SessionId, DateTime SessionDate,
 /// Reps totals the sets without weight (bodyweight reps), which VolumeKg cannot show.
 public sealed record WeekProgress(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps);
 /// Weighted records are the set with the highest estimated one-rep max; Estimated1RmKg is null outside 1–10 reps.
-public sealed record ExerciseRecord(int ExerciseId, string Name, decimal? BestWeightKg, int BestReps, DateTime Date, decimal? Estimated1RmKg);
+/// Records by kind (warm-ups excluded): HeaviestKg and BestSetVolumeKg only for weighted exercises, MostReps for all.
+public sealed record ExerciseRecord(int ExerciseId, string Name, decimal? BestWeightKg, int BestReps, DateTime Date, decimal? Estimated1RmKg,
+    decimal? HeaviestKg = null, decimal? BestSetVolumeKg = null, int MostReps = 0);
 public sealed record ProgressSummary(IReadOnlyList<WeekProgress> Weeks, IReadOnlyList<ExerciseRecord> Records);
 public sealed record ExerciseHistoryPoint(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int BestReps, decimal VolumeKg);
 /// State: VuaTap (< 48 h since the last set), DangHoiPhuc (48–96 h), SanSang (> 96 h), ChuaTap (never).

@@ -293,7 +293,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       height: 4,
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
-                        color: k <= _i ? FitColors.t1 : FitColors.plateOff,
+                        color: k <= _i ? FitColors.accent : FitColors.line,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -376,7 +376,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 child: Icon(
                   c.$4,
                   size: 20,
-                  color: selected ? Colors.white : FitColors.t2,
+                  color: selected ? FitColors.onAccent : FitColors.t2,
                 ),
               ),
               const SizedBox(width: 14),
@@ -417,7 +417,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 label,
                 style: FitText.body14.copyWith(
                   color: selected
-                      ? Colors.white
+                      ? FitColors.onAccent
                       : onTap == null
                       ? FitColors.t3
                       : FitColors.t1,

@@ -5,14 +5,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Api.Features.Member;
 
-public sealed record MemberLoggedSetDto(int ExerciseId, int SetNumber, int? Reps, decimal? WeightKg);
+public sealed record MemberLoggedSetDto(int ExerciseId, int SetNumber, int? Reps, decimal? WeightKg, bool Warmup = false);
 public sealed record MemberExerciseLogDto(int ExerciseId, string Name, string MuscleGroup, bool UsesWeight, int PlannedSets,
     int PlannedReps, int RestSeconds, IReadOnlyList<MemberLoggedSetDto> Sets, IReadOnlyList<MemberLoggedSetDto> Previous, bool SupportsAi);
 public sealed record MemberSessionLogDto(int SessionId, DateTime Date, string Status, IReadOnlyList<MemberExerciseLogDto> Exercises);
 public sealed record MemberSessionSummaryDto(int SessionId, int Sets, decimal VolumeKg, int Minutes, IReadOnlyList<string> NewRecords);
 public sealed record MemberFinishSessionRequest(DateTime StartedAtUtc);
 public sealed record MemberWeekProgressDto(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps);
-public sealed record MemberExerciseRecordDto(int ExerciseId, string Name, decimal? BestWeightKg, int BestReps, DateTime Date, decimal? Estimated1RmKg);
+public sealed record MemberExerciseRecordDto(int ExerciseId, string Name, decimal? BestWeightKg, int BestReps, DateTime Date, decimal? Estimated1RmKg,
+    decimal? HeaviestKg, decimal? BestSetVolumeKg, int MostReps);
+public sealed record MemberRecoveryRequest(decimal SleepHours, int Energy, int Soreness);
+public sealed record MemberSettingsDto(string ReminderTime, bool ReminderOn, bool NutritionOn);
 public sealed record MemberProgressSummaryDto(IReadOnlyList<MemberWeekProgressDto> Weeks, IReadOnlyList<MemberExerciseRecordDto> Records);
 public sealed record MemberAnalysisRecordDto(int Id, int SessionId, DateTime SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note);
 public sealed record MemberExerciseHistoryDto(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int BestReps, decimal VolumeKg);
@@ -43,6 +46,10 @@ public static class MemberWorkoutEndpoints
         group.MapGet("/api/member/analyses", AnalysesAsync);
         group.MapGet("/api/member/exercises/{id:int}/ai-rules", AiRulesAsync);
         group.MapPost("/api/member/correctives", AddCorrectiveAsync);
+        group.MapGet("/api/member/progress/insights", InsightsAsync);
+        group.MapPost("/api/member/recovery-checkins", SaveRecoveryAsync);
+        group.MapGet("/api/member/settings", SettingsAsync);
+        group.MapPut("/api/member/settings", SaveSettingsAsync);
         return group;
     }
 
@@ -84,7 +91,7 @@ public static class MemberWorkoutEndpoints
     {
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
         if (member is null) return MissingMember();
-        var result = await log.SaveSetAsync(member.MaHoiVien, id, new LoggedSet(set.ExerciseId, set.SetNumber, set.Reps ?? 0, set.WeightKg), ct);
+        var result = await log.SaveSetAsync(member.MaHoiVien, id, new LoggedSet(set.ExerciseId, set.SetNumber, set.Reps ?? 0, set.WeightKg, set.Warmup), ct);
         if (result.Succeeded) return Results.NoContent();
         return result.Error == NotFound ? Results.NotFound(new { message = NotFound }) : Results.BadRequest(new { message = result.Error });
     }
@@ -145,7 +152,8 @@ public static class MemberWorkoutEndpoints
         var s = await log.SummaryAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(7), weeks ?? 8, ct);
         return Results.Ok(new MemberProgressSummaryDto(
             s.Weeks.Select(x => new MemberWeekProgressDto(x.WeekStart, x.Sessions, x.VolumeKg, x.Reps)).ToList(),
-            s.Records.Select(x => new MemberExerciseRecordDto(x.ExerciseId, x.Name, x.BestWeightKg, x.BestReps, x.Date, x.Estimated1RmKg)).ToList()));
+            s.Records.Select(x => new MemberExerciseRecordDto(x.ExerciseId, x.Name, x.BestWeightKg, x.BestReps, x.Date, x.Estimated1RmKg,
+                x.HeaviestKg, x.BestSetVolumeKg, x.MostReps)).ToList()));
     }
 
     private static async Task<IResult> HistoryAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, int id, CancellationToken ct)
@@ -170,7 +178,47 @@ public static class MemberWorkoutEndpoints
         e.ExerciseId, e.Name, e.MuscleGroup, e.UsesWeight, e.PlannedSets, e.PlannedReps, e.RestSeconds,
         e.Sets.Select(ToDto).ToList(), e.Previous.Select(ToDto).ToList(), e.SupportsAi)).ToList());
 
-    private static MemberLoggedSetDto ToDto(LoggedSet x) => new(x.ExerciseId, x.SetNumber, x.Reps, x.WeightKg);
+    private static MemberLoggedSetDto ToDto(LoggedSet x) => new(x.ExerciseId, x.SetNumber, x.Reps, x.WeightKg, x.Warmup);
+
+    /// Weekly sets per group, AI faults of the last 8 weeks, weight trend and today's rest check-in.
+    private static async Task<IResult> InsightsAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var today = SessionWindow.Today;
+        return Results.Ok(new
+        {
+            muscleSets = await progress.MuscleSetsAsync(member.MaHoiVien, today, ct),
+            aiFaults = await progress.AiFaultWeeksAsync(member.MaHoiVien, today, 8, ct),
+            weight = await progress.WeightTrendAsync(member.MaHoiVien, ct),
+            recovery = await progress.RecoveryAsync(member.MaHoiVien, today, ct),
+        });
+    }
+
+    private static async Task<IResult> SaveRecoveryAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, MemberRecoveryRequest request, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var result = await progress.SaveRecoveryAsync(member.MaHoiVien, SessionWindow.Today, request.SleepHours, request.Energy, request.Soreness, ct);
+        return result.Succeeded ? Results.Ok(result.Value) : Results.BadRequest(new { message = result.Error });
+    }
+
+    private static async Task<IResult> SettingsAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var s = await progress.SettingsAsync(member.MaHoiVien, ct);
+        return Results.Ok(new MemberSettingsDto(s.ReminderTime.ToString("HH:mm"), s.ReminderOn, s.NutritionOn));
+    }
+
+    private static async Task<IResult> SaveSettingsAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, MemberSettingsDto request, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        if (!TimeOnly.TryParseExact(request.ReminderTime, "HH:mm", out var time)) return Results.BadRequest(new { message = "Giờ nhắc phải có dạng HH:mm." });
+        await progress.SaveSettingsAsync(member.MaHoiVien, new MemberSettings(time, request.ReminderOn, request.NutritionOn), ct);
+        return Results.NoContent();
+    }
 
     private static IResult MissingMember() => Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
 }

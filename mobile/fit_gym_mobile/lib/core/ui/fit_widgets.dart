@@ -666,7 +666,7 @@ class FitMonthCalendar extends StatelessWidget {
             color: bg,
             borderRadius: BorderRadius.circular(FitRadius.control),
             border: isSelected
-                ? Border.all(color: FitColors.plateRed, width: 2)
+                ? Border.all(color: FitColors.accent, width: 2)
                 : isToday
                 ? Border.all(color: FitColors.t1, width: 2)
                 : mark == FitDayMark.started

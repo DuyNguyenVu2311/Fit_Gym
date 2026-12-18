@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FitGym.Application.Features.Training;
@@ -360,9 +360,25 @@ try
         using (var progress = JsonDocument.Parse(await http.GetStringAsync("/api/member/progress/summary?weeks=8")))
             Ensure(progress.RootElement.GetProperty("weeks").GetArrayLength() == 8 &&
                    progress.RootElement.GetProperty("records").EnumerateArray().Any(x => x.GetProperty("exerciseId").GetInt32() == exercise.MaBaiTap
-                       && x.GetProperty("estimated1RmKg").GetDecimal() == 38m) &&
+                       && x.GetProperty("estimated1RmKg").GetDecimal() == 37.2m && x.GetProperty("heaviestKg").GetDecimal() == 30m
+                       && x.GetProperty("bestSetVolumeKg").GetDecimal() == 240m && x.GetProperty("mostReps").GetInt32() == 8) &&
                    progress.RootElement.GetProperty("weeks").EnumerateArray().All(x => x.TryGetProperty("reps", out _) && !x.TryGetProperty("seconds", out _)),
-                "Progress summary must return 8 weeks with reps and no seconds, and a record with the estimated 1RM (30 kg x 8 = 38).");
+                "Progress summary must return 8 weeks with reps and no seconds, and records by kind (Brzycki 30 kg x 8 = 37.2, heaviest 30, set volume 240, 8 reps).");
+        using (var insights = JsonDocument.Parse(await http.GetStringAsync("/api/member/progress/insights")))
+            Ensure(insights.RootElement.GetProperty("muscleSets").GetArrayLength() == 10 && insights.RootElement.TryGetProperty("aiFaults", out _)
+                   && insights.RootElement.TryGetProperty("weight", out _) && insights.RootElement.GetProperty("recovery").ValueKind == JsonValueKind.Null,
+                "Progress insights must list weekly sets for every group, AI faults, weight trend and no check-in yet.");
+        Ensure((int)(await http.PostAsJsonAsync("/api/member/recovery-checkins", new { sleepHours = 20, energy = 3, soreness = 2 })).StatusCode == 400,
+            "An impossible sleep time must be rejected.");
+        using (var advice = JsonDocument.Parse(await (await http.PostAsJsonAsync("/api/member/recovery-checkins", new { sleepHours = 5, energy = 3, soreness = 2 })).Content.ReadAsStringAsync()))
+            Ensure(advice.RootElement.GetProperty("reduceLoad").GetBoolean(), "Five hours of sleep must suggest a lighter session.");
+        using (var settings = JsonDocument.Parse(await http.GetStringAsync("/api/member/settings")))
+            Ensure(settings.RootElement.GetProperty("reminderTime").GetString() == "07:00" && settings.RootElement.GetProperty("reminderOn").GetBoolean(),
+                "Rest reminder defaults to 07:00 and on.");
+        Ensure((int)(await http.PutAsJsonAsync("/api/member/settings", new { reminderTime = "6h", reminderOn = true, nutritionOn = false })).StatusCode == 400
+               && (int)(await http.PutAsJsonAsync("/api/member/settings", new { reminderTime = "06:30", reminderOn = true, nutritionOn = false })).StatusCode == 204
+               && JsonDocument.Parse(await http.GetStringAsync("/api/member/settings")).RootElement.GetProperty("reminderTime").GetString() == "06:30",
+            "A malformed reminder time must be rejected and a valid one stored.");
         Ensure((int)(await http.GetAsync("/api/member/progress/summary?weeks=0")).StatusCode == 400, "Zero weeks must be rejected.");
         using (var history = JsonDocument.Parse(await http.GetStringAsync($"/api/member/exercises/{exercise.MaBaiTap}/history")))
             Ensure(history.RootElement.GetArrayLength() == 1 && history.RootElement[0].GetProperty("bestWeightKg").GetDecimal() == 30m,
@@ -774,6 +790,8 @@ static async Task CleanupAsync(FitGymDbContext db)
     db.DuLieuKhuonMat.RemoveRange(db.DuLieuKhuonMat.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.DongYSinhTracHoc.RemoveRange(db.DongYSinhTracHoc.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.CheckInNghiNgoi.RemoveRange(db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.CaiDatHoiVien.RemoveRange(db.CaiDatHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(testMarker)));
     db.DangKyGoiTap.RemoveRange(db.DangKyGoiTap.Where(x => registrationIds.Contains(x.MaDangKy)));

@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<ITrainingFoundationService, TrainingFoundationService>();
         services.AddScoped<IPlanSuggestionService, PlanSuggestionService>();
         services.AddScoped<IWorkoutLogService, WorkoutLogService>();
+        services.AddScoped<IProgressService, ProgressService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         // Default settings; the API registers its configured FaceSettings afterwards (last registration wins).
         services.AddSingleton(new FaceSettings());

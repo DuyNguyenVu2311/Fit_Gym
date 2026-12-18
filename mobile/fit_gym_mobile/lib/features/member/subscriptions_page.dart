@@ -184,7 +184,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 value: ((total - left) / total).clamp(0, 1).toDouble(),
                 minHeight: 6,
                 color: FitColors.accent,
-                backgroundColor: FitColors.plateOff,
+                backgroundColor: FitColors.raised,
               ),
             ),
           ],

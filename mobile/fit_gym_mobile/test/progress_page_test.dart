@@ -17,6 +17,7 @@ http.Response _json(Object body) =>
 
 Future<ApiClient> _api({
   bool emptyHistory = false,
+  bool bodyweightOnly = false,
   Set<String> failing = const {},
   int target = 3,
   List<Object?>? saved,
@@ -53,22 +54,54 @@ Future<ApiClient> _api({
               },
             ],
             'records': [
-              {
-                'exerciseId': 1,
-                'name': 'Squat',
-                'bestWeightKg': 50,
-                'bestReps': 5,
-                'estimated1RmKg': 58.3,
-                'date': '2026-11-25',
-              },
+              if (!bodyweightOnly)
+                {
+                  'exerciseId': 1,
+                  'name': 'Squat',
+                  'bestWeightKg': 50,
+                  'bestReps': 5,
+                  'estimated1RmKg': 58.3,
+                  'heaviestKg': 50,
+                  'bestSetVolumeKg': 400,
+                  'mostReps': 10,
+                  'date': '2026-11-25',
+                },
               {
                 'exerciseId': 3,
                 'name': 'Push-up',
                 'bestReps': 12,
+                'heaviestKg': null,
+                'bestSetVolumeKg': null,
+                'mostReps': 12,
                 // Set this week, so it carries the "Mới" badge.
                 'date': DateTime.now().toIso8601String().substring(0, 10),
               },
             ],
+          });
+        case '/api/member/progress/insights':
+          return _json({
+            'muscleSets': [
+              {'group': 'Đùi trước', 'thisWeek': 5, 'lastWeek': 5},
+              {'group': 'Lưng', 'thisWeek': 2, 'lastWeek': 3},
+            ],
+            'aiFaults': [
+              {
+                'weekStart': '2026-12-14',
+                'code': 'knee_valgus',
+                'name': 'Gối đổ vào trong',
+                'reps': 2,
+              },
+            ],
+            'weight': [
+              {'date': '2026-11-01', 'kg': 69.5, 'trendKg': 69.5},
+              {'date': '2026-12-01', 'kg': 68, 'trendKg': 68},
+            ],
+            'recovery': {
+              'date': DateTime.now().toIso8601String(),
+              'sleepHours': 7,
+              'energy': 4,
+              'soreness': 1,
+            },
           });
         case '/api/member/muscle-activity':
           return _json([
@@ -206,15 +239,36 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.scrollUntilVisible(find.text('12 lần'), 200);
-    expect(find.text('50 kg × 5'), findsOneWidget);
-    expect(find.textContaining('≈ 1RM 58,3 kg (ước tính)'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Nặng nhất'), 200);
+    for (final label in ['Nặng nhất', '1RM ước tính', 'Hiệp nhiều kg nhất']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('50 kg'), findsOneWidget);
+    expect(find.text('58,3 kg'), findsOneWidget);
+    expect(find.text('400 kg'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Nhiều Reps nhất'), 200);
+    expect(find.text('Nhiều Reps nhất'), findsOneWidget);
+    expect(find.text('12 Reps'), findsOneWidget);
     expect(find.text('Mới'), findsOneWidget);
   });
 
-  testWidgets('the chart switches between kg and reps', (
-    tester,
-  ) async {
+  testWidgets('bodyweight PR shows only the most reps', (tester) async {
+    await _pump(
+      tester,
+      ProgressPage(apiClient: await _api(bodyweightOnly: true)),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Nhiều Reps nhất'), 200);
+
+    expect(find.text('Nhiều Reps nhất'), findsOneWidget);
+    expect(find.text('12 Reps'), findsOneWidget);
+    for (final label in ['Nặng nhất', '1RM ước tính', 'Hiệp nhiều kg nhất']) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+  });
+
+  testWidgets('the chart switches between kg and reps', (tester) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -281,7 +335,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2/3'), findsOneWidget);
     expect(find.text('Hồi phục nhóm cơ'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Kỷ lục cá nhân'), 200);
+    await tester.scrollUntilVisible(find.text('Squat'), 200);
     expect(find.text('Squat'), findsOneWidget);
   });
 
@@ -324,7 +378,10 @@ void main() {
   ) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byType(Tooltip).last, 200);
+    // Newer cards push the 8-week chart below the lazily built part of the list.
+    await tester.scrollUntilVisible(find.text('Sets theo nhóm cơ'), 200);
+    await tester.ensureVisible(find.byType(Tooltip).last);
+    await tester.pumpAndSettle();
     final colors = [
       for (final c in tester.widgetList<Container>(
         find.descendant(

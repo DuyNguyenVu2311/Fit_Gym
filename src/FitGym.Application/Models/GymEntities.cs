@@ -139,6 +139,39 @@ public sealed class ChiTietBuoiTap
     public int SoLan { get; set; }
     public decimal? KhoiLuongKg { get; set; }
     public DateTime ThoiDiem { get; set; }
+    /// <summary>Warm-up set: kept in the log but left out of records, e1RM, volume and weekly sets.</summary>
+    public bool LaKhoiDong { get; set; }
+}
+
+/// <summary>Member's own answers before training, one row per day (hội viên tự khai).</summary>
+public sealed class CheckInNghiNgoi
+{
+    public int MaCheckIn { get; set; }
+    public int MaHoiVien { get; set; }
+    public DateTime Ngay { get; set; }
+    public decimal GioNgu { get; set; }
+    public int NangLuong { get; set; }
+    public int DauCo { get; set; }
+    public DateTime ThoiDiem { get; set; }
+}
+
+/// <summary>Member app settings; no row means the defaults (reminder on at 07:00, nutrition off).</summary>
+public sealed class CaiDatHoiVien
+{
+    public int MaHoiVien { get; set; }
+    public TimeOnly GioNhacNghiNgoi { get; set; } = new(7, 0);
+    public bool BatNhacNghiNgoi { get; set; } = true;
+    public bool BatDinhDuong { get; set; }
+}
+
+/// <summary>Named numeric rule (project convention or cited source), read by the business logic instead of hard-coded numbers.</summary>
+public sealed class ThamSoHeThong
+{
+    public string MaThamSo { get; set; } = string.Empty;
+    public decimal GiaTri { get; set; }
+    public string DonVi { get; set; } = string.Empty;
+    public string MoTa { get; set; } = string.Empty;
+    public string NguonThamKhao { get; set; } = string.Empty;
 }
 
 public sealed class ChiSoCoThe

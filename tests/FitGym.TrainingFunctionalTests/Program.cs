@@ -368,14 +368,15 @@ try
         "Weekly volume must sum kg x reps of every logged set (400 + 400 + 320 + 250 + 180).");
     Ensure(progress.Weeks.Sum(x => x.Sessions) >= 2, "Completed sessions must be counted per week.");
     Ensure(progress.Weeks.Sum(x => x.Reps) == 15, "Weeks must total the reps of sets without weight (the 15 crunches).");
-    Ensure(progress.Records.Single(x => x.ExerciseId == exercise.Value) is { BestWeightKg: 50m, BestReps: 5, Estimated1RmKg: 58.3m } &&
+    Ensure(progress.Records.Single(x => x.ExerciseId == exercise.Value) is { BestWeightKg: 50m, BestReps: 5, Estimated1RmKg: 56.3m } &&
            progress.Records.Single(x => x.ExerciseId == crunch.Value) is { BestReps: 15, BestWeightKg: null, Estimated1RmKg: null },
-        "Records must hold the set with the highest estimated 1RM (50x5 = 58.3 beats 40x10 = 53.3), or the most reps without weight.");
+        "Records must hold the set with the highest estimated 1RM (Brzycki 50x5 = 56.3 beats 40x10 = 53.3), or the most reps without weight.");
     Ensure(progress.Records.Select(x => x.Date).SequenceEqual(progress.Records.Select(x => x.Date).OrderByDescending(x => x)),
         "Records must list the newest first.");
-    Ensure(WorkoutLogService.Estimated1Rm(37.5m, 10) == 50m && WorkoutLogService.Estimated1Rm(40m, 1) == 41.3m &&
+    Ensure(WorkoutLogService.Estimated1Rm(37.5m, 10) == 50m && WorkoutLogService.Estimated1Rm(40m, 1) == 40m &&
+           WorkoutLogService.Estimated1Rm(50m, 5) == 56.3m &&
            WorkoutLogService.Estimated1Rm(40m, 11) is null && WorkoutLogService.Estimated1Rm(null, 5) is null && WorkoutLogService.Estimated1Rm(0m, 5) is null,
-        "Epley 1RM: 37.5 kg x 10 (50) must rank above 40 kg x 1 (41.3); no estimate past 10 reps or without weight.");
+        "Brzycki 1RM kg x 36 / (37 - reps): 37.5 kg x 10 (50) must rank above 40 kg x 1 (40); 50 x 5 rounds half up to 56.3; no estimate past 10 reps or without weight.");
     var history = await log.HistoryAsync(member.MaHoiVien, exercise.Value!);
     Ensure(history.Count == 4 && history.Select(x => x.Date).SequenceEqual(history.Select(x => x.Date).OrderBy(x => x)) &&
            history.Any(x => x.BestWeightKg == 50m && x.VolumeKg == 250m) && history.Any(x => x.Sets == 2 && x.VolumeKg == 720m),
@@ -401,6 +402,53 @@ try
     Ensure((await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(60), 7)).Single(x => x.Group == "Đùi trước").State == "DangHoiPhuc" &&
            (await log.MuscleActivityAsync(member.MaHoiVien, DateTime.UtcNow.AddHours(100), 7)).Single(x => x.Group == "Đùi trước").State == "SanSang",
         "Recovery must move from 48-96 hours to ready after 96 hours.");
+
+    // Progress v2 (giai đoạn 3, 18/12/2026): warm-ups skipped, records by kind, weekly sets per group, AI faults per week,
+    // weight trend, rest check-in and reminder settings (docs/QUYET_DINH_THIET_KE_LAI.md, mục Tiến độ).
+    Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionC, new LoggedSet(exercise.Value!, 9, 1, 100, Warmup: true))).Succeeded
+           && await db.ChiTietBuoiTap.AnyAsync(x => x.MaBuoiTap == sessionC && x.HiepSo == 9 && x.LaKhoiDong), "A warm-up set must be saved with its flag.");
+    var v2 = await log.SummaryAsync(member.MaHoiVien, monday.AddDays(60), 12);
+    Ensure(v2.Weeks.Sum(x => x.VolumeKg) == 1550m
+           && v2.Records.Single(x => x.ExerciseId == exercise.Value) is { HeaviestKg: 50m, BestSetVolumeKg: 400m, MostReps: 10, Estimated1RmKg: 56.3m },
+        "Warm-up sets must not count; records by kind: heaviest 50 kg, best set 40x10 = 400 kg, most reps 10.");
+    Ensure(v2.Records.Single(x => x.ExerciseId == crunch.Value) is { HeaviestKg: null, BestSetVolumeKg: null, MostReps: 15 },
+        "Bodyweight records track reps only, never kg.");
+    await db.ChiTietBuoiTap.Where(x => x.MaBuoiTap == sessionC && x.HiepSo == 9).ExecuteDeleteAsync();
+
+    var wk = new DateTime(2026, 12, 14);
+    var legs = new[] { ("Đùi trước", true), ("Mông", false) };
+    var weekSets = ProgressService.WeekSets(new[] { (wk.AddDays(1), legs), (wk.AddDays(2), legs), (wk.AddDays(-3), legs) }, wk, 0.5m);
+    Ensure(weekSets.Single(x => x.Group == "Đùi trước") is { ThisWeek: 2m, LastWeek: 1m } && weekSets.Single(x => x.Group == "Mông") is { ThisWeek: 1m, LastWeek: 0.5m }
+           && weekSets.Single(x => x.Group == "Ngực") is { ThisWeek: 0m, LastWeek: 0m } && weekSets.Count == MuscleGroups.All.Length,
+        "Weekly sets per group: a primary muscle counts 1, a secondary one 0.5, split into this week and last week.");
+    var trend = ProgressService.Trend(new[] { (wk, 66m), (wk.AddDays(7), 66.4m), (wk.AddDays(14), 66.9m) }, 0.3m);
+    Ensure(trend.Select(x => x.TrendKg).SequenceEqual(new[] { 66m, 66.12m, 66.35m }), "Weight trend: exponential smoothing, the first point starts the trend.");
+    Ensure(ProgressService.Trend(Array.Empty<(DateTime, decimal)>(), 0.3m).Count == 0, "No weights, no trend.");
+
+    var progressService = new ProgressService(db);
+    Ensure((await progressService.MuscleSetsAsync(member.MaHoiVien, localToday)).Count == MuscleGroups.All.Length, "Weekly sets must list every muscle group.");
+    var faultWeeks = await progressService.AiFaultWeeksAsync(member.MaHoiVien, localToday, 52);
+    var faultTotal = await db.ChiTietLoiAI.Where(x => db.KetQuaPhanTichAI.Any(a => a.MaPhanTich == x.MaPhanTich
+            && ((a.MaHoiVien == member.MaHoiVien) || (a.MaBuoiTap != null && db.BuoiTap.Any(b => b.MaBuoiTap == a.MaBuoiTap
+                && db.KeHoachTapLuyen.Any(k => k.MaKeHoach == b.MaKeHoach && k.MaHoiVien == member.MaHoiVien))))))
+        .SumAsync(x => x.SoLanLoi);
+    Ensure(faultWeeks.Sum(x => x.Reps) == faultTotal && faultWeeks.All(x => x.Reps > 0), "AI faults per week must add up to the member's stored fault reps and skip zero rows.");
+
+    var tired = await progressService.SaveRecoveryAsync(member.MaHoiVien, localToday, 5m, 3, 2);
+    Ensure(tired.Succeeded && tired.Value!.ReduceLoad, "Under 6 hours of sleep must suggest a lighter session.");
+    var rested = await progressService.SaveRecoveryAsync(member.MaHoiVien, localToday, 7.5m, 4, 2);
+    Ensure(rested.Succeeded && !rested.Value!.ReduceLoad && await db.CheckInNghiNgoi.CountAsync(x => x.MaHoiVien == member.MaHoiVien) == 1,
+        "A second check-in the same day must replace the first.");
+    Ensure((await progressService.SaveRecoveryAsync(member.MaHoiVien, localToday, 7m, 3, 4)).Value!.ReduceLoad, "Soreness 4 of 5 must suggest a lighter session.");
+    Ensure(!(await progressService.SaveRecoveryAsync(member.MaHoiVien, localToday, 17m, 3, 2)).Succeeded
+           && !(await progressService.SaveRecoveryAsync(member.MaHoiVien, localToday, 7m, 0, 2)).Succeeded, "Out-of-range answers must be rejected.");
+    Ensure((await progressService.RecoveryAsync(member.MaHoiVien, localToday)) is { SleepHours: 7m, Soreness: 4 }, "Today's check-in must be readable.");
+
+    Ensure(await progressService.SettingsAsync(member.MaHoiVien) is { ReminderTime: var t0, ReminderOn: true, NutritionOn: false } && t0 == new TimeOnly(7, 0),
+        "Without saved settings the rest reminder is on at 07:00 and nutrition is off.");
+    Ensure((await progressService.SaveSettingsAsync(member.MaHoiVien, new MemberSettings(new TimeOnly(6, 30), false, true))).Succeeded
+           && await progressService.SettingsAsync(member.MaHoiVien) is { ReminderTime: var t1, ReminderOn: false, NutritionOn: true } && t1 == new TimeOnly(6, 30),
+        "Saved settings must be read back.");
 
     // Onboarding (wave 2E).
     Ensure(Tdee.Estimate("Nam", 28, 170, 68, 3) == 2492 && Tdee.Estimate("Nữ", 28, 170, 68, 3) == 2234 &&
@@ -454,6 +502,8 @@ finally
 
 async Task CleanupAsync()
 {
+    // Entities tracked by the scenarios would otherwise make EF refuse to delete their parent sessions.
+    db.ChangeTracker.Clear();
     var memberIds = await db.HoiVien.Where(x => x.HoTen.StartsWith(marker)).Select(x => x.MaHoiVien).ToListAsync();
     var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
     var sessionIds = await db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap).ToListAsync();
@@ -467,6 +517,8 @@ async Task CleanupAsync()
     db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));
     await db.SaveChangesAsync();
     db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.CheckInNghiNgoi.RemoveRange(db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.CaiDatHoiVien.RemoveRange(db.CaiDatHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoiVien.RemoveRange(db.HoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(marker)));

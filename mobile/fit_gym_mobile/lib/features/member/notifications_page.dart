@@ -163,7 +163,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
         child: GestureDetector(
           onTap: () => setState(() => membershipTab = membership),
           child: AnimatedContainer(
-            duration: FitMotion.press,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : FitMotion.press,
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(

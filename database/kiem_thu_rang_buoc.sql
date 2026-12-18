@@ -1,4 +1,4 @@
-﻿-- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL: 44 CHECK, 17 UNIQUE, 49 khóa ngoại và các khóa chính kép (sau migration PlanScheduleTemplate).
+-- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL: 44 CHECK, 17 UNIQUE, 49 khóa ngoại và các khóa chính kép (sau migration PlanScheduleTemplate).
 -- Cần chạy FitGym_danh_muc.sql trước (nạp lịch mẫu).
 -- Mỗi phép thử chạy trong một savepoint; toàn bộ script nằm trong một transaction và ROLLBACK ở cuối,
 -- nên CSDL không thay đổi. Chạy trên CSDL tạo mới từ FitGym_schema.sql + FitGym_danh_muc.sql:
@@ -109,6 +109,8 @@ INSERT #fx VALUES ('bl', SCOPE_IDENTITY());
 INSERT CA_LAM (MaNhanVien, TuLuc, DenLuc, TienMatHeThong, TienMatThucDem, ChenhLech, QrHeThong) SELECT id, @today, @now, 0, 0, 0, 0 FROM #fx WHERE ten='nv';
 INSERT #fx VALUES ('ca', SCOPE_IDENTITY());
 INSERT CHI_SO_CO_THE (MaHoiVien, NgayDo, ChieuCaoCm, CanNangKg) SELECT id, @today, 170, 70 FROM #fx WHERE ten='hv'; INSERT #fx VALUES ('cs', SCOPE_IDENTITY());
+INSERT CAI_DAT_HOI_VIEN (MaHoiVien, BatDinhDuong) SELECT id, 0 FROM #fx WHERE ten='hv';
+INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem) SELECT id, @today, 7, 3, 2, SYSUTCDATETIME() FROM #fx WHERE ten='hv';
 
 -- ===== 1. CHECK: mỗi ràng buộc một câu vi phạm (LOI) và một câu ở biên hợp lệ (OK) =====
 EXEC #thu 'CK02a', N'CK_BAO_LUU_SoNgay: SoNgay = 31', 'LOI', N'UPDATE BAO_LUU SET SoNgay = 31 WHERE MaBaoLuu = {bl}', 'CK_BAO_LUU_SoNgay';
@@ -216,7 +218,11 @@ EXEC #thu 'CK41b', N'CK_CAU_HINH_AI_Goc: góc xuống bằng góc đứng (mất
 EXEC #thu 'CK41c', N'CK_CAU_HINH_AI_SoNguyen: cửa sổ làm mượt 0 khung', 'LOI', N'UPDATE TOP (1) CAU_HINH_AI_BAI_TAP SET CuaSoLamMuot = 0', 'CK_CAU_HINH_AI_SoNguyen';
 EXEC #thu 'CK42', N'CK_BAI_SUA_LOI_SoLuong: bài sửa 0 hiệp', 'LOI', N'UPDATE TOP (1) BAI_SUA_LOI SET SoHiep = 0', 'CK_BAI_SUA_LOI_SoLuong';
 EXEC #thu 'CK43a', N'CK_BAI_THEM_BUOI_TAP_SoLuong: bài thêm 0 lần', 'LOI', N'INSERT BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, NgayThem) VALUES ({buoi}, {bai}, 3, 0, SYSUTCDATETIME())', 'CK_BAI_THEM_BUOI_TAP_SoLuong';
-EXEC #thu 'CK43b', N'CK_BAI_THEM_BUOI_TAP_SoLuong: bài thêm 3 x 10', 'OK', N'INSERT BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, NgayThem) VALUES ({buoi}, {bai}, 3, 10, SYSUTCDATETIME())';
+-- Check-in nghỉ ngơi và cài đặt hội viên (migration ProgressRecovery, 18/12/2026).
+EXEC #thu 'CK44a', N'CK_CHECKIN_NGHI_NGOI_GioNgu: ngủ 17 giờ', 'LOI', N'INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem) VALUES ({hv}, ''2000-01-01'', 17, 3, 2, SYSUTCDATETIME())', 'CK_CHECKIN_NGHI_NGOI_GioNgu';
+EXEC #thu 'CK44b', N'CK_CHECKIN_NGHI_NGOI_ThangDiem: năng lượng 0', 'LOI', N'INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem) VALUES ({hv}, ''2000-01-01'', 7, 0, 2, SYSUTCDATETIME())', 'CK_CHECKIN_NGHI_NGOI_ThangDiem';
+EXEC #thu 'CK44c', N'CK_CHECKIN_NGHI_NGOI: ngủ 7,5 giờ, năng lượng 4, đau 2', 'OK', N'INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem) VALUES ({hv}, ''2000-01-01'', 7.5, 4, 2, SYSUTCDATETIME())';
+EXEC #thu 'CK43b',N'CK_BAI_THEM_BUOI_TAP_SoLuong: bài thêm 3 x 10', 'OK', N'INSERT BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, NgayThem) VALUES ({buoi}, {bai}, 3, 10, SYSUTCDATETIME())';
 EXEC #thu 'CK35b', N'CK_THONG_BAO_DA_DOC_MaThongBao: payment- và registration-', 'OK', N'UPDATE THONG_BAO_DA_DOC SET MaThongBao = ''payment-9'' WHERE MaHoiVien = {hv}; UPDATE THONG_BAO_DA_DOC SET MaThongBao = ''registration-9'' WHERE MaHoiVien = {hv}';
 
 -- ===== 2. UNIQUE: chèn bản sao khóa duy nhất =====
@@ -251,7 +257,10 @@ EXEC #thu 'UQ21', N'PK_MUC_TIEU_TAP: hai quy tắc cùng tên mục tiêu', 'LOI
 EXEC #thu 'UQ22', N'IX_DANH_MUC_LOI_AI_MaBaiTap_ThuTu: hai luật cùng thứ tự trong một bài', 'LOI', N'UPDATE DANH_MUC_LOI_AI SET ThuTu = 1 WHERE MaLoi = ''SQ-TORSO''', 'IX_DANH_MUC_LOI_AI_MaBaiTap_ThuTu';
 EXEC #thu 'UQ23', N'PK_BAI_SUA_LOI: một bài sửa hai lần cho cùng mã lỗi', 'LOI', N'INSERT BAI_SUA_LOI (MaLoi, MaBaiTapSua, ThuTu, SoHiep, SoLan, NguonThamKhao) SELECT TOP (1) MaLoi, MaBaiTapSua, 9, 1, 1, N''x'' FROM BAI_SUA_LOI', 'PK_BAI_SUA_LOI';
 EXEC #thu 'UQ24', N'PK_BAI_THEM_BUOI_TAP: thêm một bài hai lần vào cùng buổi', 'LOI', N'INSERT BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, NgayThem) VALUES ({buoi}, {bai}, 3, 10, SYSUTCDATETIME()), ({buoi}, {bai}, 3, 10, SYSUTCDATETIME())', 'PK_BAI_THEM_BUOI_TAP';
-EXEC #thu 'FKND',N'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet: người duyệt không tồn tại', 'LOI', N'UPDATE BAO_LUU SET MaNguoiDuyet = -999 WHERE MaBaoLuu = {bl}', 'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet';
+EXEC #thu 'UQ25', N'IX_CHECKIN_NGHI_NGOI_MaHoiVien_Ngay: hai check-in cùng ngày', 'LOI', N'INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem) VALUES ({hv}, ''2000-01-02'', 7, 3, 2, SYSUTCDATETIME()), ({hv}, ''2000-01-02'', 6, 3, 2, SYSUTCDATETIME())', 'IX_CHECKIN_NGHI_NGOI_MaHoiVien_Ngay';
+EXEC #thu 'UQ26', N'PK_CAI_DAT_HOI_VIEN: thêm dòng cài đặt thứ hai cho hội viên đã có', 'LOI', N'INSERT CAI_DAT_HOI_VIEN (MaHoiVien, BatDinhDuong) VALUES ({hv}, 0)', 'PK_CAI_DAT_HOI_VIEN';
+EXEC #thu 'UQ27', N'PK_THAM_SO_HE_THONG: trùng mã tham số', 'LOI', N'INSERT THAM_SO_HE_THONG (MaThamSo, GiaTri, DonVi, MoTa, NguonThamKhao) VALUES (''NGU_IT_GIO'', 5, N''giờ'', N''x'', N''x'')', 'PK_THAM_SO_HE_THONG';
+EXEC #thu 'FKND', N'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet: người duyệt không tồn tại', 'LOI', N'UPDATE BAO_LUU SET MaNguoiDuyet = -999 WHERE MaBaoLuu = {bl}', 'FK_BAO_LUU_NHAN_VIEN_MaNguoiDuyet';
 
 -- ===== 3. Khóa ngoại, sinh tự động từ sys.foreign_keys =====
 -- (a) Con trỏ tới mã cha không tồn tại: phải bị từ chối bởi đúng khóa ngoại đó.

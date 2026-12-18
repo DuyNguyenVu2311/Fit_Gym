@@ -199,6 +199,7 @@ void main() {
       'setNumber': 1,
       'reps': 10,
       'weightKg': 42.5,
+      'warmup': false,
     });
     expect(find.text('1:30'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('done-1-1')));

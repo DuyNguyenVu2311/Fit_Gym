@@ -11,8 +11,8 @@ Căn cứ: `docs/QUYET_DINH_THIET_KE_LAI.md` (thắng khi mâu thuẫn), `contex
 
 ## Giai đoạn 1. Kế hoạch và vòng 1 Antigravity
 - [x] Viết file này.
-- [~] Vòng 1 Antigravity (`docs/CLAUDE_HANDOFF.md`): bộ màu 2 trầm + 1 nổi, token, hiệu ứng, màn đăng nhập.
-- [ ] Claude chạy app Windows, chụp đăng nhập và 3 màn có ảnh cơ, gửi người dùng duyệt.
+- [x] Vòng 1 Antigravity (`docs/CLAUDE_HANDOFF.md`): bộ màu 2 trầm + 1 nổi, token, hiệu ứng, màn đăng nhập.
+- [x] Claude chạy app Windows, chụp đăng nhập và 3 màn có ảnh cơ, gửi người dùng duyệt. Người dùng duyệt ngày 18/12/2026.
 
 ## Giai đoạn 2. AI form check Squat và Push-up
 SQL (migration EF `AiRulesCatalog`; dữ liệu luật nạp trong migration và cuối `database/FitGym_danh_muc.sql`, chạy lại không nạp đôi). Đã làm [x]:
@@ -41,7 +41,8 @@ SQL:
 - Hệ số hiệp gián tiếp 0,5 và ngưỡng gợi ý giảm tải lưu trong bảng tham số (quy ước đồ án, ghi nguồn preprint).
 API: `GET /api/member/progress` trả thêm PR theo loại, sets theo nhóm cơ tuần này và tuần trước, lỗi AI theo tuần, cân nặng xu hướng, dòng "bước tiếp theo". `POST /api/member/recovery-checkins`, `GET/PUT /api/member/settings`.
 App: màn Tiến độ mới; check-in nhanh trước buổi; thông báo cục bộ hằng ngày (cần thư viện mới, kiểm Android, iOS, Windows trước).
-- [ ] TDD: .NET cho PR theo loại, bỏ khởi động, hiệp 0,5, xu hướng cân nặng, gợi ý giảm tải; Dart cho màn và lịch nhắc.
+- [x] TDD: .NET cho PR theo loại, bỏ khởi động, hiệp 0,5, xu hướng cân nặng, gợi ý giảm tải; Dart cho màn và lịch nhắc (18/12). API thực tế: `GET /api/member/progress/insights` thay vì mở rộng `/progress`. Thư viện `flutter_local_notifications` 23.2.0 (Android, iOS, Windows, web); Windows không có lặp hằng ngày nên hẹn 7 lần một lần và hẹn lại khi mở app.
+- [~] Thông báo 7:00 trên điện thoại thật: chưa thử.
 
 ## Giai đoạn 4. Dinh dưỡng
 SQL (`database/FitGym_dinh_duong.sql` + migration):
@@ -53,13 +54,13 @@ SQL (`database/FitGym_dinh_duong.sql` + migration):
 - `HO_SO_DINH_DUONG`: `MaHoiVien` (PK), mục tiêu (CHECK 4 giá trị), hệ số vận động, ngân sách ngày, cờ bệnh thận, mang thai, cho con bú, bệnh nền khác.
 - `BUA_AN_GOI_Y`: UNIQUE (`MaHoiVien`, `Ngay`, `LoaiBua`), `TrangThai` (CHECK GoiY, DaAn, AnKhac).
 - `NGUONG_AN_TOAN`: chỉ tiêu, giá trị, đơn vị, mức cảnh báo, điều kiện áp dụng, nguồn.
-Logic (Application, hàm thuần, test trước): Mifflin-St Jeor, kcal theo mục tiêu (chặn ≤ 800), protein theo kg, chọn món theo ngân sách và đạm, xoay vòng không lặp món trong tuần, kiểm ngưỡng an toàn, số tiền tiết kiệm khi mua theo tuần.
+Logic (Application, hàm thuần, test trước; [~] giao Codex vòng 3 ngày 18/12, `docs/CODEX_HANDOFF.md`): Mifflin-St Jeor, kcal theo mục tiêu (chặn ≤ 800), protein theo kg, chọn món theo ngân sách và đạm, xoay vòng không lặp món trong tuần, kiểm ngưỡng an toàn, số tiền tiết kiệm khi mua theo tuần.
 API: hồ sơ, thực đơn tuần, đánh dấu bữa, giá riêng, cảnh báo.
 App: bước dinh dưỡng trong onboarding (tùy chọn), Cài đặt dinh dưỡng, thực đơn ngày, sửa giá.
 - [ ] Dữ liệu giá ghi nơi bán, ngày, nhãn "dữ liệu mẫu" (từ `research_notes/Dinh dưỡng ngân sách an toàn/`).
 
 ## Giai đoạn 5. Ráp giao diện và tab Tôi
-- [ ] Giao Antigravity các màn còn lại theo bộ màu đã duyệt (mỗi vòng ghi OWN rõ).
+- [~] Giao Antigravity các màn còn lại theo bộ màu đã duyệt (vòng 2, 18/12, `docs/CLAUDE_HANDOFF.md`; `progress_page.dart` để sau giai đoạn 3).
 - [ ] Tab Tôi mới: gói tập, ngày còn lại, gia hạn, bảo lưu, thanh toán, check-in; sửa mục tiêu và chỉ số tại chỗ; gom cài đặt.
 - [ ] Review `ecc:flutter-dart-code-review`, `ponytail-review`; cập nhật `context.md` mục 7, 8; `graphify update .`.
 

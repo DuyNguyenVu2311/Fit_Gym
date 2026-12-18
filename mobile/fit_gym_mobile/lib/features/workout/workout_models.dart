@@ -4,6 +4,7 @@ class LoggedSet {
     required this.setNumber,
     this.reps,
     this.weightKg,
+    this.warmup = false,
   });
 
   factory LoggedSet.fromJson(Map<String, dynamic> json) => LoggedSet(
@@ -11,17 +12,22 @@ class LoggedSet {
     setNumber: json['setNumber'] as int,
     reps: json['reps'] as int?,
     weightKg: (json['weightKg'] as num?)?.toDouble(),
+    warmup: json['warmup'] as bool? ?? false,
   );
 
   final int exerciseId, setNumber;
   final int? reps;
   final double? weightKg;
 
+  /// Warm-up sets stay in the log but not in records, volume or weekly sets.
+  final bool warmup;
+
   Map<String, dynamic> toJson() => {
     'exerciseId': exerciseId,
     'setNumber': setNumber,
     'reps': reps,
     'weightKg': weightKg,
+    'warmup': warmup,
   };
 }
 
@@ -137,6 +143,9 @@ class ExerciseRecord {
     this.bestWeightKg,
     this.bestReps,
     this.estimated1RmKg,
+    this.heaviestKg,
+    this.bestSetVolumeKg,
+    this.mostReps,
   });
   factory ExerciseRecord.fromJson(Map<String, dynamic> json) => ExerciseRecord(
     exerciseId: json['exerciseId'] as int,
@@ -145,10 +154,17 @@ class ExerciseRecord {
     bestWeightKg: (json['bestWeightKg'] as num?)?.toDouble(),
     bestReps: json['bestReps'] as int?,
     estimated1RmKg: (json['estimated1RmKg'] as num?)?.toDouble(),
+    heaviestKg: (json['heaviestKg'] as num?)?.toDouble(),
+    bestSetVolumeKg: (json['bestSetVolumeKg'] as num?)?.toDouble(),
+    mostReps: json['mostReps'] as int?,
   );
 
-  /// Epley estimate from the record set (server side, 1–10 reps only).
+  /// Brzycki estimate from the record set (server side, 1–10 reps only).
   final double? estimated1RmKg;
+
+  /// Records by kind, warm-ups excluded: heaviest kg and best kg x reps set (weighted only), most reps.
+  final double? heaviestKg, bestSetVolumeKg;
+  final int? mostReps;
   final int exerciseId;
   final String name;
   final DateTime date;

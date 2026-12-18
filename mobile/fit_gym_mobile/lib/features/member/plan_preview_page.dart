@@ -232,12 +232,9 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
   );
 
   Widget _stat(String value, String label) => Expanded(
-    child: Container(
+    child: FitCard(
+      color: FitColors.raised,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: FitColors.raised,
-        borderRadius: BorderRadius.circular(FitRadius.control),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

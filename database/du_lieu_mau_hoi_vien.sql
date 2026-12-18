@@ -126,3 +126,51 @@ SELECT x.MaBuoiTap, y.NgayTap, e.TenBaiTap, x.SoHiep, x.SoLan, x.MaLoiNguon AS B
 FROM BAI_THEM_BUOI_TAP x JOIN BUOI_TAP y ON y.MaBuoiTap = x.MaBuoiTap
 JOIN KE_HOACH_TAP_LUYEN z ON z.MaKeHoach = y.MaKeHoach JOIN BAI_TAP e ON e.MaBaiTap = x.MaBaiTap
 WHERE z.MaHoiVien = @MaHoiVien;
+
+-- 6. Cài đặt nghỉ ngơi và ba check-in phục hồi gần nhất của Duy.
+INSERT INTO CAI_DAT_HOI_VIEN (MaHoiVien, GioNhacNghiNgoi, BatNhacNghiNgoi, BatDinhDuong)
+SELECT @MaHoiVien, CAST('07:00' AS time), 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM CAI_DAT_HOI_VIEN WHERE MaHoiVien = @MaHoiVien);
+
+;WITH NgayTapGanNhat AS (
+    SELECT TOP (3) CAST(b.NgayTap AS date) AS Ngay
+    FROM BUOI_TAP b
+    JOIN KE_HOACH_TAP_LUYEN k ON k.MaKeHoach = b.MaKeHoach
+    WHERE k.MaHoiVien = @MaHoiVien AND b.TrangThai = N'HoanThanh'
+    GROUP BY CAST(b.NgayTap AS date)
+    ORDER BY CAST(b.NgayTap AS date) DESC
+), NgayCoThuTu AS (
+    SELECT Ngay, ROW_NUMBER() OVER (ORDER BY Ngay DESC) AS ThuTu
+    FROM NgayTapGanNhat
+)
+INSERT INTO CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem)
+SELECT @MaHoiVien, n.Ngay, v.GioNgu, v.NangLuong, v.DauCo, SYSUTCDATETIME()
+FROM NgayCoThuTu n
+JOIN (VALUES
+    (1, CAST(7.5 AS decimal(3,1)), 4, 2),
+    (2, CAST(5.5 AS decimal(3,1)), 2, 4),
+    (3, CAST(6.5 AS decimal(3,1)), 3, 3)
+) v(ThuTu, GioNgu, NangLuong, DauCo) ON v.ThuTu = n.ThuTu
+WHERE NOT EXISTS (
+    SELECT 1 FROM CHECKIN_NGHI_NGOI c
+    WHERE c.MaHoiVien = @MaHoiVien AND c.Ngay = n.Ngay
+);
+
+-- 7. Đánh dấu hiệp đầu tiên của bài được ghi nhận đầu tiên trong buổi hoàn thành gần nhất.
+;WITH BuoiGanNhat AS (
+    SELECT TOP (1) b.MaBuoiTap
+    FROM BUOI_TAP b
+    JOIN KE_HOACH_TAP_LUYEN k ON k.MaKeHoach = b.MaKeHoach
+    WHERE k.MaHoiVien = @MaHoiVien AND b.TrangThai = N'HoanThanh'
+    ORDER BY b.NgayTap DESC, b.MaBuoiTap DESC
+), HiepKhoiDong AS (
+    SELECT TOP (1) d.MaChiTietBuoiTap
+    FROM CHI_TIET_BUOI_TAP d
+    JOIN BuoiGanNhat b ON b.MaBuoiTap = d.MaBuoiTap
+    WHERE d.HiepSo = 1
+    ORDER BY d.ThoiDiem, d.MaChiTietBuoiTap
+)
+UPDATE d SET LaKhoiDong = 1
+FROM CHI_TIET_BUOI_TAP d
+JOIN HiepKhoiDong h ON h.MaChiTietBuoiTap = d.MaChiTietBuoiTap
+WHERE d.LaKhoiDong = 0;

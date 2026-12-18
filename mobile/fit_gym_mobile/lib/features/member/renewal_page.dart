@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'history_page.dart';
@@ -302,16 +303,16 @@ class _RenewalPageState extends State<RenewalPage> {
 
   Widget _packageOption(MemberPackage package) {
     final on = _selected?.packageId == package.packageId;
-    return InkWell(
+    return FitPressEffect(
+      enabled: _source != null,
       onTap: _source == null ? null : () => _selectPackage(package),
-      borderRadius: BorderRadius.circular(FitRadius.button),
-      child: Container(
+      builder: (context, pressed) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: FitColors.card,
+          color: pressed ? FitColors.raised : FitColors.card,
           borderRadius: BorderRadius.circular(FitRadius.button),
           border: Border.all(
-            color: on ? FitColors.t1 : FitColors.line,
+            color: on ? FitColors.accent : FitColors.line,
             width: on ? 1.5 : 1,
           ),
         ),
@@ -320,7 +321,7 @@ class _RenewalPageState extends State<RenewalPage> {
             Icon(
               on ? LucideIcons300.circleCheck : LucideIcons300.circle,
               size: 20,
-              color: on ? FitColors.t1 : FitColors.t3,
+              color: on ? FitColors.accent : FitColors.t3,
             ),
             const SizedBox(width: 12),
             Expanded(child: Text(package.name, style: FitText.body15)),
@@ -391,7 +392,7 @@ class PaymentQrPage extends StatelessWidget {
                       Text(
                         'Chờ xác nhận',
                         style: FitText.caption13.copyWith(
-                          color: FitColors.accent,
+                          color: FitColors.warn,
                         ),
                       ),
                     ],
@@ -455,9 +456,9 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
   Widget build(BuildContext context) => FitCard(
     child: Column(
       children: [
-        const Text(
+        Text(
           'Mã QR giao dịch',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          style: FitText.section15.copyWith(fontSize: 17),
         ),
         const SizedBox(height: 18),
         FutureBuilder<List<int>>(
@@ -487,7 +488,7 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
               height: 210,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: FitColors.card,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Image.memory(
@@ -495,7 +496,7 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
                 fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => const Icon(
                   Icons.broken_image_outlined,
-                  color: Colors.black,
+                  color: FitColors.t1,
                 ),
               ),
             );
@@ -505,7 +506,7 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
         SelectableText(
           'Mã yêu cầu: ${widget.requestCode}',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: FitColors.t2),
+          style: FitText.body14,
         ),
       ],
     ),

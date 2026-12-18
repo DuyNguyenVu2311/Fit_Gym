@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/notifications/rest_reminder.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../ai/ai_history_page.dart';
@@ -10,6 +11,7 @@ import '../member/change_password_page.dart';
 import '../member/exercises_page.dart';
 import '../member/history_page.dart';
 import '../member/member_models.dart';
+import '../member/progress_models.dart';
 import '../member/subscriptions_page.dart';
 import '../face/face_enroll_page.dart';
 import '../face/face_settings_page.dart';
@@ -37,10 +39,18 @@ class _AccountTab extends StatelessWidget {
     required this.onRefresh,
     required this.onOpenAiHistory,
     this.gym,
+    this.settings,
+    this.savingReminder = false,
+    this.onToggleReminder,
+    this.onPickReminderTime,
   });
   final Future<void> Function() onRefresh;
   final VoidCallback onOpenAiHistory;
   final GymContact? gym;
+  final MemberSettings? settings;
+  final bool savingReminder;
+  final ValueChanged<bool>? onToggleReminder;
+  final VoidCallback? onPickReminderTime;
   final MemberDashboardData data;
   final TrainingProfile? trainingProfile;
   final int? noticeCount;
@@ -114,7 +124,7 @@ class _AccountTab extends StatelessWidget {
                   ),
                   child: Text(
                     initials,
-                    style: FitText.number(22, color: Colors.white),
+                    style: FitText.number(22, color: FitColors.onAccent),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -205,6 +215,7 @@ class _AccountTab extends StatelessWidget {
           const SizedBox(height: 20),
           const FitSectionTitle('Tài khoản'),
           _group([
+            if (settings case final s?) _reminderRow(s),
             _row(
               LucideIcons300.bell,
               'Thông báo',
@@ -287,6 +298,49 @@ class _AccountTab extends StatelessWidget {
     ),
   );
 
+  Widget _reminderRow(MemberSettings s) => InkWell(
+    key: const Key('reminder-time'),
+    onTap: savingReminder ? null : onPickReminderTime,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: FitColors.raised,
+              borderRadius: BorderRadius.circular(FitRadius.control),
+            ),
+            child: const Icon(
+              LucideIcons300.clock,
+              size: 18,
+              color: FitColors.t2,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Nhắc check-in nghỉ ngơi', style: FitText.body15),
+                Text(
+                  s.reminderTime,
+                  style: FitText.label12.copyWith(color: FitColors.accent),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            key: const Key('reminder-switch'),
+            value: s.reminderOn,
+            onChanged: savingReminder ? null : onToggleReminder,
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _row(
     IconData icon,
     String label,
@@ -364,6 +418,10 @@ class _MemberHomePageState extends State<MemberHomePage> {
   TrainingProfile? _trainingProfile;
   int? _noticeCount;
   GymContact? _gym;
+  MemberSettings? _settings;
+  bool _savingReminder = false;
+  bool _reminderAppliedOnce = false;
+  final RestReminder _reminder = RestReminder();
 
   @override
   void initState() {
@@ -446,6 +504,72 @@ class _MemberHomePageState extends State<MemberHomePage> {
     } catch (_) {
       /* Optional badge. */
     }
+    try {
+      final settings = await widget.apiClient.settings();
+      if (mounted) setState(() => _settings = settings);
+      if (!_reminderAppliedOnce) {
+        _reminderAppliedOnce = true;
+        await _applyReminder(settings);
+      }
+    } catch (_) {
+      /* Optional reminder settings. */
+    }
+  }
+
+  Future<void> _applyReminder(MemberSettings settings) async {
+    try {
+      await _reminder.apply(
+        on: settings.reminderOn,
+        hour: settings.reminderHour,
+        minute: settings.reminderMinute,
+      );
+    } catch (_) {
+      /* Local notifications plugin may be unavailable in tests or unsupported hosts. */
+    }
+  }
+
+  Future<void> _saveReminderSettings(MemberSettings next) async {
+    final previous = _settings;
+    if (previous == null || _savingReminder) return;
+    setState(() {
+      _settings = next;
+      _savingReminder = true;
+    });
+    try {
+      await widget.apiClient.saveSettings(next);
+      await _applyReminder(next);
+    } catch (e) {
+      final message = e is ApiException
+          ? e.message
+          : 'Không lưu được cài đặt nhắc nhở, hãy thử lại';
+      if (mounted) {
+        setState(() => _settings = previous);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      if (mounted) setState(() => _savingReminder = false);
+    }
+  }
+
+  Future<void> _pickReminderTime() async {
+    final current = _settings;
+    if (current == null || _savingReminder) return;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: current.reminderHour,
+        minute: current.reminderMinute,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await _saveReminderSettings(
+      current.copyWith(
+        reminderHour: picked.hour,
+        reminderMinute: picked.minute,
+      ),
+    );
   }
 
   Future<void> _open(Widget page) async {
@@ -477,7 +601,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             FitEmptyState(
-              icon: Icons.cloud_off_outlined,
+              icon: LucideIcons300.cloudOff,
               message: _error ?? 'Không thể tải dữ liệu hội viên.',
               onAction: _load,
             ),
@@ -536,6 +660,15 @@ class _MemberHomePageState extends State<MemberHomePage> {
           ),
           onLogout: widget.onLogout,
           gym: _gym,
+          settings: _settings,
+          savingReminder: _savingReminder,
+          onToggleReminder: (on) {
+            final current = _settings;
+            if (current != null) {
+              _saveReminderSettings(current.copyWith(reminderOn: on));
+            }
+          },
+          onPickReminderTime: _pickReminderTime,
           onOpenAiHistory: () =>
               _open(AiHistoryPage(apiClient: widget.apiClient)),
           onRefresh: () async {
@@ -577,11 +710,11 @@ class _FitTabBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: FitColors.t1,
           borderRadius: BorderRadius.circular(999),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: Color(0x381A1A17),
+              color: FitColors.t1.withValues(alpha: 0.22),
               blurRadius: 24,
-              offset: Offset(0, 10),
+              offset: const Offset(0, 10),
             ),
           ],
         ),
@@ -603,7 +736,7 @@ class _FitTabBar extends StatelessWidget {
                           _items[i].$1,
                           size: 22,
                           color: i == selected
-                              ? Colors.white
+                              ? FitColors.onAccent
                               : FitColors.onDarkMuted,
                         ),
                         const SizedBox(height: 4),
@@ -614,7 +747,7 @@ class _FitTabBar extends StatelessWidget {
                           style: FitText.label12.copyWith(
                             fontSize: 11,
                             color: i == selected
-                                ? Colors.white
+                                ? FitColors.onAccent
                                 : FitColors.onDarkMuted,
                             fontWeight: i == selected
                                 ? FontWeight.w500

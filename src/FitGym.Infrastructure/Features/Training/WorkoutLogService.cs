@@ -91,6 +91,7 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         }
         row.SoLan = set.Reps;
         row.KhoiLuongKg = exercise.CoTa ? set.WeightKg : null;
+        row.LaKhoiDong = set.Warmup;
         row.ThoiDiem = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return OperationResult.Success();
@@ -125,13 +126,14 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         session.ThoiLuongPhut = minutes;
         await db.SaveChangesAsync(cancellationToken);
 
-        var volume = sets.Where(x => x.KhoiLuongKg is not null).Sum(x => x.KhoiLuongKg!.Value * x.SoLan);
+        var volume = sets.Where(x => x.KhoiLuongKg is not null && !x.LaKhoiDong).Sum(x => x.KhoiLuongKg!.Value * x.SoLan);
         var records = new List<string>();
         var owned = OwnedSessions(memberId).Select(x => x.MaBuoiTap);
-        foreach (var group in sets.GroupBy(x => x.MaBaiTap))
+        // Warm-up sets never make a record.
+        foreach (var group in sets.Where(x => !x.LaKhoiDong).GroupBy(x => x.MaBaiTap))
         {
             var earlier = await db.ChiTietBuoiTap.AsNoTracking()
-                .Where(x => x.MaBaiTap == group.Key && x.MaBuoiTap != sessionId && owned.Contains(x.MaBuoiTap))
+                .Where(x => x.MaBaiTap == group.Key && x.MaBuoiTap != sessionId && !x.LaKhoiDong && owned.Contains(x.MaBuoiTap))
                 .ToListAsync(cancellationToken);
             // A first-ever attempt is a baseline, not a record.
             if (earlier.Count == 0 || group.Max(Best) <= earlier.Max(Best)) continue;
@@ -248,18 +250,18 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         (from d in db.ChiTietBuoiTap.AsNoTracking()
          join s in OwnedSessions(memberId) on d.MaBuoiTap equals s.MaBuoiTap
          join e in db.BaiTap.AsNoTracking() on d.MaBaiTap equals e.MaBaiTap
-         where exerciseId == null || d.MaBaiTap == exerciseId
+         where (exerciseId == null || d.MaBaiTap == exerciseId) && !d.LaKhoiDong
          select new SetRow(s.MaBuoiTap, s.NgayTap, e.MaBaiTap, e.TenBaiTap, e.NhomCoChinh, e.CoTa,
              d.SoLan, d.KhoiLuongKg, d.ThoiDiem)).ToListAsync(cancellationToken);
 
     private static decimal Volume(IEnumerable<SetRow> rows) => rows.Sum(x => (x.Kg ?? 0) * x.Reps);
 
     /// <summary>
-    /// Epley estimate of the one-rep max: kg × (1 + reps / 30), rounded to 0.1 kg. Null outside 1–10 reps, where
-    /// rep-based estimates drift (LeSuer et al. 1997); sources in docs/exercise-guides.
+    /// Brzycki estimate of the one-rep max: kg × 36 / (37 − reps), rounded half up to 0.1 kg (docs/QUYET_DINH_THIET_KE_LAI.md).
+    /// Null outside 1–10 reps, where rep-based estimates drift (LeSuer et al. 1997); sources in docs/exercise-guides.
     /// </summary>
     public static decimal? Estimated1Rm(decimal? kg, int? reps) =>
-        kg > 0 && reps is >= 1 and <= 10 ? Math.Round(kg.Value * (1 + reps.Value / 30m), 1) : null;
+        kg > 0 && reps is >= 1 and <= 10 ? Math.Round(kg.Value * 36m / (37 - reps.Value), 1, MidpointRounding.AwayFromZero) : null;
 
     /// <summary>Groups an exercise works: its guide's primary and secondary muscles, or NhomCoChinh when it has no usable guide.</summary>
     internal static IReadOnlyList<(string Group, bool Primary)> WorkedGroups(string? huongDan, string nhomCoChinh)
@@ -307,7 +309,8 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             // Weighted: highest estimated 1RM, so 37.5 kg × 10 beats 40 kg × 1; sets past 10 reps fall back to their kg.
             var best = weighted ? g.MaxBy(x => Estimated1Rm(x.Kg, x.Reps) ?? x.Kg ?? 0)! : g.MaxBy(x => x.Reps)!;
             return new ExerciseRecord(g.Key, best.Name, weighted ? best.Kg : null, best.Reps, best.Date,
-                weighted ? Estimated1Rm(best.Kg, best.Reps) : null);
+                weighted ? Estimated1Rm(best.Kg, best.Reps) : null,
+                weighted ? g.Max(x => x.Kg) : null, weighted ? g.Max(x => (x.Kg ?? 0) * x.Reps) : null, g.Max(x => x.Reps));
         }).OrderByDescending(x => x.Date).ThenBy(x => x.Name, StringComparer.Ordinal).ToList();
         return new ProgressSummary(rows, records);
     }
@@ -350,5 +353,5 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         // KhoiLuongKg is only stored for weighted exercises, so one exercise never mixes kg and plain reps.
         x.KhoiLuongKg is { } kg ? Estimated1Rm(kg, x.SoLan) ?? kg : x.SoLan;
 
-    private static LoggedSet ToSet(ChiTietBuoiTap x) => new(x.MaBaiTap, x.HiepSo, x.SoLan, x.KhoiLuongKg);
+    private static LoggedSet ToSet(ChiTietBuoiTap x) => new(x.MaBaiTap, x.HiepSo, x.SoLan, x.KhoiLuongKg, x.LaKhoiDong);
 }
