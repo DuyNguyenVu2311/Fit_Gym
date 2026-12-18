@@ -111,6 +111,24 @@ SELECT (SELECT COUNT(*) FROM @Buoi WHERE HoanThanh = 1) AS BuoiHoanThanh,
 
 -- Các phần thêm sau (từ 18/12/2026): mỗi phần tự kiểm tra trùng, chạy lại không nạp đôi.
 PhanMoi:
+-- 4. Một yêu cầu bảo lưu 1 ngày của Duy: chỉ tạo nếu có gói đã thanh toán từ 3 tháng, còn hiệu lực và chưa có yêu cầu chưa bị từ chối.
+-- Không tạo nếu Duy chỉ có gói 1 tháng/vé ngày, gói đã hết hạn, đã có yêu cầu bảo lưu, hoặc đã gia hạn nối tiếp.
+DECLARE @MaDangKyBaoLuu int;
+SELECT TOP (1) @MaDangKyBaoLuu = d.MaDangKy
+FROM DANG_KY_GOI_TAP d
+JOIN GOI_TAP g ON g.MaGoiTap = d.MaGoiTap
+WHERE d.MaHoiVien = @MaHoiVien AND d.TrangThai = N'HieuLuc'
+  AND d.NgayBatDau <= @HomNay AND DATEADD(day, 1, @HomNay) <= CAST(d.NgayKetThuc AS date)
+  AND g.ThoiHanThang >= 3
+  AND EXISTS (SELECT 1 FROM THANH_TOAN t WHERE t.MaDangKy = d.MaDangKy AND t.TrangThai = N'ThanhCong')
+  AND NOT EXISTS (SELECT 1 FROM BAO_LUU b WHERE b.MaDangKy = d.MaDangKy AND b.TrangThai <> N'TuChoi')
+  AND NOT EXISTS (SELECT 1 FROM DANG_KY_GOI_TAP nextD WHERE nextD.MaHoiVien = d.MaHoiVien
+                  AND nextD.MaDangKy <> d.MaDangKy AND nextD.TrangThai <> N'DaHuy' AND nextD.NgayBatDau > d.NgayKetThuc)
+ORDER BY d.NgayKetThuc DESC, d.MaDangKy DESC;
+IF @MaDangKyBaoLuu IS NOT NULL
+    INSERT BAO_LUU (MaDangKy, NgayBatDau, SoNgay, LyDo, TrangThai, MaNguoiTao, NgayTao, MaHoiVienYeuCau)
+    SELECT @MaDangKyBaoLuu, DATEADD(day, 1, @HomNay), 1, N'Dữ liệu mẫu: yêu cầu bảo lưu từ ứng dụng', N'ChoDuyet', NULL, SYSUTCDATETIME(), @MaHoiVien
+    WHERE NOT EXISTS (SELECT 1 FROM BAO_LUU WHERE MaDangKy = @MaDangKyBaoLuu AND TrangThai <> N'TuChoi');
 -- 5. Bài sửa từ AI: như hội viên bấm "Thêm vào buổi tập tới" cho lỗi SQ-TORSO (lỗi lặp nhiều nhất trong dữ liệu AI mẫu ở trên).
 INSERT INTO BAI_THEM_BUOI_TAP (MaBuoiTap, MaBaiTap, SoHiep, SoLan, MaLoiNguon, NgayThem)
 SELECT TOP 1 b.MaBuoiTap, s.MaBaiTapSua, s.SoHiep, s.SoLan, s.MaLoi, SYSUTCDATETIME()
@@ -174,3 +192,5 @@ UPDATE d SET LaKhoiDong = 1
 FROM CHI_TIET_BUOI_TAP d
 JOIN HiepKhoiDong h ON h.MaChiTietBuoiTap = d.MaChiTietBuoiTap
 WHERE d.LaKhoiDong = 0;
+
+-- 8. Hồ sơ và thực đơn dinh dưỡng của Duy chưa nạp vì ghi chú chưa có mục tiêu, ngân sách và dữ liệu món ăn có nguồn NIN/USDA.

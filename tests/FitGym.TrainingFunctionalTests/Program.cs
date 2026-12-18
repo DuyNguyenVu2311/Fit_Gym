@@ -1,8 +1,12 @@
-﻿using FitGym.Application.Features.Training;
+using FitGym.Application.Features.Training;
+using FitGym.Application.Features.Freezes;
 using FitGym.Application.Models;
+using FitGym.Infrastructure.Features.Freezes;
 using FitGym.Infrastructure.Features.Training;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using FitGym.Application.Features.Nutrition;
+using FitGym.Infrastructure.Features.Nutrition;
 
 const string marker = "__FITGYM_TRAINING_TEST__";
 var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
@@ -493,6 +497,65 @@ try
     var metrics = await onboarding.ListMetricsAsync(newbie.MaHoiVien);
     Ensure(metrics.Count == 2 && metrics[0].WeightKg == 70 && metrics[1].WeightKg == 69, "Body metrics must be listed oldest first.");
 
+    // Nutrition: profile reads current body metrics; health flags block meal generation.
+    var nutrition = new NutritionService(db);
+    Ensure(!(await nutrition.SaveProfileAsync(newbie.MaHoiVien,
+        new NutritionProfileUpdate("Tăng sức mạnh", 1.55m, 80000m))).Succeeded,
+        "An unsupported nutrition goal must be rejected.");
+    var nutritionProfile = await nutrition.SaveProfileAsync(newbie.MaHoiVien,
+        new NutritionProfileUpdate(NutritionGoals.DuyTri, 1.55m, 80000m));
+    Ensure(nutritionProfile.Succeeded && nutritionProfile.Value is { Enabled: true, Targets: not null },
+        "A valid nutrition profile must calculate targets from member data and enable nutrition.");
+    var missingCatalog = await nutrition.CreateWeekAsync(newbie.MaHoiVien, today);
+    Ensure(!missingCatalog.Succeeded && missingCatalog.Error!.Contains("Chưa có đủ thực phẩm", StringComparison.Ordinal),
+        "A week cannot be generated until sourced foods, prices and recipes exist.");
+    var kidneyProfile = await nutrition.SaveProfileAsync(newbie.MaHoiVien,
+        new NutritionProfileUpdate(NutritionGoals.DuyTri, 1.55m, 80000m, KidneyDisease: true));
+    Ensure(kidneyProfile.Succeeded && kidneyProfile.Value is { Targets: null, Recommendation: not null }
+           && kidneyProfile.Value.Recommendation.Contains("bác sĩ", StringComparison.Ordinal),
+        "A member reporting kidney disease must receive specialist advice without calculated targets.");
+    var blockedWeek = await nutrition.CreateWeekAsync(newbie.MaHoiVien, today);
+    Ensure(!blockedWeek.Succeeded && blockedWeek.Error!.Contains("bác sĩ", StringComparison.Ordinal),
+        "Kidney disease must block self-generated menus.");
+    Ensure((await nutrition.WarningsAsync(newbie.MaHoiVien, today)).Single().Alert.Code == "GROUP",
+        "A health flag must return specialist advice as a safety warning.");
+    Ensure(!(await nutrition.SavePriceAsync(newbie.MaHoiVien, new NutritionPriceUpdate(0, -1, 0))).Succeeded,
+        "Invalid member price details must be rejected.");
+
+    var freezePackage = new GoiTap { TenGoi = marker + " FREEZE PACKAGE", ThoiHanThang = 3, GiaTien = 900000, TrangThai = "HoatDong" };
+    var oneMonthPackage = new GoiTap { TenGoi = marker + " ONE MONTH PACKAGE", ThoiHanThang = 1, GiaTien = 300000, TrangThai = "HoatDong" };
+    db.GoiTap.AddRange(freezePackage, oneMonthPackage);
+    await db.SaveChangesAsync();
+    var freezeRegistration = new DangKyGoiTap
+    {
+        MaHoiVien = member.MaHoiVien, MaGoiTap = freezePackage.MaGoiTap,
+        NgayBatDau = today.AddDays(-1), NgayKetThuc = today.AddDays(60), TongTien = freezePackage.GiaTien, TrangThai = "HieuLuc"
+    };
+    var oneMonthRegistration = new DangKyGoiTap
+    {
+        MaHoiVien = member.MaHoiVien, MaGoiTap = oneMonthPackage.MaGoiTap,
+        NgayBatDau = today.AddDays(-1), NgayKetThuc = today.AddDays(30), TongTien = oneMonthPackage.GiaTien, TrangThai = "HieuLuc"
+    };
+    db.DangKyGoiTap.AddRange(freezeRegistration, oneMonthRegistration);
+    await db.SaveChangesAsync();
+    db.ThanhToan.AddRange(
+        new ThanhToan { MaDangKy = freezeRegistration.MaDangKy, SoTien = freezePackage.GiaTien, NgayThanhToan = DateTime.UtcNow, PhuongThuc = "TienMat", TrangThai = "ThanhCong", MaYeuCau = "TRAINING-FREEZE-" + Guid.NewGuid().ToString("N") },
+        new ThanhToan { MaDangKy = oneMonthRegistration.MaDangKy, SoTien = oneMonthPackage.GiaTien, NgayThanhToan = DateTime.UtcNow, PhuongThuc = "TienMat", TrangThai = "ThanhCong", MaYeuCau = "TRAINING-FREEZE-" + Guid.NewGuid().ToString("N") });
+    await db.SaveChangesAsync();
+    var freezes = new FreezeService(db);
+    var freezeRequest = await freezes.RequestMemberAsync(freezeRegistration.MaDangKy, member.MaHoiVien, today.AddDays(1), 7, "Kiểm thử yêu cầu hội viên");
+    Ensure(freezeRequest.Succeeded, "A paid three-month package must accept a member freeze request within its term.");
+    var savedFreeze = await db.BaoLuu.AsNoTracking().SingleAsync(x => x.MaBaoLuu == freezeRequest.Value);
+    Ensure(savedFreeze.MaNguoiTao is null && savedFreeze.MaHoiVienYeuCau == member.MaHoiVien,
+        "Member requests must store the member creator and leave the employee creator null.");
+    var duplicateFreeze = await freezes.RequestMemberAsync(freezeRegistration.MaDangKy, member.MaHoiVien, today.AddDays(2), 7, null);
+    Ensure(!duplicateFreeze.Succeeded && duplicateFreeze.Error!.Contains("chờ duyệt", StringComparison.Ordinal),
+        "A package with a pending freeze request must reject another request.");
+    var listedFreeze = (await freezes.ListAsync(null)).Single(x => x.MaBaoLuu == freezeRequest.Value);
+    Ensure(listedFreeze.NguoiTao == member.HoTen, "The web freeze list must show the member when no employee created the request.");
+    var oneMonthFreeze = await freezes.RequestMemberAsync(oneMonthRegistration.MaDangKy, member.MaHoiVien, today.AddDays(1), 1, null);
+    Ensure(!oneMonthFreeze.Succeeded && oneMonthFreeze.Error!.Contains("1 tháng", StringComparison.Ordinal),
+        "A one-month package must explain in Vietnamese that it cannot be frozen.");
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally
@@ -505,6 +568,13 @@ async Task CleanupAsync()
     // Entities tracked by the scenarios would otherwise make EF refuse to delete their parent sessions.
     db.ChangeTracker.Clear();
     var memberIds = await db.HoiVien.Where(x => x.HoTen.StartsWith(marker)).Select(x => x.MaHoiVien).ToListAsync();
+    var registrationIds = await db.DangKyGoiTap.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaDangKy).ToListAsync();
+    await db.BaoLuu.Where(x => registrationIds.Contains(x.MaDangKy)).ExecuteDeleteAsync();
+    db.ThanhToan.RemoveRange(db.ThanhToan.Where(x => x.MaDangKy != null && registrationIds.Contains(x.MaDangKy.Value)));
+    await db.SaveChangesAsync();
+    db.DangKyGoiTap.RemoveRange(db.DangKyGoiTap.Where(x => registrationIds.Contains(x.MaDangKy)));
+    db.GoiTap.RemoveRange(db.GoiTap.Where(x => x.TenGoi.StartsWith(marker)));
+    await db.SaveChangesAsync();
     var planIds = await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
     var sessionIds = await db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap).ToListAsync();
     db.ChiTietBuoiTap.RemoveRange(db.ChiTietBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)));
@@ -518,6 +588,9 @@ async Task CleanupAsync()
     await db.SaveChangesAsync();
     db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.CheckInNghiNgoi.RemoveRange(db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.BuaAnGoiY.RemoveRange(db.BuaAnGoiY.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.GiaRiengHoiVien.RemoveRange(db.GiaRiengHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.HoSoDinhDuong.RemoveRange(db.HoSoDinhDuong.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.CaiDatHoiVien.RemoveRange(db.CaiDatHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoiVien.RemoveRange(db.HoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));

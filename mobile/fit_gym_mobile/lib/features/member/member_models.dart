@@ -38,28 +38,46 @@ class CurrentSubscription {
     required this.endDate,
     required this.totalAmount,
     required this.registrationStatus,
+    this.effectiveEndDate,
+    this.frozenUntil,
+    this.maxFreezeDays = 0,
+    this.pendingFreeze = false,
     this.paymentMethod,
     this.paymentStatus,
     this.paymentRequestCode,
   });
 
-  factory CurrentSubscription.fromJson(Map<String, dynamic> json) =>
-      CurrentSubscription(
-        registrationId: json['registrationId'] as int,
-        packageName: json['packageName'] as String,
-        startDate: DateTime.parse(json['startDate'] as String),
-        endDate: DateTime.parse(json['endDate'] as String),
-        totalAmount: (json['totalAmount'] as num).toDouble(),
-        registrationStatus: json['registrationStatus'] as String,
-        paymentMethod: json['paymentMethod'] as String?,
-        paymentStatus: json['paymentStatus'] as String?,
-        paymentRequestCode: json['paymentRequestCode'] as String?,
-      );
+  factory CurrentSubscription.fromJson(Map<String, dynamic> json) {
+    final endDate = DateTime.parse(json['endDate'] as String);
+    return CurrentSubscription(
+      registrationId: json['registrationId'] as int,
+      packageName: json['packageName'] as String,
+      startDate: DateTime.parse(json['startDate'] as String),
+      endDate: endDate,
+      effectiveEndDate: json['effectiveEndDate'] == null
+          ? endDate
+          : DateTime.parse(json['effectiveEndDate'] as String),
+      frozenUntil: json['frozenUntil'] == null
+          ? null
+          : DateTime.parse(json['frozenUntil'] as String),
+      maxFreezeDays: json['maxFreezeDays'] as int? ?? 0,
+      pendingFreeze: json['pendingFreeze'] as bool? ?? false,
+      totalAmount: (json['totalAmount'] as num).toDouble(),
+      registrationStatus: json['registrationStatus'] as String,
+      paymentMethod: json['paymentMethod'] as String?,
+      paymentStatus: json['paymentStatus'] as String?,
+      paymentRequestCode: json['paymentRequestCode'] as String?,
+    );
+  }
 
   final int registrationId;
   final String packageName;
   final DateTime startDate;
   final DateTime endDate;
+  final DateTime? effectiveEndDate;
+  final DateTime? frozenUntil;
+  final int maxFreezeDays;
+  final bool pendingFreeze;
   final double totalAmount;
   final String registrationStatus;
   final String? paymentMethod;

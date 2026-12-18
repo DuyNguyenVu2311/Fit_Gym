@@ -1,4 +1,4 @@
--- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL: 44 CHECK, 17 UNIQUE, 49 khóa ngoại và các khóa chính kép (sau migration PlanScheduleTemplate).
+-- Kiểm thử ràng buộc toàn vẹn ở tầng CSDL, bao gồm các bảng dinh dưỡng (sau migration NutritionTables).
 -- Cần chạy FitGym_danh_muc.sql trước (nạp lịch mẫu).
 -- Mỗi phép thử chạy trong một savepoint; toàn bộ script nằm trong một transaction và ROLLBACK ở cuối,
 -- nên CSDL không thay đổi. Chạy trên CSDL tạo mới từ FitGym_schema.sql + FitGym_danh_muc.sql:
@@ -111,6 +111,25 @@ INSERT #fx VALUES ('ca', SCOPE_IDENTITY());
 INSERT CHI_SO_CO_THE (MaHoiVien, NgayDo, ChieuCaoCm, CanNangKg) SELECT id, @today, 170, 70 FROM #fx WHERE ten='hv'; INSERT #fx VALUES ('cs', SCOPE_IDENTITY());
 INSERT CAI_DAT_HOI_VIEN (MaHoiVien, BatDinhDuong) SELECT id, 0 FROM #fx WHERE ten='hv';
 INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem) SELECT id, @today, 7, 3, 2, SYSUTCDATETIME() FROM #fx WHERE ten='hv';
+-- Các dòng nutrition dưới đây chỉ là fixture ràng buộc, không phải dữ liệu dinh dưỡng mẫu.
+INSERT NOI_BAN (TenNoiBan, LoaiNoiBan) VALUES (N'KT nơi bán', 'SieuThi'); INSERT #fx VALUES ('nban', SCOPE_IDENTITY());
+INSERT NGUONG_AN_TOAN (MaNguong, GiaTri, DonVi, MucCanhBao, DieuKienApDung, Nguon)
+VALUES ('KT_THRESHOLD', 1, N'g', 'Info', 'KT', N'KT fixture');
+INSERT THUC_PHAM (TenThucPham, NhomNOVA, KcalMoi100G, ProteinGMoi100G, ChatBeoGMoi100G, ChatBeoBaoHoaGMoi100G,
+                  DuongTuDoGMoi100G, MuoiGMoi100G, LaThitDo, LaThitCheBien, LaCaNhieuThuyNgan, Nguon)
+VALUES (N'KT thực phẩm', 1, 100, 10, 2, 1, 0, 0, 0, 0, 0, N'KT fixture'); INSERT #fx VALUES ('food', SCOPE_IDENTITY());
+INSERT MON_AN (TenMon, LoaiBua, CachCheBien) VALUES (N'KT món', 'Sang', 'Luoc'); INSERT #fx VALUES ('dish', SCOPE_IDENTITY());
+INSERT CONG_THUC_MON (MaMonAn, MaThucPham, SoGram) SELECT d.id, f.id, 100 FROM #fx d CROSS JOIN #fx f WHERE d.ten='dish' AND f.ten='food';
+INSERT GIA_THUC_PHAM (MaThucPham, MaNoiBan, GiaVnd, KhoiLuongGram, NgayGhiNhan, LaKhuyenMai, LaDuLieuMau)
+SELECT f.id, n.id, 10000, 100, CAST(@today AS date), 0, 1 FROM #fx f CROSS JOIN #fx n WHERE f.ten='food' AND n.ten='nban';
+INSERT #fx VALUES ('price', SCOPE_IDENTITY());
+INSERT HO_SO_DINH_DUONG (MaHoiVien, MucTieu, HeSoVanDong, NganSachNgayVnd, BenhThan, MangThai, ChoConBu, BenhNenKhac)
+SELECT id, N'Duy trì', 1.5, 80000, 0, 0, 0, 0 FROM #fx WHERE ten='hv';
+INSERT GIA_RIENG_HOI_VIEN (MaHoiVien, MaThucPham, GiaVnd, KhoiLuongGram, NgayCapNhat)
+SELECT h.id, f.id, 10000, 100, CAST(@today AS date) FROM #fx h CROSS JOIN #fx f WHERE h.ten='hv' AND f.ten='food';
+INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai)
+SELECT h.id, CAST(@today AS date), 'Sang', d.id, 'GoiY' FROM #fx h CROSS JOIN #fx d WHERE h.ten='hv' AND d.ten='dish';
+INSERT #fx VALUES ('meal', SCOPE_IDENTITY());
 
 -- ===== 1. CHECK: mỗi ràng buộc một câu vi phạm (LOI) và một câu ở biên hợp lệ (OK) =====
 EXEC #thu 'CK02a', N'CK_BAO_LUU_SoNgay: SoNgay = 31', 'LOI', N'UPDATE BAO_LUU SET SoNgay = 31 WHERE MaBaoLuu = {bl}', 'CK_BAO_LUU_SoNgay';
@@ -303,6 +322,52 @@ EXEC #thu 'FKC3', N'CASCADE KET_QUA_PHAN_TICH_AI: xóa lần phân tích xóa lu
     N'DELETE FROM KET_QUA_PHAN_TICH_AI WHERE MaPhanTich = {ai}; IF EXISTS (SELECT 1 FROM CHI_TIET_LOI_AI WHERE MaPhanTich = {ai}) THROW 50003, N''Còn chi tiết lỗi'', 1;';
 EXEC #thu 'FKC4', N'CASCADE MAU_LICH_TAP: xóa lịch mẫu 3 buổi (sau khi gỡ kế hoạch đang dùng, FK32b chặn) xóa luôn buổi mẫu và bài mẫu', 'OK',
     N'DECLARE @m int = (SELECT MaMau FROM MAU_LICH_TAP WHERE SoBuoiTuan = 3); UPDATE KE_HOACH_TAP_LUYEN SET MaMau = NULL WHERE MaMau = @m; DELETE FROM MAU_LICH_TAP WHERE MaMau = @m; IF EXISTS (SELECT 1 FROM MAU_BUOI_TAP WHERE MaMau = @m) OR EXISTS (SELECT 1 FROM MAU_BAI_TAP WHERE MaMau = @m) THROW 50004, N''Còn dòng con'', 1;';
+
+-- Bảo lưu do hội viên gửi: đúng một trong MaNguoiTao và MaHoiVienYeuCau phải có giá trị.
+EXEC #thu 'FCK01', N'CK_BAO_LUU_NguoiTao: hai người tạo đều NULL', 'LOI', N'UPDATE BAO_LUU SET MaNguoiTao = NULL, MaHoiVienYeuCau = NULL WHERE MaBaoLuu = {bl}', 'CK_BAO_LUU_NguoiTao';
+EXEC #thu 'FCK02', N'CK_BAO_LUU_NguoiTao: cả hai người tạo cùng có giá trị', 'LOI', N'UPDATE BAO_LUU SET MaNguoiTao = {nv}, MaHoiVienYeuCau = {hv} WHERE MaBaoLuu = {bl}', 'CK_BAO_LUU_NguoiTao';
+EXEC #thu 'FCK03', N'CK_BAO_LUU_NguoiTao: chỉ hội viên tạo', 'OK', N'UPDATE BAO_LUU SET MaNguoiTao = NULL, MaHoiVienYeuCau = {hv} WHERE MaBaoLuu = {bl}';
+EXEC #thu 'FFK01', N'FK_BAO_LUU_HOI_VIEN_MaHoiVienYeuCau: hội viên không tồn tại', 'LOI', N'UPDATE BAO_LUU SET MaNguoiTao = NULL, MaHoiVienYeuCau = 2147483647 WHERE MaBaoLuu = {bl}', 'FK_BAO_LUU_HOI_VIEN_MaHoiVienYeuCau';
+-- ===== Nutrition: CHECK, UNIQUE, PK và FK của chín bảng mới =====
+EXEC #thu 'NCK01', N'CK_THUC_PHAM_NhomNOVA: ngoài 1–4', 'LOI', N'UPDATE THUC_PHAM SET NhomNOVA = 5 WHERE MaThucPham = {food}', 'CK_THUC_PHAM_NhomNOVA';
+EXEC #thu 'NCK02', N'CK_THUC_PHAM_DinhDuong: kcal âm', 'LOI', N'UPDATE THUC_PHAM SET KcalMoi100G = -1 WHERE MaThucPham = {food}', 'CK_THUC_PHAM_DinhDuong';
+EXEC #thu 'NCK03', N'CK_NOI_BAN_Loai: mã cửa hàng không hợp lệ', 'LOI', N'UPDATE NOI_BAN SET LoaiNoiBan = ''Online'' WHERE MaNoiBan = {nban}', 'CK_NOI_BAN_Loai';
+EXEC #thu 'NCK04', N'CK_GIA_THUC_PHAM_Gia: giá bằng 0', 'LOI', N'UPDATE GIA_THUC_PHAM SET GiaVnd = 0 WHERE MaGia = {price}', 'CK_GIA_THUC_PHAM_Gia';
+EXEC #thu 'NCK05', N'CK_GIA_THUC_PHAM_KhoiLuong: khối lượng bằng 0', 'LOI', N'UPDATE GIA_THUC_PHAM SET KhoiLuongGram = 0 WHERE MaGia = {price}', 'CK_GIA_THUC_PHAM_KhoiLuong';
+EXEC #thu 'NCK06', N'CK_MON_AN_LoaiBua: mã bữa không hợp lệ', 'LOI', N'UPDATE MON_AN SET LoaiBua = ''Phu'' WHERE MaMonAn = {dish}', 'CK_MON_AN_LoaiBua';
+EXEC #thu 'NCK07', N'CK_MON_AN_CachCheBien: cách chế biến không hợp lệ', 'LOI', N'UPDATE MON_AN SET CachCheBien = ''ChienNgapDau'' WHERE MaMonAn = {dish}', 'CK_MON_AN_CachCheBien';
+EXEC #thu 'NCK08', N'CK_CONG_THUC_MON_SoGram: khối lượng bằng 0', 'LOI', N'UPDATE CONG_THUC_MON SET SoGram = 0 WHERE MaMonAn = (SELECT id FROM #fx WHERE ten = ''dish'')', 'CK_CONG_THUC_MON_SoGram';
+EXEC #thu 'NCK09', N'CK_CONG_THUC_MON_SoTrung: số trứng âm', 'LOI', N'UPDATE CONG_THUC_MON SET SoTrung = -1 WHERE MaMonAn = (SELECT id FROM #fx WHERE ten = ''dish'')', 'CK_CONG_THUC_MON_SoTrung';
+EXEC #thu 'NCK10', N'CK_HO_SO_DINH_DUONG_MucTieu: mục tiêu ngoài danh sách', 'LOI', N'UPDATE HO_SO_DINH_DUONG SET MucTieu = N''Giảm mỡ'' WHERE MaHoiVien = {hv}', 'CK_HO_SO_DINH_DUONG_MucTieu';
+EXEC #thu 'NCK11', N'CK_HO_SO_DINH_DUONG_HeSoVanDong: vượt 1,9', 'LOI', N'UPDATE HO_SO_DINH_DUONG SET HeSoVanDong = 2 WHERE MaHoiVien = {hv}', 'CK_HO_SO_DINH_DUONG_HeSoVanDong';
+EXEC #thu 'NCK12', N'CK_HO_SO_DINH_DUONG_NganSach: ngân sách bằng 0', 'LOI', N'UPDATE HO_SO_DINH_DUONG SET NganSachNgayVnd = 0 WHERE MaHoiVien = {hv}', 'CK_HO_SO_DINH_DUONG_NganSach';
+EXEC #thu 'NCK13', N'CK_BUA_AN_GOI_Y_TrangThai: trạng thái ngoài danh sách', 'LOI', N'UPDATE BUA_AN_GOI_Y SET TrangThai = ''Khac'' WHERE MaBuaAn = {meal}', 'CK_BUA_AN_GOI_Y_TrangThai';
+EXEC #thu 'NCK14', N'CK_NGUONG_AN_TOAN_GiaTri: giá trị âm', 'LOI', N'INSERT NGUONG_AN_TOAN (MaNguong, GiaTri, DonVi, MucCanhBao, DieuKienApDung, Nguon) VALUES (''KT_BAD'', -1, N''g'', ''Red'', ''Daily'', N''KT'')', 'CK_NGUONG_AN_TOAN_GiaTri';
+EXEC #thu 'NCK15', N'CK_NGUONG_AN_TOAN_MucCanhBao: mức không hợp lệ', 'LOI', N'INSERT NGUONG_AN_TOAN (MaNguong, GiaTri, DonVi, MucCanhBao, DieuKienApDung, Nguon) VALUES (''KT_BAD'', 1, N''g'', ''Critical'', ''Daily'', N''KT'')', 'CK_NGUONG_AN_TOAN_MucCanhBao';
+EXEC #thu 'NCK16', N'CK_GIA_RIENG_HOI_VIEN_Gia: giá bằng 0', 'LOI', N'UPDATE GIA_RIENG_HOI_VIEN SET GiaVnd = 0 WHERE MaHoiVien = {hv} AND MaThucPham = {food}', 'CK_GIA_RIENG_HOI_VIEN_Gia';
+EXEC #thu 'NCK17', N'CK_GIA_RIENG_HOI_VIEN_KhoiLuong: khối lượng bằng 0', 'LOI', N'UPDATE GIA_RIENG_HOI_VIEN SET KhoiLuongGram = 0 WHERE MaHoiVien = {hv} AND MaThucPham = {food}', 'CK_GIA_RIENG_HOI_VIEN_KhoiLuong';
+EXEC #thu 'NCK18', N'CK_CONG_THUC_MON_SoPhanCa: số phần cá âm', 'LOI', N'UPDATE CONG_THUC_MON SET SoPhanCaNhieuThuyNgan = -1 WHERE MaMonAn = {dish} AND MaThucPham = {food}', 'CK_CONG_THUC_MON_SoPhanCa';
+EXEC #thu 'NCK19', N'CK_BUA_AN_GOI_Y_LoaiBua: mã bữa không hợp lệ', 'LOI', N'UPDATE BUA_AN_GOI_Y SET LoaiBua = ''Phu'' WHERE MaBuaAn = {meal}', 'CK_BUA_AN_GOI_Y_LoaiBua';
+
+EXEC #thu 'NUQ01', N'IX_THUC_PHAM_TenThucPham: tên thực phẩm trùng', 'LOI', N'INSERT THUC_PHAM (TenThucPham, NhomNOVA, KcalMoi100G, ProteinGMoi100G, ChatBeoGMoi100G, ChatBeoBaoHoaGMoi100G, DuongTuDoGMoi100G, MuoiGMoi100G, LaThitDo, LaThitCheBien, LaCaNhieuThuyNgan, Nguon) SELECT TenThucPham, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, N''KT'' FROM THUC_PHAM WHERE MaThucPham = {food}', 'IX_THUC_PHAM_TenThucPham';
+EXEC #thu 'NUQ07', N'IX_NOI_BAN_TenNoiBan: tên nơi bán trùng', 'LOI', N'INSERT NOI_BAN (TenNoiBan, LoaiNoiBan) SELECT TenNoiBan, LoaiNoiBan FROM NOI_BAN WHERE MaNoiBan = {nban}', 'IX_NOI_BAN_TenNoiBan';
+EXEC #thu 'NUQ02', N'IX_GIA_THUC_PHAM: thực phẩm, nơi bán và ngày bị trùng', 'LOI', N'INSERT GIA_THUC_PHAM (MaThucPham, MaNoiBan, GiaVnd, KhoiLuongGram, NgayGhiNhan, LaKhuyenMai, LaDuLieuMau) SELECT MaThucPham, MaNoiBan, 20000, 100, NgayGhiNhan, 0, 1 FROM GIA_THUC_PHAM WHERE MaGia = {price}', 'IX_GIA_THUC_PHAM_MaThucPham_MaNoiBan_NgayGhiNhan';
+EXEC #thu 'NUQ03', N'PK_GIA_RIENG_HOI_VIEN: lặp giá riêng cho hội viên và thực phẩm', 'LOI', N'INSERT GIA_RIENG_HOI_VIEN (MaHoiVien, MaThucPham, GiaVnd, KhoiLuongGram, NgayCapNhat) VALUES ({hv}, {food}, 20000, 100, CAST(GETDATE() AS date)), ({hv}, {food}, 30000, 100, CAST(GETDATE() AS date))', 'PK_GIA_RIENG_HOI_VIEN';
+EXEC #thu 'NUQ04', N'PK_CONG_THUC_MON: nguyên liệu lặp trong một món', 'LOI', N'INSERT CONG_THUC_MON (MaMonAn, MaThucPham, SoGram) VALUES ({dish}, {food}, 50)', 'PK_CONG_THUC_MON';
+EXEC #thu 'NUQ05', N'IX_MON_AN_TenMon_LoaiBua: tên món và bữa trùng', 'LOI', N'INSERT MON_AN (TenMon, LoaiBua, CachCheBien) SELECT TenMon, LoaiBua, ''Hap'' FROM MON_AN WHERE MaMonAn = {dish}', 'IX_MON_AN_TenMon_LoaiBua';
+EXEC #thu 'NUQ06', N'IX_BUA_AN_GOI_Y: hội viên, ngày và bữa bị trùng', 'LOI', N'INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai) SELECT MaHoiVien, Ngay, LoaiBua, MaMonAn, ''GoiY'' FROM BUA_AN_GOI_Y WHERE MaBuaAn = {meal}', 'IX_BUA_AN_GOI_Y_MaHoiVien_Ngay_LoaiBua';
+EXEC #thu 'NUQ08', N'PK_HO_SO_DINH_DUONG: hồ sơ hội viên bị trùng', 'LOI', N'INSERT HO_SO_DINH_DUONG (MaHoiVien, MucTieu, HeSoVanDong, NganSachNgayVnd, BenhThan, MangThai, ChoConBu, BenhNenKhac) SELECT MaHoiVien, MucTieu, HeSoVanDong, NganSachNgayVnd, BenhThan, MangThai, ChoConBu, BenhNenKhac FROM HO_SO_DINH_DUONG WHERE MaHoiVien = {hv}', 'PK_HO_SO_DINH_DUONG';
+EXEC #thu 'NUQ09', N'PK_NGUONG_AN_TOAN: mã ngưỡng bị trùng', 'LOI', N'INSERT NGUONG_AN_TOAN (MaNguong, GiaTri, DonVi, MucCanhBao, DieuKienApDung, Nguon) SELECT MaNguong, GiaTri, DonVi, MucCanhBao, DieuKienApDung, Nguon FROM NGUONG_AN_TOAN WHERE MaNguong = ''KT_THRESHOLD''', 'PK_NGUONG_AN_TOAN';
+
+EXEC #thu 'NFK01', N'FK_GIA_THUC_PHAM_THUC_PHAM: thực phẩm không tồn tại', 'LOI', N'INSERT GIA_THUC_PHAM (MaThucPham, MaNoiBan, GiaVnd, KhoiLuongGram, NgayGhiNhan, LaKhuyenMai, LaDuLieuMau) VALUES (2147483647, {nban}, 100, 100, CAST(GETDATE() AS date), 0, 1)', 'FK_GIA_THUC_PHAM_THUC_PHAM';
+EXEC #thu 'NFK02', N'FK_GIA_THUC_PHAM_NOI_BAN: nơi bán không tồn tại', 'LOI', N'INSERT GIA_THUC_PHAM (MaThucPham, MaNoiBan, GiaVnd, KhoiLuongGram, NgayGhiNhan, LaKhuyenMai, LaDuLieuMau) VALUES ({food}, 2147483647, 100, 100, CAST(GETDATE() AS date), 0, 1)', 'FK_GIA_THUC_PHAM_NOI_BAN';
+EXEC #thu 'NFK03', N'FK_GIA_RIENG_HOI_VIEN_HOI_VIEN: hội viên không tồn tại', 'LOI', N'INSERT GIA_RIENG_HOI_VIEN (MaHoiVien, MaThucPham, GiaVnd, KhoiLuongGram, NgayCapNhat) VALUES (2147483647, {food}, 100, 100, CAST(GETDATE() AS date))';
+EXEC #thu 'NFK04', N'FK_GIA_RIENG_HOI_VIEN_THUC_PHAM: thực phẩm không tồn tại', 'LOI', N'INSERT GIA_RIENG_HOI_VIEN (MaHoiVien, MaThucPham, GiaVnd, KhoiLuongGram, NgayCapNhat) VALUES ({hv}, 2147483647, 100, 100, CAST(GETDATE() AS date))';
+EXEC #thu 'NFK05', N'FK_CONG_THUC_MON_MON_AN: món ăn không tồn tại', 'LOI', N'INSERT CONG_THUC_MON (MaMonAn, MaThucPham, SoGram) VALUES (2147483647, {food}, 10)';
+EXEC #thu 'NFK06', N'FK_CONG_THUC_MON_THUC_PHAM: thực phẩm không tồn tại', 'LOI', N'INSERT CONG_THUC_MON (MaMonAn, MaThucPham, SoGram) VALUES ({dish}, 2147483647, 10)';
+EXEC #thu 'NFK07', N'FK_HO_SO_DINH_DUONG_HOI_VIEN: hội viên không tồn tại', 'LOI', N'INSERT HO_SO_DINH_DUONG (MaHoiVien, MucTieu, HeSoVanDong, NganSachNgayVnd) VALUES (2147483647, N''Duy trì'', 1.5, 80000)';
+EXEC #thu 'NFK08', N'FK_BUA_AN_GOI_Y_HOI_VIEN: hội viên không tồn tại', 'LOI', N'INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai) VALUES (2147483647, CAST(GETDATE() AS date), ''Trua'', {dish}, ''GoiY'')';
+EXEC #thu 'NFK09', N'FK_BUA_AN_GOI_Y_MON_AN: món ăn không tồn tại', 'LOI', N'INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai) VALUES ({hv}, CAST(GETDATE() AS date), ''Trua'', 2147483647, ''GoiY'')';
 
 -- Biến bảng không bị ROLLBACK hoàn tác, nên chép kết quả ra trước khi hoàn tác dữ liệu nền.
 DECLARE @kq TABLE (STT int, Ma nvarchar(12), RangBuoc nvarchar(220), MongDoi varchar(3), ThucTe varchar(3), KetQua nvarchar(10), Loi nvarchar(300));

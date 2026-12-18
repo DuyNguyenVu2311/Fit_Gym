@@ -152,6 +152,39 @@ try
     db.DangKyGoiTap.Add(pendingRenewal); await db.SaveChangesAsync();
     db.ThanhToan.Add(new ThanhToan { MaDangKy = pendingRenewal.MaDangKy, MaNhanVien = employee.MaNhanVien, SoTien = package.GiaTien, NgayThanhToan = DateTime.Now, PhuongThuc = "QR", TrangThai = "ChoThanhToan", MaYeuCau = "API-TEST-" + Guid.NewGuid().ToString("N") });
     await db.SaveChangesAsync();
+    var todayVn = DateTime.UtcNow.AddHours(7).Date;
+    var otherRegistration = new DangKyGoiTap
+    {
+        MaHoiVien = otherMember.MaHoiVien, MaGoiTap = package.MaGoiTap,
+        NgayBatDau = todayVn.AddDays(-30), NgayKetThuc = todayVn.AddDays(60), TongTien = package.GiaTien, TrangThai = "HieuLuc"
+    };
+    db.DangKyGoiTap.Add(otherRegistration);
+    await db.SaveChangesAsync();
+    db.AddRange(
+        new ThanhToan { MaDangKy = otherRegistration.MaDangKy, SoTien = package.GiaTien, NgayThanhToan = DateTime.UtcNow, PhuongThuc = "TienMat", TrangThai = "ThanhCong", MaYeuCau = "API-TEST-OTHER-" + Guid.NewGuid().ToString("N") },
+        new LichSuCheckIn { MaDangKy = otherRegistration.MaDangKy, ThoiGianVao = DateTime.UtcNow.AddDays(-3), PhuongThuc = "KhuonMat", TrangThai = "ThanhCong" },
+        new LichSuCheckIn { MaDangKy = otherRegistration.MaDangKy, ThoiGianVao = DateTime.UtcNow.AddDays(-2), PhuongThuc = "KhuonMat", TrangThai = "NhanDienThatBai" });
+    var currentWeekStart = todayVn.AddDays(-(((int)todayVn.DayOfWeek + 6) % 7));
+    var progressPlan = new KeHoachTapLuyen
+    {
+        MaHoiVien = otherMember.MaHoiVien, TenKeHoach = testMarker + " PROGRESS PLAN",
+        NgayBatDau = todayVn.AddDays(-14), NgayKetThuc = todayVn.AddDays(14), TrangThai = "DangApDung", PhutCardioMoiBuoi = 0
+    };
+    db.KeHoachTapLuyen.Add(progressPlan);
+    await db.SaveChangesAsync();
+    var missedSession = new BuoiTap { MaKeHoach = progressPlan.MaKeHoach, NgayTap = currentWeekStart, ThoiLuongPhut = 45, TrangThai = "DaLenLich" };
+    var completedSession = new BuoiTap { MaKeHoach = progressPlan.MaKeHoach, NgayTap = todayVn, ThoiLuongPhut = 45, TrangThai = "HoanThanh" };
+    var futureSession = new BuoiTap { MaKeHoach = progressPlan.MaKeHoach, NgayTap = todayVn.AddDays(1), ThoiLuongPhut = 45, TrangThai = "DaLenLich" };
+    db.BuoiTap.AddRange(missedSession, completedSession, futureSession);
+    await db.SaveChangesAsync();
+    db.ChiTietBuoiTap.Add(new ChiTietBuoiTap
+    {
+        // Another exercise, so the history isolation check on the test exercise stays empty for this member.
+        MaBuoiTap = completedSession.MaBuoiTap,
+        MaBaiTap = await db.BaiTap.Where(x => x.MaBaiTap != exercise.MaBaiTap).Select(x => x.MaBaiTap).FirstAsync(),
+        HiepSo = 1, SoLan = 10, ThoiDiem = DateTime.UtcNow
+    });
+    await db.SaveChangesAsync();
     apiProcess = StartApi(connectionString);
     using var http = new HttpClient
     {
@@ -172,6 +205,10 @@ try
     var anonymous = await http.GetAsync("/api/member/me");
     Ensure((int)anonymous.StatusCode == 401, "Protected member endpoint must reject anonymous access.");
     Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 401, "Training profile must reject anonymous access.");
+    Ensure((int)(await http.GetAsync("/api/member/freezes")).StatusCode == 401, "Member freezes must reject anonymous access.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/freezes", new { start = "2026-12-20", days = 1 })).StatusCode == 401, "Freeze requests must reject anonymous access.");
+    Ensure((int)(await http.GetAsync("/api/member/progress/plan")).StatusCode == 401, "Plan progress must reject anonymous access.");
+    Ensure((int)(await http.GetAsync("/api/member/nutrition/profile")).StatusCode == 401, "Nutrition profile must reject anonymous access.");
     Ensure((int)(await http.GetAsync("/api/member/exercises")).StatusCode == 401, "Exercises must reject anonymous access.");
     Ensure((int)(await http.GetAsync("/api/member/training-plans/current")).StatusCode == 401, "Plans must reject anonymous access.");
     Ensure((int)(await http.GetAsync("/api/member/training-sessions")).StatusCode == 401, "Sessions must reject anonymous access.");
@@ -199,6 +236,62 @@ try
     Ensure((await http.GetAsync("/api/member/me")).IsSuccessStatusCode, "A refreshed access token must work on member endpoints.");
     var gymStatus = (int)(await http.GetAsync("/api/member/gym")).StatusCode;
     Ensure(gymStatus is 200 or 204, "A signed-in member must be able to read the gym contact.");
+    using var otherHttp = new HttpClient { BaseAddress = new Uri(apiUrl), Timeout = TimeSpan.FromSeconds(5) };
+    var otherLoginResponse = await otherHttp.PostAsJsonAsync("/api/auth/login", new
+    {
+        userNameOrEmail = "fitgym_api_other_member_test", password = memberPassword
+    });
+    otherLoginResponse.EnsureSuccessStatusCode();
+    using (var otherLogin = JsonDocument.Parse(await otherLoginResponse.Content.ReadAsStringAsync()))
+        otherHttp.DefaultRequestHeaders.Authorization = new("Bearer", otherLogin.RootElement.GetProperty("accessToken").GetString());
+
+    using (var currentSubscription = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/subscriptions/current")))
+    {
+        var subscriptionJson = currentSubscription.RootElement;
+        Ensure(subscriptionJson.GetProperty("effectiveEndDate").GetDateTime().Date == otherRegistration.NgayKetThuc.Date &&
+               subscriptionJson.GetProperty("frozenUntil").ValueKind == JsonValueKind.Null &&
+               subscriptionJson.GetProperty("maxFreezeDays").GetInt32() == 7 && !subscriptionJson.GetProperty("pendingFreeze").GetBoolean(),
+            "Current subscription must expose the effective end, active freeze, allowed days and pending status.");
+    }
+    var freezeDate = todayVn.AddDays(1).ToString("yyyy-MM-dd");
+    var freezeResponse = await otherHttp.PostAsJsonAsync("/api/member/freezes", new { start = freezeDate, days = 7, reason = "API functional test" });
+    Ensure((int)freezeResponse.StatusCode == 201, "A paid current subscription must accept one member freeze request.");
+    using var freezeResult = JsonDocument.Parse(await freezeResponse.Content.ReadAsStringAsync());
+    var requestedFreezeId = freezeResult.RootElement.GetProperty("id").GetInt32();
+    using (var freezeList = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/freezes")))
+    {
+        var item = freezeList.RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == requestedFreezeId);
+        Ensure(item.GetProperty("registrationId").GetInt32() == otherRegistration.MaDangKy &&
+               item.GetProperty("packageName").GetString() == package.TenGoi && item.GetProperty("days").GetInt32() == 7 &&
+               item.GetProperty("status").GetString() == "ChoDuyet",
+            "Freeze history must return the current member's package and request fields.");
+    }
+    using (var pendingSubscription = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/subscriptions/current")))
+        Ensure(pendingSubscription.RootElement.GetProperty("pendingFreeze").GetBoolean(), "The current subscription must show its pending freeze request.");
+    var duplicateFreeze = await otherHttp.PostAsJsonAsync("/api/member/freezes", new { start = freezeDate, days = 1 });
+    Ensure((int)duplicateFreeze.StatusCode == 400, "A second pending freeze request must be rejected.");
+
+    using (var planProgress = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/progress/plan")))
+    {
+        var progress = planProgress.RootElement;
+        var week = progress.GetProperty("thisWeek");
+        var planned = new[] { missedSession, completedSession, futureSession }
+            .Count(x => x.NgayTap.Date >= currentWeekStart && x.NgayTap.Date < currentWeekStart.AddDays(7));
+        var completed = new[] { missedSession, completedSession, futureSession }
+            .Count(x => x.NgayTap.Date >= currentWeekStart && x.NgayTap.Date < currentWeekStart.AddDays(7) && x.TrangThai == "HoanThanh");
+        var missed = new[] { missedSession, completedSession, futureSession }
+            .Count(x => x.NgayTap.Date >= currentWeekStart && x.NgayTap.Date < currentWeekStart.AddDays(7) && x.NgayTap.Date < todayVn && x.TrangThai != "HoanThanh");
+        var sessionsLeft = new[] { missedSession, completedSession, futureSession }
+            .Count(x => x.NgayTap.Date >= todayVn && x.TrangThai != "HoanThanh");
+        var recent = progress.GetProperty("last4Weeks");
+        Ensure(progress.GetProperty("planName").GetString() == progressPlan.TenKeHoach &&
+               progress.GetProperty("endDate").GetDateTime().Date == progressPlan.NgayKetThuc.Date &&
+               week.GetProperty("planned").GetInt32() == planned && week.GetProperty("completed").GetInt32() == completed &&
+               week.GetProperty("missed").GetInt32() == missed && progress.GetProperty("sessionsLeft").GetInt32() == sessionsLeft &&
+               recent.GetProperty("checkInDays").GetInt32() == 1 && recent.GetProperty("trainedDays").GetInt32() == 1 &&
+               recent.GetProperty("checkInWithoutTraining").GetInt32() == 1,
+            "Plan progress must count scheduled, completed and missed sessions and distinct door/training days.");
+    }
 
     Ensure((int)(await http.GetAsync("/api/member/training-profile")).StatusCode == 204,
         "A member without a training profile must receive no content.");
@@ -236,6 +329,56 @@ try
         Ensure(onboardingAfter.RootElement.GetProperty("tdee").ValueKind == JsonValueKind.Number &&
                onboardingAfter.RootElement.GetProperty("goal").GetString() == "Tăng cơ",
             "Saved onboarding must keep the old goal and return a TDEE estimate.");
+    Ensure((int)(await http.PutAsJsonAsync("/api/member/nutrition/profile", new
+        { goal = "Duy trì", activityFactor = 1m, dailyBudgetVnd = 80000m })).StatusCode == 400,
+        "An activity factor outside the accepted range must be rejected.");
+    var nutritionProfile = await http.PutAsJsonAsync("/api/member/nutrition/profile", new
+    {
+        goal = "Duy trì", activityFactor = 1.55m, dailyBudgetVnd = 80000m,
+        kidneyDisease = false, pregnant = false, breastfeeding = false, otherCondition = false
+    });
+    nutritionProfile.EnsureSuccessStatusCode();
+    using (var nutrition = JsonDocument.Parse(await nutritionProfile.Content.ReadAsStringAsync()))
+        Ensure(nutrition.RootElement.GetProperty("enabled").GetBoolean() &&
+               nutrition.RootElement.GetProperty("targets").ValueKind == JsonValueKind.Object &&
+               nutrition.RootElement.GetProperty("targets").GetProperty("kcal").GetInt32() > 800,
+            "A member with body metrics must get calculated nutrition targets.");
+    var kidneyProfile = await http.PutAsJsonAsync("/api/member/nutrition/profile", new
+    {
+        goal = "Duy trì", activityFactor = 1.55m, dailyBudgetVnd = 80000m, kidneyDisease = true
+    });
+    kidneyProfile.EnsureSuccessStatusCode();
+    using (var nutrition = JsonDocument.Parse(await http.GetStringAsync("/api/member/nutrition/profile")))
+        Ensure(nutrition.RootElement.GetProperty("targets").ValueKind == JsonValueKind.Null &&
+               nutrition.RootElement.GetProperty("recommendation").GetString()!.Contains("bác sĩ", StringComparison.Ordinal),
+            "A reported kidney condition must hide calculated targets and advise a specialist.");
+    var nutritionStart = DateTime.Today.ToString("yyyy-MM-dd");
+    var blockedNutritionWeek = await http.PostAsJsonAsync("/api/member/nutrition/week", new { start = nutritionStart });
+    Ensure((int)blockedNutritionWeek.StatusCode == 400 &&
+           (await blockedNutritionWeek.Content.ReadAsStringAsync()).Contains("bác sĩ", StringComparison.Ordinal),
+        "A kidney condition must block week generation with specialist advice.");
+    using (var nutritionWarnings = JsonDocument.Parse(await http.GetStringAsync($"/api/member/nutrition/warnings?start={nutritionStart}")))
+        Ensure(nutritionWarnings.RootElement.GetArrayLength() == 1 &&
+               nutritionWarnings.RootElement[0].GetProperty("alert").GetProperty("code").GetString() == "GROUP",
+            "A reported health condition must return the safety advice.");
+    var healthyNutritionProfile = await http.PutAsJsonAsync("/api/member/nutrition/profile", new
+    {
+        goal = "Duy trì", activityFactor = 1.55m, dailyBudgetVnd = 80000m
+    });
+    healthyNutritionProfile.EnsureSuccessStatusCode();
+    var noNutritionData = await http.PostAsJsonAsync("/api/member/nutrition/week", new { start = nutritionStart });
+    Ensure((int)noNutritionData.StatusCode == 400 &&
+           (await noNutritionData.Content.ReadAsStringAsync()).Contains("Chưa có đủ thực phẩm", StringComparison.Ordinal),
+        "Week generation must report when sourced foods, prices and recipes are missing.");
+    using (var nutritionWeek = JsonDocument.Parse(await http.GetStringAsync($"/api/member/nutrition/week?start={nutritionStart}")))
+        Ensure(nutritionWeek.RootElement.GetProperty("meals").GetArrayLength() == 0,
+            "A week without sourced meals must return an empty list.");
+    Ensure((int)(await http.PutAsJsonAsync("/api/member/nutrition/prices", new
+        { foodId = 0, priceVnd = -1m, packageWeightGram = 0m })).StatusCode == 400,
+        "An invalid personal food price must be rejected.");
+    using (var nutritionPrices = JsonDocument.Parse(await http.GetStringAsync("/api/member/nutrition/prices")))
+        Ensure(nutritionPrices.RootElement.ValueKind == JsonValueKind.Array,
+            "Food prices must be returned as a member-scoped list.");
     Ensure((int)(await http.PutAsJsonAsync("/api/member/onboarding", new { gender = "X" })).StatusCode == 400, "An unknown gender must be rejected.");
     Ensure((int)(await http.PostAsJsonAsync("/api/member/body-metrics", new { heightCm = 170m, weightKg = 400m })).StatusCode == 400,
         "An impossible weight must be rejected.");
@@ -791,6 +934,9 @@ static async Task CleanupAsync(FitGymDbContext db)
     db.DongYSinhTracHoc.RemoveRange(db.DongYSinhTracHoc.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.CheckInNghiNgoi.RemoveRange(db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.BuaAnGoiY.RemoveRange(db.BuaAnGoiY.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.GiaRiengHoiVien.RemoveRange(db.GiaRiengHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.HoSoDinhDuong.RemoveRange(db.HoSoDinhDuong.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.CaiDatHoiVien.RemoveRange(db.CaiDatHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoTapLuyen.RemoveRange(db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BaiTap.RemoveRange(db.BaiTap.Where(x => x.TenBaiTap.StartsWith(testMarker)));

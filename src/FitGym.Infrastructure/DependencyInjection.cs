@@ -7,6 +7,7 @@ using FitGym.Application.Features.Reports;
 using FitGym.Application.Features.Training;
 using FitGym.Application.Features.Warehouse;
 using FitGym.Application.Features.Organization;
+using FitGym.Application.Features.Nutrition;
 using FitGym.Infrastructure.Features.Organization;
 using FitGym.Infrastructure.Features.CheckIns;
 using FitGym.Infrastructure.Features.Equipment;
@@ -15,6 +16,7 @@ using FitGym.Infrastructure.Features.Packages;
 using FitGym.Infrastructure.Features.Registrations;
 using FitGym.Infrastructure.Features.Reports;
 using FitGym.Infrastructure.Features.Training;
+using FitGym.Infrastructure.Features.Nutrition;
 using FitGym.Infrastructure.Features.Warehouse;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -58,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IPlanSuggestionService, PlanSuggestionService>();
         services.AddScoped<IWorkoutLogService, WorkoutLogService>();
         services.AddScoped<IProgressService, ProgressService>();
+        services.AddScoped<INutritionService, NutritionService>();
         services.AddScoped<IOnboardingService, OnboardingService>();
         // Default settings; the API registers its configured FaceSettings afterwards (last registration wins).
         services.AddSingleton(new FaceSettings());

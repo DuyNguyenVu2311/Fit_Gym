@@ -5,10 +5,12 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 
 import '../../features/member/member_models.dart';
+import '../../features/member/freeze_models.dart';
 import '../../features/member/renewal_models.dart';
 import '../../features/member/training_models.dart';
 import '../../features/member/plan_models.dart';
 import '../../features/member/progress_models.dart';
+import '../../features/nutrition/nutrition_models.dart';
 import '../../features/organization/organization_brand.dart';
 import '../../features/onboarding/onboarding_models.dart';
 import '../../features/workout/workout_models.dart';
@@ -294,26 +296,87 @@ class ApiClient {
   /// Adds a corrective of [faultCode] to the next scheduled session (BAI_THEM_BUOI_TAP); returns that session's id.
   Future<int> addCorrective(String faultCode, int exerciseId) async =>
       ((await _post('/api/member/correctives', {
-                'faultCode': faultCode,
-                'exerciseId': exerciseId,
-              }))
-              as Map<String, dynamic>)['sessionId']
+            'faultCode': faultCode,
+            'exerciseId': exerciseId,
+          })) as Map<String, dynamic>)['sessionId']
           as int;
 
   /// Weekly sets per group, AI faults per week, weight trend and today's rest check-in.
   Future<ProgressInsights> progressInsights() async =>
-      ProgressInsights.fromJson(await _get('/api/member/progress/insights') as Map<String, dynamic>);
+      ProgressInsights.fromJson(
+        await _get('/api/member/progress/insights') as Map<String, dynamic>,
+      );
+
+  Future<NutritionProfileModel> nutritionProfile() async =>
+      NutritionProfileModel.fromJson(
+        await _get('/api/member/nutrition/profile') as Map<String, dynamic>,
+      );
+
+  Future<NutritionProfileModel> saveNutritionProfile(
+    NutritionProfileUpdateModel profile,
+  ) async => NutritionProfileModel.fromJson(
+    await _put('/api/member/nutrition/profile', profile.toJson())
+        as Map<String, dynamic>,
+  );
+
+  Future<NutritionWeekModel> nutritionWeek({DateTime? start}) async =>
+      NutritionWeekModel.fromJson(
+        await _get('/api/member/nutrition/week${nutritionDayQuery(start)}')
+            as Map<String, dynamic>,
+      );
+
+  Future<NutritionWeekModel> createNutritionWeek(DateTime start) async =>
+      NutritionWeekModel.fromJson(
+        await _post('/api/member/nutrition/week', {
+          'start': start.toIso8601String().substring(0, 10),
+        }) as Map<String, dynamic>,
+      );
+
+  Future<void> updateNutritionMeal(
+    int mealId,
+    NutritionMealStatusUpdateModel update,
+  ) => _put(
+    '/api/member/nutrition/meals/$mealId',
+    update.toJson(),
+    allowNoContent: true,
+  );
+
+  Future<List<NutritionPriceModel>> nutritionPrices() async => [
+    for (final price in await _get('/api/member/nutrition/prices') as List)
+      NutritionPriceModel.fromJson(price as Map<String, dynamic>),
+  ];
+
+  Future<void> saveNutritionPrice(NutritionPriceUpdateModel price) => _put(
+    '/api/member/nutrition/prices',
+    price.toJson(),
+    allowNoContent: true,
+  );
+
+  Future<List<NutritionSafetyAlertModel>> nutritionWarnings({
+    DateTime? start,
+  }) async => [
+    for (final alert in await _get(
+      '/api/member/nutrition/warnings${nutritionDayQuery(start)}',
+    ) as List)
+      NutritionSafetyAlertModel.fromJson(alert as Map<String, dynamic>),
+  ];
 
   /// Saves today's rest check-in (CHECKIN_NGHI_NGOI, hội viên tự khai) and returns whether to train lighter.
-  Future<RecoveryAdvice> saveRecovery(double sleepHours, int energy, int soreness) async =>
-      RecoveryAdvice.fromJson(await _post('/api/member/recovery-checkins', {
-            'sleepHours': sleepHours,
-            'energy': energy,
-            'soreness': soreness,
-          }) as Map<String, dynamic>);
+  Future<RecoveryAdvice> saveRecovery(
+    double sleepHours,
+    int energy,
+    int soreness,
+  ) async => RecoveryAdvice.fromJson(
+    await _post('/api/member/recovery-checkins', {
+      'sleepHours': sleepHours,
+      'energy': energy,
+      'soreness': soreness,
+    }) as Map<String, dynamic>,
+  );
 
-  Future<MemberSettings> settings() async =>
-      MemberSettings.fromJson(await _get('/api/member/settings') as Map<String, dynamic>);
+  Future<MemberSettings> settings() async => MemberSettings.fromJson(
+    await _get('/api/member/settings') as Map<String, dynamic>,
+  );
 
   Future<void> saveSettings(MemberSettings settings) =>
       _put('/api/member/settings', settings.toJson(), allowNoContent: true);
@@ -431,6 +494,23 @@ class ApiClient {
       'startedAtUtc': startedAt.toUtc().toIso8601String(),
     }) as Map<String, dynamic>,
   );
+
+  Future<List<MemberFreeze>> loadFreezes() async => [
+    for (final row in await _get('/api/member/freezes') as List<dynamic>)
+      MemberFreeze.fromJson(row as Map<String, dynamic>),
+  ];
+
+  Future<int> requestFreeze(FreezeRequest request) async =>
+      (await _post('/api/member/freezes', request.toJson())
+              as Map<String, dynamic>)['id']
+          as int;
+
+  Future<PlanProgress?> loadPlanProgress() async {
+    final row = await _get('/api/member/progress/plan', allowNoContent: true);
+    return row == null
+        ? null
+        : PlanProgress.fromJson(row as Map<String, dynamic>);
+  }
 
   Future<MemberProgress> loadProgress(String period) async =>
       MemberProgress.fromJson(

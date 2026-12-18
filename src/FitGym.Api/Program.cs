@@ -50,6 +50,8 @@ app.MapGet("/api/health", async (FitGymDbContext db) =>
         : Results.Problem("The FitGym database is unavailable."));
 
 app.MapMemberEndpoints();
+app.MapMemberFreezeEndpoints();
+app.MapMemberNutritionEndpoints();
 app.MapOrganizationEndpoints();
 app.MapGateEndpoints();
 

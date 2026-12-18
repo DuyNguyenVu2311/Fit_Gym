@@ -452,7 +452,8 @@ public sealed class BaoLuu
     public int SoNgay { get; set; }
     public string? LyDo { get; set; }
     public string TrangThai { get; set; } = string.Empty;
-    public int MaNguoiTao { get; set; }
+    public int? MaNguoiTao { get; set; }
+    public int? MaHoiVienYeuCau { get; set; }
     public DateTime NgayTao { get; set; }
     public int? MaNguoiDuyet { get; set; }
     public DateTime? NgayDuyet { get; set; }

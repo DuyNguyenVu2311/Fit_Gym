@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using FitGym.Infrastructure.Persistence;
 using FitGym.Infrastructure.Identity;
+using FitGym.Infrastructure.Features.Freezes;
 using FitGym.Application.Features.Registrations;
+using FitGym.Application.Features.Freezes;
 using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Packages;
 using FitGym.Application.Features.Payments;
@@ -15,6 +17,20 @@ using Microsoft.Extensions.Options;
 
 namespace FitGym.Api.Features.Member;
 
+public sealed record CurrentMemberSubscriptionDto(
+    int RegistrationId,
+    string PackageName,
+    DateTime StartDate,
+    DateTime EndDate,
+    decimal TotalAmount,
+    string RegistrationStatus,
+    string? PaymentMethod,
+    string? PaymentStatus,
+    string? PaymentRequestCode,
+    DateTime EffectiveEndDate,
+    DateTime? FrozenUntil,
+    int MaxFreezeDays,
+    bool PendingFreeze);
 public static class MemberEndpoints
 {
     public static IEndpointRouteBuilder MapMemberEndpoints(this IEndpointRouteBuilder endpoints)
@@ -131,7 +147,7 @@ public static class MemberEndpoints
     {
         var member = await ResolveMemberAsync(principal, db, cancellationToken);
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
-        var today = DateTime.Today;
+        var today = DateTime.UtcNow.AddHours(7).Date;
         var subscription = await (
             from registration in db.DangKyGoiTap.AsNoTracking()
             join package in db.GoiTap.AsNoTracking() on registration.MaGoiTap equals package.MaGoiTap
@@ -141,20 +157,23 @@ public static class MemberEndpoints
                 && registration.NgayBatDau <= today && registration.NgayKetThuc >= today
                 && payment != null && payment.TrangThai == PaymentStatuses.Succeeded
             orderby registration.NgayKetThuc descending, registration.MaDangKy descending
-            select new CurrentSubscriptionDto(
-                registration.MaDangKy,
-                package.TenGoi,
-                registration.NgayBatDau,
-                registration.NgayKetThuc,
-                registration.TongTien,
-                registration.TrangThai,
-                payment == null ? null : payment.PhuongThuc,
-                payment == null ? null : payment.TrangThai,
-                payment == null ? null : payment.MaYeuCau))
+            select new
+            {
+                registration.MaDangKy, package.TenGoi, registration.NgayBatDau, registration.NgayKetThuc,
+                registration.TongTien, registration.TrangThai, package.ThoiHanThang,
+                PaymentMethod = payment.PhuongThuc, PaymentStatus = payment.TrangThai, PaymentRequestCode = payment.MaYeuCau
+            })
             .FirstOrDefaultAsync(cancellationToken);
-        return subscription is null ? Results.NoContent() : Results.Ok(subscription);
+        if (subscription is null) return Results.NoContent();
+        var frozenUntil = await FreezeService.FrozenUntilAsync(db, subscription.MaDangKy, today, cancellationToken);
+        var pendingFreeze = await db.BaoLuu.AsNoTracking()
+            .AnyAsync(x => x.MaDangKy == subscription.MaDangKy && x.TrangThai == FreezeStatuses.Pending, cancellationToken);
+        return Results.Ok(new CurrentMemberSubscriptionDto(
+            subscription.MaDangKy, subscription.TenGoi, subscription.NgayBatDau, subscription.NgayKetThuc,
+            subscription.TongTien, subscription.TrangThai, subscription.PaymentMethod, subscription.PaymentStatus,
+            subscription.PaymentRequestCode, subscription.NgayKetThuc, frozenUntil,
+            IFreezeService.MaxDays(subscription.ThoiHanThang), pendingFreeze));
     }
-
     private static async Task<IResult> GetSubscriptionsAsync(
         ClaimsPrincipal principal,
         FitGymDbContext db,

@@ -1,4 +1,4 @@
-﻿using FitGym.Application.Models;
+using FitGym.Application.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +55,15 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<MauLichTap> MauLichTap => Set<MauLichTap>();
     public DbSet<MauBuoiTap> MauBuoiTap => Set<MauBuoiTap>();
     public DbSet<MauBaiTap> MauBaiTap => Set<MauBaiTap>();
+    public DbSet<ThucPham> ThucPham => Set<ThucPham>();
+    public DbSet<NoiBan> NoiBan => Set<NoiBan>();
+    public DbSet<GiaThucPham> GiaThucPham => Set<GiaThucPham>();
+    public DbSet<GiaRiengHoiVien> GiaRiengHoiVien => Set<GiaRiengHoiVien>();
+    public DbSet<MonAn> MonAn => Set<MonAn>();
+    public DbSet<CongThucMon> CongThucMon => Set<CongThucMon>();
+    public DbSet<HoSoDinhDuong> HoSoDinhDuong => Set<HoSoDinhDuong>();
+    public DbSet<BuaAnGoiY> BuaAnGoiY => Set<BuaAnGoiY>();
+    public DbSet<NguongAnToan> NguongAnToan => Set<NguongAnToan>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -119,7 +128,11 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
         });
         modelBuilder.Entity<BaoLuu>(e =>
         {
-            e.ToTable("BAO_LUU", t => t.HasCheckConstraint("CK_BAO_LUU_SoNgay", "[SoNgay] BETWEEN 1 AND 30"));
+            e.ToTable("BAO_LUU", t =>
+            {
+                t.HasCheckConstraint("CK_BAO_LUU_SoNgay", "[SoNgay] BETWEEN 1 AND 30");
+                t.HasCheckConstraint("CK_BAO_LUU_NguoiTao", "([MaNguoiTao] IS NULL AND [MaHoiVienYeuCau] IS NOT NULL) OR ([MaNguoiTao] IS NOT NULL AND [MaHoiVienYeuCau] IS NULL)");
+            });
             e.HasKey(x => x.MaBaoLuu);
             e.Property(x => x.LyDo).HasMaxLength(500);
             e.Property(x => x.TrangThai).HasMaxLength(20);
@@ -127,6 +140,8 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.HasIndex(x => x.MaDangKy).IsUnique().HasFilter("[TrangThai] <> N'TuChoi'");
             e.HasOne<DangKyGoiTap>().WithMany().HasForeignKey(x => x.MaDangKy).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNguoiTao).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVienYeuCau).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_BAO_LUU_HOI_VIEN_MaHoiVienYeuCau");
             e.HasOne<NhanVien>().WithMany().HasForeignKey(x => x.MaNguoiDuyet).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<CaLam>(e =>
@@ -470,6 +485,120 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.HasKey(x => new { x.MaHoiVien, x.MaThongBao });
             e.Property(x => x.MaThongBao).HasMaxLength(50).IsUnicode(false);
             e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ThucPham>(e =>
+        {
+            e.ToTable("THUC_PHAM", t =>
+            {
+                t.HasCheckConstraint("CK_THUC_PHAM_NhomNOVA", "[NhomNOVA] BETWEEN 1 AND 4");
+                t.HasCheckConstraint("CK_THUC_PHAM_DinhDuong", "[KcalMoi100G] >= 0 AND [ProteinGMoi100G] >= 0 AND [ChatBeoGMoi100G] >= 0 AND [ChatBeoBaoHoaGMoi100G] >= 0 AND [DuongTuDoGMoi100G] >= 0 AND [MuoiGMoi100G] >= 0");
+            });
+            e.HasKey(x => x.MaThucPham);
+            e.Property(x => x.TenThucPham).HasMaxLength(200);
+            e.Property(x => x.Nguon).HasMaxLength(300);
+            e.HasIndex(x => x.TenThucPham).IsUnique();
+        });
+        modelBuilder.Entity<NoiBan>(e =>
+        {
+            e.ToTable("NOI_BAN", t => t.HasCheckConstraint("CK_NOI_BAN_Loai", "[LoaiNoiBan] IN ('SieuThi','TienLoi','BachHoa','Cho')"));
+            e.HasKey(x => x.MaNoiBan);
+            e.Property(x => x.TenNoiBan).HasMaxLength(120);
+            e.Property(x => x.LoaiNoiBan).HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.KhuVuc).HasMaxLength(100);
+            e.HasIndex(x => x.TenNoiBan).IsUnique();
+        });
+        modelBuilder.Entity<GiaThucPham>(e =>
+        {
+            e.ToTable("GIA_THUC_PHAM", t =>
+            {
+                t.HasCheckConstraint("CK_GIA_THUC_PHAM_Gia", "[GiaVnd] > 0");
+                t.HasCheckConstraint("CK_GIA_THUC_PHAM_KhoiLuong", "[KhoiLuongGram] > 0");
+            });
+            e.HasKey(x => x.MaGia);
+            e.Property(x => x.NgayGhiNhan).HasColumnType("date");
+            e.Property(x => x.NguonUrl).HasMaxLength(1000);
+            e.HasIndex(x => new { x.MaThucPham, x.MaNoiBan, x.NgayGhiNhan }).IsUnique();
+            e.HasIndex(x => new { x.MaThucPham, x.NgayGhiNhan });
+            e.HasOne<ThucPham>().WithMany().HasForeignKey(x => x.MaThucPham).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<NoiBan>().WithMany().HasForeignKey(x => x.MaNoiBan).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<GiaRiengHoiVien>(e =>
+        {
+            e.ToTable("GIA_RIENG_HOI_VIEN", t =>
+            {
+                t.HasCheckConstraint("CK_GIA_RIENG_HOI_VIEN_Gia", "[GiaVnd] > 0");
+                t.HasCheckConstraint("CK_GIA_RIENG_HOI_VIEN_KhoiLuong", "[KhoiLuongGram] > 0");
+            });
+            e.HasKey(x => new { x.MaHoiVien, x.MaThucPham });
+            e.Property(x => x.NgayCapNhat).HasColumnType("date");
+            e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ThucPham>().WithMany().HasForeignKey(x => x.MaThucPham).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<MonAn>(e =>
+        {
+            e.ToTable("MON_AN", t =>
+            {
+                t.HasCheckConstraint("CK_MON_AN_LoaiBua", "[LoaiBua] IN ('Sang','Trua','Toi')");
+                t.HasCheckConstraint("CK_MON_AN_CachCheBien", "[CachCheBien] IN ('Luoc','Hap','ApChao','Canh','NoiChienKhongDau','Song')");
+            });
+            e.HasKey(x => x.MaMonAn);
+            e.Property(x => x.TenMon).HasMaxLength(200);
+            e.Property(x => x.LoaiBua).HasMaxLength(12).IsUnicode(false);
+            e.Property(x => x.CachCheBien).HasMaxLength(30).IsUnicode(false);
+            e.HasIndex(x => new { x.TenMon, x.LoaiBua }).IsUnique();
+        });
+        modelBuilder.Entity<CongThucMon>(e =>
+        {
+            e.ToTable("CONG_THUC_MON", t =>
+            {
+                t.HasCheckConstraint("CK_CONG_THUC_MON_SoGram", "[SoGram] > 0");
+                t.HasCheckConstraint("CK_CONG_THUC_MON_SoTrung", "[SoTrung] IS NULL OR [SoTrung] >= 0");
+                t.HasCheckConstraint("CK_CONG_THUC_MON_SoPhanCa", "[SoPhanCaNhieuThuyNgan] IS NULL OR [SoPhanCaNhieuThuyNgan] >= 0");
+            });
+            e.HasKey(x => new { x.MaMonAn, x.MaThucPham });
+            e.HasOne<MonAn>().WithMany().HasForeignKey(x => x.MaMonAn).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ThucPham>().WithMany().HasForeignKey(x => x.MaThucPham).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<HoSoDinhDuong>(e =>
+        {
+            e.ToTable("HO_SO_DINH_DUONG", t =>
+            {
+                t.HasCheckConstraint("CK_HO_SO_DINH_DUONG_MucTieu", "[MucTieu] IN (N'Giảm cân',N'Tăng cân',N'Duy trì',N'Tăng cơ giảm mỡ')");
+                t.HasCheckConstraint("CK_HO_SO_DINH_DUONG_HeSoVanDong", "[HeSoVanDong] BETWEEN 1.2 AND 1.9");
+                t.HasCheckConstraint("CK_HO_SO_DINH_DUONG_NganSach", "[NganSachNgayVnd] > 0");
+            });
+            e.HasKey(x => x.MaHoiVien);
+            e.Property(x => x.MucTieu).HasMaxLength(30);
+            e.HasOne<HoiVien>().WithOne().HasForeignKey<HoSoDinhDuong>(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<BuaAnGoiY>(e =>
+        {
+            e.ToTable("BUA_AN_GOI_Y", t =>
+            {
+                t.HasCheckConstraint("CK_BUA_AN_GOI_Y_LoaiBua", "[LoaiBua] IN ('Sang','Trua','Toi')");
+                t.HasCheckConstraint("CK_BUA_AN_GOI_Y_TrangThai", "[TrangThai] IN ('GoiY','DaAn','AnKhac')");
+            });
+            e.HasKey(x => x.MaBuaAn);
+            e.Property(x => x.Ngay).HasColumnType("date");
+            e.Property(x => x.LoaiBua).HasMaxLength(12).IsUnicode(false);
+            e.Property(x => x.TrangThai).HasMaxLength(12).IsUnicode(false).HasDefaultValue("GoiY");
+            e.HasIndex(x => new { x.MaHoiVien, x.Ngay, x.LoaiBua }).IsUnique();
+            e.HasOne<HoiVien>().WithMany().HasForeignKey(x => x.MaHoiVien).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<MonAn>().WithMany().HasForeignKey(x => x.MaMonAn).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<NguongAnToan>(e =>
+        {
+            e.ToTable("NGUONG_AN_TOAN", t =>
+            {
+                t.HasCheckConstraint("CK_NGUONG_AN_TOAN_GiaTri", "[GiaTri] >= 0");
+                t.HasCheckConstraint("CK_NGUONG_AN_TOAN_MucCanhBao", "[MucCanhBao] IN ('Reminder','Red','Info')");
+            });
+            e.HasKey(x => x.MaNguong);
+            e.Property(x => x.MaNguong).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.DonVi).HasMaxLength(40);
+            e.Property(x => x.MucCanhBao).HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.DieuKienApDung).HasMaxLength(50).IsUnicode(false);
+            e.Property(x => x.Nguon).HasMaxLength(300);
         });
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FitGym.Application.Features.Training;
+using FitGym.Application.Features.CheckIns;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,10 @@ public sealed record MemberExerciseRecordDto(int ExerciseId, string Name, decima
 public sealed record MemberRecoveryRequest(decimal SleepHours, int Energy, int Soreness);
 public sealed record MemberSettingsDto(string ReminderTime, bool ReminderOn, bool NutritionOn);
 public sealed record MemberProgressSummaryDto(IReadOnlyList<MemberWeekProgressDto> Weeks, IReadOnlyList<MemberExerciseRecordDto> Records);
+public sealed record MemberPlanWeekProgressDto(int Planned, int Completed, int Missed);
+public sealed record MemberPlanRecentProgressDto(int CheckInDays, int TrainedDays, int CheckInWithoutTraining);
+public sealed record MemberPlanProgressDto(string PlanName, int WeekIndex, int TotalWeeks, DateTime EndDate,
+    MemberPlanWeekProgressDto ThisWeek, int SessionsLeft, MemberPlanRecentProgressDto Last4Weeks);
 public sealed record MemberAnalysisRecordDto(int Id, int SessionId, DateTime SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note);
 public sealed record MemberExerciseHistoryDto(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int BestReps, decimal VolumeKg);
 public sealed record MemberMuscleActivityDto(string Group, int Sets, DateTime? LastTrainedUtc, string State, bool SecondaryOnly);
@@ -41,6 +46,7 @@ public static class MemberWorkoutEndpoints
         group.MapPost("/api/member/training-sessions/{id:int}/analyses", SaveAnalysisAsync);
         group.MapPost("/api/member/analyses", SavePracticeAnalysisAsync);
         group.MapGet("/api/member/progress/summary", SummaryAsync);
+        group.MapGet("/api/member/progress/plan", PlanProgressAsync);
         group.MapGet("/api/member/exercises/{id:int}/history", HistoryAsync);
         group.MapGet("/api/member/muscle-activity", MuscleActivityAsync);
         group.MapGet("/api/member/analyses", AnalysesAsync);
@@ -144,6 +150,51 @@ public static class MemberWorkoutEndpoints
         return Results.Ok(rows.Select(x => new MemberAnalysisRecordDto(x.Id, x.SessionId, x.SessionDate, x.AnalyzedUtc, x.ExerciseId, x.ExerciseName, x.Reps, x.Confidence, x.Note)));
     }
 
+    private static async Task<IResult> PlanProgressAsync(ClaimsPrincipal principal, FitGymDbContext db, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var today = DateTime.UtcNow.AddHours(7).Date;
+        var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var plan = await db.KeHoachTapLuyen.AsNoTracking()
+            .Where(x => x.MaHoiVien == member.MaHoiVien && x.TrangThai == PlanStatuses.Active)
+            .OrderByDescending(x => x.NgayBatDau).ThenByDescending(x => x.MaKeHoach)
+            .Select(x => new { x.MaKeHoach, x.TenKeHoach, x.NgayBatDau, x.NgayKetThuc })
+            .FirstOrDefaultAsync(ct);
+        if (plan is null) return Results.NoContent();
+
+        var sessions = await db.BuoiTap.AsNoTracking().Where(x => x.MaKeHoach == plan.MaKeHoach)
+            .Select(x => new { x.NgayTap, x.TrangThai }).ToListAsync(ct);
+        var thisWeek = sessions.Where(x => x.NgayTap.Date >= weekStart && x.NgayTap.Date < weekStart.AddDays(7)).ToList();
+        var completed = thisWeek.Count(x => x.TrangThai == SessionStatuses.Completed);
+        var missed = thisWeek.Count(x => x.NgayTap.Date < today && x.TrangThai != SessionStatuses.Completed);
+        var sessionsLeft = sessions.Count(x => x.NgayTap.Date >= today && x.TrangThai != SessionStatuses.Completed);
+        var planDays = Math.Max(1, (plan.NgayKetThuc.Date - plan.NgayBatDau.Date).Days + 1);
+        var totalWeeks = Math.Max(1, (planDays + 6) / 7);
+        var weekIndex = Math.Clamp((today - plan.NgayBatDau.Date).Days / 7 + 1, 1, totalWeeks);
+
+        var rangeStart = today.AddDays(-27);
+        var rangeStartUtc = rangeStart.AddHours(-7);
+        var rangeEndUtc = today.AddDays(1).AddHours(-7);
+        var checkInTimes = await (from checkIn in db.LichSuCheckIn.AsNoTracking()
+                                  join registration in db.DangKyGoiTap.AsNoTracking() on checkIn.MaDangKy equals registration.MaDangKy
+                                  where registration.MaHoiVien == member.MaHoiVien && checkIn.TrangThai == CheckInStatuses.Succeeded
+                                      && checkIn.PhuongThuc != CheckInMethods.Manual
+                                      && checkIn.ThoiGianVao >= rangeStartUtc && checkIn.ThoiGianVao < rangeEndUtc
+                                  select checkIn.ThoiGianVao).ToListAsync(ct);
+        var checkInDays = checkInTimes.Select(x => x.AddHours(7).Date).ToHashSet();
+        var trainingDates = await (from detail in db.ChiTietBuoiTap.AsNoTracking()
+                                   join session in db.BuoiTap.AsNoTracking() on detail.MaBuoiTap equals session.MaBuoiTap
+                                   join trainingPlan in db.KeHoachTapLuyen.AsNoTracking() on session.MaKeHoach equals trainingPlan.MaKeHoach
+                                   where trainingPlan.MaHoiVien == member.MaHoiVien
+                                       && session.NgayTap >= rangeStart && session.NgayTap < today.AddDays(1)
+                                   select session.NgayTap.Date).Distinct().ToListAsync(ct);
+        var trainedDays = trainingDates.ToHashSet();
+        var recent = new MemberPlanRecentProgressDto(checkInDays.Count, trainedDays.Count,
+            checkInDays.Count(day => !trainedDays.Contains(day)));
+        return Results.Ok(new MemberPlanProgressDto(plan.TenKeHoach, weekIndex, totalWeeks, plan.NgayKetThuc.Date,
+            new MemberPlanWeekProgressDto(thisWeek.Count, completed, missed), sessionsLeft, recent));
+    }
     private static async Task<IResult> SummaryAsync(ClaimsPrincipal principal, FitGymDbContext db, IWorkoutLogService log, int? weeks, CancellationToken ct)
     {
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
