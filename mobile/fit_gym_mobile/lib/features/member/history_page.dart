@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'member_models.dart';
@@ -72,15 +73,25 @@ class _HistoryPageState extends State<HistoryPage> {
         children: [
           const FitBackHeader('Lịch sử'),
           Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                ? FitEmptyState(
-                    icon: LucideIcons300.cloudOff,
-                    message: _error!,
-                    onAction: _load,
-                  )
-                : RefreshIndicator(onRefresh: _load, child: _content()),
+            child: FitStateSwitcher(
+              child: _loading
+                  ? const Center(
+                      key: ValueKey('loading'),
+                      child: CircularProgressIndicator(),
+                    )
+                  : _error != null
+                  ? FitEmptyState(
+                      key: const ValueKey('error'),
+                      icon: LucideIcons300.cloudOff,
+                      message: _error!,
+                      onAction: _load,
+                    )
+                  : RefreshIndicator(
+                      key: const ValueKey('content'),
+                      onRefresh: _load,
+                      child: _content(),
+                    ),
+            ),
           ),
         ],
       ),
@@ -92,85 +103,142 @@ class _HistoryPageState extends State<HistoryPage> {
     final paid = _payments
         .where((p) => p.status == 'ThanhCong')
         .fold<double>(0, (sum, p) => sum + p.amount);
+    final stackStats = MediaQuery.textScalerOf(context).scale(1) > 1.25;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
-        Row(
-          children: [
-            _stat('Lượt vào 30 ngày', '$visits'),
-            const SizedBox(width: 10),
-            _stat('Đã thanh toán', fitMoney(paid)),
-          ],
-        ),
-        const SizedBox(height: 24),
-        const FitSectionTitle('Thanh toán'),
-        FitCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _payments.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Chưa có giao dịch thanh toán',
-                    style: FitText.body14,
-                  ),
-                )
-              : Column(
+        FitStaggerEntrance(
+          index: 0,
+          child: stackStats
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final (i, p) in _payments.indexed) ...[
-                      if (i > 0) const Divider(),
-                      _paymentRow(p),
-                    ],
+                    FitStatTile(
+                      value: '$visits',
+                      label: 'Lượt vào 30 ngày',
+                      valueColor: FitColors.accent,
+                    ),
+                    const SizedBox(height: 10),
+                    FitStatTile(
+                      value: fitMoney(paid),
+                      label: 'Đã thanh toán',
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: FitStatTile(
+                        value: '$visits',
+                        label: 'Lượt vào 30 ngày',
+                        valueColor: FitColors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FitStatTile(
+                        value: fitMoney(paid),
+                        label: 'Đã thanh toán',
+                      ),
+                    ),
                   ],
                 ),
         ),
         const SizedBox(height: 24),
-        const FitSectionTitle('Lượt vào phòng'),
-        FitCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _checkIns.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Chưa có lượt vào phòng trong 30 ngày',
-                    style: FitText.body14,
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (final (i, c) in _checkIns.indexed) ...[
-                      if (i > 0) const Divider(),
-                      _checkInRow(c),
-                    ],
-                  ],
+        FitStaggerEntrance(
+          index: 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const FitSectionTitle('Thanh toán'),
+              FitCard(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _payments.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          'Chưa có giao dịch thanh toán',
+                          style: FitText.body14,
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          for (final (i, p) in _payments.indexed) ...[
+                            if (i > 0) const Divider(height: 1),
+                            _paymentRow(p),
+                          ],
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        FitStaggerEntrance(
+          index: 2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const FitSectionTitle('Lượt vào phòng'),
+              FitCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
                 ),
+                child: _checkIns.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          'Chưa có lượt vào phòng trong 30 ngày',
+                          style: FitText.body14,
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          for (final (i, c) in _checkIns.indexed)
+                            _checkInRow(
+                              c,
+                              isFirst: i == 0,
+                              isLast: i == _checkIns.length - 1,
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _stat(String label, String value) => Expanded(
-    child: FitStatTile(value: value, label: label),
-  );
-
   Widget _paymentRow(MemberPayment p) {
     final pendingQr = p.status == 'ChoThanhToan' && p.method == 'QR';
-    final (label, color) = switch (p.status) {
-      'ThanhCong' => ('Thành công', FitColors.positive),
-      'ChoThanhToan' => ('Chờ xác nhận', FitColors.warn),
-      _ => ('Không thành công', FitColors.t3),
+    final (label, tone) = switch (p.status) {
+      'ThanhCong' => ('Thành công', FitTone.ok),
+      'ChoThanhToan' => ('Chờ xác nhận', FitTone.warn),
+      _ => ('Không thành công', FitTone.off),
     };
-    return InkWell(
-      onTap: pendingQr ? () => _openQr(p) : null,
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              p.method == 'QR'
-                  ? LucideIcons300.qrCode
-                  : LucideIcons300.banknote,
-              size: 20,
-              color: FitColors.t2,
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: pendingQr ? FitColors.warnSoft : FitColors.raised,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+              ),
+              child: Icon(
+                p.method == 'QR'
+                    ? LucideIcons300.qrCode
+                    : LucideIcons300.banknote,
+                size: 20,
+                color: pendingQr ? FitColors.warn : FitColors.t2,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -183,62 +251,169 @@ class _HistoryPageState extends State<HistoryPage> {
                     '${p.method == 'TienMat' ? 'Tiền mặt' : p.method} · ${fitDate(p.paymentDate)}',
                     style: FitText.label12,
                   ),
-                  if (pendingQr)
-                    Text(
-                      'Xem mã QR',
-                      style: FitText.label12.copyWith(color: FitColors.accent),
+                  if (pendingQr) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: FitColors.accentSoft,
+                        borderRadius: BorderRadius.circular(FitRadius.chip),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Xem mã QR',
+                            style: FitText.label12.copyWith(
+                              color: FitColors.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            LucideIcons300.chevronRight,
+                            size: 14,
+                            color: FitColors.accent,
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
                 ],
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(fitMoney(p.amount), style: FitText.number(20)),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(label, style: FitText.label12),
-                  ],
-                ),
-              ],
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(fitMoney(p.amount), style: FitText.number(22)),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: FitStatusChip(label, tone: tone),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
+    if (!pendingQr) return content;
+    return Semantics(
+      button: true,
+      child: FitHapticPress(
+        enabled: true,
+        onTap: () => _openQr(p),
+        builder: (context, pressed) => ColoredBox(
+          color: pressed ? FitColors.bg : Colors.transparent,
+          child: content,
+        ),
+      ),
+    );
   }
 
-  Widget _checkInRow(MemberCheckIn c) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Row(
-      children: [
-        const Icon(LucideIcons300.logIn, size: 20, color: FitColors.t2),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(fitDateTime(c.checkedInAt), style: FitText.body15),
-              const SizedBox(height: 2),
-              Text(_packageName(c.registrationId), style: FitText.label12),
-            ],
+  Widget _checkInRow(
+    MemberCheckIn c, {
+    required bool isFirst,
+    required bool isLast,
+  }) {
+    final ok = c.status == 'ThanhCong';
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: isFirst ? Colors.transparent : FitColors.line,
+                  ),
+                ),
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: ok ? FitColors.accentSoft : FitColors.raised,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: ok ? FitColors.accent : FitColors.t3,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: isLast ? Colors.transparent : FitColors.line,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        Text(c.methodLabel, style: FitText.label12),
-      ],
-    ),
-  );
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            fitDateTime(c.checkedInAt),
+                            style: FitText.number(17, color: FitColors.t1),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _packageName(c.registrationId),
+                          style: FitText.caption13,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: FitColors.raised,
+                      borderRadius: BorderRadius.circular(FitRadius.chip),
+                    ),
+                    child: Text(c.methodLabel, style: FitText.label12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _openQr(MemberPayment payment) async {
     await Navigator.of(context).push(
