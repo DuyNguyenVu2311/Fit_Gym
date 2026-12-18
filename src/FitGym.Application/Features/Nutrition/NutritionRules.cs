@@ -92,6 +92,7 @@ public static class MenuPlanner
         {
             DishOption[]? best = null;
             decimal bestPortion = PortionStep;
+            var bestOnTarget = false;
             var bestReuse = int.MaxValue;
             var bestRepeatsPrevious = true;
             decimal bestScore = decimal.MaxValue;
@@ -120,11 +121,19 @@ public static class MenuPlanner
                     var kcal = baseKcal * portion;
                     var protein = baseProtein * portion;
                     var score = Math.Abs(kcal - kcalTarget) + Math.Max(0, proteinTarget - protein) * 20m - protein / Math.Max(1m, cost);
-                    if (reuse < bestReuse || reuse == bestReuse && bestRepeatsPrevious && !repeatsPrevious ||
-                        reuse == bestReuse && repeatsPrevious == bestRepeatsPrevious && score < bestScore)
+                    var onTarget = Math.Abs(kcal - kcalTarget) <= kcalTarget * 0.1m;
+                    var isBetter = onTarget != bestOnTarget
+                        ? onTarget
+                        : onTarget
+                            ? reuse < bestReuse
+                                || reuse == bestReuse && bestRepeatsPrevious && !repeatsPrevious
+                                || reuse == bestReuse && repeatsPrevious == bestRepeatsPrevious && score < bestScore
+                            : score < bestScore;
+                    if (isBetter)
                     {
                         best = candidate;
                         bestPortion = portion;
+                        bestOnTarget = onTarget;
                         bestReuse = reuse;
                         bestRepeatsPrevious = repeatsPrevious;
                         bestScore = score;

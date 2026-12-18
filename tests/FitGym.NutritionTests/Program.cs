@@ -52,6 +52,19 @@ Ensure(limitedPortions.Days.All(day => day.Meals.All(meal => meal.Portion == 1m)
 Ensure(limitedPortions.Notes.Count > 0, "Reduced portions must include a budget note.");
 Ensure(limitedPortions.Days.SelectMany(day => day.Meals).All(meal => meal.Portion is >= 0.5m and <= 3m && meal.Portion * 2m % 1m == 0),
     "Portions must be in the 0.5 to 3 range in half-portion steps.");
+var kcalPriorityDishes = new[]
+{
+    new DishOption("a_sang", "Sang", 200, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 60_000),
+    new DishOption("b_sang", "Sang", 650, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 20_000),
+    new DishOption("a_trua", "Trua", 200, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 60_000),
+    new DishOption("b_trua", "Trua", 650, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 20_000),
+    new DishOption("a_toi", "Toi", 200, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 60_000),
+    new DishOption("b_toi", "Toi", 650, 20, 10, 2, 1, 0.5m, 0, 0, false, false, 20_000),
+};
+var kcalPriorityMenu = MenuPlanner.PlanWeek(kcalPriorityDishes, 200_000, 1800, 60);
+Ensure(kcalPriorityMenu.Days.Count == 7 &&
+       kcalPriorityMenu.Days.All(day => day.Meals.Sum(meal => meal.Kcal * meal.Portion) is >= 1620m and <= 1980m),
+    "Calorie target within 10 percent must take priority over dish rotation when budget allows.");
 Ensure(SafetyCheck.Evaluate(new NutritionTotals(3, 0, 0, 0, 0, 1000, 0, 0, 0), 70m, new SafetyFlags(), SafetyThreshold.Defaults).Any(x => x.Code == "EGGS_RED"), "Safety thresholds produce coded alerts.");
 Ensure(BudgetMath.WeeklySavings(new[] { new WeeklyPriceItem(100m, 600m), new WeeklyPriceItem(100m, 800m) }) == 100m, "A weekly pack dearer than 7 daily buys adds 0, not a negative saving (100 + 0).");
 Ensure(BudgetMath.WeeklySavings(new[] { new WeeklyPriceItem(100m, 600m) }) == 100m, "Weekly savings compare seven daily purchases with the weekly price.");
