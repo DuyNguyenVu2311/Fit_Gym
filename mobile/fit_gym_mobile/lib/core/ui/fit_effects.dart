@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import 'fit_tokens.dart';
@@ -275,6 +278,248 @@ class _FitCompletionBurstState extends State<FitCompletionBurst>
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Staggered entrance reveal using a single [AnimationController] with an
+/// [Interval] so there are no pending timers and [WidgetTester.pumpAndSettle]
+/// always completes cleanly.
+class FitStaggerEntrance extends StatefulWidget {
+  const FitStaggerEntrance({
+    super.key,
+    required this.child,
+    this.index = 0,
+    this.offsetY = 12,
+    this.stepDelayMs = 45,
+  });
+
+  final Widget child;
+  final int index;
+  final double offsetY;
+  final int stepDelayMs;
+
+  @override
+  State<FitStaggerEntrance> createState() => _FitStaggerEntranceState();
+}
+
+class _FitStaggerEntranceState extends State<FitStaggerEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    final clampedIndex = widget.index.clamp(0, 6);
+    final delayMs = clampedIndex * widget.stepDelayMs;
+    final enterMs = FitMotion.enter.inMilliseconds;
+    final totalMs = enterMs + delayMs;
+    final start = totalMs == 0 ? 0.0 : delayMs / totalMs;
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: totalMs),
+    );
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(start, 1.0, curve: FitMotion.curve),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else if (_controller.status == AnimationStatus.dismissed) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return widget.child;
+    }
+    return AnimatedBuilder(
+      animation: _curved,
+      child: widget.child,
+      builder: (context, child) => Opacity(
+        opacity: _curved.value,
+        child: Transform.translate(
+          offset: Offset(0, widget.offsetY * (1 - _curved.value)),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Press feedback with [FitPressEffect] and [HapticFeedback.lightImpact].
+/// Haptics and scale animation are skipped when [MediaQuery.disableAnimationsOf]
+/// is true.
+class FitHapticPress extends StatelessWidget {
+  const FitHapticPress({
+    super.key,
+    required this.enabled,
+    required this.builder,
+    this.onTap,
+    this.scale = 0.97,
+  });
+
+  final bool enabled;
+  final VoidCallback? onTap;
+  final double scale;
+  final Widget Function(BuildContext context, bool pressed) builder;
+
+  @override
+  Widget build(BuildContext context) => FitPressEffect(
+    enabled: enabled,
+    scale: scale,
+    onTap: onTap == null
+        ? null
+        : () {
+            if (!MediaQuery.disableAnimationsOf(context)) {
+              HapticFeedback.lightImpact();
+            }
+            onTap!();
+          },
+    builder: builder,
+  );
+}
+
+/// Animated circular progress ring with rounded stroke caps.
+/// Jumps straight to [progress] when [MediaQuery.disableAnimationsOf] is true.
+class FitProgressRing extends StatelessWidget {
+  const FitProgressRing({
+    super.key,
+    required this.progress,
+    this.size = 56,
+    this.strokeWidth = 6,
+    this.color = FitColors.accent,
+    this.trackColor = FitColors.raised,
+    this.child,
+    this.semanticsLabel,
+  });
+
+  final double progress;
+  final double size;
+  final double strokeWidth;
+  final Color color;
+  final Color trackColor;
+  final Widget? child;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = progress.clamp(0.0, 1.0);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final ring = SizedBox(
+      width: size,
+      height: size,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: target),
+        duration: reduceMotion ? Duration.zero : FitMotion.enter,
+        curve: FitMotion.curve,
+        builder: (context, value, child) => CustomPaint(
+          painter: _FitProgressRingPainter(
+            progress: value,
+            strokeWidth: strokeWidth,
+            color: color,
+            trackColor: trackColor,
+          ),
+          child: Center(child: child),
+        ),
+        child: child,
+      ),
+    );
+    if (semanticsLabel == null) return ring;
+    return Semantics(
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: ring,
+    );
+  }
+}
+
+class _FitProgressRingPainter extends CustomPainter {
+  const _FitProgressRingPainter({
+    required this.progress,
+    required this.strokeWidth,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double progress;
+  final double strokeWidth;
+  final Color color;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
+    if (radius <= 0) return;
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (progress <= 0) return;
+    final sweep = 2 * math.pi * progress;
+    final arcPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      sweep,
+      false,
+      arcPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FitProgressRingPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.color != color ||
+      oldDelegate.trackColor != trackColor;
+}
+
+/// Smooth state switcher that disables transitions when
+/// [MediaQuery.disableAnimationsOf] is true.
+class FitStateSwitcher extends StatelessWidget {
+  const FitStateSwitcher({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 220),
+  });
+
+  final Widget child;
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSwitcher(
+      duration: reduceMotion ? Duration.zero : duration,
+      switchInCurve: FitMotion.curve,
+      switchOutCurve: FitMotion.curve,
+      transitionBuilder: (child, animation) =>
+          FadeTransition(opacity: animation, child: child),
+      child: child,
     );
   }
 }

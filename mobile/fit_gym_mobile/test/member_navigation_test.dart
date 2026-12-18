@@ -100,16 +100,22 @@ void main() {
 
     await tester.tap(find.text('Tôi').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gói tập & hợp đồng'));
+    await tester.tap(find.text('Chưa có gói tập'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có gói tập'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Lịch sử vào phòng & thanh toán'));
+    await tester.ensureVisible(find.text('Thanh toán'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lịch sử vào phòng & thanh toán'));
+    await tester.tap(find.text('Thanh toán'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có giao dịch thanh toán'), findsOneWidget);
+    expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Check-in'));
+    await tester.tap(find.text('Check-in'));
+    await tester.pumpAndSettle();
     expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/ui/fit_effects.dart';
@@ -12,88 +13,186 @@ class WorkoutSummaryPage extends StatelessWidget {
   final SessionSummary summary;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
-        children: [
-          const Center(child: FitCompletionBurst()),
-          const SizedBox(height: 20),
-          Text('Xong buổi tập', style: FitText.title28),
-          const SizedBox(height: 4),
-          Text('Kết quả đã được lưu vào lịch tập', style: FitText.body14),
-          const SizedBox(height: 24),
-          FitEntrance(
-            child: Row(
-              children: [
-                _stat('${summary.sets}', 'hiệp'),
-                const SizedBox(width: 8),
-                _stat('${fitNumber(summary.volumeKg)} kg', 'tổng kg × lần'),
-                const SizedBox(width: 8),
-                _stat('${summary.minutes} phút', 'thời gian'),
-              ],
+  Widget build(BuildContext context) {
+    final stackLayout =
+        MediaQuery.textScalerOf(context).scale(1) > 1.25 ||
+        MediaQuery.sizeOf(context).width < 360;
+    final statTiles = [
+      _stat('${summary.sets}', 'hiệp', accent: true),
+      _stat('${fitNumber(summary.volumeKg)} kg', 'tổng kg × lần'),
+      _stat('${summary.minutes} phút', 'thời gian'),
+    ];
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
+          children: [
+            FitStaggerEntrance(
+              index: 0,
+              child: Column(
+                children: [
+                  const FitCompletionBurst(
+                    size: 72,
+                    color: FitColors.positive,
+                    softColor: FitColors.positiveSoft,
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Xong buổi tập',
+                    style: FitText.title28,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Kết quả đã được lưu vào lịch tập',
+                    style: FitText.body14,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (summary.newRecords.isNotEmpty) ...[
             const SizedBox(height: 24),
-            const FitSectionTitle('Kỷ lục mới'),
-            FitEntrance(
-              child: FitCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                child: Column(
+            FitStaggerEntrance(
+              index: 1,
+              child: stackLayout
+                  ? Column(
+                      children: [
+                        for (final (i, tile) in statTiles.indexed) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          tile,
+                        ],
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        for (final (i, tile) in statTiles.indexed) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          Expanded(child: tile),
+                        ],
+                      ],
+                    ),
+            ),
+            if (summary.newRecords.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              FitStaggerEntrance(
+                index: 2,
+                child: Row(
                   children: [
-                    for (final (i, name) in summary.newRecords.indexed) ...[
-                      if (i > 0) const Divider(),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              LucideIcons300.trophy,
-                              size: 18,
-                              color: FitColors.accent,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(child: Text(name, style: FitText.body15)),
-                          ],
-                        ),
+                    const FitCompletionBurst(
+                      size: 36,
+                      color: FitColors.accent,
+                      softColor: FitColors.accentSoft,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Kỷ lục mới',
+                        style: FitText.section15.copyWith(fontSize: 17),
                       ),
-                    ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: FitColors.accentSoft,
+                        borderRadius: BorderRadius.circular(FitRadius.pill),
+                      ),
+                      child: Text(
+                        '${summary.newRecords.length}',
+                        style: FitText.number(16, color: FitColors.accent),
+                      ),
+                    ),
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
+              FitStaggerEntrance(
+                index: 3,
+                child: FitCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      for (final (i, name) in summary.newRecords.indexed) ...[
+                        if (i > 0) const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: FitColors.accentSoft,
+                                  borderRadius: BorderRadius.circular(
+                                    FitRadius.chip,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  LucideIcons300.trophy,
+                                  size: 18,
+                                  color: FitColors.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(name, style: FitText.body15),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 32),
+            FitStaggerEntrance(
+              index: summary.newRecords.isNotEmpty ? 4 : 2,
+              child: FitButton(
+                // Back to wherever the session was opened (home or the schedule).
+                label: 'Xong',
+                kind: FitButtonKind.dark,
+                onPressed: () {
+                  if (!MediaQuery.disableAnimationsOf(context)) {
+                    HapticFeedback.lightImpact();
+                  }
+                  Navigator.of(context).pop();
+                },
+              ),
             ),
           ],
-          const SizedBox(height: 32),
-          FitButton(
-            // Back to wherever the session was opened (home or the schedule).
-            label: 'Xong',
-            kind: FitButtonKind.dark,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _stat(String value, String label) => Expanded(
-    child: FitCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, maxLines: 1, style: FitText.number(26)),
+  Widget _stat(String value, String label, {bool accent = false}) => FitCard(
+    color: accent ? FitColors.accentSoft : FitColors.card,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: FitText.number(
+              32,
+              color: accent ? FitColors.accent : FitColors.t1,
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(label, style: FitText.label12),
-        ],
-      ),
+        ),
+        const SizedBox(height: 4),
+        Text(label, style: FitText.label12.copyWith(color: FitColors.t2)),
+      ],
     ),
   );
 }

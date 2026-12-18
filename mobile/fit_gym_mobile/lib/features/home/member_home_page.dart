@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/notifications/rest_reminder.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../ai/ai_history_page.dart';
@@ -12,9 +13,11 @@ import '../member/exercises_page.dart';
 import '../member/history_page.dart';
 import '../member/member_models.dart';
 import '../member/progress_models.dart';
+import '../member/renewal_page.dart';
 import '../member/subscriptions_page.dart';
 import '../face/face_enroll_page.dart';
 import '../face/face_settings_page.dart';
+import '../onboarding/onboarding_models.dart';
 import '../onboarding/onboarding_page.dart';
 import '../onboarding/training_profile_page.dart';
 import '../member/schedule_page.dart';
@@ -28,16 +31,21 @@ class _AccountTab extends StatelessWidget {
   const _AccountTab({
     required this.data,
     required this.trainingProfile,
+    required this.onboarding,
     required this.noticeCount,
     required this.onOpenPackage,
+    required this.onOpenRenewal,
     required this.onOpenGoals,
+    required this.onEditGoals,
+    required this.onEditBodyMetrics,
+    required this.onOpenAiHistory,
     required this.onOpenFace,
     required this.onOpenHistory,
+    required this.onOpenNutrition,
     required this.onOpenNotifications,
     required this.onOpenPassword,
     required this.onLogout,
     required this.onRefresh,
-    required this.onOpenAiHistory,
     this.gym,
     this.settings,
     this.savingReminder = false,
@@ -45,7 +53,6 @@ class _AccountTab extends StatelessWidget {
     this.onPickReminderTime,
   });
   final Future<void> Function() onRefresh;
-  final VoidCallback onOpenAiHistory;
   final GymContact? gym;
   final MemberSettings? settings;
   final bool savingReminder;
@@ -53,11 +60,17 @@ class _AccountTab extends StatelessWidget {
   final VoidCallback? onPickReminderTime;
   final MemberDashboardData data;
   final TrainingProfile? trainingProfile;
+  final OnboardingProfile? onboarding;
   final int? noticeCount;
   final VoidCallback onOpenPackage,
+      onOpenRenewal,
       onOpenGoals,
+      onEditGoals,
+      onEditBodyMetrics,
+      onOpenAiHistory,
       onOpenFace,
       onOpenHistory,
+      onOpenNutrition,
       onOpenNotifications,
       onOpenPassword,
       onLogout;
@@ -84,6 +97,77 @@ class _AccountTab extends StatelessWidget {
     if (ok == true) onLogout();
   }
 
+  void _showFreezeSheet(BuildContext context) {
+    final phone = gym?.phone?.trim();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: FitColors.card,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Bảo lưu gói tập', style: FitText.title22),
+              const SizedBox(height: 8),
+              Text(
+                'Bảo lưu làm tại quầy, nhân viên kiểm tra gói của bạn',
+                style: FitText.body14,
+              ),
+              const SizedBox(height: 16),
+              FitButton(
+                label: 'Xem gói tập & hợp đồng',
+                kind: FitButtonKind.dark,
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  onOpenPackage();
+                },
+              ),
+              if (phone != null && phone.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                FitButton(
+                  label: 'Gọi quầy ($phone)',
+                  kind: FitButtonKind.ghost,
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    launchUrl(Uri(scheme: 'tel', path: phone));
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _goalSummary() {
+    if (trainingProfile != null) {
+      return '${trainingProfile!.goal} · ${trainingProfile!.daysPerWeek} buổi/tuần';
+    }
+    final answers = onboarding?.answers;
+    if (answers == null) return 'Chưa thiết lập';
+    final goal = answerText('goal', answers);
+    final schedule = answerText('schedule', answers);
+    final parts = [?goal, ?schedule];
+    return parts.isEmpty ? 'Chưa thiết lập' : parts.join(' · ');
+  }
+
+  String _bodyMetricsSummary() {
+    final answers = onboarding?.answers;
+    if (answers == null) return 'Chạm để cập nhật';
+    final height = answerText('height', answers);
+    final weight = answerText('weight', answers);
+    final target = answerText('targetWeight', answers);
+    final parts = [
+      ?height,
+      ?weight,
+      if (target != null) 'Mục tiêu $target',
+    ];
+    return parts.isEmpty ? 'Chạm để cập nhật' : parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final names = data.profile.fullName
@@ -104,118 +188,120 @@ class _AccountTab extends StatelessWidget {
     final remaining = sub == null
         ? 0
         : fitDaysLeft(sub.endDate, DateTime.now());
+    final nearExpiry = sub != null && remaining <= 7;
+
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
           Text('Tôi', style: FitText.title28),
-          const SizedBox(height: 20),
-          FitCard(
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: FitColors.t1,
-                  ),
-                  child: Text(
-                    initials,
-                    style: FitText.number(22, color: FitColors.onAccent),
-                  ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: FitColors.t1,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(data.profile.fullName, style: FitText.title22),
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          'HV-${data.profile.memberId.toString().padLeft(5, '0')}',
-                          sub?.packageName ?? 'Chưa có gói',
-                        ].join(' · '),
-                        style: FitText.caption13,
-                      ),
-                      const SizedBox(height: 4),
-                      // The chip sits under the text so the package line keeps the full width.
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            data.profile.phoneNumber,
-                            style: FitText.caption13,
-                          ),
-                          data.profile.status == 'HoatDong'
-                              ? const FitStatusChip('Hoạt động')
-                              : const FitStatusChip(
-                                  'Ngừng hoạt động',
-                                  tone: FitTone.off,
-                                ),
-                        ],
-                      ),
-                    ],
-                  ),
+                child: Text(
+                  initials,
+                  style: FitText.number(20, color: FitColors.onAccent),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      data.profile.fullName,
+                      style: FitText.title22,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        'HV-${data.profile.memberId.toString().padLeft(5, '0')}',
+                        sub?.packageName ?? 'Chưa có gói',
+                      ].join(' · '),
+                      style: FitText.caption13,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          data.profile.phoneNumber,
+                          style: FitText.caption13,
+                        ),
+                        data.profile.status == 'HoatDong'
+                            ? const FitStatusChip('Hoạt động')
+                            : const FitStatusChip(
+                                'Ngừng hoạt động',
+                                tone: FitTone.off,
+                              ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          const FitSectionTitle('Tập luyện'),
+          const SizedBox(height: 16),
+          FitEntrance(child: _packageHeroCard(context, sub, remaining, nearExpiry)),
+          const SizedBox(height: 20),
+          const FitSectionTitle('Mục tiêu & chỉ số cơ thể'),
           _group([
             _row(
               LucideIcons300.target,
+              'Mục tiêu tập',
+              onEditGoals,
+              _goalSummary(),
+            ),
+            _row(
+              Icons.monitor_weight_outlined,
+              'Chỉ số cơ thể',
+              onEditBodyMetrics,
+              _bodyMetricsSummary(),
+            ),
+            _row(
+              LucideIcons300.fileText,
               'Hồ sơ tập luyện',
               onOpenGoals,
-              trainingProfile == null
-                  ? 'Chưa thiết lập'
-                  : '${trainingProfile!.goal} · ${trainingProfile!.daysPerWeek} buổi/tuần',
+              'Xem và sửa đầy đủ',
             ),
             _row(
               LucideIcons300.scanLine,
-              'Lịch sử kiểm tra tư thế',
+              'Lịch sử AI đánh giá tư thế',
               onOpenAiHistory,
               'Kết quả AI Squat đã lưu',
             ),
           ]),
           const SizedBox(height: 20),
-          const FitSectionTitle('Hội viên'),
+          const FitSectionTitle('Cài đặt'),
           _group([
             _row(
-              LucideIcons300.fileText,
-              'Gói tập & hợp đồng',
-              onOpenPackage,
-              sub == null
-                  ? 'Chưa có gói dùng được'
-                  : remaining == 1
-                  ? '${sub.packageName} · hết hạn hôm nay'
-                  : '${sub.packageName} · còn $remaining ngày',
-              // A week out is when renewing still avoids a gap at the door.
-              valueColor: sub != null && remaining <= 7 ? FitColors.warn : null,
-            ),
-            _row(
               LucideIcons300.scanFace,
-              'Khuôn mặt vào cửa',
+              'Camera và khuôn mặt',
               onOpenFace,
               data.profile.hasActiveFaceData ? 'Đã đăng ký' : 'Chưa đăng ký',
             ),
-            _row(
-              LucideIcons300.doorOpen,
-              'Lịch sử vào phòng & thanh toán',
-              onOpenHistory,
-              null,
-            ),
-          ]),
-          const SizedBox(height: 20),
-          const FitSectionTitle('Tài khoản'),
-          _group([
             if (settings case final s?) _reminderRow(s),
+            _row(
+              Icons.restaurant_menu_rounded,
+              'Dinh dưỡng',
+              onOpenNutrition,
+              'Sắp có',
+            ),
             _row(
               LucideIcons300.bell,
               'Thông báo',
@@ -259,24 +345,29 @@ class _AccountTab extends StatelessWidget {
             child: InkWell(
               onTap: () => _confirmLogout(context),
               borderRadius: BorderRadius.circular(FitRadius.card),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      LucideIcons300.logOut,
-                      size: 18,
-                      color: FitColors.negative,
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Đăng xuất',
-                      style: FitText.body15.copyWith(color: FitColors.negative),
-                    ),
-                  ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons300.logOut,
+                        size: 18,
+                        color: FitColors.negative,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'Đăng xuất',
+                        style: FitText.body15.copyWith(
+                          color: FitColors.negative,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -286,12 +377,176 @@ class _AccountTab extends StatelessWidget {
     );
   }
 
+  Widget _packageHeroCard(
+    BuildContext context,
+    CurrentSubscription? sub,
+    int remaining,
+    bool nearExpiry,
+  ) {
+    final actions = <(IconData, String, VoidCallback)>[
+      (Icons.autorenew_rounded, 'Gia hạn', onOpenRenewal),
+      (
+        Icons.pause_circle_outline_rounded,
+        'Bảo lưu',
+        () => _showFreezeSheet(context),
+      ),
+      (LucideIcons300.banknote, 'Thanh toán', onOpenHistory),
+      (LucideIcons300.doorOpen, 'Check-in', onOpenHistory),
+    ];
+
+    return FitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: onOpenPackage,
+            borderRadius: BorderRadius.circular(FitRadius.control),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          sub?.packageName ?? 'Chưa có gói tập',
+                          style: FitText.section15,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (sub != null)
+                        FitStatusChip(
+                          nearExpiry ? 'Sắp hết hạn' : 'Đang hiệu lực',
+                          tone: nearExpiry ? FitTone.warn : FitTone.ok,
+                        )
+                      else
+                        const FitStatusChip('Chưa có gói', tone: FitTone.off),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (sub != null)
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          '$remaining',
+                          style: FitText.number(
+                            36,
+                            color: nearExpiry
+                                ? FitColors.warn
+                                : FitColors.accent,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            remaining == 1
+                                ? '${sub.packageName} · hết hạn hôm nay'
+                                : '${sub.packageName} · còn $remaining ngày',
+                            style: FitText.caption13.copyWith(
+                              color: nearExpiry ? FitColors.warn : FitColors.t2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    Text('Chưa có gói dùng được', style: FitText.body14),
+                  if (sub != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Hạn đến ${fitDate(sub.endDate)}',
+                            style: FitText.label12,
+                          ),
+                        ),
+                        const Icon(
+                          LucideIcons300.chevronRight,
+                          size: 16,
+                          color: FitColors.t3,
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 22),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final scaled = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+              final cols = scaled || constraints.maxWidth < 310 ? 2 : 4;
+              final width = ((constraints.maxWidth - 8 * (cols - 1)) / cols)
+                  .floorToDouble();
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (icon, label, onTap) in actions)
+                    SizedBox(
+                      width: width,
+                      child: _quickAction(icon, label, onTap),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quickAction(IconData icon, String label, VoidCallback onTap) =>
+      Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: FitPressEffect(
+          enabled: true,
+          onTap: onTap,
+          builder: (context, pressed) => Container(
+            constraints: const BoxConstraints(minHeight: 54),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            decoration: BoxDecoration(
+              color: pressed ? FitColors.raised : FitColors.bg,
+              borderRadius: BorderRadius.circular(FitRadius.button),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: FitColors.accent),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: FitText.label12.copyWith(
+                    color: FitColors.t1,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
   Widget _group(List<Widget> rows) => FitCard(
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: Column(
       children: [
         for (final (i, row) in rows.indexed) ...[
-          if (i > 0) const Divider(),
+          if (i > 0) const Divider(height: 1),
           row,
         ],
       ],
@@ -301,42 +556,45 @@ class _AccountTab extends StatelessWidget {
   Widget _reminderRow(MemberSettings s) => InkWell(
     key: const Key('reminder-time'),
     onTap: savingReminder ? null : onPickReminderTime,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: FitColors.raised,
-              borderRadius: BorderRadius.circular(FitRadius.control),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: FitColors.raised,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+              ),
+              child: const Icon(
+                LucideIcons300.clock,
+                size: 18,
+                color: FitColors.t2,
+              ),
             ),
-            child: const Icon(
-              LucideIcons300.clock,
-              size: 18,
-              color: FitColors.t2,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Nhắc check-in nghỉ ngơi', style: FitText.body15),
+                  Text(
+                    s.reminderTime,
+                    style: FitText.label12.copyWith(color: FitColors.accent),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Nhắc check-in nghỉ ngơi', style: FitText.body15),
-                Text(
-                  s.reminderTime,
-                  style: FitText.label12.copyWith(color: FitColors.accent),
-                ),
-              ],
+            Switch(
+              key: const Key('reminder-switch'),
+              value: s.reminderOn,
+              onChanged: savingReminder ? null : onToggleReminder,
             ),
-          ),
-          Switch(
-            key: const Key('reminder-switch'),
-            value: s.reminderOn,
-            onChanged: savingReminder ? null : onToggleReminder,
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -350,43 +608,67 @@ class _AccountTab extends StatelessWidget {
     int maxLines = 1,
   }) => InkWell(
     onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: FitColors.raised,
-              borderRadius: BorderRadius.circular(FitRadius.control),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: FitColors.raised,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+              ),
+              child: Icon(icon, size: 18, color: FitColors.t2),
             ),
-            child: Icon(icon, size: 18, color: FitColors.t2),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: FitText.body15),
-                if (value != null)
-                  Text(
-                    value,
-                    maxLines: maxLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: FitText.label12.copyWith(color: valueColor),
-                  ),
-              ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: FitText.body15),
+                  if (value != null)
+                    Text(
+                      value,
+                      maxLines: maxLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: FitText.label12.copyWith(color: valueColor),
+                    ),
+                ],
+              ),
             ),
-          ),
-          if (onTap != null) ...[
-            const SizedBox(width: 6),
-            const Icon(
-              LucideIcons300.chevronRight,
-              size: 18,
-              color: FitColors.t3,
-            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 6),
+              const Icon(
+                LucideIcons300.chevronRight,
+                size: 18,
+                color: FitColors.t3,
+              ),
+            ],
           ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _NutritionPlaceholderPage extends StatelessWidget {
+  const _NutritionPlaceholderPage();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          FitBackHeader('Dinh dưỡng'),
+          Expanded(
+            child: FitEmptyState(
+              icon: Icons.restaurant_menu_rounded,
+              message: 'Tính năng dinh dưỡng sắp có',
+            ),
+          ),
         ],
       ),
     ),
@@ -416,6 +698,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
   bool _loading = true;
   int _tab = 0;
   TrainingProfile? _trainingProfile;
+  OnboardingProfile? _onboarding;
   int? _noticeCount;
   GymContact? _gym;
   MemberSettings? _settings;
@@ -489,6 +772,12 @@ class _MemberHomePageState extends State<MemberHomePage> {
       if (mounted) setState(() => _trainingProfile = profile);
     } catch (_) {
       /* Optional summary; the detail screen has retry. */
+    }
+    try {
+      final onboarding = await widget.apiClient.loadOnboarding();
+      if (mounted) setState(() => _onboarding = onboarding);
+    } catch (_) {
+      /* Optional body metrics and goal summary. */
     }
     try {
       final gym = await widget.apiClient.loadGym();
@@ -640,14 +929,33 @@ class _MemberHomePageState extends State<MemberHomePage> {
         return _AccountTab(
           data: data,
           trainingProfile: _trainingProfile,
+          onboarding: _onboarding,
           noticeCount: _noticeCount,
           onOpenPackage: () =>
               _open(SubscriptionsPage(apiClient: widget.apiClient)),
+          onOpenRenewal: () => _open(RenewalPage(apiClient: widget.apiClient)),
           onOpenFace: () =>
               _open(FaceSettingsPage(apiClient: widget.apiClient)),
           onOpenGoals: () =>
               _open(TrainingProfilePage(apiClient: widget.apiClient)),
+          onEditGoals: () => _open(
+            OnboardingPage(
+              apiClient: widget.apiClient,
+              initial: _onboarding,
+              steps: const ['goal', 'schedule'],
+            ),
+          ),
+          onEditBodyMetrics: () => _open(
+            OnboardingPage(
+              apiClient: widget.apiClient,
+              initial: _onboarding,
+              steps: const ['height', 'weight', 'targetWeight'],
+            ),
+          ),
+          onOpenAiHistory: () =>
+              _open(AiHistoryPage(apiClient: widget.apiClient)),
           onOpenHistory: () => _open(HistoryPage(apiClient: widget.apiClient)),
+          onOpenNutrition: () => _open(const _NutritionPlaceholderPage()),
           onOpenNotifications: () =>
               _open(NotificationsPage(apiClient: widget.apiClient)),
           onOpenPassword: () => Navigator.of(context).push(
@@ -669,8 +977,6 @@ class _MemberHomePageState extends State<MemberHomePage> {
             }
           },
           onPickReminderTime: _pickReminderTime,
-          onOpenAiHistory: () =>
-              _open(AiHistoryPage(apiClient: widget.apiClient)),
           onRefresh: () async {
             // The badge and profile summary are optional, so the spinner waits only for the main data.
             _loadAccountDetails();

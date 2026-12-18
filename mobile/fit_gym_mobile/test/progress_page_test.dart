@@ -199,18 +199,9 @@ void main() {
   ) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
-    final consistency = find.byKey(const ValueKey('consistency'));
-    expect(
-      find.descendant(of: consistency, matching: find.text('2/3')),
-      findsOneWidget,
-    );
-    // Last week reached 3, this week (2) is still open: a streak of 1.
-    expect(
-      find.descendant(of: consistency, matching: find.text('1')),
-      findsOneWidget,
-    );
     final week = find.byKey(const ValueKey('this-week'));
     for (final text in [
+      '2/3',
       '920 kg',
       '+130% so với tuần trước',
       '−100% so với tuần trước',
@@ -221,6 +212,13 @@ void main() {
         reason: text,
       );
     }
+    final consistency = find.byKey(const ValueKey('consistency'));
+    await tester.scrollUntilVisible(consistency, 200);
+    // Last week reached 3, this week (2) is still open: a streak of 1.
+    expect(
+      find.descendant(of: consistency, matching: find.text('1')),
+      findsOneWidget,
+    );
 
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('recovery')),
@@ -239,18 +237,74 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.scrollUntilVisible(find.text('Nặng nhất'), 200);
+    // Records sit above the recovery card, so scroll back up.
+    final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Kỷ lục cá nhân'),
+      -200,
+      scrollable: list,
+    );
+    await tester.scrollUntilVisible(find.text('Squat'), 200, scrollable: list);
+    await tester.tap(find.text('Squat'));
+    await tester.pumpAndSettle();
     for (final label in ['Nặng nhất', '1RM ước tính', 'Hiệp nhiều kg nhất']) {
-      expect(find.text(label), findsOneWidget, reason: label);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+        reason: label,
+      );
     }
-    expect(find.text('50 kg'), findsOneWidget);
-    expect(find.text('58,3 kg'), findsOneWidget);
-    expect(find.text('400 kg'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('50 kg'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('58,3 kg'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('400 kg'),
+      ),
+      findsOneWidget,
+    );
 
-    await tester.scrollUntilVisible(find.text('Nhiều Reps nhất'), 200);
-    expect(find.text('Nhiều Reps nhất'), findsOneWidget);
+    // Close the record sheet by tapping its barrier.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Push-up'),
+      200,
+      scrollable: list,
+    );
     expect(find.text('12 Reps'), findsOneWidget);
     expect(find.text('Mới'), findsOneWidget);
+    await tester.tap(find.text('Push-up'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Nhiều Reps nhất'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('12 Reps'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('bodyweight PR shows only the most reps', (tester) async {
@@ -259,12 +313,34 @@ void main() {
       ProgressPage(apiClient: await _api(bodyweightOnly: true)),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Nhiều Reps nhất'), 200);
-
-    expect(find.text('Nhiều Reps nhất'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Kỷ lục cá nhân'), 200);
+    await tester.scrollUntilVisible(find.text('Push-up'), 200);
     expect(find.text('12 Reps'), findsOneWidget);
+    await tester.tap(find.text('Push-up'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Nhiều Reps nhất'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('12 Reps'),
+      ),
+      findsOneWidget,
+    );
     for (final label in ['Nặng nhất', '1RM ước tính', 'Hiệp nhiều kg nhất']) {
-      expect(find.text(label), findsNothing, reason: label);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(label),
+        ),
+        findsNothing,
+        reason: label,
+      );
     }
   });
 
@@ -345,6 +421,10 @@ void main() {
       await _pump(tester, ProgressPage(apiClient: await _api(target: 0)));
       await tester.pumpAndSettle();
       expect(find.text('2/0'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('consistency')),
+        200,
+      );
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('consistency')),
@@ -354,6 +434,8 @@ void main() {
         findsNWidgets(2),
       );
       expect(find.text('tuần liên tiếp đạt'), findsNothing);
+      await tester.ensureVisible(find.text('Đặt mục tiêu'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Đặt mục tiêu'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('days-3')), findsOneWidget);
@@ -373,13 +455,20 @@ void main() {
     expect(find.textContaining('Mục tiêu'), findsNothing);
   });
 
-  testWidgets('the current week is red and a bar tap tells its numbers', (
+  testWidgets('the current week is accented and a bar tap tells its numbers', (
     tester,
   ) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
     // Newer cards push the 8-week chart below the lazily built part of the list.
-    await tester.scrollUntilVisible(find.text('Sets theo nhóm cơ'), 200);
+    await tester.scrollUntilVisible(
+      find.text('8 tuần gần nhất'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // The title can be built at the cache edge before the bars are.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byType(Tooltip).last);
     await tester.pumpAndSettle();
     final colors = [
@@ -391,7 +480,7 @@ void main() {
       ))
         if (c.decoration case BoxDecoration(:final color?)) color,
     ];
-    expect(colors, [FitColors.t1, FitColors.plateRed]);
+    expect(colors, [FitColors.t1, FitColors.accent]);
     await tester.ensureVisible(find.byType(Tooltip).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Tooltip).last);

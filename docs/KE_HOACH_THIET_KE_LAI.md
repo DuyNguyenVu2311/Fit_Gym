@@ -43,6 +43,7 @@ API: `GET /api/member/progress` trả thêm PR theo loại, sets theo nhóm cơ 
 App: màn Tiến độ mới; check-in nhanh trước buổi; thông báo cục bộ hằng ngày (cần thư viện mới, kiểm Android, iOS, Windows trước).
 - [x] TDD: .NET cho PR theo loại, bỏ khởi động, hiệp 0,5, xu hướng cân nặng, gợi ý giảm tải; Dart cho màn và lịch nhắc (18/12). API thực tế: `GET /api/member/progress/insights` thay vì mở rộng `/progress`. Thư viện `flutter_local_notifications` 23.2.0 (Android, iOS, Windows, web); Windows không có lặp hằng ngày nên hẹn 7 lần một lần và hẹn lại khi mở app.
 - [~] Thông báo 7:00 trên điện thoại thật: chưa thử.
+- [~] Sơ đồ hồi phục nhóm cơ theo kiểu ảnh bài tập (tạm dừng theo yêu cầu người dùng 18/12): đã có ảnh gốc + 9 phiên bản Nano Banana trong `tools/visuals/raw/body_map/`, script `tools/visuals/make_body_map.py` (test 3/3), ảnh tách ra `assets/body_map/` (chưa khai báo trong pubspec, chưa dùng). Còn: vẽ `hamstrings` (Gemini hết hạn mức), vẽ lại `back` có lưng dưới, sửa vệt trắng ở chỗ sáng của vùng cơ, viết widget thay `MuscleRecoveryCard`.
 
 ## Giai đoạn 4. Dinh dưỡng
 SQL (`database/FitGym_dinh_duong.sql` + migration):
@@ -77,3 +78,42 @@ App: bước dinh dưỡng trong onboarding (tùy chọn), Cài đặt dinh dư�
 | Thư viện thông báo cục bộ không hỗ trợ Windows | Kiểm trang pub.dev trước; không hỗ trợ thì chỉ bật trên điện thoại, ghi rõ |
 | Camera, FPS, tỷ lệ đúng AI không kiểm được trên Windows | Báo người dùng test trên điện thoại, ghi `[CHƯA CÓ SỐ LIỆU]` |
 | Migration cần DROP | Dừng, báo người dùng tự chạy |
+
+## Thiết kế lại giao diện toàn app (duyệt 18/12/2026)
+Vai trò: Antigravity thiết kế và code giao diện (`ui-ux-pro-max:design`, `unslop:unslop`, `superpowers`, tìm thêm bằng `find-skills`); Codex hỗ trợ (sửa test theo chuỗi đã đổi, việc cần chạy lệnh); Claude đặt yêu cầu, ràng buộc, kiểm tra và test lại bằng `playwright-cli`.
+Ràng buộc: chỉ đổi phần hiển thị; không đổi API, model, SQL, đích điều hướng, kiểm tra dữ liệu nhập, `Key` test dùng; không thêm/bớt chức năng, không thêm thư viện; màu chữ khoảng cách từ `fit_tokens.dart`; 360 px với chữ 1,5× không tràn; vùng bấm 48 px; `Semantics`; tắt hiệu ứng khi `disableAnimations`.
+Kiểm mỗi đợt: diff không chạm `api_client.dart`, `*_models.dart`, `src/**`, `database/**`; số lời gọi `api.` và `Navigator.` mỗi file không đổi; `flutter analyze` 0 lỗi; `flutter test` đạt (test chỉ đổi chuỗi); `playwright-cli` trên bản web + API thật, 0 lỗi console; ảnh gửi người dùng duyệt.
+- [~] Đợt 1: Tiến bộ, tab Tôi (vòng 8; analyze 0, test 200/200, web 0 lỗi console; chờ người dùng duyệt ảnh `BaoCao/MinhChung_Tuan9/lo1_tien_bo_toi/`)
+- [~] Đợt 2: Hôm nay, check-in sheet, recovery sheet (test 194/194, web 0 lỗi console; chờ duyệt ảnh `lo2_hom_nay/`)
+- [~] Đợt 3: Tập luyện (schedule, plan_preview, workout_log, workout_summary)
+- [ ] Đợt 4: Thư viện, AI (exercises, ai_history, squat_replay, pose_camera_test)
+- [ ] Đợt 5: Hội viên (subscriptions, renewal, history, notifications, change_password)
+- [ ] Đợt 6: Onboarding, hồ sơ tập, khuôn mặt, rà đăng nhập
+- [ ] Đợt 7: Dinh dưỡng (sau backend giai đoạn 4)
+
+## Phần A: đổi nghiệp vụ Tiến bộ và tab Tôi (duyệt 18/12/2026)
+Quy tắc: dữ liệu trong SQL, ràng buộc đủ, migration + script `.sql`, test .NET + API + kiểm thử ràng buộc, dữ liệu mẫu cho Duy. Codex làm backend + model Dart, Antigravity làm giao diện, Claude kiểm.
+
+### Tab Tôi
+1. Hội viên gửi yêu cầu bảo lưu trong app.
+   - CSDL: `BAO_LUU.MaNguoiTao` cho phép NULL; thêm `MaHoiVienYeuCau` (int NULL, FK `HOI_VIEN`); CHECK `CK_BAO_LUU_NguoiTao`: đúng một trong hai cột có giá trị. Migration có DROP index/FK để đổi NULL, người dùng tự chạy `dotnet ef database update` sau khi Claude sao lưu.
+   - Nghiệp vụ: dùng lại quy tắc `FreezeService` (số ngày tối đa theo gói: 12 tháng 30, 3 tháng 7, 1 tháng 0; CHECK 1–30), thêm: mỗi gói chỉ 1 yêu cầu `ChoDuyet`; ngày bắt đầu không trước hôm nay và trong thời hạn gói. Quản lý duyệt trên web như cũ.
+   - API: `GET /api/member/freezes` → `[{id, registrationId, packageName, start, days, reason, status, createdAt}]`; `POST /api/member/freezes` body `{start: "yyyy-MM-dd", days, reason}` → 201 `{id}` hoặc 400 `{message}` tiếng Việt.
+2. Thẻ gói tập: ngày hết hạn cộng ngày bảo lưu đã duyệt; nếu đang bảo lưu thì trả `frozenUntil`. API: `GET /api/member/subscriptions/current` thêm `effectiveEndDate`, `frozenUntil`, `maxFreezeDays`, `pendingFreeze` (bool).
+3. Thanh toán và gia hạn gom một chỗ (API có sẵn: payments, renewals/quote, renewals).
+4. Mục tiêu và chỉ số cơ thể sửa tại chỗ (API có sẵn: onboarding, body-metrics).
+
+### Tab Tiến bộ
+1. Bám kế hoạch: tuần này số buổi `DaHoanThanh` / số buổi đã lên lịch của kế hoạch `DangApDung` (từ `BUOI_TAP`); buổi lỡ (ngày qua, chưa hoàn thành) đếm riêng, hiện trung tính kèm gợi ý dời lịch.
+2. Vào phòng và có tập: trong 4 tuần gần nhất, số ngày check-in tại cửa, số ngày có ghi hiệp, số ngày check-in mà không ghi hiệp.
+3. Tiến độ kế hoạch: tuần thứ mấy / tổng tuần, số buổi còn lại, ngày kết thúc.
+   - API: `GET /api/member/progress/plan` → `{planName, weekIndex, totalWeeks, endDate, thisWeek: {planned, completed, missed}, sessionsLeft, last4Weeks: {checkInDays, trainedDays, checkInWithoutTraining}}`.
+4. Giữ các phần giai đoạn 3.
+
+- [ ] A-backend (Codex, sau vòng 7)
+- [ ] A-migration (người dùng chạy)
+- [ ] A-giao diện (Antigravity)
+- [ ] A-kiểm (Claude, playwright-cli)
+
+## Phần B: phong cách hiện đại thể thao cho các màn còn lại (duyệt 18/12/2026)
+Đợt 2–6 ở trên, chỉ đổi trình bày. Hướng: số liệu chữ đậm hẹp cỡ lớn kiểu bảng điểm; nút ấn lún + rung nhẹ (HapticFeedback); thẻ hiện lần lượt khi vào màn; hiệu ứng mừng khi xong buổi, đạt PR, xong check-in; vòng tiến độ, thanh góc vát; chuyển màn trượt. Tắt khi `disableAnimations`, không thêm thư viện, màu theo bộ v4.

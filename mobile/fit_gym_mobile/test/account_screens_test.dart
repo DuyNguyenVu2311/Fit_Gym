@@ -402,10 +402,10 @@ void _accountTabTests() {
       expect(find.text('Gửi email'), findsNothing); // no email on file
 
       await tester.scrollUntilVisible(
-        find.text('Lịch sử kiểm tra tư thế'),
+        find.text('Lịch sử AI đánh giá tư thế'),
         -200,
       );
-      await tester.tap(find.text('Lịch sử kiểm tra tư thế'));
+      await tester.tap(find.text('Lịch sử AI đánh giá tư thế'));
       await tester.pumpAndSettle();
       expect(find.text('Squat'), findsOneWidget);
       expect(find.text('8 lần'), findsOneWidget);

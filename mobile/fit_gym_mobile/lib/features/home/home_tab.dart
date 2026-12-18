@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
@@ -206,13 +207,21 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
+  void _haptic() {
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      HapticFeedback.lightImpact();
+    }
+  }
+
   List<Widget> _sections(
     MemberSession? todaySession,
     List<MemberSession> upcoming,
     List<MemberSession> weekSessions,
   ) => [
     _utilities(),
-    if (_invite case final card?) ...[const SizedBox(height: 16), card],
+    FitStateSwitcher(
+      child: _invite ?? const SizedBox.shrink(key: ValueKey('invite-hidden')),
+    ),
     const SizedBox(height: 20),
     _todayCard(todaySession, upcoming),
     if (_plan != null) ...[
@@ -222,15 +231,18 @@ class _HomeTabState extends State<HomeTab> {
     if (upcoming.isNotEmpty) ...[
       const SizedBox(height: 24),
       const FitSectionTitle('Sắp tới'),
-      FitCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          children: [
-            for (final (i, s) in upcoming.indexed) ...[
-              if (i > 0) const Divider(),
-              _upcomingRow(s),
+      FitStaggerEntrance(
+        index: 4,
+        child: FitCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              for (final (i, s) in upcoming.indexed) ...[
+                if (i > 0) const Divider(height: 1),
+                _upcomingRow(s),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     ],
@@ -250,65 +262,85 @@ class _HomeTabState extends State<HomeTab> {
       for (final s in allSteps)
         if (p.missing.contains(s)) s,
     ];
-    return FitCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: FitColors.raised,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              LucideIcons300.clipboardList,
-              size: 20,
-              color: FitColors.accent,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bổ sung hồ sơ để kế hoạch sát hơn',
-                  style: FitText.section15,
+    return Padding(
+      key: const ValueKey('invite-visible'),
+      padding: const EdgeInsets.only(top: 16),
+      child: FitStaggerEntrance(
+        index: 2,
+        child: FitCard(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: FitColors.raised,
+                  borderRadius: BorderRadius.circular(FitRadius.control),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Còn ${steps.length} câu: ${steps.map((s) => stepTitles[s]!.toLowerCase()).join(', ')}',
-                  style: FitText.caption13,
+                child: const Icon(
+                  LucideIcons300.clipboardList,
+                  size: 20,
+                  color: FitColors.accent,
                 ),
-                const SizedBox(height: 6),
-                Row(
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TextButton(
-                      onPressed: () async {
-                        final saved = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                            builder: (_) => OnboardingPage(
-                              apiClient: widget.apiClient,
-                              initial: p,
-                              steps: steps,
-                            ),
-                          ),
-                        );
-                        if (saved == true) await _loadOnboarding();
-                      },
-                      child: const Text('Bổ sung'),
+                    Text(
+                      'Bổ sung hồ sơ để kế hoạch sát hơn',
+                      style: FitText.section15,
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _inviteClosed = true),
-                      child: const Text('Để sau'),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Còn ${steps.length} câu: ${steps.map((s) => stepTitles[s]!.toLowerCase()).join(', ')}',
+                      style: FitText.caption13,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () async {
+                            _haptic();
+                            final saved = await Navigator.of(context)
+                                .push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => OnboardingPage(
+                                      apiClient: widget.apiClient,
+                                      initial: p,
+                                      steps: steps,
+                                    ),
+                                  ),
+                                );
+                            if (saved == true) await _loadOnboarding();
+                          },
+                          child: const Text('Bổ sung'),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: () {
+                            _haptic();
+                            setState(() => _inviteClosed = true);
+                          },
+                          child: const Text('Để sau'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -358,27 +390,38 @@ class _HomeTabState extends State<HomeTab> {
                       ),
                     ),
                   ),
-                  Badge(
-                    isLabelVisible: count > 0,
-                    label: Text('$count'),
-                    backgroundColor: FitColors.onAccent,
-                    textColor: FitColors.t1,
-                    offset: const Offset(-6, 6),
-                    child: IconButton(
-                      tooltip: 'Thông báo',
-                      style: IconButton.styleFrom(
-                        backgroundColor: FitColors.onAccent.withValues(
-                          alpha: 0.08,
+                  Semantics(
+                    button: true,
+                    label: count > 0
+                        ? 'Thông báo, $count chưa đọc'
+                        : 'Thông báo',
+                    child: Badge(
+                      isLabelVisible: count > 0,
+                      label: Text('$count'),
+                      backgroundColor: FitColors.onAccent,
+                      textColor: FitColors.t1,
+                      offset: const Offset(-6, 6),
+                      child: IconButton(
+                        tooltip: 'Thông báo',
+                        style: IconButton.styleFrom(
+                          backgroundColor: FitColors.onAccent.withValues(
+                            alpha: 0.08,
+                          ),
+                          minimumSize: const Size(48, 48),
+                          fixedSize: const Size(48, 48),
                         ),
-                        fixedSize: const Size(44, 44),
-                      ),
-                      onPressed: () =>
-                          widget.onOpenNotices?.call() ??
-                          _push(NotificationsPage(apiClient: widget.apiClient)),
-                      icon: const Icon(
-                        LucideIcons300.bell,
-                        size: 20,
-                        color: FitColors.onAccent,
+                        onPressed: () {
+                          _haptic();
+                          (widget.onOpenNotices?.call() ??
+                              _push(
+                                NotificationsPage(apiClient: widget.apiClient),
+                              ));
+                        },
+                        icon: const Icon(
+                          LucideIcons300.bell,
+                          size: 20,
+                          color: FitColors.onAccent,
+                        ),
                       ),
                     ),
                   ),
@@ -415,41 +458,53 @@ class _HomeTabState extends State<HomeTab> {
                 x.status == 'ThanhCong',
           )
           .length;
-      return FitCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Gói đang dùng', style: FitText.label12),
-                      Text(sub.packageName, style: FitText.section15),
-                    ],
-                  ),
-                ),
-                left <= 7
-                    ? const FitStatusChip('Sắp hết hạn', tone: FitTone.warn)
-                    : const FitStatusChip('Đang hiệu lực'),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Divider(height: 1),
-            const SizedBox(height: 12),
-            IntrinsicHeight(
-              child: Row(
+      return FitStaggerEntrance(
+        index: 0,
+        child: FitCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  _cardStat('$visits', 'Lượt vào'),
-                  const VerticalDivider(width: 24),
-                  _cardStat('$left', 'Ngày còn lại'),
-                  const VerticalDivider(width: 24),
-                  _cardStat(fitShortDate(sub.endDate), 'Ngày hết hạn'),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Gói đang dùng', style: FitText.label12),
+                        Text(sub.packageName, style: FitText.section15),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  left <= 7
+                      ? const FitStatusChip('Sắp hết hạn', tone: FitTone.warn)
+                      : const FitStatusChip('Đang hiệu lực'),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  children: [
+                    _cardStat(
+                      '$visits',
+                      'Lượt vào',
+                      valueColor: visits > 0 ? FitColors.accent : null,
+                    ),
+                    const VerticalDivider(width: 24),
+                    _cardStat(
+                      '$left',
+                      'Ngày còn lại',
+                      valueColor: left <= 7 ? FitColors.warn : null,
+                    ),
+                    const VerticalDivider(width: 24),
+                    _cardStat(fitShortDate(sub.endDate), 'Ngày hết hạn'),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -459,33 +514,39 @@ class _HomeTabState extends State<HomeTab> {
         : data.subscriptions.isEmpty
         ? 'Chưa có gói tập'
         : 'Gói tập đã hết hạn';
-    return FitCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(status, style: FitText.section15),
-          const SizedBox(height: 2),
-          Text(
-            'Cần gói tập còn hiệu lực để lấy mã vào cửa',
-            style: FitText.caption13,
-          ),
-          const SizedBox(height: 12),
-          FitButton(
-            label: 'Gia hạn gói',
-            onPressed: () => _push(RenewalPage(apiClient: widget.apiClient)),
-          ),
-        ],
+    return FitStaggerEntrance(
+      index: 0,
+      child: FitCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(status, style: FitText.section15),
+            const SizedBox(height: 2),
+            Text(
+              'Cần gói tập còn hiệu lực để lấy mã vào cửa',
+              style: FitText.caption13,
+            ),
+            const SizedBox(height: 12),
+            FitButton(
+              label: 'Gia hạn gói',
+              onPressed: () {
+                _haptic();
+                _push(RenewalPage(apiClient: widget.apiClient));
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _cardStat(String value, String label) => Expanded(
+  Widget _cardStat(String value, String label, {Color? valueColor}) => Expanded(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(value, style: FitText.number(26)),
+          child: Text(value, style: FitText.number(30, color: valueColor)),
         ),
         const SizedBox(height: 2),
         FittedBox(
@@ -497,122 +558,216 @@ class _HomeTabState extends State<HomeTab> {
   );
 
   Widget _utilities() {
-    final tiles = [
-      FitUtilityTile(
+    final items = [
+      (
         icon: LucideIcons300.doorOpen,
         label: 'Check-in',
         onTap: () => showCheckInChooser(context, widget.apiClient),
       ),
-      FitUtilityTile(
+      (
         icon: LucideIcons300.scanFace,
         label: 'Khuôn mặt',
         onTap: () => _push(FaceSettingsPage(apiClient: widget.apiClient)),
       ),
-      FitUtilityTile(
+      (
         icon: LucideIcons300.refreshCw,
         label: 'Gia hạn',
         onTap: () => _push(RenewalPage(apiClient: widget.apiClient)),
       ),
-      FitUtilityTile(
+      (
         icon: LucideIcons300.history,
         label: 'Lịch sử',
         onTap: () => _push(HistoryPage(apiClient: widget.apiClient)),
       ),
     ];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [for (final t in tiles) Expanded(child: t)],
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return FitStaggerEntrance(
+      index: 1,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final item in items)
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: item.label,
+                excludeSemantics: true,
+                child: FitHapticPress(
+                  enabled: true,
+                  scale: 0.95,
+                  onTap: item.onTap,
+                  builder: (context, pressed) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedContainer(
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : FitMotion.press,
+                          curve: FitMotion.curve,
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: pressed
+                                ? FitColors.accentSoft
+                                : FitColors.card,
+                            borderRadius: BorderRadius.circular(FitRadius.card),
+                            border: Border.all(
+                              color: pressed
+                                  ? FitColors.accent
+                                  : FitColors.line,
+                            ),
+                          ),
+                          child: Icon(
+                            item.icon,
+                            size: 22,
+                            color: FitColors.accent,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: FitText.label12.copyWith(color: FitColors.t2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _packageRow() {
     final current = _data!.subscription?.packageName;
-    return SizedBox(
-      height: 104,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _packages.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final p = _packages[i];
-          final mine = p.name == current;
-          return FitPressEffect(
-            enabled: true,
-            onTap: () => _push(RenewalPage(apiClient: widget.apiClient)),
-            builder: (context, pressed) => Container(
-              width: 156,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: pressed ? FitColors.raised : FitColors.card,
-                borderRadius: BorderRadius.circular(FitRadius.card),
-                border: Border.all(
-                  color: mine ? FitColors.accent : FitColors.line,
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 1.6);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return FitStaggerEntrance(
+      index: 5,
+      child: SizedBox(
+        height: 110 * textScale,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: _packages.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (context, i) {
+            final p = _packages[i];
+            final mine = p.name == current;
+            return FitHapticPress(
+              enabled: true,
+              scale: 0.97,
+              onTap: () => _push(RenewalPage(apiClient: widget.apiClient)),
+              builder: (context, pressed) => AnimatedContainer(
+                duration: reduceMotion ? Duration.zero : FitMotion.press,
+                curve: FitMotion.curve,
+                width: 156,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: pressed ? FitColors.raised : FitColors.card,
+                  borderRadius: BorderRadius.circular(FitRadius.card),
+                  border: Border.all(
+                    color: mine ? FitColors.accent : FitColors.line,
+                    width: mine ? 1.5 : 1,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: FitText.caption13,
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(fitMoney(p.price), style: FitText.number(24)),
+                    ),
+                    const Spacer(),
+                    Text(
+                      mine ? 'Gói đang dùng' : '${p.durationMonths} tháng',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: FitText.label12.copyWith(
+                        color: mine ? FitColors.accent : FitColors.t3,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    p.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: FitText.caption13,
-                  ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(fitMoney(p.price), style: FitText.number(22)),
-                  ),
-                  const Spacer(),
-                  Text(
-                    mine ? 'Gói đang dùng' : '${p.durationMonths} tháng',
-                    style: FitText.label12.copyWith(
-                      color: mine ? FitColors.accent : FitColors.t3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 
   Widget _todayCard(MemberSession? session, List<MemberSession> upcoming) {
     if (_plan == null) {
-      return FitCard(
-        child: FitEmptyState(
-          icon: LucideIcons300.calendarPlus,
-          message:
-              'Chưa có kế hoạch tập. Đề xuất kế hoạch theo mục tiêu của bạn',
-          actionLabel: 'Đề xuất kế hoạch',
-          onAction: () => _push(PlanPreviewPage(apiClient: widget.apiClient)),
+      return FitStaggerEntrance(
+        index: 2,
+        child: FitCard(
+          child: FitEmptyState(
+            icon: LucideIcons300.calendarPlus,
+            message:
+                'Chưa có kế hoạch tập. Đề xuất kế hoạch theo mục tiêu của bạn',
+            actionLabel: 'Đề xuất kế hoạch',
+            onAction: () {
+              _haptic();
+              _push(PlanPreviewPage(apiClient: widget.apiClient));
+            },
+          ),
         ),
       );
     }
     if (session == null) {
       final next = upcoming.firstOrNull;
-      return FitCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Hôm nay nghỉ', style: FitText.title22),
-                  const SizedBox(height: 4),
-                  Text(
-                    next == null
-                        ? 'Chưa có buổi tập nào sắp tới'
-                        : 'Buổi tiếp theo: ${fitWeekdayLong(next.date.weekday)}, ${fitShortDate(next.date)}',
-                    style: FitText.caption13,
-                  ),
-                ],
+      return FitStaggerEntrance(
+        index: 2,
+        child: FitCard(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Hôm nay nghỉ', style: FitText.title22),
+                    const SizedBox(height: 4),
+                    Text(
+                      next == null
+                          ? 'Chưa có buổi tập nào sắp tới'
+                          : 'Buổi tiếp theo: ${fitWeekdayLong(next.date.weekday)}, ${fitShortDate(next.date)}',
+                      style: FitText.caption13,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(LucideIcons300.moon, size: 24, color: FitColors.t3),
-          ],
+              const SizedBox(width: 12),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: FitColors.raised,
+                  borderRadius: BorderRadius.circular(FitRadius.card),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  LucideIcons300.moon,
+                  size: 22,
+                  color: FitColors.t2,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -620,7 +775,13 @@ class _HomeTabState extends State<HomeTab> {
     final groups = _groupsFor(exercises);
     final sets = exercises.fold<int>(0, (sum, x) => sum + x.sets);
     final first = exercises.firstOrNull;
-    return FitEntrance(
+    final statusDotColor = session.completed
+        ? FitColors.plateGreen
+        : session.inProgress
+        ? FitColors.plateYellow
+        : FitColors.accent;
+    return FitStaggerEntrance(
+      index: 2,
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -637,15 +798,30 @@ class _HomeTabState extends State<HomeTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        session.completed
-                            ? 'Đã tập xong hôm nay'
-                            : session.inProgress
-                            ? 'Buổi hôm nay · đang dở, ${session.loggedSets} hiệp đã ghi'
-                            : 'Buổi hôm nay',
-                        style: FitText.caption13.copyWith(
-                          color: FitColors.onDarkMuted,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: statusDotColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              session.completed
+                                  ? 'Đã tập xong hôm nay'
+                                  : session.inProgress
+                                  ? 'Buổi hôm nay · đang dở, ${session.loggedSets} hiệp đã ghi'
+                                  : 'Buổi hôm nay',
+                              style: FitText.caption13.copyWith(
+                                color: FitColors.onDarkMuted,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -657,7 +833,7 @@ class _HomeTabState extends State<HomeTab> {
                       const SizedBox(height: 14),
                       Wrap(
                         spacing: 16,
-                        runSpacing: 4,
+                        runSpacing: 6,
                         children: [
                           _fact('${exercises.length}', 'bài'),
                           _fact('$sets', 'hiệp'),
@@ -704,24 +880,30 @@ class _HomeTabState extends State<HomeTab> {
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     foregroundColor: FitColors.onAccent,
-                    minimumSize: const Size(0, 44),
+                    minimumSize: const Size(48, 48),
                     padding: EdgeInsets.zero,
                   ),
                   icon: const Icon(LucideIcons300.activity, size: 18),
                   label: const Text('Xem hồi phục nhóm cơ'),
-                  onPressed: _showRecovery,
+                  onPressed: () {
+                    _haptic();
+                    _showRecovery();
+                  },
                 ),
                 if (_insights != null && _insights!.recovery == null)
                   TextButton.icon(
                     key: const Key('home-recovery-checkin'),
                     style: TextButton.styleFrom(
                       foregroundColor: FitColors.onAccent,
-                      minimumSize: const Size(0, 44),
+                      minimumSize: const Size(48, 48),
                       padding: EdgeInsets.zero,
                     ),
                     icon: const Icon(LucideIcons300.moon, size: 18),
                     label: const Text('Check-in nghỉ ngơi'),
-                    onPressed: _openRecoveryCheckIn,
+                    onPressed: () {
+                      _haptic();
+                      _openRecoveryCheckIn();
+                    },
                   ),
               ],
             ),
@@ -733,12 +915,15 @@ class _HomeTabState extends State<HomeTab> {
                     : 'Bắt đầu buổi tập',
                 icon: LucideIcons300.play,
                 kind: FitButtonKind.light,
-                onPressed: () => _push(
-                  WorkoutLogPage(
-                    apiClient: widget.apiClient,
-                    sessionId: session.id,
-                  ),
-                ),
+                onPressed: () {
+                  _haptic();
+                  _push(
+                    WorkoutLogPage(
+                      apiClient: widget.apiClient,
+                      sessionId: session.id,
+                    ),
+                  );
+                },
               ),
             ],
           ],
@@ -761,15 +946,23 @@ class _HomeTabState extends State<HomeTab> {
             children: [
               Text('Hồi phục nhóm cơ 7 ngày', style: FitText.title22),
               const SizedBox(height: 12),
-              if (snap.hasError)
-                Text(
-                  'Không tải được dữ liệu hồi phục. Kiểm tra kết nối rồi mở lại.',
-                  style: FitText.body14,
-                )
-              else if (snap.data case final rows?)
-                MuscleRecoveryCard(rows)
-              else
-                const Center(child: CircularProgressIndicator()),
+              FitStateSwitcher(
+                child: snap.hasError
+                    ? Text(
+                        'Không tải được dữ liệu hồi phục. Kiểm tra kết nối rồi mở lại.',
+                        key: const ValueKey('recovery-error'),
+                        style: FitText.body14,
+                      )
+                    : snap.hasData
+                    ? KeyedSubtree(
+                        key: const ValueKey('recovery-data'),
+                        child: MuscleRecoveryCard(snap.requireData),
+                      )
+                    : const Center(
+                        key: ValueKey('recovery-loading'),
+                        child: CircularProgressIndicator(),
+                      ),
+              ),
             ],
           ),
         ),
@@ -783,7 +976,7 @@ class _HomeTabState extends State<HomeTab> {
       children: [
         TextSpan(
           text: value,
-          style: FitText.number(26, color: FitColors.onAccent),
+          style: FitText.number(32, color: FitColors.onAccent),
         ),
         TextSpan(
           text: ' $unit',
@@ -795,64 +988,114 @@ class _HomeTabState extends State<HomeTab> {
 
   Widget _weekProgress(List<MemberSession> week) {
     final done = week.where((x) => x.completed).length;
-    return FitCard(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Tuần này', style: FitText.label12),
-                const SizedBox(height: 2),
-                Text(
-                  '$done trên ${week.length} buổi',
-                  style: FitText.section15,
+    final total = week.length;
+    final ratio = total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+    final ringColor =
+        total > 0 && done >= total ? FitColors.positive : FitColors.accent;
+    return FitStaggerEntrance(
+      index: 3,
+      child: Semantics(
+        label: 'Tiến độ tuần này: $done trên $total buổi',
+        child: FitCard(
+          child: Row(
+            children: [
+              FitProgressRing(
+                progress: ratio,
+                size: 60,
+                strokeWidth: 6,
+                color: ringColor,
+                trackColor: FitColors.raised,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$done/$total',
+                    style: FitText.number(18, color: ringColor),
+                  ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Tuần này', style: FitText.label12),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$done trên $total buổi',
+                      style: FitText.section15,
+                    ),
+                    if (total > 0) ...[
+                      const SizedBox(height: 8),
+                      PlateRow(
+                        total: total,
+                        done: done,
+                        size: PlateSize.small,
+                        doneColor: ringColor,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-          PlateRow(total: week.length, done: done, size: PlateSize.large),
-        ],
+        ),
       ),
     );
   }
 
   Widget _upcomingRow(MemberSession s) {
     final exercises = _exercisesFor(s.date);
-    return InkWell(
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return FitHapticPress(
+      enabled: true,
+      scale: 0.985,
       onTap: widget.onOpenSchedule,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 36,
-              child: Column(
-                children: [
-                  Text(fitWeekdayShort(s.date.weekday), style: FitText.label12),
-                  Text('${s.date.day}', style: FitText.number(20)),
-                ],
+      builder: (context, pressed) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: reduceMotion ? Duration.zero : FitMotion.press,
+                curve: FitMotion.curve,
+                width: 44,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: pressed ? FitColors.accentSoft : FitColors.raised,
+                  borderRadius: BorderRadius.circular(FitRadius.control),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      fitWeekdayShort(s.date.weekday),
+                      style: FitText.label12,
+                    ),
+                    const SizedBox(height: 2),
+                    Text('${s.date.day}', style: FitText.number(22)),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_titleFor(exercises), style: FitText.body15),
-                  Text(
-                    '${exercises.length} bài · ${s.minutes} phút',
-                    style: FitText.label12,
-                  ),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_titleFor(exercises), style: FitText.body15),
+                    Text(
+                      '${exercises.length} bài · ${s.minutes} phút',
+                      style: FitText.label12,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(
-              LucideIcons300.chevronRight,
-              size: 18,
-              color: FitColors.t3,
-            ),
-          ],
+              const Icon(
+                LucideIcons300.chevronRight,
+                size: 18,
+                color: FitColors.t3,
+              ),
+            ],
+          ),
         ),
       ),
     );

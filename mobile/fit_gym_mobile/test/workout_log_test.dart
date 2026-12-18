@@ -212,7 +212,11 @@ void main() {
     final server = await _pump(tester);
     await tester.tap(find.byKey(const ValueKey('done-1-1')));
     await tester.pump();
-    await tester.ensureVisible(find.text('Kết thúc buổi tập'));
+    await tester.scrollUntilVisible(
+      find.text('Kết thúc buổi tập'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Kết thúc buổi tập'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -279,7 +283,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('done-1-1')));
     await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('reps-1-2')), '9');
-    await tester.ensureVisible(find.text('Kết thúc buổi tập'));
+    await tester.scrollUntilVisible(
+      find.text('Kết thúc buổi tập'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Kết thúc buổi tập'));
     await tester.pump();
     expect(server.finishes, 0);
