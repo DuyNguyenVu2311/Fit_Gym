@@ -9,9 +9,20 @@ public sealed record AiFaultWeek(DateTime WeekStart, string Code, string Name, i
 /// A body-weight entry and its smoothed trend.
 public sealed record WeightPoint(DateTime Date, decimal Kg, decimal TrendKg);
 /// Member's own answers (hội viên tự khai).
-public sealed record RecoveryCheckIn(DateTime Date, decimal SleepHours, int Energy, int Soreness);
-public sealed record RecoveryAdvice(bool ReduceLoad, string Message);
-public sealed record MemberSettings(TimeOnly ReminderTime, bool ReminderOn, bool NutritionOn);
+public sealed record RecoveryCheckIn(
+    DateTime Date,
+    decimal SleepHours,
+    int Energy,
+    int Soreness,
+    string Health = ProgressRules.HealthHealthy,
+    int Mood = 3,
+    decimal? WeightKg = null,
+    IReadOnlyList<MuscleSorenessItem>? MuscleSoreness = null);
+public sealed record RecoveryAdvice(bool ReduceLoad, string Message, bool ShouldRest, IReadOnlyList<string> AffectedGroups)
+{
+    public RecoveryAdvice(bool reduceLoad, string message) : this(reduceLoad, message, false, []) { }
+}
+public sealed record MemberSettings(TimeOnly ReminderTime, bool ReminderOn, bool NutritionOn, DateTime? DeferredCheckInDate = null);
 
 public interface IProgressService
 {
@@ -20,6 +31,12 @@ public interface IProgressService
     Task<IReadOnlyList<WeightPoint>> WeightTrendAsync(int memberId, CancellationToken cancellationToken = default);
     Task<RecoveryCheckIn?> RecoveryAsync(int memberId, DateTime date, CancellationToken cancellationToken = default);
     Task<OperationResult<RecoveryAdvice>> SaveRecoveryAsync(int memberId, DateTime date, decimal sleepHours, int energy, int soreness, CancellationToken cancellationToken = default);
+    Task<DailyCheckInState> DailyCheckInTodayAsync(int memberId, DateTime today, CancellationToken cancellationToken = default);
+    Task<OperationResult> DeferDailyCheckInAsync(int memberId, DateTime today, CancellationToken cancellationToken = default);
+    Task<OperationResult<RecoveryAdvice>> SaveDailyCheckInAsync(int memberId, DateTime date, DailyCheckInInput input, CancellationToken cancellationToken = default);
+    Task<SevenDayComparison> SevenDayComparisonAsync(int memberId, DateTime today, CancellationToken cancellationToken = default);
+    Task<PlanAdherenceSummary> PlanAdherenceAsync(int memberId, DateTime today, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MuscleRecoveryItem>> MuscleRecoveryAsync(int memberId, DateTime today, DateTime nowUtc, IWorkoutLogService workoutLog, CancellationToken cancellationToken = default);
     Task<MemberSettings> SettingsAsync(int memberId, CancellationToken cancellationToken = default);
     Task<OperationResult> SaveSettingsAsync(int memberId, MemberSettings settings, CancellationToken cancellationToken = default);
 }

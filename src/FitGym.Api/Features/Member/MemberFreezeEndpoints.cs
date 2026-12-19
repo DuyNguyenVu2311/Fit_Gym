@@ -18,11 +18,7 @@ public static class MemberFreezeEndpoints
     public static IEndpointRouteBuilder MapMemberFreezeEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup(string.Empty).RequireAuthorization();
-        group.AddEndpointFilter(async (context, next) =>
-        {
-            var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
-            return await AccountSession.IsCurrentAsync(context.HttpContext.User, users) ? await next(context) : Results.Unauthorized();
-        });
+        MemberEndpoints.AddSessionAndPasswordGate(group);
         group.MapGet("/api/member/freezes", GetAsync);
         group.MapPost("/api/member/freezes", RequestAsync);
         return endpoints;

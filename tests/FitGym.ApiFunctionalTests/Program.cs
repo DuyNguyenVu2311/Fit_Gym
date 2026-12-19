@@ -955,11 +955,84 @@ try
     var frozenCode = await http.GetAsync("/api/member/check-in-code");
     Ensure(!frozenCode.IsSuccessStatusCode && (await frozenCode.Content.ReadAsStringAsync()).Contains("bảo lưu"), "The app must not issue a check-in code while the package is frozen.");
     db.BaoLuu.Remove(apiFreeze); await db.SaveChangesAsync();
+    // Swarm 19 API checks: daily check-in + defer, progress insights v2, forgot-password, PhaiDoiMatKhau 403 gate & logout.
+    using (var beforeDc = JsonDocument.Parse(await http.GetStringAsync("/api/member/daily-checkin/today")))
+        Ensure(beforeDc.RootElement.TryGetProperty("checkedIn", out _)
+               && beforeDc.RootElement.TryGetProperty("deferredToday", out _)
+               && beforeDc.RootElement.TryGetProperty("shouldPrompt", out _),
+            "GET /api/member/daily-checkin/today must return check-in prompt state.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/member/daily-checkin/defer", new { })).StatusCode == 204,
+        "POST /api/member/daily-checkin/defer must persist today's defer in SQL.");
+    using (var afterDeferDc = JsonDocument.Parse(await http.GetStringAsync("/api/member/daily-checkin/today")))
+        Ensure(afterDeferDc.RootElement.GetProperty("deferredToday").GetBoolean()
+               && !afterDeferDc.RootElement.GetProperty("shouldPrompt").GetBoolean(),
+            "After deferring, deferredToday must be true and shouldPrompt must be false.");
+    using (var dcSave = JsonDocument.Parse(await (await http.PostAsJsonAsync("/api/member/recovery-checkins", new
+    {
+        sleepHours = 7.5m, energy = 4, soreness = 2, health = "Khoe", mood = 4, weightKg = 71.5m,
+        muscleSoreness = new[] { new { group = "Đùi trước", level = 4 } }
+    })).Content.ReadAsStringAsync()))
+        Ensure(dcSave.RootElement.GetProperty("reduceLoad").GetBoolean()
+               && dcSave.RootElement.GetProperty("affectedGroups").EnumerateArray().Any(x => x.GetString() == "Đùi trước"),
+            "Daily check-in with muscle soreness 4 must return affectedGroups.");
+    using (var insightsV2 = JsonDocument.Parse(await http.GetStringAsync("/api/member/progress/insights")))
+        Ensure(insightsV2.RootElement.TryGetProperty("comparison", out _)
+               && insightsV2.RootElement.TryGetProperty("adherence", out _)
+               && insightsV2.RootElement.TryGetProperty("advice", out _)
+               && insightsV2.RootElement.GetProperty("muscleRecovery").GetArrayLength() == 10
+               && insightsV2.RootElement.TryGetProperty("dailyCheckIn", out _),
+            "GET /api/member/progress/insights must return comparison, adherence, advice, 10 muscleRecovery groups and dailyCheckIn.");
+
+    // Forgot password: anonymous, neutral message for existing & non-existing phones, 1 pending max, 3/day max.
+    using (var anonHttp = new HttpClient { BaseAddress = new Uri(apiUrl), Timeout = TimeSpan.FromSeconds(5) })
+    {
+        Ensure((int)(await anonHttp.PostAsJsonAsync("/api/auth/forgot-password", new { phoneNumber = "123" })).StatusCode == 400,
+            "Forgot password with invalid phone format must return 400.");
+        var ghostResp = await anonHttp.PostAsJsonAsync("/api/auth/forgot-password", new { phoneNumber = "0999999998" });
+        ghostResp.EnsureSuccessStatusCode();
+        var ghostMsg = JsonDocument.Parse(await ghostResp.Content.ReadAsStringAsync()).RootElement.GetProperty("message").GetString();
+        var realResp = await anonHttp.PostAsJsonAsync("/api/auth/forgot-password", new { phoneNumber = member.SoDienThoai, note = "Quên" });
+        realResp.EnsureSuccessStatusCode();
+        var realMsg = JsonDocument.Parse(await realResp.Content.ReadAsStringAsync()).RootElement.GetProperty("message").GetString();
+        Ensure(ghostMsg == realMsg && !string.IsNullOrWhiteSpace(realMsg),
+            "Forgot password must return the exact same message whether the phone exists or not.");
+        Ensure(await db.YeuCauDatLaiMatKhau.CountAsync(x => x.MaHoiVien == member.MaHoiVien && x.TrangThai == "ChoXuLy") == 1,
+            "Forgot password must create one ChoXuLy row for an existing member.");
+        var dupForgot = await anonHttp.PostAsJsonAsync("/api/auth/forgot-password", new { phoneNumber = member.SoDienThoai });
+        dupForgot.EnsureSuccessStatusCode();
+        Ensure(await db.YeuCauDatLaiMatKhau.CountAsync(x => x.MaHoiVien == member.MaHoiVien && x.TrangThai == "ChoXuLy") == 1,
+            "A second pending forgot-password request for the same phone must not create a duplicate.");
+    }
+
+    // PhaiDoiMatKhau = 1: blocks member endpoints with 403 PASSWORD_CHANGE_REQUIRED, allows change-password & logout.
+    await db.Users.Where(x => x.Id == memberUser.Id).ExecuteUpdateAsync(set => set.SetProperty(x => x.PhaiDoiMatKhau, true));
+    var blockedMe = await http.GetAsync("/api/member/me");
+    Ensure((int)blockedMe.StatusCode == 403 && (await blockedMe.Content.ReadAsStringAsync()).Contains("PASSWORD_CHANGE_REQUIRED"),
+        "When PhaiDoiMatKhau = 1, /api/member/me must return 403 with code PASSWORD_CHANGE_REQUIRED.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/change-password", new
+    {
+        currentPassword = changedPassword + "Changed", newPassword = "1", confirmPassword = "1"
+    })).StatusCode == 400, "Changing password to default '1' must be rejected.");
+    var firstChange = await http.PostAsJsonAsync("/api/auth/change-password", new
+    {
+        currentPassword = changedPassword + "Changed",
+        newPassword = changedPassword + "Final1!",
+        confirmPassword = changedPassword + "Final1!"
+    });
+    Ensure((int)firstChange.StatusCode == 204
+           && await db.Users.AsNoTracking().AnyAsync(x => x.Id == memberUser.Id && !x.PhaiDoiMatKhau),
+        "change-password must succeed while PhaiDoiMatKhau = 1 and clear the flag.");
+    await LoginMemberAsync(changedPassword + "Final1!");
+    Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 200, "After changing password, /api/member/me must work again.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/logout", new { })).StatusCode == 204, "POST /api/auth/logout must return 204.");
+    Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "After logout, previous bearer token must be rejected.");
+    await LoginMemberAsync(changedPassword + "Final1!");
+
     var staffRole = await db.Roles.SingleAsync(x => x.Name == "NhanVien");
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = memberUser.Id, RoleId = staffRole.Id }); await db.SaveChangesAsync();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Role changes must invalidate previously issued claims.");
     Ensure((int)(await http.PostAsJsonAsync("/api/auth/login", new
-    { userNameOrEmail = memberUserName, password = changedPassword + "Changed" })).StatusCode == 403,
+    { userNameOrEmail = memberUserName, password = changedPassword + "Final1!" })).StatusCode == 403,
         "A member promoted to NhanVien must no longer sign in to the member app.");
 
     // Five wrong passwords lock the account; the app must be told it is locked, not that the password is wrong.
@@ -1090,6 +1163,7 @@ static async Task CleanupAsync(FitGymDbContext db)
     db.DuLieuKhuonMat.RemoveRange(db.DuLieuKhuonMat.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.DongYSinhTracHoc.RemoveRange(db.DongYSinhTracHoc.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.YeuCauDatLaiMatKhau.RemoveRange(db.YeuCauDatLaiMatKhau.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.CheckInNghiNgoi.RemoveRange(db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BuaAnGoiY.RemoveRange(db.BuaAnGoiY.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.GiaRiengHoiVien.RemoveRange(db.GiaRiengHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));

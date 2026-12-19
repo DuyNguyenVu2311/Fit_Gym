@@ -152,7 +152,19 @@ public sealed class CheckInNghiNgoi
     public decimal GioNgu { get; set; }
     public int NangLuong { get; set; }
     public int DauCo { get; set; }
+    public string SucKhoe { get; set; } = "Khoe";
+    public int TamTrang { get; set; } = 3;
     public DateTime ThoiDiem { get; set; }
+    public List<CheckInDauCo> DauCoTheoNhom { get; set; } = [];
+}
+
+/// <summary>Per-muscle soreness reported inside a daily check-in (one row per muscle group per check-in).</summary>
+public sealed class CheckInDauCo
+{
+    public int MaCheckInDauCo { get; set; }
+    public int MaCheckIn { get; set; }
+    public string NhomCo { get; set; } = string.Empty;
+    public int MucDau { get; set; }
 }
 
 /// <summary>Member app settings; no row means the defaults (reminder on at 07:00, nutrition off).</summary>
@@ -162,6 +174,21 @@ public sealed class CaiDatHoiVien
     public TimeOnly GioNhacNghiNgoi { get; set; } = new(7, 0);
     public bool BatNhacNghiNgoi { get; set; } = true;
     public bool BatDinhDuong { get; set; }
+    /// <summary>Local date (UTC+7) when the member tapped "Để sau" on the daily check-in sheet.</summary>
+    public DateTime? NgayHoanCheckIn { get; set; }
+}
+
+/// <summary>Member forgot-password request reviewed and reset by gym staff on the web.</summary>
+public sealed class YeuCauDatLaiMatKhau
+{
+    public int MaYeuCau { get; set; }
+    public int MaHoiVien { get; set; }
+    public string SoDienThoai { get; set; } = string.Empty;
+    public string TrangThai { get; set; } = "ChoXuLy";
+    public string? GhiChu { get; set; }
+    public DateTime NgayTao { get; set; }
+    public int? MaNhanVienXuLy { get; set; }
+    public DateTime? NgayXuLy { get; set; }
 }
 
 /// <summary>Named numeric rule (project convention or cited source), read by the business logic instead of hard-coded numbers.</summary>

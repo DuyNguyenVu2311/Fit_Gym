@@ -19,7 +19,8 @@
     {
         ("Registrations", "Create", "plus", "Đăng ký tại quầy", current == "Registrations" && action == "Create"),
         ("Registrations", "Index", "receipt", "Đăng ký & gia hạn", current == "Registrations" && action != "Create"),
-        ("Members", "Index", "users", "Hội viên", current is "Members" or "MemberAccounts")
+        ("Members", "Index", "users", "Hội viên", current == "Members" || (current == "MemberAccounts" && action != "ResetRequests")),
+        ("MemberAccounts", "ResetRequests", "key", "Quên mật khẩu", current == "MemberAccounts" && action == "ResetRequests")
     };
     if (manager) members.Add(("Freezes", "Index", "calendar", "Bảo lưu", current == "Freezes"));
     var groups = new List<(string Caption, (string Controller, string Action, string Icon, string Label, bool Active)[] Links)>

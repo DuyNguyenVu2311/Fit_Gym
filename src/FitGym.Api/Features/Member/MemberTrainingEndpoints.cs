@@ -147,6 +147,8 @@ public static class MemberTrainingEndpoints
             return Results.BadRequest(new { message = "Vui lòng nhập đầy đủ mật khẩu hiện tại, mật khẩu mới và xác nhận." });
         if (request.NewPassword != request.ConfirmPassword)
             return Results.BadRequest(new { message = "Mật khẩu xác nhận không khớp." });
+        if (request.NewPassword == "1")
+            return Results.BadRequest(new { message = "Mật khẩu mới không được trùng mật khẩu mặc định." });
 
         var user = await users.GetUserAsync(principal);
         if (user is null) return Results.Unauthorized();
@@ -157,6 +159,11 @@ public static class MemberTrainingEndpoints
                 ? "Mật khẩu hiện tại không đúng."
                 : "Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.";
             return Results.BadRequest(new { message });
+        }
+        if (user.PhaiDoiMatKhau)
+        {
+            user.PhaiDoiMatKhau = false;
+            await users.UpdateAsync(user);
         }
         return Results.NoContent();
     }

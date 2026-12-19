@@ -1,4 +1,5 @@
 using FitGym.Application.Common;
+using FitGym.Application.Features.Freezes;
 using FitGym.Application.Features.Training;
 using FitGym.Application.Models;
 using FitGym.Infrastructure.Persistence;
@@ -88,32 +89,194 @@ public sealed class ProgressService(FitGymDbContext db) : IProgressService
         return Trend(points.Select(x => (x.NgayDo, x.CanNangKg)), await ParamAsync(WeightSmoothing, cancellationToken));
     }
 
-    public async Task<RecoveryCheckIn?> RecoveryAsync(int memberId, DateTime date, CancellationToken cancellationToken = default) =>
-        await db.CheckInNghiNgoi.AsNoTracking().Where(x => x.MaHoiVien == memberId && x.Ngay == date.Date)
-            .Select(x => new RecoveryCheckIn(x.Ngay, x.GioNgu, x.NangLuong, x.DauCo)).FirstOrDefaultAsync(cancellationToken);
+    public async Task<RecoveryCheckIn?> RecoveryAsync(int memberId, DateTime date, CancellationToken cancellationToken = default)
+    {
+        var day = date.Date;
+        var row = await db.CheckInNghiNgoi.AsNoTracking()
+            .Include(x => x.DauCoTheoNhom)
+            .FirstOrDefaultAsync(x => x.MaHoiVien == memberId && x.Ngay == day, cancellationToken);
+        if (row is null) return null;
+        var weight = await db.ChiSoCoThe.AsNoTracking()
+            .Where(x => x.MaHoiVien == memberId && x.NgayDo == day)
+            .Select(x => (decimal?)x.CanNangKg)
+            .FirstOrDefaultAsync(cancellationToken);
+        var muscles = row.DauCoTheoNhom
+            .OrderBy(x => x.NhomCo, StringComparer.Ordinal)
+            .Select(x => new MuscleSorenessItem(x.NhomCo, x.MucDau))
+            .ToList();
+        return new RecoveryCheckIn(row.Ngay, row.GioNgu, row.NangLuong, row.DauCo, row.SucKhoe, row.TamTrang, weight, muscles);
+    }
 
-    public async Task<OperationResult<RecoveryAdvice>> SaveRecoveryAsync(int memberId, DateTime date, decimal sleepHours, int energy, int soreness,
+    public Task<OperationResult<RecoveryAdvice>> SaveRecoveryAsync(int memberId, DateTime date, decimal sleepHours, int energy, int soreness,
+        CancellationToken cancellationToken = default) =>
+        SaveDailyCheckInAsync(memberId, date, new DailyCheckInInput(sleepHours, energy, soreness), cancellationToken);
+
+    public async Task<DailyCheckInState> DailyCheckInTodayAsync(int memberId, DateTime today, CancellationToken cancellationToken = default)
+    {
+        var day = today.Date;
+        var checkIn = await RecoveryAsync(memberId, day, cancellationToken);
+        var deferredDate = await db.CaiDatHoiVien.AsNoTracking()
+            .Where(x => x.MaHoiVien == memberId)
+            .Select(x => x.NgayHoanCheckIn)
+            .FirstOrDefaultAsync(cancellationToken);
+        var deferredToday = deferredDate?.Date == day;
+        RecoveryAdvice? advice = null;
+        if (checkIn is not null)
+        {
+            var shortSleep = await ParamAsync(ShortSleepHours, cancellationToken);
+            var highSoreness = (int)await ParamAsync(HighSoreness, cancellationToken);
+            advice = ProgressRules.EvaluateAdvice(checkIn.SleepHours, checkIn.Health, checkIn.Soreness,
+                checkIn.MuscleSoreness, shortSleep, highSoreness);
+        }
+        return new DailyCheckInState(day, checkIn is not null, deferredToday, checkIn is null && !deferredToday, checkIn, advice);
+    }
+
+    public async Task<OperationResult> DeferDailyCheckInAsync(int memberId, DateTime today, CancellationToken cancellationToken = default)
+    {
+        var row = await db.CaiDatHoiVien.FirstOrDefaultAsync(x => x.MaHoiVien == memberId, cancellationToken);
+        if (row is null) db.CaiDatHoiVien.Add(row = new CaiDatHoiVien { MaHoiVien = memberId });
+        row.NgayHoanCheckIn = today.Date;
+        await db.SaveChangesAsync(cancellationToken);
+        return OperationResult.Success();
+    }
+
+    public async Task<OperationResult<RecoveryAdvice>> SaveDailyCheckInAsync(int memberId, DateTime date, DailyCheckInInput input,
         CancellationToken cancellationToken = default)
     {
-        if (sleepHours is < 0 or > 16) return OperationResult<RecoveryAdvice>.Failure("Giờ ngủ phải từ 0 đến 16.");
-        if (energy is < 1 or > 5 || soreness is < 1 or > 5) return OperationResult<RecoveryAdvice>.Failure("Năng lượng và đau cơ chấm từ 1 đến 5.");
-        var row = await db.CheckInNghiNgoi.FirstOrDefaultAsync(x => x.MaHoiVien == memberId && x.Ngay == date.Date, cancellationToken);
-        if (row is null) db.CheckInNghiNgoi.Add(row = new CheckInNghiNgoi { MaHoiVien = memberId, Ngay = date.Date });
-        row.GioNgu = sleepHours;
-        row.NangLuong = energy;
-        row.DauCo = soreness;
+        if (input.SleepHours is < 0 or > 16) return OperationResult<RecoveryAdvice>.Failure("Giờ ngủ phải từ 0 đến 16.");
+        if (input.Energy is < 1 or > 5 || input.Soreness is < 1 or > 5) return OperationResult<RecoveryAdvice>.Failure("Năng lượng và đau cơ chấm từ 1 đến 5.");
+        var health = string.IsNullOrWhiteSpace(input.Health) ? ProgressRules.HealthHealthy : input.Health.Trim();
+        if (!ProgressRules.ValidHealthStates.Contains(health, StringComparer.Ordinal))
+            return OperationResult<RecoveryAdvice>.Failure("Trạng thái sức khỏe chỉ nhận Khoe, Met hoặc Om.");
+        if (input.Mood is < 1 or > 5) return OperationResult<RecoveryAdvice>.Failure("Tâm trạng chấm từ 1 đến 5.");
+        if (input.WeightKg is < 20m or > 300m) return OperationResult<RecoveryAdvice>.Failure("Cân nặng phải từ 20 đến 300 kg.");
+
+        var muscleItems = (input.MuscleSoreness ?? []).Select(x => new MuscleSorenessItem(x.Group?.Trim() ?? string.Empty, x.Level)).ToList();
+        if (muscleItems.Any(x => !MuscleGroups.IsValid(x.Group) || x.Level is < 1 or > 5))
+            return OperationResult<RecoveryAdvice>.Failure("Nhóm cơ hoặc mức đau (1 đến 5) không hợp lệ.");
+        if (muscleItems.Select(x => x.Group).Distinct(StringComparer.Ordinal).Count() != muscleItems.Count)
+            return OperationResult<RecoveryAdvice>.Failure("Không được gửi trùng nhóm cơ trong cùng một check-in.");
+
+        var day = date.Date;
+        var row = await db.CheckInNghiNgoi
+            .Include(x => x.DauCoTheoNhom)
+            .FirstOrDefaultAsync(x => x.MaHoiVien == memberId && x.Ngay == day, cancellationToken);
+        if (row is null) db.CheckInNghiNgoi.Add(row = new CheckInNghiNgoi { MaHoiVien = memberId, Ngay = day });
+        row.GioNgu = input.SleepHours;
+        row.NangLuong = input.Energy;
+        row.DauCo = input.Soreness;
+        row.SucKhoe = health;
+        row.TamTrang = input.Mood;
         row.ThoiDiem = DateTime.UtcNow;
+
+        db.CheckInDauCo.RemoveRange(row.DauCoTheoNhom);
+        row.DauCoTheoNhom.Clear();
+        foreach (var item in muscleItems)
+            row.DauCoTheoNhom.Add(new CheckInDauCo { NhomCo = item.Group, MucDau = item.Level });
+
+        if (input.WeightKg is decimal kg)
+        {
+            var metric = await db.ChiSoCoThe.FirstOrDefaultAsync(x => x.MaHoiVien == memberId && x.NgayDo == day, cancellationToken);
+            if (metric is not null)
+            {
+                metric.CanNangKg = Math.Round(kg, 1, MidpointRounding.AwayFromZero);
+            }
+            else
+            {
+                var latestHeight = await db.ChiSoCoThe.AsNoTracking()
+                    .Where(x => x.MaHoiVien == memberId)
+                    .OrderByDescending(x => x.NgayDo)
+                    .Select(x => (decimal?)x.ChieuCaoCm)
+                    .FirstOrDefaultAsync(cancellationToken) ?? 170m;
+                db.ChiSoCoThe.Add(new ChiSoCoThe
+                {
+                    MaHoiVien = memberId,
+                    NgayDo = day,
+                    ChieuCaoCm = latestHeight,
+                    CanNangKg = Math.Round(kg, 1, MidpointRounding.AwayFromZero)
+                });
+            }
+        }
+
         await db.SaveChangesAsync(cancellationToken);
-        var reduce = sleepHours < await ParamAsync(ShortSleepHours, cancellationToken) || soreness >= await ParamAsync(HighSoreness, cancellationToken);
-        return OperationResult<RecoveryAdvice>.Success(reduce
-            ? new RecoveryAdvice(true, "Hôm nay nên tập nhẹ hơn: bớt một hiệp mỗi bài hoặc giảm mức tạ.")
-            : new RecoveryAdvice(false, "Hồi phục ổn, tập theo kế hoạch."));
+
+        var shortSleep = await ParamAsync(ShortSleepHours, cancellationToken);
+        var highSoreness = (int)await ParamAsync(HighSoreness, cancellationToken);
+        return OperationResult<RecoveryAdvice>.Success(
+            ProgressRules.EvaluateAdvice(input.SleepHours, health, input.Soreness, muscleItems, shortSleep, highSoreness));
+    }
+
+    public async Task<SevenDayComparison> SevenDayComparisonAsync(int memberId, DateTime today, CancellationToken cancellationToken = default)
+    {
+        var day = today.Date;
+        var from = day.AddDays(-13);
+        var toExclusive = day.AddDays(1);
+
+        var completedDates = await MemberSessions(memberId).AsNoTracking()
+            .Where(x => x.TrangThai == SessionStatuses.Completed && x.NgayTap >= from && x.NgayTap < toExclusive)
+            .Select(x => x.NgayTap)
+            .ToListAsync(cancellationToken);
+
+        var volumes = await (
+            from d in db.ChiTietBuoiTap.AsNoTracking()
+            join s in MemberSessions(memberId) on d.MaBuoiTap equals s.MaBuoiTap
+            where !d.LaKhoiDong && d.KhoiLuongKg != null && s.NgayTap >= @from && s.NgayTap < toExclusive
+            select new { s.NgayTap, Volume = d.KhoiLuongKg!.Value * d.SoLan })
+            .ToListAsync(cancellationToken);
+
+        var weights = await db.ChiSoCoThe.AsNoTracking()
+            .Where(x => x.MaHoiVien == memberId && x.NgayDo >= from && x.NgayDo < toExclusive)
+            .Select(x => new { x.NgayDo, x.CanNangKg })
+            .ToListAsync(cancellationToken);
+
+        return ProgressRules.CompareSevenDays(
+            day,
+            completedDates,
+            volumes.Select(x => (x.NgayTap, x.Volume)),
+            weights.Select(x => (x.NgayDo, x.CanNangKg)));
+    }
+
+    public async Task<PlanAdherenceSummary> PlanAdherenceAsync(int memberId, DateTime today, CancellationToken cancellationToken = default)
+    {
+        var plan = await db.KeHoachTapLuyen.AsNoTracking()
+            .Where(x => x.MaHoiVien == memberId && x.TrangThai == PlanStatuses.Active)
+            .OrderByDescending(x => x.NgayBatDau).ThenByDescending(x => x.MaKeHoach)
+            .Select(x => new { x.MaKeHoach, x.TenKeHoach })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (plan is null) return ProgressRules.EvaluateAdherence(null, today, [], []);
+
+        var sessions = await db.BuoiTap.AsNoTracking()
+            .Where(x => x.MaKeHoach == plan.MaKeHoach)
+            .Select(x => new { x.NgayTap, Completed = x.TrangThai == SessionStatuses.Completed })
+            .ToListAsync(cancellationToken);
+
+        var freezes = await (
+            from f in db.BaoLuu.AsNoTracking()
+            join r in db.DangKyGoiTap.AsNoTracking() on f.MaDangKy equals r.MaDangKy
+            where r.MaHoiVien == memberId && f.TrangThai == FreezeStatuses.Approved
+            select new { f.NgayBatDau, f.SoNgay })
+            .ToListAsync(cancellationToken);
+
+        return ProgressRules.EvaluateAdherence(
+            plan.TenKeHoach,
+            today,
+            sessions.Select(x => (x.NgayTap, x.Completed)),
+            freezes.Select(x => (x.NgayBatDau.Date, x.NgayBatDau.Date.AddDays(x.SoNgay - 1))));
+    }
+
+    public async Task<IReadOnlyList<MuscleRecoveryItem>> MuscleRecoveryAsync(int memberId, DateTime today, DateTime nowUtc,
+        IWorkoutLogService workoutLog, CancellationToken cancellationToken = default)
+    {
+        var activities = await workoutLog.MuscleActivityAsync(memberId, nowUtc, 7, cancellationToken);
+        var checkIn = await RecoveryAsync(memberId, today.Date, cancellationToken);
+        var highSoreness = (int)await ParamAsync(HighSoreness, cancellationToken);
+        return ProgressRules.CombineMuscleRecovery(activities, checkIn?.MuscleSoreness, highSoreness);
     }
 
     public async Task<MemberSettings> SettingsAsync(int memberId, CancellationToken cancellationToken = default) =>
         await db.CaiDatHoiVien.AsNoTracking().Where(x => x.MaHoiVien == memberId)
-            .Select(x => new MemberSettings(x.GioNhacNghiNgoi, x.BatNhacNghiNgoi, x.BatDinhDuong)).FirstOrDefaultAsync(cancellationToken)
-        ?? new MemberSettings(new TimeOnly(7, 0), true, false);
+            .Select(x => new MemberSettings(x.GioNhacNghiNgoi, x.BatNhacNghiNgoi, x.BatDinhDuong, x.NgayHoanCheckIn)).FirstOrDefaultAsync(cancellationToken)
+        ?? new MemberSettings(new TimeOnly(7, 0), true, false, null);
 
     public async Task<OperationResult> SaveSettingsAsync(int memberId, MemberSettings settings, CancellationToken cancellationToken = default)
     {

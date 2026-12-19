@@ -110,7 +110,13 @@ INSERT CA_LAM (MaNhanVien, TuLuc, DenLuc, TienMatHeThong, TienMatThucDem, ChenhL
 INSERT #fx VALUES ('ca', SCOPE_IDENTITY());
 INSERT CHI_SO_CO_THE (MaHoiVien, NgayDo, ChieuCaoCm, CanNangKg) SELECT id, @today, 170, 70 FROM #fx WHERE ten='hv'; INSERT #fx VALUES ('cs', SCOPE_IDENTITY());
 INSERT CAI_DAT_HOI_VIEN (MaHoiVien, BatDinhDuong) SELECT id, 0 FROM #fx WHERE ten='hv';
-INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, ThoiDiem) SELECT id, @today, 7, 3, 2, SYSUTCDATETIME() FROM #fx WHERE ten='hv';
+INSERT CHECKIN_NGHI_NGOI (MaHoiVien, Ngay, GioNgu, NangLuong, DauCo, SucKhoe, TamTrang, ThoiDiem) SELECT id, @today, 7, 3, 2, 'Khoe', 3, SYSUTCDATETIME() FROM #fx WHERE ten='hv';
+INSERT #fx VALUES ('cinn', SCOPE_IDENTITY());
+INSERT CHECKIN_DAU_CO (MaCheckIn, NhomCo, MucDau) SELECT id, N'Đùi trước', 3 FROM #fx WHERE ten='cinn';
+INSERT #fx VALUES ('cidc', SCOPE_IDENTITY());
+INSERT YEU_CAU_DAT_LAI_MAT_KHAU (MaHoiVien, SoDienThoai, TrangThai, GhiChu, NgayTao, MaNhanVienXuLy, NgayXuLy)
+SELECT h.id, N'0900000001', 'ChoXuLy', N'KT quên mật khẩu', @now, n.id, @now FROM #fx h CROSS JOIN #fx n WHERE h.ten='hv' AND n.ten='nv';
+INSERT #fx VALUES ('ycmk', SCOPE_IDENTITY());
 -- Các dòng nutrition dưới đây chỉ là fixture ràng buộc, không phải dữ liệu dinh dưỡng mẫu.
 INSERT NOI_BAN (TenNoiBan, LoaiNoiBan) VALUES (N'KT nơi bán', 'SieuThi'); INSERT #fx VALUES ('nban', SCOPE_IDENTITY());
 INSERT NGUONG_AN_TOAN (MaNguong, GiaTri, DonVi, MucCanhBao, DieuKienApDung, Nguon)
@@ -370,6 +376,24 @@ EXEC #thu 'NFK06', N'FK_CONG_THUC_MON_THUC_PHAM: thực phẩm không tồn tạ
 EXEC #thu 'NFK07', N'FK_HO_SO_DINH_DUONG_HOI_VIEN: hội viên không tồn tại', 'LOI', N'INSERT HO_SO_DINH_DUONG (MaHoiVien, MucTieu, HeSoVanDong, NganSachNgayVnd) VALUES (2147483647, N''Duy trì'', 1.5, 80000)';
 EXEC #thu 'NFK08', N'FK_BUA_AN_GOI_Y_HOI_VIEN: hội viên không tồn tại', 'LOI', N'INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai) VALUES (2147483647, CAST(GETDATE() AS date), ''Trua'', {dish}, ''GoiY'')';
 EXEC #thu 'NFK09', N'FK_BUA_AN_GOI_Y_MON_AN: món ăn không tồn tại', 'LOI', N'INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai) VALUES ({hv}, CAST(GETDATE() AS date), ''Trua'', 2147483647, ''GoiY'')';
+
+-- ===== Swarm 19: CHECK, UNIQUE và CASCADE cho số điện thoại, check-in mỗi ngày và quên mật khẩu =====
+EXEC #thu 'S19CK01a', N'CK_HOI_VIEN_SoDienThoai: số điện thoại không đúng 10 chữ số bắt đầu bằng 0', 'LOI', N'UPDATE HOI_VIEN SET SoDienThoai = N''12345'' WHERE MaHoiVien = {hv}', 'CK_HOI_VIEN_SoDienThoai';
+EXEC #thu 'S19CK01b', N'CK_HOI_VIEN_SoDienThoai: số 10 chữ số bắt đầu bằng 0 hợp lệ', 'OK', N'UPDATE HOI_VIEN SET SoDienThoai = N''0987654321'' WHERE MaHoiVien = {hv}';
+EXEC #thu 'S19CK02a', N'CK_CHECKIN_NGHI_NGOI_SucKhoe: giá trị ngoài Khoe/Met/Om', 'LOI', N'UPDATE CHECKIN_NGHI_NGOI SET SucKhoe = ''Khac'' WHERE MaCheckIn = {cinn}', 'CK_CHECKIN_NGHI_NGOI_SucKhoe';
+EXEC #thu 'S19CK02b', N'CK_CHECKIN_NGHI_NGOI_SucKhoe: Om hợp lệ', 'OK', N'UPDATE CHECKIN_NGHI_NGOI SET SucKhoe = ''Om'' WHERE MaCheckIn = {cinn}';
+EXEC #thu 'S19CK03a', N'CK_CHECKIN_NGHI_NGOI_TamTrang: TamTrang = 6 ngoài 1–5', 'LOI', N'UPDATE CHECKIN_NGHI_NGOI SET TamTrang = 6 WHERE MaCheckIn = {cinn}', 'CK_CHECKIN_NGHI_NGOI_TamTrang';
+EXEC #thu 'S19CK03b', N'CK_CHECKIN_NGHI_NGOI_TamTrang: TamTrang = 5 hợp lệ', 'OK', N'UPDATE CHECKIN_NGHI_NGOI SET TamTrang = 5 WHERE MaCheckIn = {cinn}';
+EXEC #thu 'S19CK04a', N'CK_CHECKIN_DAU_CO_NhomCo: nhóm cơ ngoài 10 nhóm cố định', 'LOI', N'INSERT CHECKIN_DAU_CO (MaCheckIn, NhomCo, MucDau) VALUES ({cinn}, N''Chân'', 3)', 'CK_CHECKIN_DAU_CO_NhomCo';
+EXEC #thu 'S19CK04b', N'CK_CHECKIN_DAU_CO_MucDau: MucDau = 0 ngoài 1–5', 'LOI', N'UPDATE CHECKIN_DAU_CO SET MucDau = 0 WHERE MaCheckInDauCo = {cidc}', 'CK_CHECKIN_DAU_CO_MucDau';
+EXEC #thu 'S19CK05a', N'CK_YEU_CAU_DAT_LAI_MAT_KHAU_TrangThai: trạng thái ngoài ChoXuLy/DaXuLy/TuChoi', 'LOI', N'UPDATE YEU_CAU_DAT_LAI_MAT_KHAU SET TrangThai = ''Huy'' WHERE MaYeuCau = {ycmk}', 'CK_YEU_CAU_DAT_LAI_MAT_KHAU_TrangThai';
+EXEC #thu 'S19CK05b', N'CK_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai: số điện thoại sai định dạng', 'LOI', N'UPDATE YEU_CAU_DAT_LAI_MAT_KHAU SET SoDienThoai = N''abc'' WHERE MaYeuCau = {ycmk}', 'CK_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai';
+
+EXEC #thu 'S19UQ01', N'IX_HOI_VIEN_SoDienThoai: hai hội viên cùng số điện thoại', 'LOI', N'INSERT HOI_VIEN (HoTen, SoDienThoai, NgayThamGia, TrangThai) VALUES (N''KT trùng SĐT'', N''0900000001'', SYSUTCDATETIME(), N''HoatDong'')', 'IX_HOI_VIEN_SoDienThoai';
+EXEC #thu 'S19UQ02', N'IX_CHECKIN_DAU_CO_MaCheckIn_NhomCo: trùng nhóm cơ trong một check-in', 'LOI', N'INSERT CHECKIN_DAU_CO (MaCheckIn, NhomCo, MucDau) VALUES ({cinn}, N''Đùi trước'', 4)', 'IX_CHECKIN_DAU_CO_MaCheckIn_NhomCo';
+EXEC #thu 'S19UQ03a', N'IX_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai_ChoXuLy: hai yêu cầu ChoXuLy cùng số', 'LOI', N'INSERT YEU_CAU_DAT_LAI_MAT_KHAU (MaHoiVien, SoDienThoai, TrangThai, NgayTao) VALUES ({hv}, N''0900000001'', ''ChoXuLy'', SYSUTCDATETIME())', 'IX_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai_ChoXuLy';
+EXEC #thu 'S19UQ03b', N'IX_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai_ChoXuLy: yêu cầu đã xử lý không chặn yêu cầu mới', 'OK', N'INSERT YEU_CAU_DAT_LAI_MAT_KHAU (MaHoiVien, SoDienThoai, TrangThai, NgayTao) VALUES ({hv}, N''0900000001'', ''DaXuLy'', SYSUTCDATETIME())';
+EXEC #thu 'S19FKC1', N'CASCADE CHECKIN_NGHI_NGOI: xóa check-in xóa luôn chi tiết đau cơ', 'OK', N'DELETE FROM CHECKIN_NGHI_NGOI WHERE MaCheckIn = {cinn}; IF EXISTS (SELECT 1 FROM CHECKIN_DAU_CO WHERE MaCheckIn = {cinn}) THROW 50005, N''Còn chi tiết đau cơ'', 1;';
 
 -- Biến bảng không bị ROLLBACK hoàn tác, nên chép kết quả ra trước khi hoàn tác dữ liệu nền.
 DECLARE @kq TABLE (STT int, Ma nvarchar(12), RangBuoc nvarchar(220), MongDoi varchar(3), ThucTe varchar(3), KetQua nvarchar(10), Loi nvarchar(300));

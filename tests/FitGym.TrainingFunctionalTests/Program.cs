@@ -558,6 +558,7 @@ try
     var oneMonthFreeze = await freezes.RequestMemberAsync(oneMonthRegistration.MaDangKy, member.MaHoiVien, today.AddDays(1), 1, null);
     Ensure(!oneMonthFreeze.Succeeded && oneMonthFreeze.Error!.Contains("1 tháng", StringComparison.Ordinal),
         "A one-month package must explain in Vietnamese that it cannot be frozen.");
+    await FitGym.TrainingFunctionalTests.Swarm19Scenarios.RunAsync(db, marker);
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally
@@ -589,6 +590,7 @@ async Task CleanupAsync()
     db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => planIds.Contains(x.MaKeHoach)));
     await db.SaveChangesAsync();
     db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.YeuCauDatLaiMatKhau.RemoveRange(db.YeuCauDatLaiMatKhau.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.CheckInNghiNgoi.RemoveRange(db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BuaAnGoiY.RemoveRange(db.BuaAnGoiY.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.GiaRiengHoiVien.RemoveRange(db.GiaRiengHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));

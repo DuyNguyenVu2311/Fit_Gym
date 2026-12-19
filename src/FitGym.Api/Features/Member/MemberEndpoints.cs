@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
+using FitGym.Application.Models;
 using FitGym.Infrastructure.Persistence;
 using FitGym.Infrastructure.Identity;
 using FitGym.Infrastructure.Features.Freezes;
@@ -31,19 +33,23 @@ public sealed record CurrentMemberSubscriptionDto(
     DateTime? FrozenUntil,
     int MaxFreezeDays,
     bool PendingFreeze);
+public sealed record ForgotPasswordRequest(string? PhoneNumber, string? Note = null);
+
 public static class MemberEndpoints
 {
+    public const string PasswordChangeRequiredCode = "PASSWORD_CHANGE_REQUIRED";
+    private const string ForgotPasswordNeutralMessage =
+        "Nếu số điện thoại đã đăng ký tài khoản hội viên, yêu cầu đặt lại mật khẩu đã được gửi tới nhân viên phòng tập.";
+
     public static IEndpointRouteBuilder MapMemberEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/auth/login", LoginAsync).AllowAnonymous();
         endpoints.MapPost("/api/auth/refresh", RefreshAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/forgot-password", ForgotPasswordAsync).AllowAnonymous();
 
         var memberApi = endpoints.MapGroup(string.Empty).RequireAuthorization();
-        memberApi.AddEndpointFilter(async (context, next) =>
-        {
-            var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
-            return await AccountSession.IsCurrentAsync(context.HttpContext.User, users) ? await next(context) : Results.Unauthorized();
-        });
+        AddSessionAndPasswordGate(memberApi);
+        memberApi.MapPost("/api/auth/logout", LogoutAsync);
         memberApi.MapGet("/api/member/me", GetProfileAsync);
         memberApi.MapGet("/api/member/subscriptions/current", GetCurrentSubscriptionAsync);
         memberApi.MapGet("/api/member/subscriptions", GetSubscriptionsAsync);
@@ -60,6 +66,95 @@ public static class MemberEndpoints
         memberApi.MapMemberWorkoutEndpoints();
         memberApi.MapMemberFaceEndpoints();
         return endpoints;
+    }
+
+    internal static void AddSessionAndPasswordGate(RouteGroupBuilder group)
+    {
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
+            if (!await AccountSession.IsCurrentAsync(context.HttpContext.User, users))
+                return Results.Unauthorized();
+
+            var path = context.HttpContext.Request.Path.Value ?? string.Empty;
+            var allowedWhenMustChange = path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase);
+            if (!allowedWhenMustChange)
+            {
+                var user = await users.GetUserAsync(context.HttpContext.User);
+                if (user is { PhaiDoiMatKhau: true })
+                {
+                    return Results.Json(
+                        new
+                        {
+                            code = PasswordChangeRequiredCode,
+                            message = "Bạn cần đổi mật khẩu lần đầu trước khi tiếp tục sử dụng ứng dụng."
+                        },
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+            }
+            return await next(context);
+        });
+    }
+
+    private static async Task<IResult> LogoutAsync(ClaimsPrincipal principal, UserManager<AppUser> userManager)
+    {
+        var user = await userManager.GetUserAsync(principal);
+        if (user is null) return Results.Unauthorized();
+        await userManager.UpdateSecurityStampAsync(user);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ForgotPasswordAsync(
+        ForgotPasswordRequest request,
+        FitGymDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var phone = request.PhoneNumber?.Trim() ?? string.Empty;
+        if (!Regex.IsMatch(phone, "^0[0-9]{9}$"))
+            return Results.BadRequest(new { message = "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0." });
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note is { Length: > 300 })
+            return Results.BadRequest(new { message = "Ghi chú không vượt quá 300 ký tự." });
+
+        var member = await db.HoiVien.AsNoTracking()
+            .SingleOrDefaultAsync(x => !x.LaHeThong && x.SoDienThoai == phone && x.MaTaiKhoan != null, cancellationToken);
+        if (member is not null)
+        {
+            var hasPending = await db.YeuCauDatLaiMatKhau.AsNoTracking()
+                .AnyAsync(x => x.SoDienThoai == phone && x.TrangThai == "ChoXuLy", cancellationToken);
+            if (!hasPending)
+            {
+                var vnToday = DateTime.UtcNow.AddHours(7).Date;
+                var dayStartUtc = vnToday.AddHours(-7);
+                var dayEndUtc = dayStartUtc.AddDays(1);
+                var countToday = await db.YeuCauDatLaiMatKhau.AsNoTracking()
+                    .CountAsync(x => x.SoDienThoai == phone && x.NgayTao >= dayStartUtc && x.NgayTao < dayEndUtc, cancellationToken);
+                if (countToday < 3)
+                {
+                    db.YeuCauDatLaiMatKhau.Add(new YeuCauDatLaiMatKhau
+                    {
+                        MaHoiVien = member.MaHoiVien,
+                        SoDienThoai = phone,
+                        TrangThai = "ChoXuLy",
+                        GhiChu = note,
+                        NgayTao = DateTime.UtcNow
+                    });
+                    try
+                    {
+                        await db.SaveChangesAsync(cancellationToken);
+                    }
+                    catch (DbUpdateException)
+                    {
+                        // Concurrent duplicate ChoXuLy request hits the filtered unique index; stay neutral.
+                        db.ChangeTracker.Clear();
+                    }
+                }
+            }
+        }
+
+        return Results.Ok(new { message = ForgotPasswordNeutralMessage });
     }
 
     private static async Task<IResult> LoginAsync(

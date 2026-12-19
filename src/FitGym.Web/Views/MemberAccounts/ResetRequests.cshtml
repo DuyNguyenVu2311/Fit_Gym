@@ -1,0 +1,108 @@
+@model FitGym.Web.Features.Members.PasswordResetRequestsViewModel
+@{
+    ViewData["Title"] = "Yêu cầu đặt lại mật khẩu";
+    string StatusLabel(string status) => status switch
+    {
+        "ChoXuLy" => "Chờ xử lý",
+        "DaXuLy" => "Đã xử lý",
+        "TuChoi" => "Từ chối",
+        _ => status
+    };
+    string StatusTone(string status) => status switch
+    {
+        "ChoXuLy" => "info",
+        "DaXuLy" => "active",
+        "TuChoi" => "inactive",
+        _ => "neutral"
+    };
+}
+
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">Tài khoản hội viên</p>
+        <h1>Yêu cầu đặt lại mật khẩu</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn @(string.IsNullOrEmpty(Model.Status) ? "btn-fitgym" : "btn-outline-dark")" asp-action="ResetRequests">Tất cả</a>
+        <a class="btn @(Model.Status == "ChoXuLy" ? "btn-fitgym" : "btn-outline-dark")" asp-action="ResetRequests" asp-route-status="ChoXuLy">Chờ xử lý</a>
+        <a class="btn @(Model.Status == "DaXuLy" ? "btn-fitgym" : "btn-outline-dark")" asp-action="ResetRequests" asp-route-status="DaXuLy">Đã xử lý</a>
+        <a class="btn @(Model.Status == "TuChoi" ? "btn-fitgym" : "btn-outline-dark")" asp-action="ResetRequests" asp-route-status="TuChoi">Từ chối</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
+
+<section class="fit-card">
+    <div class="panel-heading">
+        <h2>Danh sách yêu cầu</h2>
+        <span class="panel-meta">@Model.Requests.Count yêu cầu</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Mã</th>
+                    <th>Hội viên</th>
+                    <th>Số điện thoại</th>
+                    <th>Ghi chú</th>
+                    <th>Thời điểm gửi</th>
+                    <th>Trạng thái</th>
+                    <th>Người xử lý</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (Model.Requests.Count == 0)
+            {
+                <tr>
+                    <td colspan="8">
+                        <div class="empty-state">
+                            <h2>Không có yêu cầu nào</h2>
+                            <p>Các yêu cầu quên mật khẩu từ ứng dụng hội viên sẽ hiển thị tại đây</p>
+                        </div>
+                    </td>
+                </tr>
+            }
+            @foreach (var item in Model.Requests)
+            {
+                <tr>
+                    <td class="mono">#@item.Id</td>
+                    <td><a asp-controller="Members" asp-action="Details" asp-route-id="@item.MemberId">@item.MemberName</a></td>
+                    <td class="mono">@item.PhoneNumber</td>
+                    <td>@(string.IsNullOrWhiteSpace(item.Note) ? "—" : item.Note)</td>
+                    <td class="text-nowrap">@item.CreatedAtLocal.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td><span class="status-pill @StatusTone(item.Status)">@StatusLabel(item.Status)</span></td>
+                    <td>
+                        @if (item.ProcessedByName is not null)
+                        {
+                            <span>@item.ProcessedByName</span>
+                            <div class="small text-muted">@item.ProcessedAtLocal?.ToString("dd/MM/yyyy HH:mm")</div>
+                        }
+                        else
+                        {
+                            <span class="text-muted">—</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
+                        @if (item.Status == "ChoXuLy")
+                        {
+                            <form asp-action="ApproveReset" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="status" value="@Model.Status" />
+                                <button type="submit" class="btn btn-sm btn-fitgym">Đặt lại mặc định</button>
+                            </form>
+                            <form asp-action="RejectReset" method="post" class="d-inline ms-1">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="status" value="@Model.Status" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+

@@ -13,6 +13,7 @@ public static class MemberNutritionEndpoints
     public static IEndpointRouteBuilder MapMemberNutritionEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup(string.Empty).RequireAuthorization();
+        MemberEndpoints.AddSessionAndPasswordGate(group);
         group.MapGet("/api/member/nutrition/profile", GetProfileAsync);
         group.MapPut("/api/member/nutrition/profile", SaveProfileAsync);
         group.MapGet("/api/member/nutrition/week", GetWeekAsync);

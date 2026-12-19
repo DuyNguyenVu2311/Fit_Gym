@@ -11,7 +11,9 @@ using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-const string userName = "hoivien_mau";
+const string phoneNumber = "0909000369";
+const string userName = phoneNumber;
+const string legacyUserName = "hoivien_mau";
 const string password = "FitGym@123";
 var connection = args.FirstOrDefault()
     ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
@@ -36,7 +38,7 @@ await db.SaveChangesAsync();
 var member = new HoiVien
 {
     MaTaiKhoan = user.Id, HoTen = "Lê Hoàng Phúc", GioiTinh = "Nam", NgaySinh = new DateTime(2001, 5, 12),
-    SoDienThoai = "0909000369", NgayThamGia = firstMonday.AddDays(-3), TrangThai = "HoatDong"
+    SoDienThoai = phoneNumber, NgayThamGia = firstMonday.AddDays(-3), TrangThai = "HoatDong"
 };
 db.HoiVien.Add(member);
 await db.SaveChangesAsync();
@@ -127,9 +129,15 @@ await WebSample.RunAsync(db);
 
 async Task RemoveOldAsync()
 {
-    var old = await db.Users.FirstOrDefaultAsync(x => x.UserName == userName);
-    if (old is null) return;
-    var memberIds = await db.HoiVien.Where(x => x.MaTaiKhoan == old.Id).Select(x => x.MaHoiVien).ToListAsync();
+    var oldUsers = await db.Users
+        .Where(x => x.UserName == userName || x.UserName == legacyUserName)
+        .Select(x => x.Id)
+        .ToListAsync();
+    var memberIds = await db.HoiVien
+        .Where(x => x.SoDienThoai == phoneNumber || (x.MaTaiKhoan != null && oldUsers.Contains(x.MaTaiKhoan.Value)))
+        .Select(x => x.MaHoiVien)
+        .ToListAsync();
+    if (oldUsers.Count == 0 && memberIds.Count == 0) return;
     var planIds = db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach);
     var sessionIds = db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap);
     var registrationIds = db.DangKyGoiTap.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaDangKy);
@@ -143,11 +151,15 @@ async Task RemoveOldAsync()
     await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
     await db.LichSuCheckIn.Where(x => registrationIds.Contains(x.MaDangKy)).ExecuteDeleteAsync();
     await db.ThanhToan.Where(x => x.MaDangKy != null && registrationIds.Contains(x.MaDangKy.Value)).ExecuteDeleteAsync();
+    await db.BaoLuu.Where(x => registrationIds.Contains(x.MaDangKy)).ExecuteDeleteAsync();
     await db.DangKyGoiTap.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
     await db.HoSoTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
     await db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
+    await db.YeuCauDatLaiMatKhau.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
+    await db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
+    await db.CaiDatHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
     await db.HoiVien.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
-    await db.Users.Where(x => x.Id == old.Id).ExecuteDeleteAsync();
+    await db.Users.Where(x => oldUsers.Contains(x.Id)).ExecuteDeleteAsync();
 }
 
 /// Double progression with the NSCA "2-for-2" rule: when the last set beats the target by 2 reps in two sessions

@@ -15,8 +15,15 @@ public sealed record MemberFinishSessionRequest(DateTime StartedAtUtc);
 public sealed record MemberWeekProgressDto(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps);
 public sealed record MemberExerciseRecordDto(int ExerciseId, string Name, decimal? BestWeightKg, int BestReps, DateTime Date, decimal? Estimated1RmKg,
     decimal? HeaviestKg, decimal? BestSetVolumeKg, int MostReps);
-public sealed record MemberRecoveryRequest(decimal SleepHours, int Energy, int Soreness);
-public sealed record MemberSettingsDto(string ReminderTime, bool ReminderOn, bool NutritionOn);
+public sealed record MemberRecoveryRequest(
+    decimal SleepHours,
+    int Energy,
+    int Soreness,
+    string? Health = null,
+    int? Mood = null,
+    decimal? WeightKg = null,
+    IReadOnlyList<MuscleSorenessItem>? MuscleSoreness = null);
+public sealed record MemberSettingsDto(string ReminderTime, bool ReminderOn, bool NutritionOn, string? DeferredCheckInDate = null);
 public sealed record MemberProgressSummaryDto(IReadOnlyList<MemberWeekProgressDto> Weeks, IReadOnlyList<MemberExerciseRecordDto> Records);
 public sealed record MemberPlanWeekProgressDto(int Planned, int Completed, int Missed);
 public sealed record MemberPlanRecentProgressDto(int CheckInDays, int TrainedDays, int CheckInWithoutTraining);
@@ -53,6 +60,8 @@ public static class MemberWorkoutEndpoints
         group.MapGet("/api/member/exercises/{id:int}/ai-rules", AiRulesAsync);
         group.MapPost("/api/member/correctives", AddCorrectiveAsync);
         group.MapGet("/api/member/progress/insights", InsightsAsync);
+        group.MapGet("/api/member/daily-checkin/today", DailyCheckInTodayAsync);
+        group.MapPost("/api/member/daily-checkin/defer", DeferDailyCheckInAsync);
         group.MapPost("/api/member/recovery-checkins", SaveRecoveryAsync);
         group.MapGet("/api/member/settings", SettingsAsync);
         group.MapPut("/api/member/settings", SaveSettingsAsync);
@@ -231,26 +240,97 @@ public static class MemberWorkoutEndpoints
 
     private static MemberLoggedSetDto ToDto(LoggedSet x) => new(x.ExerciseId, x.SetNumber, x.Reps, x.WeightKg, x.Warmup);
 
-    /// Weekly sets per group, AI faults of the last 8 weeks, weight trend and today's rest check-in.
-    private static async Task<IResult> InsightsAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, CancellationToken ct)
+    /// Weekly sets per group, AI faults of the last 8 weeks, weight trend, daily check-in, 7-day comparison, plan adherence and muscle recovery.
+    private static async Task<IResult> InsightsAsync(
+        ClaimsPrincipal principal,
+        FitGymDbContext db,
+        IProgressService progress,
+        IWorkoutLogService workoutLog,
+        CancellationToken ct)
     {
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
         if (member is null) return MissingMember();
         var today = SessionWindow.Today;
+        var daily = await progress.DailyCheckInTodayAsync(member.MaHoiVien, today, ct);
+        var comparison = await progress.SevenDayComparisonAsync(member.MaHoiVien, today, ct);
+        var adherence = await progress.PlanAdherenceAsync(member.MaHoiVien, today, ct);
+        var muscleRecovery = await progress.MuscleRecoveryAsync(member.MaHoiVien, today, DateTime.UtcNow, workoutLog, ct);
         return Results.Ok(new
         {
             muscleSets = await progress.MuscleSetsAsync(member.MaHoiVien, today, ct),
             aiFaults = await progress.AiFaultWeeksAsync(member.MaHoiVien, today, 8, ct),
             weight = await progress.WeightTrendAsync(member.MaHoiVien, ct),
-            recovery = await progress.RecoveryAsync(member.MaHoiVien, today, ct),
+            recovery = daily.CheckIn,
+            dailyCheckIn = new { daily.CheckedIn, daily.DeferredToday, daily.ShouldPrompt },
+            comparison = new
+            {
+                currentFrom = comparison.CurrentFrom.ToString("yyyy-MM-dd"),
+                currentTo = comparison.CurrentTo.ToString("yyyy-MM-dd"),
+                previousFrom = comparison.PreviousFrom.ToString("yyyy-MM-dd"),
+                previousTo = comparison.PreviousTo.ToString("yyyy-MM-dd"),
+                sessions = comparison.Sessions,
+                volumeKg = comparison.VolumeKg,
+                weightKg = comparison.WeightKg
+            },
+            adherence = new
+            {
+                adherence.HasActivePlan,
+                adherence.PlanName,
+                adherence.OverallPercent,
+                adherence.CompletedSessions,
+                adherence.PlannedSessions,
+                adherence.CanLapKeHoachMoi,
+                weeks = adherence.Weeks.Select(w => new
+                {
+                    weekStart = w.WeekStart.ToString("yyyy-MM-dd"),
+                    w.Planned,
+                    w.Completed,
+                    w.Percent,
+                    w.SkippedDueToFreeze
+                })
+            },
+            advice = daily.Advice,
+            muscleRecovery
         });
+    }
+
+    private static async Task<IResult> DailyCheckInTodayAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        var state = await progress.DailyCheckInTodayAsync(member.MaHoiVien, SessionWindow.Today, ct);
+        return Results.Ok(new
+        {
+            date = state.Date.ToString("yyyy-MM-dd"),
+            state.CheckedIn,
+            state.DeferredToday,
+            state.ShouldPrompt,
+            state.CheckIn,
+            state.Advice
+        });
+    }
+
+    private static async Task<IResult> DeferDailyCheckInAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, CancellationToken ct)
+    {
+        var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
+        if (member is null) return MissingMember();
+        await progress.DeferDailyCheckInAsync(member.MaHoiVien, SessionWindow.Today, ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> SaveRecoveryAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, MemberRecoveryRequest request, CancellationToken ct)
     {
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
         if (member is null) return MissingMember();
-        var result = await progress.SaveRecoveryAsync(member.MaHoiVien, SessionWindow.Today, request.SleepHours, request.Energy, request.Soreness, ct);
+        var input = new DailyCheckInInput(
+            request.SleepHours,
+            request.Energy,
+            request.Soreness,
+            request.Health ?? ProgressRules.HealthHealthy,
+            request.Mood ?? 3,
+            request.WeightKg,
+            request.MuscleSoreness);
+        var result = await progress.SaveDailyCheckInAsync(member.MaHoiVien, SessionWindow.Today, input, ct);
         return result.Succeeded ? Results.Ok(result.Value) : Results.BadRequest(new { message = result.Error });
     }
 
@@ -259,7 +339,7 @@ public static class MemberWorkoutEndpoints
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
         if (member is null) return MissingMember();
         var s = await progress.SettingsAsync(member.MaHoiVien, ct);
-        return Results.Ok(new MemberSettingsDto(s.ReminderTime.ToString("HH:mm"), s.ReminderOn, s.NutritionOn));
+        return Results.Ok(new MemberSettingsDto(s.ReminderTime.ToString("HH:mm"), s.ReminderOn, s.NutritionOn, s.DeferredCheckInDate?.ToString("yyyy-MM-dd")));
     }
 
     private static async Task<IResult> SaveSettingsAsync(ClaimsPrincipal principal, FitGymDbContext db, IProgressService progress, MemberSettingsDto request, CancellationToken ct)
