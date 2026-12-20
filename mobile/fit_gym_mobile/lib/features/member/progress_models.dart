@@ -4,12 +4,16 @@ library;
 
 double _d(Object? v) => (v as num).toDouble();
 
-/// 6.5 -> "6,5", 4.0 -> "4" (Vietnamese decimal comma).
+/// 10880.3 -> "10.880,3", 920 -> "920", 1500 -> "1.500", 0.5 -> "0,5" (Vietnamese format).
 String fmtNumber(double v) {
   final rounded = (v * 10).round() / 10;
-  return rounded == rounded.roundToDouble()
-      ? rounded.toInt().toString()
-      : rounded.toStringAsFixed(1).replaceAll('.', ',');
+  final sign = rounded < 0 ? '-' : '';
+  final parts = rounded.abs().toStringAsFixed(1).split('.');
+  final intPart = parts[0].replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => '.',
+  );
+  return parts[1] == '0' ? '$sign$intPart' : '$sign$intPart,${parts[1]}';
 }
 
 class MuscleWeekSets {

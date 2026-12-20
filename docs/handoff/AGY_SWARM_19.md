@@ -270,3 +270,38 @@ DEMO ĐÃ DUYỆT, kèm 2 điều kiện khi áp vào Flutter:
 - Đã xong: Sửa thanh trên `Fit_Gym`, ẩn hàng tên + chuông trùng trong `HomeTab` khi ở member shell, gỡ `_weeklyHeroCard` (`'this-week'`) và hàm thừa trong `progress_page.dart`, sửa lỗi tràn RenderFlex ở `_sevenDayComparisonCard`, cập nhật 2 test cũ dùng `'this-week'` sang `'progress-7day-comparison'`, chạy `flutter analyze` + `flutter test --no-pub` (235/235), chụp lại `03_home.png` và `06_progress.png` trên web thật (0 lỗi console), tắt `http.server` cổng `8090`.
 - Đang dở: Không còn.
 - Bước kế tiếp: Claude kiểm diff 5 file, xử lý nốt đoạn lặp 4 mục ở `progress_page.dart:283–382` nếu cần, chạy `graphify update .`, cập nhật `context.md` mục 7–8 và commit.
+
+
+### Vòng 19C REPORT
+- Skill đã dùng: `ponytail:ponytail` (lite), `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `ui-ux-pro-max:design`, `unslop:unslop`, `superpowers:verification-before-completion`, `playwright-cli`.
+- File đã sửa (mỗi file 1 dòng, +thêm/-xóa):
+  - `mobile/fit_gym_mobile/lib/features/member/progress_page.dart` (+363/-158)
+  - `mobile/fit_gym_mobile/lib/features/member/progress_models.dart` (+8/-4)
+  - `mobile/fit_gym_mobile/lib/features/home/home_tab.dart` (+14/-5)
+  - `mobile/fit_gym_mobile/test/progress_page_test.dart` (+62/-2)
+  - `mobile/fit_gym_mobile/test/home_tab_test.dart` (+14/-0)
+  - `mobile/fit_gym_mobile/test/fmt_number_test.dart` (mới, +11/-0)
+- RED (tên test + thông báo FAIL thật):
+  - `test/fmt_number_test.dart`: `fmtNumber formats Vietnamese thousands separator and decimal comma` — `Expected: '10.880,3'`, `Actual: '10880,3'`.
+  - `test/home_tab_test.dart`: `daily check-in card description caps at 2 lines` — `Expected: <2>`, `Actual: <null>`.
+  - `test/progress_page_test.dart`: `progress has exactly 4 FitSectionTitle blocks in order` — trả 11 tiêu đề (`Theo kế hoạch`, `Check-in nghỉ ngơi`, `Sets theo nhóm cơ`, `Tập đều`, `8 tuần gần nhất`, `Kỷ lục cá nhân`, `Lỗi AI theo tuần`, `Cân nặng`, ...), sai thứ tự ở vị trí `[1]` (`'Theo kế hoạch'` thay vì `'Bám kế hoạch'`).
+- GREEN (`flutter analyze` | `flutter test N/N`):
+  - `flutter analyze`: `No issues found! (ran in 1.7s)` (sau khi sửa thẻ check-in ở `home_tab.dart`).
+  - Test trong `OWN` (`fmt_number_test.dart`, `home_tab_test.dart`, `progress_page_test.dart`): `35/35 All tests passed!` (`home_tab_test.dart` chạy lại sau sửa lần 2: `17/17 All tests passed!`).
+  - Toàn suite `flutter test --no-pub` (trước khi sửa 2 dòng `ensureVisible` cuối trong `progress_page_test.dart` và `maxLines` tiêu đề ở `home_tab.dart`): `236/239` pass, **3 fail** lúc đó → còn **2 fail ngoài `OWN`**:
+    1. `test/member_plan_test.dart:515` (`progress and notifications show server data`): tìm `2/3` trực tiếp nhưng `Tập đều` đã đưa vào nút mở rộng `"Xem 8 tuần"` (đóng mặc định theo mục 1.1).
+    2. `test/swarm19_checkin_progress_test.dart:261` (`ProgressPage renders 4 blocks and OnboardingPage uses BodyMapImage`): cuộn xuống (`+200`) tìm `'Hồi phục nhóm cơ'` sau khi đã cuộn xuống `'Kỷ lục và lỗi động tác AI'`, trong khi thứ tự mới là khối 3 (`Hồi phục nhóm cơ`) đứng trước khối 4 (`Kỷ lục và lỗi động tác AI`).
+- Ảnh + số lỗi console:
+  - `BaoCao/MinhChung_Tuan9/lo9/03_home.png`, `BaoCao/MinhChung_Tuan9/lo9/06_progress.png` (viewport `390×844`, tài khoản `0909000369`, API cổng `5202`).
+  - Console errors: `0` (`errors: []`, `Errors: 0, Warnings: 0`), `badReqs: []` (HTTP 200 toàn bộ). Đã tắt `http.server` cổng `8090`, không tắt API `5202`.
+- unslop nhận xét (tối đa 3 ý):
+  1. Tab Tiến bộ chỉ còn đúng 4 `FitSectionTitle` theo thứ tự (`7 ngày gần nhất so với 7 ngày trước` → `Bám kế hoạch` → `Hồi phục nhóm cơ` → `Kỷ lục và lỗi động tác AI`), các phần chi tiết (`Tập đều`/`8 tuần`, `Sets theo nhóm cơ`) gọn vào nút mở rộng mặc định đóng.
+  2. Số liệu frontend đã định dạng chuẩn Việt Nam (`10.880,3 kg`, `67,8 kg`); riêng nhãn chip `%` (`0.0%`, `+22.0%`, `+0.7%`) từ API backend (`NO-TOUCH`) vẫn dùng dấu chấm thập phân.
+  3. Thẻ `Check-in mỗi ngày` trên `03_home.png` gọn, tiêu đề `"Check-in mỗi ngày"` không bị cắt, mô tả 2 dòng, nút `"Check-in ngay"` căn giữa dọc.
+- Rủi ro / chưa kiểm:
+  - Chưa chạy lại toàn suite 239 test sau lần sửa 1 dòng `maxLines` tiêu đề ở `home_tab.dart` (đã chạy `home_tab_test.dart` 17/17 pass); 2 test ngoài `OWN` (`member_plan_test.dart:515`, `swarm19_checkin_progress_test.dart:261`) chưa sửa do tuân thủ `OWN`.
+
+## TRẠNG THÁI
+- Đã xong: Sửa 3 file production và 3 file test trong `OWN`, `flutter analyze` sạch (`No issues found!`), test trong `OWN` pass `35/35`, build web + chụp lại `03_home.png` và `06_progress.png` (0 lỗi console, 0 request lỗi), tắt `http.server` cổng `8090`.
+- Đang dở: Không còn trong phạm vi `OWN`; 2 test ngoài `OWN` (`test/member_plan_test.dart:515`, `test/swarm19_checkin_progress_test.dart:261`) cần cập nhật theo bố cục 4 khối và nút mở rộng `"Xem 8 tuần"`.
+- Bước kế tiếp: Claude cập nhật 2 test ngoài `OWN` (bấm `"Xem 8 tuần"` ở `member_plan_test.dart`, đổi thứ tự/hướng cuộn ở `swarm19_checkin_progress_test.dart`), chạy lại `flutter test --no-pub`, rà diff và commit.

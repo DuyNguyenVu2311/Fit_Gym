@@ -5,6 +5,7 @@ import 'package:fit_gym_mobile/core/ui/body_figure.dart';
 import 'package:fit_gym_mobile/core/ui/body_map_image.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
+import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
 import 'package:fit_gym_mobile/core/ui/muscle_groups.dart';
 import 'package:fit_gym_mobile/features/member/progress_page.dart';
 import 'package:fit_gym_mobile/features/workout/workout_models.dart';
@@ -227,10 +228,59 @@ Future<void> _pump(WidgetTester tester, Widget child, {double width = 393}) {
   );
 }
 
+Future<void> _expandEightWeeks(WidgetTester tester) async {
+  final toggle = find.byKey(const ValueKey('toggle-8-weeks'));
+  await tester.scrollUntilVisible(toggle, 200);
+  await tester.ensureVisible(toggle);
+  await tester.pumpAndSettle();
+  await tester.tap(toggle);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('progress has exactly 4 FitSectionTitle blocks in order', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ProgressPage(
+        apiClient: await _api(
+          planProgressResponse: _json({
+            'planName': 'Kế hoạch tăng cơ',
+            'weekIndex': 4,
+            'totalWeeks': 8,
+            'endDate': '2027-01-12T00:00:00',
+            'thisWeek': {'planned': 3, 'completed': 2, 'missed': 1},
+            'sessionsLeft': 5,
+            'last4Weeks': {
+              'checkInDays': 12,
+              'trainedDays': 9,
+              'checkInWithoutTraining': 3,
+            },
+          }),
+        ),
+      ),
+    );
+    tester.view.physicalSize = const Size(393, 12000);
+    await tester.pumpAndSettle();
+    final titles = tester
+        .widgetList<FitSectionTitle>(find.byType(FitSectionTitle))
+        .map((w) => w.title)
+        .toList();
+    expect(titles, [
+      '7 ngày gần nhất so với 7 ngày trước',
+      'Bám kế hoạch',
+      'Hồi phục nhóm cơ',
+      'Kỷ lục và lỗi động tác AI',
+    ]);
+  });
+
   testWidgets('progress shows each section once', (tester) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     tester.view.physicalSize = const Size(393, 12000); // tall enough to build every section
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('toggle-8-weeks')));
+    await tester.tap(find.byKey(const ValueKey('toggle-muscle-sets')));
     await tester.pumpAndSettle();
     for (final t in ['Sets theo nhóm cơ', 'Tập đều', '8 tuần gần nhất']) {
       expect(find.text(t, skipOffstage: false), findsOneWidget, reason: t);
@@ -259,6 +309,7 @@ void main() {
         reason: text,
       );
     }
+    await _expandEightWeeks(tester);
     final consistency = find.byKey(const ValueKey('consistency'));
     await tester.scrollUntilVisible(consistency, 200);
     // Last week reached 3, this week (2) is still open: a streak of 1.
@@ -283,14 +334,16 @@ void main() {
       findsOneWidget,
     );
 
-    // Records sit above the recovery card, so scroll back up.
+    // Records sit below the recovery card.
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text('Kỷ lục cá nhân'),
-      -200,
+      200,
       scrollable: list,
     );
     await tester.scrollUntilVisible(find.text('Squat'), 200, scrollable: list);
+    await tester.ensureVisible(find.text('Squat'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Squat'));
     await tester.pumpAndSettle();
     for (final label in ['Nặng nhất', '1RM ước tính', 'Hiệp nhiều kg nhất']) {
@@ -333,6 +386,8 @@ void main() {
       200,
       scrollable: list,
     );
+    await tester.ensureVisible(find.text('Push-up'));
+    await tester.pumpAndSettle();
     expect(find.text('12 Reps'), findsOneWidget);
     expect(find.text('Mới'), findsOneWidget);
     await tester.tap(find.text('Push-up'));
@@ -360,6 +415,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Push-up'), 200);
+    await tester.ensureVisible(find.text('Push-up'));
+    await tester.pumpAndSettle();
     expect(find.text('12 Reps'), findsOneWidget);
     await tester.tap(find.text('Push-up'));
     await tester.pumpAndSettle();
@@ -392,6 +449,7 @@ void main() {
   testWidgets('the chart switches between kg and reps', (tester) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
+    await _expandEightWeeks(tester);
     await tester.scrollUntilVisible(
       find.text('Khối lượng nâng theo tuần (kg) · tổng kg × số lần'),
       200,
@@ -466,6 +524,7 @@ void main() {
       await _pump(tester, ProgressPage(apiClient: await _api(target: 0)));
       await tester.pumpAndSettle();
       expect(find.text('2/0'), findsNothing);
+      await _expandEightWeeks(tester);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('consistency')),
         200,
@@ -505,6 +564,7 @@ void main() {
   ) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
+    await _expandEightWeeks(tester);
     // Newer cards push the 8-week chart below the lazily built part of the list.
     await tester.scrollUntilVisible(
       find.text('8 tuần gần nhất'),

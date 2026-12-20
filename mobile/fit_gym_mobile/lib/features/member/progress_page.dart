@@ -73,6 +73,8 @@ class _ProgressPageState extends State<ProgressPage> {
   List<BodyMetric>? _weights;
   _Metric? _metric;
   OnboardingProfile? _profile;
+  bool _showEightWeeks = false;
+  bool _showMuscleSets = false;
 
   @override
   void initState() {
@@ -256,6 +258,20 @@ class _ProgressPageState extends State<ProgressPage> {
         if (weeks.any((w) => m.of(w) > 0)) m,
     ];
     final metric = metrics.contains(_metric) ? _metric! : metrics.firstOrNull;
+    final hasBlock1 =
+        _insights?.comparison != null ||
+        _insightsError != null ||
+        _weights != null ||
+        _insights != null ||
+        weeks.isNotEmpty ||
+        metrics.isNotEmpty;
+    final hasBlock2 = _insights?.adherence != null || _planProgressLoaded;
+    final hasRecoveryMap =
+        (_insights != null &&
+            (_insights!.muscleRecovery.isNotEmpty || _muscles != null)) ||
+        _muscles != null;
+    final showCheckInReminder =
+        _insights?.dailyCheckIn != null && !_insights!.dailyCheckIn!.checkedIn;
     return RefreshIndicator(
       onRefresh: () => Future.wait([_load(), _loadBody()]),
       child: ListView(
@@ -263,127 +279,115 @@ class _ProgressPageState extends State<ProgressPage> {
         children: [
           Text('Tiến bộ', style: FitText.title28),
           const SizedBox(height: 16),
-          if (_insights?.comparison != null) ...[
+          // Block 1: 7 ngày gần nhất so với 7 ngày trước (+ check-in reminder, weight, expandable 8 weeks)
+          if (hasBlock1) ...[
             const FitSectionTitle('7 ngày gần nhất so với 7 ngày trước'),
-            _sevenDayComparisonCard(_insights!.comparison!),
+            if (_insights?.comparison != null) ...[
+              _sevenDayComparisonCard(_insights!.comparison!),
+              const SizedBox(height: 12),
+            ] else if (_insightsError != null) ...[
+              FitCard(
+                child: FitEmptyState(
+                  icon: LucideIcons300.cloudOff,
+                  message: _insightsError!,
+                  onAction: _loadInsights,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (showCheckInReminder) ...[
+              FitCard(
+                key: const ValueKey('progress-checkin-reminder'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Chưa check-in nghỉ ngơi hôm nay',
+                        style: FitText.body14,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: _openRecoveryCheckIn,
+                      child: const Text('Check-in'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_weights != null || _insights != null) ...[
+              _weightCard(),
+              const SizedBox(height: 8),
+            ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('toggle-8-weeks'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: () =>
+                    setState(() => _showEightWeeks = !_showEightWeeks),
+                icon: Icon(
+                  _showEightWeeks
+                      ? LucideIcons300.chevronUp
+                      : LucideIcons300.chevronDown,
+                  size: 16,
+                ),
+                label: Text(_showEightWeeks ? 'Ẩn 8 tuần' : 'Xem 8 tuần'),
+              ),
+            ),
+            if (_showEightWeeks) ...[
+              const SizedBox(height: 8),
+              _subHeader(
+                'Tập đều',
+                _infoButton(
+                  'Tập đều',
+                  _week!.target > 0
+                      ? 'Ô đậm là tuần đạt mục tiêu ${_week!.target} buổi. Viền xanh là tuần này. Tuần ít buổi không tính là thất bại.'
+                      : 'Đặt số buổi mục tiêu mỗi tuần để theo dõi nhịp tập ổn định.',
+                ),
+              ),
+              _consistency(weeks),
+              const SizedBox(height: 12),
+              _subHeader(
+                '8 tuần gần nhất',
+                _infoButton(
+                  '8 tuần gần nhất',
+                  'Cột xanh là tuần này. Chạm vào từng cột để xem số buổi và tổng khối lượng hoặc số lần không tạ của tuần đó.',
+                ),
+              ),
+              FitCard(child: _chart(weeks, metrics, metric)),
+            ],
           ],
-          if (_insights?.adherence != null) ...[
+          // Block 2: Bám kế hoạch (gộp adherence + Theo kế hoạch, tên kế hoạch hiện 1 lần)
+          if (hasBlock2) ...[
             const SizedBox(height: 20),
             const FitSectionTitle('Bám kế hoạch'),
-            _adherenceCard(_insights!.adherence!),
+            FitEntrance(
+              child: _mergedPlanCard(_insights?.adherence, _planProgress),
+            ),
           ],
-          const SizedBox(height: 20),
-          if (_planProgressLoaded) ...[
-            const FitSectionTitle('Theo kế hoạch'),
-            FitEntrance(child: _planProgressCard(_planProgress)),
-            const SizedBox(height: 20),
-          ],
-          if (_insights != null) ...[
-            FitSectionTitle(
-              'Check-in nghỉ ngơi',
-              trailing: _infoButton(
-                'Check-in nghỉ ngơi',
-                'Hội viên tự khai giờ ngủ, mức năng lượng và độ đau cơ trước buổi tập để gợi ý giảm tải khi cần.',
-              ),
-            ),
-            _recoveryCheckInCard(_insights!.recovery),
-            const SizedBox(height: 20),
-          ] else if (_insightsError != null) ...[
-            FitCard(
-              child: FitEmptyState(
-                icon: LucideIcons300.cloudOff,
-                message: _insightsError!,
-                onAction: _loadInsights,
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
-          if (_insights != null) ...[
-            FitSectionTitle(
-              'Sets theo nhóm cơ',
-              trailing: _infoButton(
-                'Sets theo nhóm cơ',
-                'So sánh số Sets tuần này với tuần trước theo từng nhóm cơ. Nhóm cơ phụ tính 0,5 Sets theo preprint Pelland 2025.',
-              ),
-            ),
-            _muscleSetsCard(_insights!.muscleSets),
-            const SizedBox(height: 20),
-          ],
-          FitSectionTitle(
-            'Tập đều',
-            trailing: _infoButton(
-              'Tập đều',
-              _week!.target > 0
-                  ? 'Ô đậm là tuần đạt mục tiêu ${_week!.target} buổi. Viền xanh là tuần này. Tuần ít buổi không tính là thất bại.'
-                  : 'Đặt số buổi mục tiêu mỗi tuần để theo dõi nhịp tập ổn định.',
-            ),
-          ),
-          _consistency(weeks),
-          const SizedBox(height: 20),
-          FitSectionTitle(
-            '8 tuần gần nhất',
-            trailing: _infoButton(
-              '8 tuần gần nhất',
-              'Cột xanh là tuần này. Chạm vào từng cột để xem số buổi và tổng khối lượng hoặc số lần không tạ của tuần đó.',
-            ),
-          ),
-          FitCard(child: _chart(weeks, metrics, metric)),
-          const SizedBox(height: 20),
-          const FitSectionTitle('Kỷ lục và lỗi động tác AI'),
-          FitSectionTitle(
-            'Kỷ lục cá nhân',
-            trailing: _infoButton(
-              'Kỷ lục cá nhân',
-              'Chạm vào một bài tập để xem đủ 3 loại PR (nặng nhất, 1RM ước tính Brzycki cho hiệp tối đa 10 Reps, hiệp nhiều kg nhất). Bài tay không chỉ theo dõi bằng Reps.',
-            ),
-          ),
-          FitCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: summary.records.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      'Ghi hiệp trong buổi tập để xem kỷ lục ở đây',
-                      style: FitText.body14,
-                    ),
-                  )
-                : Column(
-                    children: [
-                      for (final (i, r) in summary.records.indexed) ...[
-                        if (i > 0) const Divider(height: 1),
-                        _record(r),
-                      ],
-                    ],
-                  ),
-          ),
-          if (_insights != null) ...[
-            const SizedBox(height: 20),
-            const FitSectionTitle('Lỗi AI theo tuần'),
-            _aiFaultsCard(_insights!.aiFaults),
-          ],
-          if (_weights != null || _insights != null) ...[
-            const SizedBox(height: 20),
-            FitSectionTitle(
-              'Cân nặng',
-              trailing: _infoButton(
-                'Cân nặng',
-                'Chấm mờ là số đo từng ngày, đường xanh là xu hướng làm mượt. Không đánh giá tăng giảm theo một ngày đơn lẻ.',
-              ),
-            ),
-            _weightCard(),
-          ],
-          if (_insights != null &&
-              (_insights!.muscleRecovery.isNotEmpty || _muscles != null)) ...[
+          // Block 3: Hồi phục nhóm cơ (+ tóm tắt Check-in nghỉ ngơi + mở rộng Sets theo nhóm cơ)
+          if (hasRecoveryMap) ...[
             const SizedBox(height: 20),
             const FitSectionTitle('Hồi phục nhóm cơ'),
-            if (_insights!.advice != null &&
+            if (_insights?.advice != null &&
                 (_insights!.advice!.shouldRest ||
                     _insights!.advice!.reduceLoad)) ...[
               _adviceBanner(_insights!.advice!),
               const SizedBox(height: 10),
             ],
             MuscleRecoveryCard(
-              _insights!.muscleRecovery.isNotEmpty
+              _insights != null && _insights!.muscleRecovery.isNotEmpty
                   ? [
                       for (final m in _insights!.muscleRecovery)
                         MuscleActivity(
@@ -394,12 +398,75 @@ class _ProgressPageState extends State<ProgressPage> {
                         ),
                     ]
                   : _muscles!,
-              showLegend: true,
+              showLegend: _insights != null,
             ),
-          ] else if (_muscles != null) ...[
-            const SizedBox(height: 20),
-            const FitSectionTitle('Hồi phục nhóm cơ'),
-            MuscleRecoveryCard(_muscles!),
+            if (_insights != null) ...[
+              const SizedBox(height: 12),
+              _recoveryCheckInCard(_insights!.recovery),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const ValueKey('toggle-muscle-sets'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () =>
+                      setState(() => _showMuscleSets = !_showMuscleSets),
+                  icon: Icon(
+                    _showMuscleSets
+                        ? LucideIcons300.chevronUp
+                        : LucideIcons300.chevronDown,
+                    size: 16,
+                  ),
+                  label: Text(
+                    _showMuscleSets
+                        ? 'Ẩn Sets theo nhóm cơ'
+                        : 'Xem Sets theo nhóm cơ',
+                  ),
+                ),
+              ),
+              if (_showMuscleSets) ...[
+                const SizedBox(height: 8),
+                _muscleSetsCard(_insights!.muscleSets),
+              ],
+            ],
+          ],
+          // Block 4: Kỷ lục và lỗi động tác AI
+          const SizedBox(height: 20),
+          const FitSectionTitle('Kỷ lục và lỗi động tác AI'),
+          FitCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _subHeader(
+                  'Kỷ lục cá nhân',
+                  _infoButton(
+                    'Kỷ lục cá nhân',
+                    'Chạm vào một bài tập để xem đủ 3 loại PR (nặng nhất, 1RM ước tính Brzycki cho hiệp tối đa 10 Reps, hiệp nhiều kg nhất). Bài tay không chỉ theo dõi bằng Reps.',
+                  ),
+                ),
+                if (summary.records.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Ghi hiệp trong buổi tập để xem kỷ lục ở đây',
+                      style: FitText.body14,
+                    ),
+                  )
+                else
+                  for (final (i, r) in summary.records.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _record(r),
+                  ],
+              ],
+            ),
+          ),
+          if (_insights != null) ...[
+            const SizedBox(height: 12),
+            _aiFaultsCard(_insights!.aiFaults),
           ],
         ],
       ),
@@ -459,6 +526,155 @@ class _ProgressPageState extends State<ProgressPage> {
       ),
     );
   }
+
+  Widget _subHeader(String title, [Widget? trailing]) => Row(
+    children: [
+      Expanded(child: Text(title, style: FitText.section15)),
+      ?trailing,
+    ],
+  );
+
+  Widget _mergedPlanCard(PlanAdherence? adherence, PlanProgress? plan) {
+    if (_planProgressLoaded && adherence == null) {
+      return _planProgressCard(plan);
+    }
+    if (!_planProgressLoaded && adherence != null) {
+      return _adherenceCard(adherence);
+    }
+    if (plan == null && (adherence == null || !adherence.hasActivePlan)) {
+      return _planProgressCard(null);
+    }
+    final completedWeeks =
+        adherence?.weeks.where((w) => !w.skippedDueToFreeze).toList() ??
+        const <PlanAdherenceWeek>[];
+    final planName =
+        plan?.planName ?? adherence?.planName ?? 'Kế hoạch đang áp dụng';
+    return FitCard(
+      key: const Key('plan-progress'),
+      child: Column(
+        key: const ValueKey('progress-adherence'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  planName,
+                  style: FitText.section15,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (plan != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FitColors.accentSoft,
+                    borderRadius: BorderRadius.circular(FitRadius.pill),
+                  ),
+                  child: Text(
+                    'Tuần ${plan.weekIndex}/${plan.totalWeeks}',
+                    style: FitText.label12.copyWith(
+                      color: FitColors.accent,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              if (completedWeeks.isNotEmpty && adherence != null) ...[
+                const SizedBox(width: 6),
+                FitStatusChip(
+                  '${adherence.overallPercent.round()}%',
+                  tone: adherence.overallPercent >= 70
+                      ? FitTone.ok
+                      : FitTone.warn,
+                ),
+              ],
+            ],
+          ),
+          if (plan != null) ...[
+            const SizedBox(height: 14),
+            _planProgressBody(plan),
+          ],
+          if (adherence != null && adherence.hasActivePlan) ...[
+            const Divider(height: 22),
+            if (completedWeeks.isEmpty)
+              Text(
+                'Chưa có tuần đã kết thúc để tính tỷ lệ bám kế hoạch.',
+                style: FitText.caption13,
+              )
+            else
+              Text(
+                'Hoàn thành ${adherence.completedSessions}/${adherence.plannedSessions} buổi trong các tuần đã kết thúc',
+                style: FitText.caption13,
+              ),
+            for (final w in adherence.weeks) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Tuần ${w.weekStart}', style: FitText.caption13),
+                  ),
+                  if (w.skippedDueToFreeze)
+                    const FitStatusChip('Bảo lưu · bỏ qua', tone: FitTone.off)
+                  else
+                    Text(
+                      '${w.completed}/${w.planned} buổi (${w.percent.round()}%)',
+                      style: FitText.caption13,
+                    ),
+                ],
+              ),
+            ],
+            if (adherence.canLapKeHoachMoi) ...[
+              const SizedBox(height: 12),
+              _newPlanPrompt(),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _newPlanPrompt() => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: FitColors.warnSoft,
+      borderRadius: BorderRadius.circular(FitRadius.control),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Hai tuần gần nhất đạt dưới 50%. Bạn có thể giữ kế hoạch cũ hoặc lập kế hoạch mới phù hợp hơn.',
+          style: FitText.caption13.copyWith(color: FitColors.warn),
+        ),
+        const SizedBox(height: 10),
+        FitButton(
+          key: const ValueKey('adherence-new-plan'),
+          label: 'Lập kế hoạch mới',
+          kind: FitButtonKind.dark,
+          onPressed: () async {
+            final saved = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OnboardingPage(
+                  apiClient: widget.apiClient,
+                  initial: _profile,
+                ),
+              ),
+            );
+            if (saved == true && mounted) {
+              await Future.wait([_load(), _loadBody()]);
+            }
+          },
+        ),
+      ],
+    ),
+  );
 
   Widget _adherenceCard(PlanAdherence adherence) {
     if (!adherence.hasActivePlan) {
@@ -525,42 +741,7 @@ class _ProgressPageState extends State<ProgressPage> {
           ],
           if (adherence.canLapKeHoachMoi) ...[
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: FitColors.warnSoft,
-                borderRadius: BorderRadius.circular(FitRadius.control),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Hai tuần gần nhất đạt dưới 50%. Bạn có thể giữ kế hoạch cũ hoặc lập kế hoạch mới phù hợp hơn.',
-                    style: FitText.caption13.copyWith(color: FitColors.warn),
-                  ),
-                  const SizedBox(height: 10),
-                  FitButton(
-                    key: const ValueKey('adherence-new-plan'),
-                    label: 'Lập kế hoạch mới',
-                    kind: FitButtonKind.dark,
-                    onPressed: () async {
-                      final saved = await Navigator.push<bool>(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => OnboardingPage(
-                            apiClient: widget.apiClient,
-                            initial: _profile,
-                          ),
-                        ),
-                      );
-                      if (saved == true && mounted) {
-                        await Future.wait([_load(), _loadBody()]);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
+            _newPlanPrompt(),
           ],
         ],
       ),
@@ -650,16 +831,6 @@ class _ProgressPageState extends State<ProgressPage> {
       );
     }
 
-    final planned = plan.thisWeek.planned;
-    final completed = plan.thisWeek.completed;
-    final missed = plan.thisWeek.missed;
-    final ratio = planned > 0 ? completed / planned : 0.0;
-    final recentTiles = <(String, int)>[
-      ('Ngày check-in cửa', plan.last4Weeks.checkInDays),
-      ('Ngày có ghi hiệp', plan.last4Weeks.trainedDays),
-      ('Ngày vào không ghi hiệp', plan.last4Weeks.checkInWithoutTraining),
-    ];
-
     return FitCard(
       key: const Key('plan-progress'),
       child: Column(
@@ -697,7 +868,26 @@ class _ProgressPageState extends State<ProgressPage> {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
+          _planProgressBody(plan),
+        ],
+      ),
+    );
+  }
+
+  Widget _planProgressBody(PlanProgress plan) {
+    final planned = plan.thisWeek.planned;
+    final completed = plan.thisWeek.completed;
+    final missed = plan.thisWeek.missed;
+    final ratio = planned > 0 ? completed / planned : 0.0;
+    final recentTiles = <(String, int)>[
+      ('Ngày check-in cửa', plan.last4Weeks.checkInDays),
+      ('Ngày có ghi hiệp', plan.last4Weeks.trainedDays),
+      ('Ngày vào không ghi hiệp', plan.last4Weeks.checkInWithoutTraining),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
             children: [
               FitProgressRing(
                 progress: ratio,
@@ -854,8 +1044,7 @@ class _ProgressPageState extends State<ProgressPage> {
               );
             },
           ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -1230,6 +1419,13 @@ class _ProgressPageState extends State<ProgressPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _subHeader(
+            'Sets theo nhóm cơ',
+            _infoButton(
+              'Sets theo nhóm cơ',
+              'So sánh số Sets tuần này với tuần trước theo từng nhóm cơ. Nhóm cơ phụ tính 0,5 Sets theo preprint Pelland 2025.',
+            ),
+          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -1411,6 +1607,8 @@ class _ProgressPageState extends State<ProgressPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text('Lỗi AI theo tuần', style: FitText.section15),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -1501,6 +1699,13 @@ class _ProgressPageState extends State<ProgressPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _subHeader(
+            'Cân nặng',
+            _infoButton(
+              'Cân nặng',
+              'Chấm mờ là số đo từng ngày, đường xanh là xu hướng làm mượt. Không đánh giá tăng giảm theo một ngày đơn lẻ.',
+            ),
+          ),
           if (latestWeight == null)
             Text('Chưa ghi cân nặng', style: FitText.body14)
           else ...[

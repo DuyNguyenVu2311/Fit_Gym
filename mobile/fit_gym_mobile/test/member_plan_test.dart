@@ -554,8 +554,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
     expect(find.text('Tiến bộ'), findsOneWidget);
+    // Consistency now sits behind the 8-week toggle inside the 7-day block.
+    await tester.ensureVisible(find.text('Xem 8 tuần'));
+    await tester.tap(find.text('Xem 8 tuần'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/3'), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(home: NotificationsPage(apiClient: api)),
     );

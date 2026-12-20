@@ -256,8 +256,6 @@ void main() {
     expect(find.text('Chưa đủ dữ liệu'), findsWidgets);
     expect(find.text('Bám kế hoạch'), findsOneWidget);
     expect(find.text('Lập kế hoạch mới'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Kỷ lục và lỗi động tác AI'), 200);
-    expect(find.text('Kỷ lục và lỗi động tác AI'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Hồi phục nhóm cơ'), 200);
     expect(find.text('Hồi phục nhóm cơ'), findsOneWidget);
     expect(find.text('Cần nghỉ ngơi (vừa chịu tải)'), findsOneWidget);
@@ -265,6 +263,8 @@ void main() {
     expect(find.text('Sẵn sàng tập'), findsOneWidget);
     expect(find.byType(BodyMapImage), findsWidgets);
     expect(find.byType(BodyFigure), findsNothing);
+    await tester.scrollUntilVisible(find.text('Kỷ lục và lỗi động tác AI'), 200);
+    expect(find.text('Kỷ lục và lỗi động tác AI'), findsOneWidget);
 
     await tester.pumpWidget(
       MaterialApp(

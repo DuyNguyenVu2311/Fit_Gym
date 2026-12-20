@@ -303,7 +303,7 @@ class _HomeTabState extends State<HomeTab> {
       key: const ValueKey('home-daily-checkin-card'),
       color: needsAttention ? FitColors.warnSoft : null,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
             width: 40,
@@ -320,10 +320,11 @@ class _HomeTabState extends State<HomeTab> {
               color: needsAttention ? FitColors.warn : FitColors.accent,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   checkedIn ? 'Đã check-in hôm nay' : 'Check-in mỗi ngày',
@@ -333,22 +334,30 @@ class _HomeTabState extends State<HomeTab> {
                 Text(
                   checkedIn && checkIn != null
                       ? 'Ngủ ${fmtNumber(checkIn.sleepHours)} giờ · $healthLabel'
-                      : 'Cập nhật cân nặng, giấc ngủ và độ mỏi cơ',
+                      : 'Cập nhật cân nặng, giấc ngủ, mỏi cơ',
                   style: FitText.caption13,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 if (needsAttention) ...[
                   const SizedBox(height: 4),
                   Text(
                     advice.message,
                     style: FitText.caption13.copyWith(color: FitColors.warn),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             onPressed: _openRecoveryCheckIn,
             child: Text(checkedIn ? 'Sửa' : 'Check-in ngay'),
           ),

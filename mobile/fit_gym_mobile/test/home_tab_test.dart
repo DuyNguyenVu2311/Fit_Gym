@@ -419,6 +419,20 @@ void main() {
     expect(find.text('Bổ sung hồ sơ để kế hoạch sát hơn'), findsNothing);
   });
 
+  testWidgets('daily check-in card description caps at 2 lines', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture());
+    final card = find.byKey(const ValueKey('home-daily-checkin-card'));
+    final desc = tester.widget<Text>(
+      find.descendant(
+        of: card,
+        matching: find.textContaining('Cập nhật cân nặng'),
+      ),
+    );
+    expect(desc.maxLines, 2);
+  });
+
   testWidgets('home fits a 360 px window', (tester) async {
     await _pumpHome(tester, _Fixture(), size: const Size(360, 780));
     expect(tester.takeException(), isNull);
