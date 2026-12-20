@@ -38,6 +38,8 @@ internal static class Swarm19Scenarios
             "3 sessions in last 7 days vs 2 in previous 7 days must be +50.0%.");
         Ensure(cmpFull.VolumeKg is { Current: 3000m, Previous: 2000m, Delta: 1000m, PercentChange: 50.0m, HasEnoughData: true },
             "3000 kg vs 2000 kg must be +50.0%.");
+        Ensure(cmpFull.VolumeKg.Label == "+50,0%",
+            $"Percent label must use the Vietnamese decimal comma (+50,0%), got {cmpFull.VolumeKg.Label}.");
         Ensure(cmpFull.WeightKg is { Current: 71.0m, Previous: 70.0m, Delta: 1.0m, HasEnoughData: true },
             "Weight comparison must take latest measurement in each 7-day window.");
 

@@ -104,7 +104,7 @@ public static class ProgressRules
         var pct = Math.Round((current.Value - previous.Value) * 100m / previous.Value, 1, MidpointRounding.AwayFromZero);
         var sign = pct > 0m ? "+" : "";
         return new MetricComparison(current, previous, delta, pct, true,
-            $"{sign}{pct.ToString("0.0", CultureInfo.InvariantCulture)}%");
+            $"{sign}{pct.ToString("0.0", CultureInfo.GetCultureInfo("vi-VN"))}%");
     }
 
     /// <summary>
