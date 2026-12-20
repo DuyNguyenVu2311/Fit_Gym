@@ -172,6 +172,8 @@ public static class MemberEndpoints
             ? await userManager.FindByEmailAsync(value)
             : await userManager.FindByNameAsync(value);
         if (user is null || user.TrangThai != "HoatDong") return Results.Unauthorized();
+        // D9: API login is strictly for HoiVien; reject QuanLy/NhanVien before password check without leaking role.
+        if (!await IsMemberOnlyAsync(user, userManager, db)) return Results.Unauthorized();
         var passwordResult = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
         if (passwordResult.IsLockedOut)
         {
@@ -182,10 +184,6 @@ public static class MemberEndpoints
                 statusCode: StatusCodes.Status423Locked);
         }
         if (!passwordResult.Succeeded) return Results.Unauthorized();
-        if (!await IsMemberOnlyAsync(user, userManager, db))
-            return Results.Json(
-                new { message = "Tài khoản nhân viên hoặc quản lý đăng nhập trên trang web." },
-                statusCode: StatusCodes.Status403Forbidden);
 
         var principal = await principalFactory.CreateAsync(user);
         return Results.SignIn(principal, authenticationScheme: IdentityConstants.BearerScheme);

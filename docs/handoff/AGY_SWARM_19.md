@@ -305,3 +305,95 @@ DEMO ĐÃ DUYỆT, kèm 2 điều kiện khi áp vào Flutter:
 - Đã xong: Sửa 3 file production và 3 file test trong `OWN`, `flutter analyze` sạch (`No issues found!`), test trong `OWN` pass `35/35`, build web + chụp lại `03_home.png` và `06_progress.png` (0 lỗi console, 0 request lỗi), tắt `http.server` cổng `8090`.
 - Đang dở: Không còn trong phạm vi `OWN`; 2 test ngoài `OWN` (`test/member_plan_test.dart:515`, `test/swarm19_checkin_progress_test.dart:261`) cần cập nhật theo bố cục 4 khối và nút mở rộng `"Xem 8 tuần"`.
 - Bước kế tiếp: Claude cập nhật 2 test ngoài `OWN` (bấm `"Xem 8 tuần"` ở `member_plan_test.dart`, đổi thứ tự/hướng cuộn ở `swarm19_checkin_progress_test.dart`), chạy lại `flutter test --no-pub`, rà diff và commit.
+
+
+### Vòng 20A REPORT
+- Skill đã dùng: `ponytail:ponytail` (lite), `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `ecc:security-review`, `superpowers:verification-before-completion`, `quy-tac-viet-nghiem-ngat`.
+- Kết luận giờ VN hay UTC:
+  - `THANH_TOAN.NgayThanhToan`: lưu **UTC** (`DateTime.UtcNow` trong `RegistrationService.cs:296,474`, `WarehouseService.cs:229,261`, `tools/FitGym.SampleData/WebSample.cs:58`, `ShiftsController.cs:67`, `FitGym_views.sql:10`). Khi quy ra giờ Việt Nam trong `FitGym_vong20_du_lieu.sql` dùng `DATEADD(hour, 7, NgayThanhToan)`.
+  - `PHIEU_NHAP_XUAT_KHO.NgayLap`: lưu **giờ Việt Nam** (`DateTime.Now` trong `WarehouseService.cs:166,169,215,218`, `WebSample.cs:268,278`). Trong `FitGym_vong20_du_lieu.sql` đọc trực tiếp `DATEPART(hour, NgayLap)`, không cộng 7 giờ.
+  - `NHAT_KY_THAO_TAC.ThoiGian`: lưu **UTC** (`DateTime.UtcNow` trong `AuditLog.cs:18`). `vw_TruyVetCa` dùng `DATEADD(hour, 7, ThoiGian)`.
+- File đã sửa / tạo (mỗi file 1 dòng, +thêm/-xóa):
+  - `src/FitGym.Application/Security/StaffPinRules.cs` (mới, +100/-0)
+  - `src/FitGym.Application/Security/IStaffPinService.cs` (mới, +21/-0)
+  - `src/FitGym.Application/Models/GymEntities.cs` (+31/-0)
+  - `src/FitGym.Infrastructure/Persistence/FitGymDbContext.cs` (+50/-1)
+  - `src/FitGym.Infrastructure/Security/StaffPinService.cs` (mới, +193/-0)
+  - `src/FitGym.Api/Features/Member/MemberEndpoints.cs` (+2/-4, chỉ hàm `LoginAsync` theo D9)
+  - `src/FitGym.Web/FitGym.Web.csproj` (+1/-0)
+  - `src/FitGym.Web/Program.cs` (+9/-1)
+  - `src/FitGym.Web/Models/Account/LoginViewModel.cs` (+7/-11)
+  - `src/FitGym.Web/Controllers/AccountController.cs` (+49/-80)
+  - `src/FitGym.Web/Features/Accounts/AccountViewModels.cs` (+21/-11)
+  - `src/FitGym.Web/Features/Accounts/AccountAdministrationService.cs` (+39/-21)
+  - `src/FitGym.Web/Features/Accounts/AccountsController.cs` (+35/-13)
+  - `src/FitGym.Web/Features/Accounts/StaffRosterController.cs` (mới, +134/-0)
+  - `src/FitGym.Web/Features/Shifts/ShiftsController.cs` (+23/-4)
+  - `src/FitGym.Web/Views/Account/Login.cshtml` (+10/-6)
+  - `src/FitGym.Web/Views/Account/ChangePassword.cshtml` (xóa, +0/-46)
+  - `src/FitGym.Web/Views/Account/ForgotPassword.cshtml` (xóa, +0/-31)
+  - `src/FitGym.Web/Views/Accounts/Index.cshtml` (+3/-2)
+  - `src/FitGym.Web/Views/Accounts/Create.cshtml` (+13/-5)
+  - `src/FitGym.Web/Views/Accounts/Edit.cshtml` (+8/-1)
+  - `src/FitGym.Web/Views/Accounts/ResetPassword.cshtml` (xóa, +0/-33)
+  - `src/FitGym.Web/Views/Accounts/SetPin.cshtml` (mới, +39/-0)
+  - `src/FitGym.Web/Views/StaffRoster/Index.cshtml` (mới, +134/-0)
+  - `src/FitGym.Web/Views/Shared/_Layout.cshtml` (+1/-1)
+  - `src/FitGym.Web/Views/Shifts/Index.cshtml` (+1/-0)
+  - `tools/FitGym.SampleData/Program.cs` (+108/-2)
+  - `database/FitGym_vong20_du_lieu.sql` (mới, +115/-0)
+  - `database/FitGym_views.sql` (+62/-0)
+  - `database/kiem_thu_rang_buoc.sql` (+20/-0)
+  - `tests/FitGym.RegistrationRulesTests/Program.cs` (+71/-0)
+  - `tests/FitGym.WebWorkflowTests/Program.cs` (+147/-67)
+  - `tests/FitGym.ApiFunctionalTests/Program.cs` (+4/-5)
+  - `tests/authentication-contract.ps1` (+2/-1)
+  - `tests/account-administration-contract.ps1` (+5/-5)
+  - `tests/account-authorization-smoke.ps1` (+8/-11)
+  - `tests/account-runtime-smoke.ps1` (+2/-5)
+  - `tests/member-package-runtime-smoke.ps1` (+3/-5)
+  - `tests/registration-payment-runtime-smoke.ps1` (+8/-22)
+- RED (tên test + thông báo FAIL thật):
+  - `tests/FitGym.RegistrationRulesTests/Program.cs`: `error CS0103: The name 'StaffPinRules' does not exist in the current context`, `error CS0246: The type or namespace name 'StaffLoginAttempt' could not be found`.
+  - `tests/FitGym.WebWorkflowTests/Program.cs`: `error CS0103: The name 'StaffPinRules' does not exist in the current context`, `error CS1061: 'FitGymDbContext' does not contain a definition for 'NhatKyDangNhap' / 'NhanSu' / 'LichPhanCa'`, `error CS0117: 'AppUser' does not contain a definition for 'MaPinHash'`.
+- Build:
+  - `dotnet build FitGym.sln`: `Build succeeded. 0 Warning(s), 0 Error(s)` (5.43s).
+  - `dotnet run --project tests/FitGym.RegistrationRulesTests`: `registration terms behavioral tests: PASS` và `staff pin rules behavioral tests: PASS`.
+  - `tests/authentication-contract.ps1`: `authentication contract: PASS`; `tests/account-administration-contract.ps1`: `account administration contract: PASS`.
+- Lệnh Claude cần chạy (migration, script, set-staff-pins):
+  1. Sao lưu CSDL:
+     `sqlcmd -S .\SQLEXPRESS -E -C -Q "BACKUP DATABASE FitGymDev TO DISK='D:\flutter_projects\FitGymDev_truoc_Vong20.bak'"`
+  2. Đặt pepper dev bằng user-secrets (thay chuỗi bí mật thật):
+     `dotnet user-secrets set "StaffPin:Pepper" "<chuoi-bi-mat-dev>" --project src/FitGym.Web`
+  3. Tạo migration (kiểm tra file sinh ra không có `DropColumn`/`DropTable`; nếu có thì dừng, báo người dùng):
+     `dotnet ef migrations add StaffPinAndShiftRoster --project src/FitGym.Infrastructure --startup-project src/FitGym.Web`
+  4. Áp migration:
+     `dotnet ef database update --project src/FitGym.Infrastructure --startup-project src/FitGym.Web`
+  5. Chạy script dữ liệu 2 lần (xác nhận idempotent) và cập nhật view:
+     `sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -f 65001 -i database/FitGym_vong20_du_lieu.sql`
+     `sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -f 65001 -i database/FitGym_vong20_du_lieu.sql`
+     `sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -f 65001 -i database/FitGym_views.sql`
+  6. Đặt mã 6 số D1 bằng CLI 2 lần (xác nhận idempotent):
+     `dotnet run --project tools/FitGym.SampleData -- set-staff-pins`
+     `dotnet run --project tools/FitGym.SampleData -- set-staff-pins`
+  7. Kiểm ràng buộc và chạy toàn bộ test .NET:
+     `sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -f 65001 -W -s "|" -i database/kiem_thu_rang_buoc.sql`
+     `dotnet run --project tests/FitGym.RegistrationRulesTests`
+     `dotnet run --project tests/FitGym.TrainingFunctionalTests`
+     `dotnet test tests/FitGym.NutritionTests`
+     `dotnet build src/FitGym.Api`
+     `dotnet run --project tests/FitGym.ApiFunctionalTests`
+     `dotnet run --project tests/FitGym.WebWorkflowTests`
+- `ecc:security-review` nhận xét:
+  - D2: `StaffPin:Pepper` bắt buộc khi khởi động `FitGym.Web` (`Program.cs`), không có giá trị mặc định trong code hay `appsettings*.json`; `MaPinHash` lưu HMAC-SHA256 hex 64 ký tự và có `UNIQUE` lọc `NOT NULL`; chính sách mật khẩu Identity cho hội viên giữ nguyên.
+  - D3: `AccountController.GetClientIp()` chỉ lấy `HttpContext.Connection.RemoteIpAddress`, không đọc `X-Forwarded-For`; thông báo lỗi chung `"Mã không đúng, còn N lần."` hoặc `"Tài khoản tạm khóa. Vui lòng thử lại sau."` không lộ tên tài khoản; ghi chú `shortcut:` ở `StaffPinService.cs` cho giới hạn lệch tối đa 1 lần khi 2 request cùng lúc.
+  - D9: `MemberEndpoints.LoginAsync` kiểm `!await IsMemberOnlyAsync(...)` trước `CheckPasswordSignInAsync` và trả `401 Unauthorized` chung, không lộ thông tin tài khoản nhân sự; script SQL xóa `PasswordHash` của toàn bộ `QuanLy`/`NhanVien`.
+  - D15: `AccountController.Login` dùng `isPersistent: false` (cookie theo phiên), mọi form POST (`Login`, `Logout`, `SetPin`, `SaveStaff`, `AssignShift`, `DeleteShift`, `Shifts/Close`) có `[ValidateAntiForgeryToken]`, không ghi mã 6 số hay `MaPinHash` ra log, `AuditTrail`, hoặc thông báo lỗi.
+- Rủi ro / chưa kiểm:
+  - Chưa chạy `WebWorkflowTests`, `ApiFunctionalTests`, `TrainingFunctionalTests`, `kiem_thu_rang_buoc.sql` và các script runtime `.ps1` vì Vòng 20A không được chạy `sqlcmd`/`dotnet ef` hay chạm DB.
+  - Nếu trong `NHAN_VIEN` hoặc `AspNetUsers` có tài khoản `QuanLy`/`NhanVien` cũ chưa gán `MaPinHash` trước khi chạy `set-staff-pins`, tài khoản đó sẽ không đăng nhập được cho tới khi Quản lý cấp mã hoặc chạy `reset-pin`.
+
+## TRẠNG THÁI
+- Đã xong: Toàn bộ mã nguồn, test, script SQL và script kiểm thử Vòng 20A; `dotnet build FitGym.sln` đạt `0 Warning(s), 0 Error(s)`, `RegistrationRulesTests` PASS, 2 contract script `.ps1` PASS.
+- Đang dở: Không còn trong phạm vi Vòng 20A.
+- Bước kế tiếp: Claude thực hiện chuỗi lệnh ở mục "Lệnh Claude cần chạy" (sao lưu DB, đặt user-secrets, tạo và áp migration `StaffPinAndShiftRoster`, chạy `FitGym_vong20_du_lieu.sql`, `FitGym_views.sql`, `set-staff-pins`, `kiem_thu_rang_buoc.sql` và toàn bộ test .NET) trước khi sang Vòng 20B.

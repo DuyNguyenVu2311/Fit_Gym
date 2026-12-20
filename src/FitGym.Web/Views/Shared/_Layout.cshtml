@@ -40,6 +40,7 @@
         }));
         groups.Add(("Hệ thống", new[] {
             ("Accounts", "Index", "settings", "Tài khoản & nhân viên", current == "Accounts"),
+            ("StaffRoster", "Index", "users", "Nhân sự & lịch ca", current == "StaffRoster"),
             ("AuditLog", "Index", "history", "Nhật ký thao tác", current == "AuditLog"),
             ("Organization", "Index", "building", "Thông tin đơn vị", current == "Organization")
         }));
@@ -87,7 +88,6 @@
         </nav>
         <div class="ops-sidebar-bottom">
             <div class="ops-user"><span class="avatar">@initials</span><span><strong>@userName</strong><small>@(manager ? "Quản lý" : "Nhân viên")</small></span></div>
-            <a class="ops-logout" asp-controller="Account" asp-action="ChangePassword"><svg class="icon"><use href="#i-settings" /></svg>Đổi mật khẩu</a>
             <form asp-controller="Account" asp-action="Logout" method="post"><button class="ops-logout" type="submit"><svg class="icon"><use href="#i-logout" /></svg>Đăng xuất</button></form>
         </div>
     </aside>

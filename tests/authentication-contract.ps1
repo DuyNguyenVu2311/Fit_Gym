@@ -49,11 +49,12 @@ if ($program) {
 $controller = Require-File 'src/FitGym.Web/Controllers/AccountController.cs'
 Require-Pattern $controller '\[AllowAnonymous\]' 'Login must explicitly allow anonymous access.'
 Require-Pattern $controller '\[ValidateAntiForgeryToken\]' 'Account POST actions must validate anti-forgery tokens.'
-Require-Pattern $controller 'TrangThai\s*!=\s*"HoatDong"' 'Login must reject inactive accounts.'
+Require-Pattern $controller 'AuthenticateAsync' 'Login must authenticate via IStaffPinService.'
 Require-Pattern $controller 'SignOutAsync' 'Logout must call SignOutAsync.'
 
 $loginModel = Require-File 'src/FitGym.Web/Models/Account/LoginViewModel.cs'
 Require-Pattern $loginModel '\[Required' 'Login fields must use required validation.'
+Require-Pattern $loginModel '\^\[0-9\]\{6\}\$' 'Login PIN must validate 6 digits.'
 
 $homeController = Require-File 'src/FitGym.Web/Controllers/HomeController.cs'
 Require-Pattern $homeController '\[Authorize\(Roles\s*=\s*.*FitGymRoles\.AllCsv\)\]' 'The dashboard must require a staff/manager role, not just any signed-in account.'

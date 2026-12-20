@@ -6,17 +6,27 @@ using FitGym.Application.Features.CheckIns;
 using FitGym.Application.Features.Registrations;
 using FitGym.Application.Features.Training;
 using FitGym.Application.Models;
+using FitGym.Application.Security;
 using FitGym.Infrastructure.Features.Training;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
+
+const string defaultConnection = "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+
+if (args.Length > 0 && args[0] is "set-staff-pins" or "reset-pin")
+{
+    var exitCode = await HandlePinCommandAsync(args);
+    Environment.Exit(exitCode);
+    return;
+}
 
 const string phoneNumber = "0909000369";
 const string userName = phoneNumber;
 const string legacyUserName = "hoivien_mau";
 const string password = "FitGym@123";
-var connection = args.FirstOrDefault()
-    ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+var connection = args.FirstOrDefault() ?? defaultConnection;
 await using var db = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connection).Options);
 
 var today = DateTime.Today;
@@ -160,6 +170,102 @@ async Task RemoveOldAsync()
     await db.CaiDatHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
     await db.HoiVien.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
     await db.Users.Where(x => oldUsers.Contains(x.Id)).ExecuteDeleteAsync();
+}
+
+static async Task<int> HandlePinCommandAsync(string[] args)
+{
+    var pepper = ResolveStaffPinPepper();
+    if (string.IsNullOrWhiteSpace(pepper))
+    {
+        Console.Error.WriteLine("Thiếu StaffPin:Pepper (đặt qua biến môi trường StaffPin__Pepper hoặc dotnet user-secrets cho FitGym.Web).");
+        return 1;
+    }
+
+    if (args[0] == "set-staff-pins")
+    {
+        var conn = args.Length > 1 ? args[1] : defaultConnection;
+        await using var pinDb = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(conn).Options);
+        var targets = new (string UserName, string Pin)[]
+        {
+            ("admin", "231125"),
+            ("Fit_Gym1", "123456"),
+            ("Fit_Gym2", "234567")
+        };
+
+        foreach (var (uName, pin) in targets)
+        {
+            var user = await pinDb.Users.SingleOrDefaultAsync(x => x.UserName == uName);
+            if (user is null)
+            {
+                Console.Error.WriteLine($"Không tìm thấy tài khoản {uName}.");
+                return 1;
+            }
+            var hash = StaffPinRules.HashPin(pin, pepper);
+            if (await pinDb.Users.AsNoTracking().AnyAsync(x => x.Id != user.Id && x.MaPinHash == hash))
+            {
+                Console.Error.WriteLine($"Mã cho {uName} bị trùng với tài khoản khác.");
+                return 1;
+            }
+            user.MaPinHash = hash;
+            user.PasswordHash = null;
+            user.PhaiDoiMatKhau = false;
+            user.SecurityStamp = Guid.NewGuid().ToString();
+            await pinDb.SaveChangesAsync();
+            Console.WriteLine($"Đã đặt mã 6 số cho {uName}.");
+        }
+        return 0;
+    }
+
+    if (args[0] == "reset-pin")
+    {
+        if (args.Length < 3 || !StaffPinRules.IsValidPin(args[2]))
+        {
+            Console.Error.WriteLine("Cú pháp: reset-pin <UserName> <6-so> [connection]");
+            return 1;
+        }
+        var uName = args[1].Trim();
+        var pin = args[2].Trim();
+        var conn = args.Length > 3 ? args[3] : defaultConnection;
+        await using var pinDb = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(conn).Options);
+        var user = await pinDb.Users.SingleOrDefaultAsync(x => x.UserName == uName);
+        if (user is null)
+        {
+            Console.Error.WriteLine($"Không tìm thấy tài khoản {uName}.");
+            return 1;
+        }
+        var hash = StaffPinRules.HashPin(pin, pepper);
+        if (await pinDb.Users.AsNoTracking().AnyAsync(x => x.Id != user.Id && x.MaPinHash == hash))
+        {
+            Console.Error.WriteLine("Mã đã được dùng bởi tài khoản khác.");
+            return 1;
+        }
+        user.MaPinHash = hash;
+        user.PasswordHash = null;
+        user.PhaiDoiMatKhau = false;
+        user.SecurityStamp = Guid.NewGuid().ToString();
+        await pinDb.SaveChangesAsync();
+        Console.WriteLine($"Đã khôi phục mã 6 số cho {uName}.");
+        return 0;
+    }
+
+    return 1;
+}
+
+static string? ResolveStaffPinPepper()
+{
+    var env = Environment.GetEnvironmentVariable("StaffPin__Pepper");
+    if (!string.IsNullOrWhiteSpace(env)) return env;
+
+    var secretsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "Microsoft",
+        "UserSecrets",
+        "fitgym-web-dev-secrets",
+        "secrets.json");
+    if (!File.Exists(secretsPath)) return null;
+
+    using var doc = JsonDocument.Parse(File.ReadAllText(secretsPath));
+    return doc.RootElement.TryGetProperty("StaffPin:Pepper", out var val) ? val.GetString() : null;
 }
 
 /// Double progression with the NSCA "2-for-2" rule: when the last set beats the target by 2 reps in two sessions

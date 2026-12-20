@@ -1,4 +1,5 @@
 using FitGym.Application.Features.Registrations;
+using FitGym.Application.Security;
 
 var monthEnd = RegistrationTerms.Calculate(new DateTime(2027, 1, 31, 14, 30, 0), 1, 650000m);
 Ensure(monthEnd.StartDate == new DateTime(2027, 1, 31), "Start date must discard time.");
@@ -34,6 +35,76 @@ Ensure(RegistrationValidity.Evaluate(RegistrationStatuses.Active, DateTime.Today
 Ensure(RegistrationValidity.Evaluate(RegistrationStatuses.Active, DateTime.Today.AddDays(-1), DateTime.Today, true, DateTime.Today) == RegistrationValidity.Usable,
     "The displayed final day must still be usable.");
 Console.WriteLine("registration terms behavioral tests: PASS");
+
+// Staff PIN format, HMAC-SHA256 hashing, Vietnam shift resolution, and lockout rules.
+Ensure(StaffPinRules.IsValidPin("231125") && StaffPinRules.IsValidPin("123456") && StaffPinRules.IsValidPin("234567"),
+    "6-digit numeric PINs must be accepted.");
+Ensure(!StaffPinRules.IsValidPin("") && !StaffPinRules.IsValidPin("12345") && !StaffPinRules.IsValidPin("1234567")
+    && !StaffPinRules.IsValidPin("12345a") && !StaffPinRules.IsValidPin(" 12345"),
+    "Non-6-digit or non-numeric PINs must be rejected.");
+
+var hash1 = StaffPinRules.HashPin("231125", "pepper-a");
+var hash2 = StaffPinRules.HashPin("231125", "pepper-a");
+var hashOtherPin = StaffPinRules.HashPin("123456", "pepper-a");
+var hashOtherPepper = StaffPinRules.HashPin("231125", "pepper-b");
+Ensure(hash1.Length == 64 && hash1 == hash2 && hash1 != hashOtherPin && hash1 != hashOtherPepper,
+    "HMAC-SHA256 PIN hash must be deterministic 64-char hex and depend on both PIN and pepper.");
+Reject(() => StaffPinRules.HashPin("231125", ""), "Missing pepper");
+Reject(() => StaffPinRules.HashPin("12345", "pepper-a"), "Invalid PIN");
+
+Ensure(StaffPinRules.ResolveShift(new DateTime(2026, 12, 19, 23, 0, 0, DateTimeKind.Utc)) == StaffPinRules.ShiftMorning, "06:00 VN must be Sang.");
+Ensure(StaffPinRules.ResolveShift(new DateTime(2026, 12, 20, 6, 59, 0, DateTimeKind.Utc)) == StaffPinRules.ShiftMorning, "13:59 VN must be Sang.");
+Ensure(StaffPinRules.ResolveShift(new DateTime(2026, 12, 20, 7, 0, 0, DateTimeKind.Utc)) == StaffPinRules.ShiftAfternoon, "14:00 VN must be Chieu.");
+Ensure(StaffPinRules.ResolveShift(new DateTime(2026, 12, 20, 14, 59, 0, DateTimeKind.Utc)) == StaffPinRules.ShiftAfternoon, "21:59 VN must be Chieu.");
+Ensure(StaffPinRules.ResolveShift(new DateTime(2026, 12, 20, 15, 0, 0, DateTimeKind.Utc)) is null, "22:00 VN must be outside shift.");
+Ensure(StaffPinRules.ResolveShift(new DateTime(2026, 12, 19, 22, 59, 0, DateTimeKind.Utc)) is null, "05:59 VN must be outside shift.");
+
+var t0 = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+var fourFails = new[]
+{
+    new StaffLoginAttempt(t0, StaffPinRules.ResultWrongPin),
+    new StaffLoginAttempt(t0.AddMinutes(1), StaffPinRules.ResultWrongPin),
+    new StaffLoginAttempt(t0.AddMinutes(2), StaffPinRules.ResultWrongPin),
+    new StaffLoginAttempt(t0.AddMinutes(3), StaffPinRules.ResultWrongPin)
+};
+var state4 = StaffPinRules.EvaluateLockout(fourFails, t0.AddMinutes(3.5));
+Ensure(!state4.IsLocked && state4.RemainingAttempts == 1, "4 failures in 5m must leave 1 attempt.");
+
+var fiveFails = fourFails.Append(new StaffLoginAttempt(t0.AddMinutes(4), StaffPinRules.ResultWrongPin)).ToArray();
+var state5 = StaffPinRules.EvaluateLockout(fiveFails, t0.AddMinutes(4.5));
+Ensure(state5.IsLocked && state5.LockedUntilUtc == t0.AddMinutes(9) && state5.RemainingAttempts == 0,
+    "5th failure in 5m must lock for 5 minutes from 5th failure.");
+
+var stillLocked = StaffPinRules.EvaluateLockout(fiveFails, t0.AddMinutes(6));
+Ensure(stillLocked.IsLocked && stillLocked.LockedUntilUtc == t0.AddMinutes(9),
+    "Lock must remain active until 5th failure + 5m even after 1st failure ages out.");
+
+var duringLock = fiveFails.Append(new StaffLoginAttempt(t0.AddMinutes(6), StaffPinRules.ResultLocked)).ToArray();
+var notExtended = StaffPinRules.EvaluateLockout(duringLock, t0.AddMinutes(7));
+Ensure(notExtended.IsLocked && notExtended.LockedUntilUtc == t0.AddMinutes(9),
+    "BiKhoa attempts during lock must not extend the lock.");
+
+var afterLock = StaffPinRules.EvaluateLockout(duringLock, t0.AddMinutes(9));
+Ensure(!afterLock.IsLocked && afterLock.RemainingAttempts == 5,
+    "Lock must expire exactly 5 minutes after 5th failure.");
+
+var oldFail = new[]
+{
+    new StaffLoginAttempt(t0.AddMinutes(-6), StaffPinRules.ResultWrongPin),
+    new StaffLoginAttempt(t0, StaffPinRules.ResultWrongPin),
+    new StaffLoginAttempt(t0.AddMinutes(1), StaffPinRules.ResultWrongPin),
+    new StaffLoginAttempt(t0.AddMinutes(2), StaffPinRules.ResultWrongPin),
+    new StaffLoginAttempt(t0.AddMinutes(3), StaffPinRules.ResultWrongPin)
+};
+var windowState = StaffPinRules.EvaluateLockout(oldFail, t0.AddMinutes(3.5));
+Ensure(!windowState.IsLocked && windowState.RemainingAttempts == 1,
+    "Failures outside the 5-minute window must not count toward lockout.");
+
+var resetBySuccess = fourFails.Append(new StaffLoginAttempt(t0.AddMinutes(3.5), StaffPinRules.ResultSuccess)).ToArray();
+var resetState = StaffPinRules.EvaluateLockout(resetBySuccess, t0.AddMinutes(4));
+Ensure(!resetState.IsLocked && resetState.RemainingAttempts == 5,
+    "A successful login must clear previous failed attempts.");
+Console.WriteLine("staff pin rules behavioral tests: PASS");
 
 static void Ensure(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 static void Reject(Action action, string scenario)

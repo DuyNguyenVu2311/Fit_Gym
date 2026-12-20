@@ -1,0 +1,35 @@
+@model FitGym.Web.Features.Accounts.SetPinViewModel
+@{
+    ViewData["Title"] = "Cấp / đổi mã 6 số";
+}
+
+<div class="page-heading compact">
+    <div>
+        <h1>Cấp / đổi mã 6 số: @Model.UserName</h1>
+    </div>
+</div>
+
+<form asp-action="SetPin" method="post" class="fit-card form-card">
+    <input asp-for="UserId" type="hidden" />
+    <input asp-for="UserName" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="text-danger validation-summary"></div>
+    <div class="form-grid">
+        <div>
+            <label asp-for="NewPin" class="form-label"></label>
+            <input asp-for="NewPin" class="form-control" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" autofocus />
+            <div class="form-hint">Mã gồm đúng 6 chữ số, không trùng với tài khoản khác.</div>
+            <span asp-validation-for="NewPin" class="text-danger"></span>
+        </div>
+        <div>
+            <label asp-for="ConfirmPin" class="form-label"></label>
+            <input asp-for="ConfirmPin" class="form-control" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" />
+            <span asp-validation-for="ConfirmPin" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="form-actions">
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+        <button class="btn btn-fitgym" type="submit">Lưu mã</button>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

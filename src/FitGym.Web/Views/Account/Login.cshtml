@@ -21,10 +21,16 @@
         <section class="login-card" aria-labelledby="login-title">
             <div class="login-brand">@if (organization.HasLogo) { <img class="organization-brand-logo" src="@Url.Action("Logo", "Organization")" alt="" /> } else { <span class="brand-mark" aria-hidden="true">@(string.IsNullOrEmpty(organization.DisplayName) ? "F" : organization.DisplayName[..1].ToUpperInvariant())</span> }<strong>@organization.DisplayName</strong></div>
             <h1 id="login-title">Đăng nhập</h1>
-            <p class="login-intro">Tài khoản nhân viên hoặc quản lý do phòng tập cấp</p>
+            <p class="login-intro">Chọn vai trò và nhập mã 6 số</p>
             <form asp-action="Login" asp-controller="Account" method="post" class="login-form">
                 <input asp-for="ReturnUrl" type="hidden" />
                 <div asp-validation-summary="ModelOnly" class="login-validation" role="alert"></div>
+                @if (Model.LockedUntilUtc is { } lockedUntil)
+                {
+                    <div class="alert alert-warning" data-locked-until="@lockedUntil.ToString("O")">
+                        Tài khoản tạm khóa đến @StaffPinRules.ToVietnamTime(lockedUntil).ToString("HH:mm:ss").
+                    </div>
+                }
                 <fieldset class="login-role-choice">
                     <legend>Vai trò</legend>
                     <div class="role-seg">
@@ -33,13 +39,11 @@
                     </div>
                     <span asp-validation-for="Role" class="text-danger"></span>
                 </fieldset>
-                <div class="login-field"><label asp-for="UserNameOrEmail" class="form-label"></label><input asp-for="UserNameOrEmail" class="form-control" autocomplete="username" autofocus /><span asp-validation-for="UserNameOrEmail" class="text-danger"></span></div>
                 <div class="login-field">
-                    <div class="login-label-row"><label asp-for="Password" class="form-label"></label><a asp-controller="Account" asp-action="ForgotPassword">Quên mật khẩu</a></div>
-                    <div class="login-password"><input asp-for="Password" class="form-control" autocomplete="current-password" /><button class="password-toggle" type="button" data-password-toggle aria-controls="Password" aria-pressed="false">Hiện</button></div>
-                    <span asp-validation-for="Password" class="text-danger"></span>
+                    <label asp-for="Pin" class="form-label"></label>
+                    <input asp-for="Pin" class="form-control" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" autofocus />
+                    <span asp-validation-for="Pin" class="text-danger"></span>
                 </div>
-                <label class="login-remember"><input asp-for="RememberMe" class="form-check-input" /><span>Duy trì đăng nhập trên máy này</span></label>
                 <button class="btn btn-fitgym login-submit" type="submit">Đăng nhập<svg class="icon"><use href="#i-arrow" /></svg></button>
             </form>
             <p class="login-footnote"><svg class="icon"><use href="#i-phone" /></svg>Hội viên đăng nhập trên ứng dụng di động</p>

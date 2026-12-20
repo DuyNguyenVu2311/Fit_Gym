@@ -14,23 +14,23 @@ $service = 'src/FitGym.Web/Features/Accounts/AccountAdministrationService.cs'
 Assert-Contains $controller 'Authorize\(Roles\s*=\s*FitGymRoles\.QuanLy\)' 'Accounts controller must be manager-only.'
 Assert-Contains $controller 'ValidateAntiForgeryToken' 'Every mutating account action must require anti-forgery.'
 Assert-Contains $controller 'User\.Identity\?\.Name' 'Self-protection must use the authenticated account.'
-Assert-Contains $controller 'ResetPassword' 'A reset-password workflow is required.'
+Assert-Contains $controller 'SetPin' 'A set-pin workflow is required.'
 Assert-Contains $service 'BeginTransactionAsync' 'Account and employee creation must be transactional.'
 Assert-Contains $service 'FindByNameAsync' 'Duplicate usernames must be checked before creation.'
 Assert-Contains $service 'FitGymRoles\.All\.Contains' 'Only the two approved roles may be assigned.'
 Assert-Contains $service 'CannotDisableCurrentUser' 'A manager must not deactivate their own account.'
-Assert-Contains $service 'ResetPasswordAsync' 'Password reset must use Identity APIs and never expose stored passwords.'
+Assert-Contains $service 'SetPinAsync' 'PIN management must delegate to IStaffPinService.'
 Assert-Contains $models '\[Required' 'Required account fields must have server-side validation.'
 if ((Get-Content -Raw src/FitGym.Web/Views/Accounts/Create.cshtml) -match 'asp-for="Email"') { throw 'Staff account creation must not require email.' }
-Assert-Contains $models '\[DataType\(DataType\.Password\)\]' 'Passwords must render as password inputs.'
+Assert-Contains $models '\[DataType\(DataType\.Password\)\]' 'PINs must render as masked inputs.'
 
-foreach ($view in @('Index', 'Create', 'Edit', 'ResetPassword')) {
+foreach ($view in @('Index', 'Create', 'Edit', 'SetPin')) {
     if (-not (Test-Path "src/FitGym.Web/Views/Accounts/$view.cshtml")) {
         throw "Missing Accounts/$view view."
     }
 }
 
 $allViews = Get-Content -Raw src/FitGym.Web/Views/Accounts/*.cshtml
-if ($allViews -match 'PasswordHash') { throw 'Views must never display password hashes.' }
+if ($allViews -match 'PasswordHash|MaPinHash') { throw 'Views must never display password or PIN hashes.' }
 
 'account administration contract: PASS'

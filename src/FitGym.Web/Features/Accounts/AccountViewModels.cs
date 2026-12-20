@@ -8,8 +8,10 @@ public sealed class AccountListItemViewModel
     public string UserName { get; init; } = string.Empty;
     public string HoTen { get; init; } = string.Empty;
     public string ChucVu { get; init; } = string.Empty;
+    public string? CaPhuTrach { get; init; }
     public string Role { get; init; } = string.Empty;
     public string TrangThai { get; init; } = string.Empty;
+    public bool HasPin { get; init; }
 }
 
 public sealed class AccountIndexViewModel
@@ -25,10 +27,11 @@ public sealed class CreateAccountViewModel
     [Display(Name = "Tên đăng nhập")]
     public string UserName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng nhập mật khẩu tạm thời.")]
+    [Required(ErrorMessage = "Vui lòng nhập mã 6 số.")]
+    [RegularExpression("^[0-9]{6}$", ErrorMessage = "Mã đăng nhập phải gồm đúng 6 chữ số.")]
     [DataType(DataType.Password)]
-    [Display(Name = "Mật khẩu tạm thời")]
-    public string Password { get; set; } = string.Empty;
+    [Display(Name = "Mã 6 số")]
+    public string Pin { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Vui lòng nhập họ tên nhân viên.")]
     [StringLength(256)]
@@ -48,6 +51,9 @@ public sealed class CreateAccountViewModel
     [Required]
     [Display(Name = "Vai trò")]
     public string Role { get; set; } = string.Empty;
+
+    [Display(Name = "Ca phụ trách")]
+    public string? CaPhuTrach { get; set; }
 }
 
 public sealed class EditAccountViewModel
@@ -74,24 +80,28 @@ public sealed class EditAccountViewModel
     [Display(Name = "Vai trò")]
     public string Role { get; set; } = string.Empty;
 
+    [Display(Name = "Ca phụ trách")]
+    public string? CaPhuTrach { get; set; }
+
     [Required]
     [Display(Name = "Trạng thái")]
     public string TrangThai { get; set; } = string.Empty;
 }
 
-public sealed class ResetPasswordViewModel
+public sealed class SetPinViewModel
 {
     public int UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng nhập mật khẩu mới.")]
+    [Required(ErrorMessage = "Vui lòng nhập mã 6 số mới.")]
+    [RegularExpression("^[0-9]{6}$", ErrorMessage = "Mã đăng nhập phải gồm đúng 6 chữ số.")]
     [DataType(DataType.Password)]
-    [Display(Name = "Mật khẩu mới")]
-    public string NewPassword { get; set; } = string.Empty;
+    [Display(Name = "Mã 6 số mới")]
+    public string NewPin { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng xác nhận mật khẩu.")]
+    [Required(ErrorMessage = "Vui lòng xác nhận mã 6 số.")]
     [DataType(DataType.Password)]
-    [Compare(nameof(NewPassword), ErrorMessage = "Mật khẩu xác nhận không khớp.")]
-    [Display(Name = "Xác nhận mật khẩu")]
-    public string ConfirmPassword { get; set; } = string.Empty;
+    [Compare(nameof(NewPin), ErrorMessage = "Mã xác nhận không khớp.")]
+    [Display(Name = "Xác nhận mã 6 số")]
+    public string ConfirmPin { get; set; } = string.Empty;
 }

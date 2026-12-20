@@ -10,6 +10,8 @@ public sealed class AppUser : IdentityUser<int>
     public string TrangThai { get; set; } = "HoatDong";
     /// <summary>Set when a manager resets this employee's password; cleared once the employee chooses a new one.</summary>
     public bool PhaiDoiMatKhau { get; set; }
+    /// <summary>HMAC-SHA256 hex digest of 6-digit staff PIN (D2). Null for member accounts.</summary>
+    public string? MaPinHash { get; set; }
 }
 
 public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
@@ -18,6 +20,9 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
     public DbSet<DonViSuDung> DonViSuDung => Set<DonViSuDung>();
     public DbSet<CoSo> CoSo => Set<CoSo>();
     public DbSet<NhanVien> NhanVien => Set<NhanVien>();
+    public DbSet<NhanSu> NhanSu => Set<NhanSu>();
+    public DbSet<LichPhanCa> LichPhanCa => Set<LichPhanCa>();
+    public DbSet<NhatKyDangNhap> NhatKyDangNhap => Set<NhatKyDangNhap>();
     public DbSet<HoiVien> HoiVien => Set<HoiVien>();
     public DbSet<KhuyenMai> KhuyenMai => Set<KhuyenMai>();
     public DbSet<CaLam> CaLam => Set<CaLam>();
@@ -92,9 +97,53 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
 
         modelBuilder.Entity<NhanVien>(e =>
         {
-            e.ToTable("NHAN_VIEN");
+            e.ToTable("NHAN_VIEN", t =>
+                t.HasCheckConstraint("CK_NHAN_VIEN_CaPhuTrach", "[CaPhuTrach] IS NULL OR [CaPhuTrach] IN ('Sang','Chieu')"));
             e.HasKey(x => x.MaNhanVien);
+            e.Property(x => x.CaPhuTrach).HasMaxLength(10).IsUnicode(false);
+            e.HasIndex(x => x.CaPhuTrach).IsUnique().HasFilter("[CaPhuTrach] IS NOT NULL").HasDatabaseName("IX_NHAN_VIEN_CaPhuTrach");
             e.HasOne<AppUser>().WithOne().HasForeignKey<NhanVien>(x => x.MaTaiKhoan).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<AppUser>(e =>
+        {
+            e.ToTable("AspNetUsers", t =>
+                t.HasCheckConstraint("CK_AspNetUsers_MaPinHash", "[MaPinHash] IS NULL OR (LEN([MaPinHash]) = 64 AND [MaPinHash] NOT LIKE '%[^0-9A-Fa-f]%')"));
+            e.Property(x => x.MaPinHash).HasMaxLength(64).IsUnicode(false);
+            e.HasIndex(x => x.MaPinHash).IsUnique().HasFilter("[MaPinHash] IS NOT NULL").HasDatabaseName("IX_AspNetUsers_MaPinHash");
+        });
+        modelBuilder.Entity<NhanSu>(e =>
+        {
+            e.ToTable("NHAN_SU", t =>
+                t.HasCheckConstraint("CK_NHAN_SU_SoDienThoai", "[SoDienThoai] LIKE '0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'"));
+            e.HasKey(x => x.MaNhanSu);
+            e.Property(x => x.HoTen).HasMaxLength(200).IsRequired();
+            e.Property(x => x.SoDienThoai).HasMaxLength(15).IsUnicode(false).IsRequired();
+            e.Property(x => x.DangLam).HasDefaultValue(true);
+            e.HasIndex(x => x.SoDienThoai).IsUnique().HasDatabaseName("IX_NHAN_SU_SoDienThoai");
+        });
+        modelBuilder.Entity<LichPhanCa>(e =>
+        {
+            e.ToTable("LICH_PHAN_CA", t =>
+                t.HasCheckConstraint("CK_LICH_PHAN_CA_Ca", "[Ca] IN ('Sang','Chieu')"));
+            e.HasKey(x => x.MaLich);
+            e.Property(x => x.Ngay).HasColumnType("date");
+            e.Property(x => x.Ca).HasMaxLength(10).IsUnicode(false).IsRequired();
+            e.HasIndex(x => new { x.Ngay, x.Ca }).IsUnique().HasDatabaseName("IX_LICH_PHAN_CA_Ngay_Ca");
+            e.HasOne<NhanSu>().WithMany().HasForeignKey(x => x.MaNhanSu).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<NhatKyDangNhap>(e =>
+        {
+            e.ToTable("NHAT_KY_DANG_NHAP", t =>
+            {
+                t.HasCheckConstraint("CK_NHAT_KY_DANG_NHAP_VaiTro", "[VaiTro] IN ('QuanLy','NhanVien')");
+                t.HasCheckConstraint("CK_NHAT_KY_DANG_NHAP_KetQua", "[KetQua] IN ('ThanhCong','SaiMa','BiKhoa','DangXuat')");
+            });
+            e.HasKey(x => x.Ma);
+            e.Property(x => x.DiaChiIp).HasMaxLength(64).IsUnicode(false).IsRequired();
+            e.Property(x => x.VaiTro).HasMaxLength(20).IsUnicode(false).IsRequired();
+            e.Property(x => x.KetQua).HasMaxLength(20).IsUnicode(false).IsRequired();
+            e.HasIndex(x => new { x.DiaChiIp, x.VaiTro, x.ThoiDiem }).HasDatabaseName("IX_NHAT_KY_DANG_NHAP_Ip_VaiTro_ThoiDiem");
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.MaTaiKhoan).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<HoiVien>(e =>
         {

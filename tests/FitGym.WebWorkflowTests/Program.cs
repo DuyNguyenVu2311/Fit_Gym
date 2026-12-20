@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using FitGym.Application.Models;
 using FitGym.Application.Features.CheckIns;
 using FitGym.Application.Features.Registrations;
+using FitGym.Application.Security;
 using FitGym.Infrastructure.Features.CheckIns;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -14,15 +15,36 @@ using Microsoft.EntityFrameworkCore;
 var runId = Guid.NewGuid().ToString("N")[..12];
 var marker = "__FITGYM_APPROVED_WORKFLOW__" + runId + "__";
 var username = "fitgym_workflow_" + runId;
-const string password = "Workflow@Test2026!";
+var pepper = Environment.GetEnvironmentVariable("StaffPin__Pepper");
+if (string.IsNullOrWhiteSpace(pepper))
+{
+    var secretsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "UserSecrets", "fitgym-web-dev-secrets", "secrets.json");
+    if (File.Exists(secretsPath))
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(secretsPath));
+        if (doc.RootElement.TryGetProperty("StaffPin:Pepper", out var val)) pepper = val.GetString();
+    }
+}
+pepper = string.IsNullOrWhiteSpace(pepper) ? "test-pepper-vong20-only-for-workflow-tests" : pepper;
+var rng = new Random();
 var connection = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
     ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
 await using var db = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connection).Options);
+async Task<string> NextUniquePinAsync(params string[] reserved)
+{
+    while (true)
+    {
+        var candidate = rng.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
+        if (reserved.Contains(candidate) || candidate is "231125" or "123456" or "234567") continue;
+        var hash = StaffPinRules.HashPin(candidate, pepper);
+        if (!await db.Users.AsNoTracking().AnyAsync(x => x.MaPinHash == hash)) return candidate;
+    }
+}
 Process? process = null;
 try
 {
-    var user = new AppUser { UserName = username, NormalizedUserName = username.ToUpperInvariant(), SecurityStamp = Guid.NewGuid().ToString(), ConcurrencyStamp = Guid.NewGuid().ToString(), TrangThai = "HoatDong" };
-    user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, password);
+    var managerPin = await NextUniquePinAsync();
+    var user = new AppUser { UserName = username, NormalizedUserName = username.ToUpperInvariant(), SecurityStamp = Guid.NewGuid().ToString(), ConcurrencyStamp = Guid.NewGuid().ToString(), TrangThai = "HoatDong", MaPinHash = StaffPinRules.HashPin(managerPin, pepper) };
     db.Users.Add(user); await db.SaveChangesAsync();
     var role = await db.Roles.SingleAsync(x => x.Name == "QuanLy");
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = user.Id, RoleId = role.Id });
@@ -39,6 +61,7 @@ try
     info.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
     info.Environment["ConnectionStrings__FitGym"] = connection;
     info.Environment["Logging__LogLevel__Default"] = "Warning";
+    info.Environment["StaffPin__Pepper"] = pepper;
     info.Environment["FITGYM_BOOTSTRAP_ADMIN_USER"] = "";
     info.Environment["FITGYM_BOOTSTRAP_ADMIN_PASSWORD"] = "";
     process = Process.Start(info)!;
@@ -57,19 +80,38 @@ try
     Ensure((await http.GetAsync("/Home/Snapshot")).StatusCode == HttpStatusCode.Redirect, "Dashboard refresh must require authentication.");
     Ensure((await http.GetAsync("/Reports")).StatusCode == HttpStatusCode.Redirect, "Manager report requires authentication.");
     var login = await http.GetStringAsync("/Account/Login");
-    Ensure(login.Contains("name=\"Role\"") && login.Contains("ForgotPassword"), "Login must offer staff/manager selection and a password-help link.");
+    Ensure(login.Contains("name=\"Role\"") && login.Contains("name=\"Pin\"") && !login.Contains("ForgotPassword") && !login.Contains("RememberMe"),
+        "Login must offer Role + 6-digit Pin without ForgotPassword or RememberMe.");
     Ensure(!login.Contains("QUẢN TRỊ VẬN HÀNH · FIT_GYM")
         && !login.Contains("Chọn vai trò và đăng nhập bằng tài khoản của bạn")
         && !login.Contains("Quyền truy cập được xác định")
         && !login.Contains("Sử dụng Fit_Gym"), "Login must not show redundant operational copy.");
-    var passwordHelp = await http.GetStringAsync("/Account/ForgotPassword");
-    Ensure(passwordHelp.Contains("quản lý") && passwordHelp.Contains("đơn vị triển khai"), "Password help must describe the existing recovery responsibilities.");
-    var missingRole = await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password });
+    Ensure((await http.GetAsync("/Account/ForgotPassword")).StatusCode == HttpStatusCode.NotFound, "Staff ForgotPassword must be removed.");
+    Ensure((await http.GetAsync("/Account/ChangePassword")).StatusCode == HttpStatusCode.NotFound, "Staff ChangePassword must be removed.");
+    var missingRole = await PostAsync("/Account/Login", login, new() { ["Pin"] = managerPin });
     Ensure(missingRole.StatusCode == HttpStatusCode.OK && (await http.GetAsync("/Accounts")).StatusCode == HttpStatusCode.Redirect, "Login must require the assigned role selection.");
-    var wrongRole = await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "NhanVien" });
-    Ensure(wrongRole.StatusCode == HttpStatusCode.OK && (await http.GetAsync("/Accounts")).StatusCode == HttpStatusCode.Redirect, "Manager credentials must not sign in through the staff selection.");
-    var auth = await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "QuanLy" });
-    Ensure(auth.StatusCode == HttpStatusCode.Redirect, "Test employee must log in.");
+    var wrongRole = await PostAsync("/Account/Login", login, new() { ["Pin"] = managerPin, ["Role"] = "NhanVien" });
+    Ensure(wrongRole.StatusCode == HttpStatusCode.OK && (await http.GetAsync("/Accounts")).StatusCode == HttpStatusCode.Redirect, "Manager PIN must not sign in through the staff selection.");
+    var auth = await PostAsync("/Account/Login", login, new() { ["Pin"] = managerPin, ["Role"] = "QuanLy" });
+    Ensure(auth.StatusCode == HttpStatusCode.Redirect, "Test manager must log in with PIN.");
+
+    // Verify D1 sample accounts if their PINs are already seeded with the active pepper.
+    foreach (var (d1User, d1Role, d1Pin) in new[] { ("admin", "QuanLy", "231125"), ("Fit_Gym1", "NhanVien", "123456"), ("Fit_Gym2", "NhanVien", "234567") })
+    {
+        var d1Hash = StaffPinRules.HashPin(d1Pin, pepper);
+        if (await db.Users.AsNoTracking().AnyAsync(x => x.UserName == d1User && x.MaPinHash == d1Hash))
+        {
+            using var d1Handler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() };
+            using var d1Http = new HttpClient(d1Handler) { BaseAddress = http.BaseAddress };
+            var d1LoginPage = await d1Http.GetStringAsync("/Account/Login");
+            var d1Token = WebUtility.HtmlDecode(Regex.Match(Regex.Match(d1LoginPage, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
+            var d1Res = await d1Http.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = d1Token, ["Role"] = d1Role, ["Pin"] = d1Pin }));
+            Ensure(d1Res.StatusCode == HttpStatusCode.Redirect, $"D1 account {d1User} must sign in with PIN {d1Pin}.");
+            var d1Home = await d1Http.GetStringAsync(d1Role == "QuanLy" ? "/" : "/CheckIns");
+            Ensure(d1Home.Contains(d1User), $"D1 PIN {d1Pin} must sign into {d1User}.");
+        }
+    }
+
     var reportPage = await http.GetAsync("/Reports");
     Ensure(reportPage.IsSuccessStatusCode && (await reportPage.Content.ReadAsStringAsync()).Contains("Báo cáo quản lý"), "Manager must see expanded report.");
     Ensure((await http.GetAsync("/Reports?from=2025-01-01&to=2026-11-27")).StatusCode == HttpStatusCode.BadRequest, "Report period longer than 366 days must be rejected.");
@@ -77,59 +119,92 @@ try
     var csvBytes = await csv.Content.ReadAsByteArrayAsync();
     Ensure(csv.IsSuccessStatusCode && csvBytes.Length >= 3 && csvBytes[0] == 0xEF && csvBytes[1] == 0xBB && csvBytes[2] == 0xBF, "Revenue CSV must include UTF-8 BOM.");
     var accountPage = await http.GetStringAsync("/Accounts");
-    Ensure(WebUtility.HtmlDecode(accountPage).Contains("Tài khoản & nhân viên") && accountPage.Contains("Đặt lại mật khẩu"), "Manager account page must expose staff account administration.");
+    Ensure(WebUtility.HtmlDecode(accountPage).Contains("Tài khoản & nhân viên") && accountPage.Contains("Cấp / đổi mã"), "Manager account page must expose staff PIN administration.");
     var createAccountForm = await http.GetStringAsync("/Accounts/Create");
-    Ensure(!createAccountForm.Contains("name=\"Email\""), "Staff account creation must not require an email address.");
+    Ensure(!createAccountForm.Contains("name=\"Email\"") && createAccountForm.Contains("name=\"Pin\""), "Staff account creation must use 6-digit PIN and not require email.");
     var staffNoEmailName = username + "_staff_no_email";
+    var staffPin = await NextUniquePinAsync(managerPin);
     var createdStaff = await PostAsync("/Accounts/Create", createAccountForm, new()
     {
-        ["UserName"] = staffNoEmailName, ["Password"] = password, ["HoTen"] = marker,
+        ["UserName"] = staffNoEmailName, ["Pin"] = staffPin, ["HoTen"] = marker,
         ["ChucVu"] = "Nhân viên", ["NgayVaoLam"] = DateTime.Today.ToString("yyyy-MM-dd"), ["Role"] = "NhanVien"
     });
     Ensure(createdStaff.StatusCode == HttpStatusCode.Redirect
-        && await db.Users.AsNoTracking().AnyAsync(x => x.UserName == staffNoEmailName && x.Email == null),
-        "Manager must be able to create a staff login without an email address.");
+        && await db.Users.AsNoTracking().AnyAsync(x => x.UserName == staffNoEmailName && x.Email == null && x.PasswordHash == null && x.MaPinHash != null),
+        "Manager must be able to create a staff login with 6-digit PIN and without email or password.");
     using (var staffHandler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
     using (var staffHttp = new HttpClient(staffHandler) { BaseAddress = http.BaseAddress })
     {
+        string Token(string html) => WebUtility.HtmlDecode(Regex.Match(Regex.Match(html, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
         var staffLogin = await staffHttp.GetStringAsync("/Account/Login");
-        var token = WebUtility.HtmlDecode(Regex.Match(Regex.Match(staffLogin, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
-        var staffAuth = await staffHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["UserNameOrEmail"] = staffNoEmailName, ["Password"] = password, ["Role"] = "NhanVien" }));
-        Ensure(staffAuth.StatusCode == HttpStatusCode.Redirect, "Staff test account must log in.");
-        // The manager typed the first password ("Mật khẩu tạm thời"), so the employee must replace it before working.
-        var firstDesk = await staffHttp.GetAsync("/CheckIns");
-        Ensure(firstDesk.StatusCode == HttpStatusCode.Redirect && firstDesk.Headers.Location!.ToString().Contains("/Account/ChangePassword")
-            && await db.Users.AsNoTracking().AnyAsync(x => x.UserName == staffNoEmailName && x.PhaiDoiMatKhau),
-            "A newly created employee must change the temporary password at the first sign-in.");
+        // Staff PIN at QuanLy tab must be rejected.
+        var staffAtManagerTab = await staffHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(staffLogin), ["Pin"] = staffPin, ["Role"] = "QuanLy" }));
+        Ensure(staffAtManagerTab.StatusCode == HttpStatusCode.OK, "Staff PIN must be rejected on QuanLy role tab.");
+        // 5 wrong attempts on NhanVien tab lock NhanVien tab only, without blocking QuanLy tab on same IP.
+        for (var i = 0; i < 5; i++)
+        {
+            var r = await staffHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(staffLogin), ["Pin"] = "000000", ["Role"] = "NhanVien" }));
+            var rHtml = WebUtility.HtmlDecode(await r.Content.ReadAsStringAsync());
+            if (i < 4) Ensure(rHtml.Contains($"còn {4 - i} lần"), $"Attempt {i + 1} must show remaining attempts.");
+        }
+        var lockedStaffTry = await staffHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(staffLogin), ["Pin"] = staffPin, ["Role"] = "NhanVien" }));
+        Ensure(lockedStaffTry.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(await lockedStaffTry.Content.ReadAsStringAsync()).Contains("tạm khóa"), "Locked NhanVien tab must reject even valid PIN.");
+        var lockRow = await db.NhatKyDangNhap.AsNoTracking().Where(x => x.VaiTro == "NhanVien").OrderByDescending(x => x.Ma).FirstAsync();
+        Ensure(lockRow.KetQua == StaffPinRules.ResultLocked, "Attempt during lockout must be logged as BiKhoa.");
+        // QuanLy tab on the exact same IP must still work!
+        using (var mgr2Handler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
+        using (var mgr2Http = new HttpClient(mgr2Handler) { BaseAddress = http.BaseAddress })
+        {
+            var mLogin = await mgr2Http.GetStringAsync("/Account/Login");
+            var mAuth = await mgr2Http.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(mLogin), ["Pin"] = managerPin, ["Role"] = "QuanLy" }));
+            Ensure(mAuth.StatusCode == HttpStatusCode.Redirect, "Locking NhanVien tab must not lock QuanLy tab on the same IP.");
+        }
+        // Clear test lockout rows so staff can sign in normally and verify unclosed shift logout flow (D16).
+        await db.NhatKyDangNhap.Where(x => x.VaiTro == "NhanVien" && x.KetQua != StaffPinRules.ResultSuccess).ExecuteDeleteAsync();
+        var staffAuth = await staffHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(staffLogin), ["Pin"] = staffPin, ["Role"] = "NhanVien" }));
+        Ensure(staffAuth.StatusCode == HttpStatusCode.Redirect, "Staff test account must log in with PIN.");
+        var staffDesk = await staffHttp.GetAsync("/CheckIns");
+        Ensure(staffDesk.StatusCode == HttpStatusCode.OK, "Staff can access desk immediately.");
         var staffReportResponse = await staffHttp.GetAsync("/Reports");
         Ensure(staffReportResponse.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Redirect, "Staff must not access manager reports.");
+        // D16: NhanVien with unclosed shift clicking Logout redirects to /Shifts?logoutAfterClose=true; closing shift signs out.
+        var logoutBeforeClose = await staffHttp.PostAsync("/Account/Logout", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(await staffDesk.Content.ReadAsStringAsync()) }));
+        Ensure(logoutBeforeClose.StatusCode == HttpStatusCode.Redirect && logoutBeforeClose.Headers.Location!.ToString().Contains("/Shifts") && logoutBeforeClose.Headers.Location!.ToString().Contains("logoutAfterClose=True", StringComparison.OrdinalIgnoreCase),
+            "Staff with unclosed shift clicking Logout must be redirected to Shifts/Close.");
+        var closeShiftPage = await staffHttp.GetStringAsync("/Shifts?logoutAfterClose=true");
+        var logoutPeriodStart = Regex.Match(closeShiftPage, "name=\"PeriodStart\" value=\"([^\"]+)\"").Groups[1].Value;
+        var closeAndLogout = await staffHttp.PostAsync("/Shifts/Close", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = Token(closeShiftPage),
+            ["TienMatThucDem"] = "0",
+            ["PeriodStart"] = logoutPeriodStart,
+            ["logoutAfterClose"] = "true"
+        }));
+        Ensure(closeAndLogout.StatusCode == HttpStatusCode.Redirect && closeAndLogout.Headers.Location!.ToString().Contains("/Account/Login"),
+            "Closing shift with logoutAfterClose must sign out and redirect to Login.");
+        Ensure((await staffHttp.GetAsync("/CheckIns")).StatusCode == HttpStatusCode.Redirect, "After shift close + logout, staff session must be revoked.");
     }
-    // A manager reset forces the employee to choose a new password at the next sign-in.
+    // Manager sets/changes PIN & duplicate PIN is rejected.
     var staffNoEmailId = await db.Users.AsNoTracking().Where(x => x.UserName == staffNoEmailName).Select(x => x.Id).SingleAsync();
-    var tempPassword = password + "T1";
-    var staffResetForm = await http.GetStringAsync($"/Accounts/ResetPassword/{staffNoEmailId}");
-    Ensure((await PostAsync("/Accounts/ResetPassword", staffResetForm, new() { ["UserId"] = staffNoEmailId.ToString(), ["UserName"] = staffNoEmailName, ["NewPassword"] = tempPassword, ["ConfirmPassword"] = tempPassword })).StatusCode == HttpStatusCode.Redirect, "Manager resets a staff password.");
-    using (var forcedHandler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
-    using (var forcedHttp = new HttpClient(forcedHandler) { BaseAddress = http.BaseAddress })
-    {
-        var forcedLogin = await forcedHttp.GetStringAsync("/Account/Login");
-        string Token(string html) => WebUtility.HtmlDecode(Regex.Match(Regex.Match(html, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
-        await forcedHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(forcedLogin), ["UserNameOrEmail"] = staffNoEmailName, ["Password"] = tempPassword, ["Role"] = "NhanVien" }));
-        var forcedDesk = await forcedHttp.GetAsync("/CheckIns");
-        Ensure(forcedDesk.StatusCode == HttpStatusCode.Redirect && forcedDesk.Headers.Location!.ToString().Contains("/Account/ChangePassword"), "After a manager reset the employee must change the password before working.");
-        var changeForm = await forcedHttp.GetStringAsync("/Account/ChangePassword");
-        Ensure(changeForm.Contains("data-rule=\"length\" data-min=\"8\"") && new[] { "upper", "lower", "digit", "symbol", "differs" }.All(r => changeForm.Contains($"data-rule=\"{r}\"")) && changeForm.Contains("password-rules.js"),
-            "Change password lists the Identity password rules live (8 characters, upper, lower, digit, special, differs from the temporary one).");
-        var sameAsTemp = await forcedHttp.PostAsync("/Account/ChangePassword", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(changeForm), ["CurrentPassword"] = tempPassword, ["NewPassword"] = tempPassword, ["ConfirmPassword"] = tempPassword }));
-        Ensure(sameAsTemp.StatusCode == HttpStatusCode.OK && await db.Users.AsNoTracking().AnyAsync(x => x.Id == staffNoEmailId && x.PhaiDoiMatKhau), "The new password must differ from the temporary one the manager knows.");
-        changeForm = await forcedHttp.GetStringAsync("/Account/ChangePassword");
-        var newOwn = password + "N2";
-        var changed = await forcedHttp.PostAsync("/Account/ChangePassword", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(changeForm), ["CurrentPassword"] = tempPassword, ["NewPassword"] = newOwn, ["ConfirmPassword"] = newOwn }));
-        Ensure(changed.StatusCode == HttpStatusCode.Redirect && (await forcedHttp.GetAsync("/CheckIns")).StatusCode == HttpStatusCode.OK, "Once changed, the employee works normally.");
-    }
-    // The manager's audit page lists that reset (regression: an "action" query parameter bound to MVC's route value and hid every row).
+    var newStaffPin = await NextUniquePinAsync(managerPin, staffPin);
+    var setPinForm = await http.GetStringAsync($"/Accounts/SetPin/{staffNoEmailId}");
+    var dupPinRes = await PostAsync("/Accounts/SetPin", setPinForm, new() { ["UserId"] = staffNoEmailId.ToString(), ["UserName"] = staffNoEmailName, ["NewPin"] = managerPin, ["ConfirmPin"] = managerPin });
+    Ensure(dupPinRes.StatusCode == HttpStatusCode.OK && WebUtility.HtmlDecode(await dupPinRes.Content.ReadAsStringAsync()).Contains("Mã đã được dùng"), "Duplicate PIN must be rejected.");
+    Ensure((await PostAsync("/Accounts/SetPin", setPinForm, new() { ["UserId"] = staffNoEmailId.ToString(), ["UserName"] = staffNoEmailName, ["NewPin"] = newStaffPin, ["ConfirmPin"] = newStaffPin })).StatusCode == HttpStatusCode.Redirect, "Manager sets a new PIN for staff.");
+    // Staff roster & shift schedule (D6)
+    var rosterPage = await http.GetStringAsync("/StaffRoster");
+    var rosterPhone = "09" + rng.Next(10000000, 99999999).ToString(CultureInfo.InvariantCulture);
+    var saveStaffRes = await PostAsync("/StaffRoster/SaveStaff", rosterPage, new() { ["HoTen"] = marker + "NS", ["SoDienThoai"] = rosterPhone, ["DangLam"] = "true" });
+    Ensure(saveStaffRes.StatusCode == HttpStatusCode.Redirect, "Manager can add staff roster person.");
+    var nsId = await db.NhanSu.Where(x => x.SoDienThoai == rosterPhone).Select(x => x.MaNhanSu).SingleAsync();
+    var schedDate = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd");
+    rosterPage = await http.GetStringAsync($"/StaffRoster?weekStart={schedDate}");
+    Ensure((await PostAsync("/StaffRoster/AssignShift", rosterPage, new() { ["Ngay"] = schedDate, ["Ca"] = "Sang", ["MaNhanSu"] = nsId.ToString() })).StatusCode == HttpStatusCode.Redirect, "Manager can assign shift.");
+    var dupShift = await PostAsync("/StaffRoster/AssignShift", rosterPage, new() { ["Ngay"] = schedDate, ["Ca"] = "Sang", ["MaNhanSu"] = nsId.ToString() });
+    Ensure(dupShift.StatusCode == HttpStatusCode.Redirect && await db.LichPhanCa.CountAsync(x => x.Ngay == DateTime.Parse(schedDate) && x.Ca == "Sang") == 1, "Duplicate (Ngay, Ca) must be blocked.");
+    // Audit page lists PIN change
     var auditPage = WebUtility.HtmlDecode(await http.GetStringAsync("/AuditLog"));
-    Ensure(auditPage.Contains("Đặt lại mật khẩu") && auditPage.Contains(staffNoEmailName), "The audit log page shows today's password reset.");
+    Ensure(auditPage.Contains("Cấp/đổi mã đăng nhập") && auditPage.Contains(staffNoEmailName), "The audit log page shows today's PIN change.");
     var snapshot = await http.GetAsync("/Home/Snapshot?date=2026-11-18");
     var snapshotHtml = await snapshot.Content.ReadAsStringAsync();
     Ensure(snapshot.IsSuccessStatusCode && snapshotHtml.Contains("data-date=\"2026-11-18\"") && !snapshotHtml.Contains("<html"), "Snapshot must render filtered Razor content without duplicating the document layout.");
@@ -148,15 +223,15 @@ try
     Ensure(decodedSnapshot.Contains("Đăng ký mới") && !decodedSnapshot.Contains("Vắng lâu") && !decodedSnapshot.Contains("Sắp hết hạn"),
         "Dashboard keeps today's figures and the trend; follow-up lists moved to the member filters.");
     Ensure((await http.GetAsync("/Home/Snapshot?date=9999-12-31")).StatusCode == HttpStatusCode.BadRequest, "Out-of-range dashboard date cannot crash aggregation.");
-    var resetForm = await http.GetStringAsync($"/Accounts/ResetPassword/{user.Id}");
-    var resetResult = await PostAsync("/Accounts/ResetPassword", resetForm, new() { ["UserId"] = user.Id.ToString(), ["UserName"] = username, ["NewPassword"] = password, ["ConfirmPassword"] = password });
-    Ensure(resetResult.StatusCode == HttpStatusCode.Redirect, "Manager password reset must work with registered Identity token providers.");
-    Ensure((await http.GetAsync("/Accounts")).StatusCode == HttpStatusCode.Redirect, "A password reset must revoke an existing browser session.");
+    var resetForm = await http.GetStringAsync($"/Accounts/SetPin/{user.Id}");
+    var resetResult = await PostAsync("/Accounts/SetPin", resetForm, new() { ["UserId"] = user.Id.ToString(), ["UserName"] = username, ["NewPin"] = managerPin, ["ConfirmPin"] = managerPin });
+    Ensure(resetResult.StatusCode == HttpStatusCode.Redirect, "Manager PIN update must succeed.");
+    await PostAsync("/Account/Logout", await http.GetStringAsync("/"), new());
     login = await http.GetStringAsync("/Account/Login");
-    await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "QuanLy" });
+    await PostAsync("/Account/Login", login, new() { ["Pin"] = managerPin, ["Role"] = "QuanLy" });
 
-    var unlinked = new AppUser { UserName = username + "_unlinked", NormalizedUserName = (username + "_unlinked").ToUpperInvariant(), SecurityStamp = Guid.NewGuid().ToString(), ConcurrencyStamp = Guid.NewGuid().ToString(), TrangThai = "HoatDong" };
-    unlinked.PasswordHash = new PasswordHasher<AppUser>().HashPassword(unlinked, password);
+    var unlinkedPin = await NextUniquePinAsync(managerPin);
+    var unlinked = new AppUser { UserName = username + "_unlinked", NormalizedUserName = (username + "_unlinked").ToUpperInvariant(), SecurityStamp = Guid.NewGuid().ToString(), ConcurrencyStamp = Guid.NewGuid().ToString(), TrangThai = "HoatDong", MaPinHash = StaffPinRules.HashPin(unlinkedPin, pepper) };
     db.Users.Add(unlinked); await db.SaveChangesAsync();
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = unlinked.Id, RoleId = role.Id }); await db.SaveChangesAsync();
     var editUnlinked = await http.GetAsync($"/Accounts/Edit/{unlinked.Id}");
@@ -331,7 +406,7 @@ try
     {
         string Token(string html) => WebUtility.HtmlDecode(Regex.Match(Regex.Match(html, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
         var otherLogin = await otherHttp.GetStringAsync("/Account/Login");
-        await otherHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(otherLogin), ["UserNameOrEmail"] = unlinked.UserName!, ["Password"] = password, ["Role"] = "QuanLy" }));
+        await otherHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = Token(otherLogin), ["Pin"] = unlinkedPin, ["Role"] = "QuanLy" }));
         var otherForm = await otherHttp.GetStringAsync("/Registrations/Create");
         var ownerMember = new HoiVien { HoTen = marker + "OWNER", SoDienThoai = "0900000095", NgayThamGia = DateTime.Today, TrangThai = "HoatDong" };
         db.HoiVien.Add(ownerMember); await db.SaveChangesAsync();
@@ -550,39 +625,42 @@ try
     foreach (var route in new[] { "/", "/Members", "/Packages", "/CheckIns", "/Goods", "/Equipment", "/Training/Exercises", "/Accounts" })
         Ensure((await http.GetAsync(route)).IsSuccessStatusCode, route + " must render after workflow changes.");
 
+    const string memberPassword = "Workflow@Test2026!";
     var accountForm = await http.GetStringAsync($"/MemberAccounts/Create?memberId={member.MaHoiVien}");
-    var accountValues = new Dictionary<string, string> { ["MemberId"] = member.MaHoiVien.ToString(), ["UserName"] = username + "_member", ["Password"] = password, ["ConfirmPassword"] = password };
+    var accountValues = new Dictionary<string, string> { ["MemberId"] = member.MaHoiVien.ToString(), ["UserName"] = username + "_member", ["Password"] = memberPassword, ["ConfirmPassword"] = memberPassword };
     var createdAccount = await PostAsync("/MemberAccounts/Create", accountForm, accountValues);
     Ensure(createdAccount.StatusCode == HttpStatusCode.Redirect, "Desk staff can create an app account linked to an actual member.");
     var linkedUserId = await db.HoiVien.AsNoTracking().Where(x => x.MaHoiVien == member.MaHoiVien).Select(x => x.MaTaiKhoan).SingleAsync();
     Ensure(linkedUserId.HasValue && !await db.UserRoles.AnyAsync(x => x.UserId == linkedUserId), "Member account must not receive staff or manager permissions.");
+    var memberUserName = await db.Users.AsNoTracking().Where(x => x.Id == linkedUserId!.Value).Select(x => x.UserName!).SingleAsync();
     var memberPasswordHash = await db.Users.AsNoTracking().Where(x => x.Id == linkedUserId!.Value).Select(x => x.PasswordHash).SingleAsync();
-    var employeeResetForm = await http.GetStringAsync($"/Accounts/ResetPassword/{user.Id}");
-    var wrongAccountReset = await PostAsync("/Accounts/ResetPassword", employeeResetForm, new() { ["UserId"] = linkedUserId.Value.ToString(), ["UserName"] = username + "_member", ["NewPassword"] = password + "Wrong", ["ConfirmPassword"] = password + "Wrong" });
-    Ensure(wrongAccountReset.StatusCode == HttpStatusCode.OK && (await db.Users.AsNoTracking().Where(x => x.Id == linkedUserId.Value).Select(x => x.PasswordHash).SingleAsync()) == memberPasswordHash, "Employee account administration must never reset a member app account.");
-    Ensure((await http.GetStringAsync($"/Members/Details/{member.MaHoiVien}")).Contains(username + "_member"), "Staff can look up the linked member username without exposing its password.");
+    var employeeResetForm = await http.GetStringAsync($"/Accounts/SetPin/{user.Id}");
+    var wrongAccountReset = await PostAsync("/Accounts/SetPin", employeeResetForm, new() { ["UserId"] = linkedUserId.Value.ToString(), ["UserName"] = username + "_member", ["NewPin"] = "987654", ["ConfirmPin"] = "987654" });
+    Ensure(wrongAccountReset.StatusCode == HttpStatusCode.OK && (await db.Users.AsNoTracking().Where(x => x.Id == linkedUserId.Value).Select(x => x.PasswordHash).SingleAsync()) == memberPasswordHash, "Employee account administration must never alter a member app account.");
+    Ensure((await http.GetStringAsync($"/Members/Details/{member.MaHoiVien}")).Contains(memberUserName), "Staff can look up the linked member username without exposing its password.");
     var duplicateAccount = await PostAsync("/MemberAccounts/Create", accountForm, accountValues);
-    Ensure(duplicateAccount.StatusCode == HttpStatusCode.OK && await db.Users.CountAsync(x => x.UserName == username + "_member") == 1, "Repeated provisioning must not create an orphan or duplicate account.");
-    Ensure(!(await http.GetStringAsync("/Accounts")).Contains(username + "_member"), "Staff account list must not mix member app accounts.");
+    Ensure(duplicateAccount.StatusCode == HttpStatusCode.OK && await db.Users.CountAsync(x => x.UserName == memberUserName) == 1, "Repeated provisioning must not create an orphan or duplicate account.");
+    Ensure(!(await http.GetStringAsync("/Accounts")).Contains(memberUserName), "Staff account list must not mix member app accounts.");
     var resetMemberForm = await http.GetStringAsync($"/MemberAccounts/ResetPassword?memberId={member.MaHoiVien}");
-    var resetMember = await PostAsync("/MemberAccounts/ResetPassword", resetMemberForm, new() { ["MemberId"] = member.MaHoiVien.ToString(), ["Password"] = password, ["ConfirmPassword"] = password });
+    var resetMember = await PostAsync("/MemberAccounts/ResetPassword", resetMemberForm, new() { ["MemberId"] = member.MaHoiVien.ToString(), ["Password"] = memberPassword, ["ConfirmPassword"] = memberPassword });
     Ensure(resetMember.StatusCode == HttpStatusCode.Redirect, "Manager can reset the linked app account password.");
 
     var anotherMemberId = await db.HoiVien.Where(x => x.HoTen == marker + "NEW").Select(x => x.MaHoiVien).SingleAsync();
     var concurrentForm = await http.GetStringAsync($"/MemberAccounts/Create?memberId={anotherMemberId}");
     var concurrent = await Task.WhenAll(
-        PostAsync("/MemberAccounts/Create", concurrentForm, new() { ["MemberId"] = anotherMemberId.ToString(), ["UserName"] = username + "_race_a", ["Password"] = password, ["ConfirmPassword"] = password }),
-        PostAsync("/MemberAccounts/Create", concurrentForm, new() { ["MemberId"] = anotherMemberId.ToString(), ["UserName"] = username + "_race_b", ["Password"] = password, ["ConfirmPassword"] = password }));
+        PostAsync("/MemberAccounts/Create", concurrentForm, new() { ["MemberId"] = anotherMemberId.ToString(), ["UserName"] = username + "_race_a", ["Password"] = memberPassword, ["ConfirmPassword"] = memberPassword }),
+        PostAsync("/MemberAccounts/Create", concurrentForm, new() { ["MemberId"] = anotherMemberId.ToString(), ["UserName"] = username + "_race_b", ["Password"] = memberPassword, ["ConfirmPassword"] = memberPassword }));
     Ensure(concurrent.Count(x => x.StatusCode == HttpStatusCode.Redirect) == 1 && concurrent.Count(x => x.StatusCode == HttpStatusCode.OK) == 1, "Concurrent provisioning must save one account and reject the other safely.");
-    Ensure(await db.Users.CountAsync(x => x.UserName == username + "_race_a" || x.UserName == username + "_race_b") == 1, "Rejected concurrent provisioning cannot leave an orphan user.");
+    var anotherPhone = await db.HoiVien.Where(x => x.MaHoiVien == anotherMemberId).Select(x => x.SoDienThoai.Trim()).SingleAsync();
+    Ensure(await db.Users.CountAsync(x => x.UserName == anotherPhone || x.UserName == username + "_race_a" || x.UserName == username + "_race_b") == 1, "Rejected concurrent provisioning cannot leave an orphan user.");
 
     using (var memberHandler = new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
     using (var memberHttp = new HttpClient(memberHandler) { BaseAddress = http.BaseAddress })
     {
         var memberLogin = await memberHttp.GetStringAsync("/Account/Login");
         var token = WebUtility.HtmlDecode(Regex.Match(Regex.Match(memberLogin, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
-        await memberHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["UserNameOrEmail"] = username + "_member", ["Password"] = password, ["Role"] = "NhanVien" }));
-        Ensure((await memberHttp.GetAsync("/")).StatusCode == HttpStatusCode.Redirect, "A valid member password must never grant access to the staff dashboard.");
+        await memberHttp.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["Pin"] = "000000", ["Role"] = "NhanVien" }));
+        Ensure((await memberHttp.GetAsync("/")).StatusCode == HttpStatusCode.Redirect, "A member without a staff PIN must never access the staff dashboard.");
     }
 
     // Training profiles, plan suggestion and approval belong to the member app, not the staff web.
@@ -601,9 +679,9 @@ try
     await db.SaveChangesAsync();
     foreach (Cookie cookie in handler.CookieContainer.GetAllCookies()) cookie.Expired = true;
     login = await http.GetStringAsync("/Account/Login");
-    var staffWrongRole = await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "QuanLy" });
-    Ensure(staffWrongRole.StatusCode == HttpStatusCode.OK, "Employee credentials must not sign in through the manager selection.");
-    await PostAsync("/Account/Login", login, new() { ["UserNameOrEmail"] = username, ["Password"] = password, ["Role"] = "NhanVien" });
+    var staffWrongRole = await PostAsync("/Account/Login", login, new() { ["Pin"] = managerPin, ["Role"] = "QuanLy" });
+    Ensure(staffWrongRole.StatusCode == HttpStatusCode.OK, "Employee PIN must not sign in through the manager selection.");
+    await PostAsync("/Account/Login", login, new() { ["Pin"] = managerPin, ["Role"] = "NhanVien" });
     var staffLanding = await http.GetAsync("/");
     Ensure(staffLanding.StatusCode == HttpStatusCode.Redirect && staffLanding.Headers.Location!.ToString().Contains("/CheckIns"), "Desk staff must land on Check-in, not the manager dashboard.");
     var staffHome = WebUtility.HtmlDecode(await http.GetStringAsync("/CheckIns"));
@@ -626,7 +704,8 @@ try
     var staffWrite = await PostAsync("/Organization/Setup", await http.GetStringAsync("/Registrations/Create"), new() { ["OrganizationName"] = "forbidden" });
     Ensure(staffWrite.StatusCode == HttpStatusCode.Redirect && staffWrite.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot configure operator data.");
     var staffReset = await http.GetAsync($"/MemberAccounts/ResetPassword?memberId={member.MaHoiVien}");
-    Ensure(staffReset.StatusCode == HttpStatusCode.Redirect && staffReset.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot reset member credentials.");
+    // Swarm 19 B3: desk staff handle forgot-password requests, so they may open the member reset page.
+    Ensure(staffReset.StatusCode == HttpStatusCode.OK, "Desk staff can reset a member app password (B3 forgot-password flow).");
     var staffCancel = await PostAsync($"/Registrations/Cancel/{saved.MaDangKy}", await http.GetStringAsync("/Registrations/Create"), new());
     Ensure(staffCancel.StatusCode == HttpStatusCode.Redirect && staffCancel.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot cancel registrations.");
     var staffDraftCancel = await PostAsync($"/Registrations/Cancel/{staffDraftRegistrationId}", await http.GetStringAsync($"/Registrations/Details/{staffDraftRegistrationId}"), new());
@@ -753,6 +832,7 @@ async Task CleanupAsync()
 {
     db.ChangeTracker.Clear();
     var ids = await db.HoiVien.Where(x => x.HoTen.StartsWith(marker)).Select(x => x.MaHoiVien).ToListAsync();
+    var memberAccountIds = await db.HoiVien.Where(x => x.HoTen.StartsWith(marker) && x.MaTaiKhoan != null).Select(x => x.MaTaiKhoan!.Value).ToListAsync();
     var registrations = await db.DangKyGoiTap.Where(x => ids.Contains(x.MaHoiVien)).Select(x => x.MaDangKy).ToListAsync();
     var plans = await db.KeHoachTapLuyen.Where(x => ids.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach).ToListAsync();
     db.BuoiTap.RemoveRange(db.BuoiTap.Where(x => plans.Contains(x.MaKeHoach)));
@@ -784,11 +864,16 @@ async Task CleanupAsync()
     await db.ThietBi.Where(x => x.TenThietBi.StartsWith(marker)).ExecuteDeleteAsync();
     db.GoiTap.RemoveRange(db.GoiTap.Where(x => x.TenGoi.StartsWith(marker)));
     await db.CaLam.Where(x => db.NhanVien.Any(n => n.MaNhanVien == x.MaNhanVien && n.HoTen == marker)).ExecuteDeleteAsync();
+    var testStaffIds = await db.NhanSu.Where(x => x.HoTen.StartsWith(marker)).Select(x => x.MaNhanSu).ToListAsync();
+    await db.LichPhanCa.Where(x => testStaffIds.Contains(x.MaNhanSu)).ExecuteDeleteAsync();
+    await db.NhanSu.Where(x => testStaffIds.Contains(x.MaNhanSu)).ExecuteDeleteAsync();
     await db.NhatKyThaoTac.Where(x => x.TenDangNhap.StartsWith("fitgym_workflow_")).ExecuteDeleteAsync();
     db.NhanVien.RemoveRange(db.NhanVien.Where(x => x.HoTen == marker));
     await db.SaveChangesAsync();
-    var users = db.Users.Where(x => x.UserName == username || x.UserName == username + "_member" || x.UserName == username + "_unlinked" || x.UserName == username + "_race_a" || x.UserName == username + "_race_b" || x.UserName == username + "_staff_no_email");
-    db.UserRoles.RemoveRange(db.UserRoles.Where(x => users.Select(u => u.Id).Contains(x.UserId)));
+    var users = db.Users.Where(x => x.UserName == username || x.UserName == username + "_member" || x.UserName == username + "_unlinked" || x.UserName == username + "_race_a" || x.UserName == username + "_race_b" || x.UserName == username + "_staff_no_email" || memberAccountIds.Contains(x.Id));
+    var userIds = await users.Select(u => u.Id).ToListAsync();
+    await db.NhatKyDangNhap.Where(x => x.MaTaiKhoan != null && userIds.Contains(x.MaTaiKhoan.Value)).ExecuteDeleteAsync();
+    db.UserRoles.RemoveRange(db.UserRoles.Where(x => userIds.Contains(x.UserId)));
     db.Users.RemoveRange(users); await db.SaveChangesAsync();
 }
 static string VndMoneyText(decimal amount) => amount.ToString("#,0", CultureInfo.GetCultureInfo("vi-VN")) + " VND";

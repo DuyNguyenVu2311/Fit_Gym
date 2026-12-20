@@ -111,3 +111,65 @@ JOIN MAU_BUOI_TAP bu ON bu.MaMau = l.MaMau
 JOIN MAU_BAI_TAP b ON b.MaMau = bu.MaMau AND b.ThuTrongTuan = bu.ThuTrongTuan
 JOIN BAI_TAP bt ON bt.MaBaiTap = b.MaBaiTap;
 GO
+
+-- 6. Truy vết ca làm từ NHAT_KY_THAO_TAC: gán ca và người trực theo GIỜ VIỆT NAM của thao tác (không theo tài khoản),
+-- kèm cờ LechCa (tài khoản ca sáng thao tác trong ca chiều hoặc ngược lại), NgoaiCa (22:00-06:00),
+-- KhongCoLich (chưa xếp lịch cho ngày/ca đó), QuaCa (tài khoản ca thao tác sau giờ kết thúc ca mà chưa chốt ca).
+CREATE OR ALTER VIEW dbo.vw_TruyVetCa
+AS
+WITH ThaoTacVN AS (
+    SELECT nk.MaNhatKy,
+           nk.MaTaiKhoan,
+           nk.TenDangNhap,
+           DATEADD(hour, 7, nk.ThoiGian) AS ThoiDiemVN,
+           nk.ThoiGian AS ThoiDiemUtc,
+           CAST(DATEADD(hour, 7, nk.ThoiGian) AS date) AS NgayVN,
+           DATEPART(hour, DATEADD(hour, 7, nk.ThoiGian)) AS GioVN,
+           nk.HanhDong,
+           nk.DoiTuong,
+           nk.MaDoiTuong,
+           nk.ChiTiet,
+           nv.MaNhanVien,
+           nv.CaPhuTrach
+    FROM dbo.NHAT_KY_THAO_TAC nk
+    LEFT JOIN dbo.NHAN_VIEN nv ON nv.MaTaiKhoan = nk.MaTaiKhoan
+)
+SELECT t.MaNhatKy,
+       t.ThoiDiemVN,
+       t.TenDangNhap AS TaiKhoan,
+       t.HanhDong,
+       t.DoiTuong,
+       t.MaDoiTuong,
+       t.ChiTiet,
+       CASE WHEN t.GioVN >= 6 AND t.GioVN < 14 THEN 'Sang'
+            WHEN t.GioVN >= 14 AND t.GioVN < 22 THEN 'Chieu'
+            ELSE NULL END AS CaThaoTac,
+       ns.HoTen AS NguoiTruc,
+       ns.SoDienThoai AS SoDienThoaiNguoiTruc,
+       t.CaPhuTrach AS CaCuaTaiKhoan,
+       CAST(CASE WHEN t.CaPhuTrach IS NOT NULL
+                  AND ((t.CaPhuTrach = 'Sang' AND t.GioVN >= 14 AND t.GioVN < 22)
+                    OR (t.CaPhuTrach = 'Chieu' AND t.GioVN >= 6 AND t.GioVN < 14))
+                 THEN 1 ELSE 0 END AS bit) AS LechCa,
+       CAST(CASE WHEN t.GioVN < 6 OR t.GioVN >= 22 THEN 1 ELSE 0 END AS bit) AS NgoaiCa,
+       CAST(CASE WHEN (t.GioVN >= 6 AND t.GioVN < 22) AND ns.MaNhanSu IS NULL THEN 1 ELSE 0 END AS bit) AS KhongCoLich,
+       CAST(CASE WHEN t.MaNhanVien IS NOT NULL AND (
+                    (t.CaPhuTrach = 'Sang' AND (t.GioVN >= 14 OR t.GioVN < 6))
+                 OR (t.CaPhuTrach = 'Chieu' AND (t.GioVN >= 22 OR t.GioVN < 6))
+                 )
+                 AND NOT EXISTS (
+                    SELECT 1 FROM dbo.CA_LAM cl
+                    WHERE cl.MaNhanVien = t.MaNhanVien
+                      AND cl.DenLuc >= DATEADD(hour, CASE WHEN t.CaPhuTrach = 'Sang' THEN 14 - 7 ELSE 22 - 7 END, CAST(t.NgayVN AS datetime2))
+                      AND cl.DenLuc <= t.ThoiDiemUtc
+                 )
+                 THEN 1 ELSE 0 END AS bit) AS QuaCa
+FROM ThaoTacVN t
+LEFT JOIN dbo.LICH_PHAN_CA l
+       ON l.Ngay = t.NgayVN
+      AND l.Ca = CASE WHEN t.GioVN >= 6 AND t.GioVN < 14 THEN 'Sang'
+                      WHEN t.GioVN >= 14 AND t.GioVN < 22 THEN 'Chieu'
+                      ELSE NULL END
+LEFT JOIN dbo.NHAN_SU ns ON ns.MaNhanSu = l.MaNhanSu;
+GO
+

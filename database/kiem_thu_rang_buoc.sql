@@ -117,6 +117,12 @@ INSERT #fx VALUES ('cidc', SCOPE_IDENTITY());
 INSERT YEU_CAU_DAT_LAI_MAT_KHAU (MaHoiVien, SoDienThoai, TrangThai, GhiChu, NgayTao, MaNhanVienXuLy, NgayXuLy)
 SELECT h.id, N'0900000001', 'ChoXuLy', N'KT quên mật khẩu', @now, n.id, @now FROM #fx h CROSS JOIN #fx n WHERE h.ten='hv' AND n.ten='nv';
 INSERT #fx VALUES ('ycmk', SCOPE_IDENTITY());
+INSERT NHAN_SU (HoTen, SoDienThoai, DangLam) VALUES (N'KT nhân sự 1', '0900000011', 1); INSERT #fx VALUES ('ns', SCOPE_IDENTITY());
+INSERT NHAN_SU (HoTen, SoDienThoai, DangLam) VALUES (N'KT nhân sự 2', '0900000012', 1); INSERT #fx VALUES ('ns2', SCOPE_IDENTITY());
+INSERT LICH_PHAN_CA (Ngay, Ca, MaNhanSu) SELECT CAST('2099-01-01' AS date), 'Sang', id FROM #fx WHERE ten='ns';
+INSERT #fx VALUES ('lpc', SCOPE_IDENTITY());
+INSERT NHAT_KY_DANG_NHAP (ThoiDiem, DiaChiIp, VaiTro, KetQua, MaTaiKhoan, NgoaiCa) SELECT @now, '127.0.0.1', 'NhanVien', 'ThanhCong', id, 0 FROM #fx WHERE ten='unv';
+INSERT #fx VALUES ('nkdn', SCOPE_IDENTITY());
 -- Các dòng nutrition dưới đây chỉ là fixture ràng buộc, không phải dữ liệu dinh dưỡng mẫu.
 INSERT NOI_BAN (TenNoiBan, LoaiNoiBan) VALUES (N'KT nơi bán', 'SieuThi'); INSERT #fx VALUES ('nban', SCOPE_IDENTITY());
 INSERT NGUONG_AN_TOAN (MaNguong, GiaTri, DonVi, MucCanhBao, DieuKienApDung, Nguon)
@@ -394,6 +400,20 @@ EXEC #thu 'S19UQ02', N'IX_CHECKIN_DAU_CO_MaCheckIn_NhomCo: trùng nhóm cơ tron
 EXEC #thu 'S19UQ03a', N'IX_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai_ChoXuLy: hai yêu cầu ChoXuLy cùng số', 'LOI', N'INSERT YEU_CAU_DAT_LAI_MAT_KHAU (MaHoiVien, SoDienThoai, TrangThai, NgayTao) VALUES ({hv}, N''0900000001'', ''ChoXuLy'', SYSUTCDATETIME())', 'IX_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai_ChoXuLy';
 EXEC #thu 'S19UQ03b', N'IX_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai_ChoXuLy: yêu cầu đã xử lý không chặn yêu cầu mới', 'OK', N'INSERT YEU_CAU_DAT_LAI_MAT_KHAU (MaHoiVien, SoDienThoai, TrangThai, NgayTao) VALUES ({hv}, N''0900000001'', ''DaXuLy'', SYSUTCDATETIME())';
 EXEC #thu 'S19FKC1', N'CASCADE CHECKIN_NGHI_NGOI: xóa check-in xóa luôn chi tiết đau cơ', 'OK', N'DELETE FROM CHECKIN_NGHI_NGOI WHERE MaCheckIn = {cinn}; IF EXISTS (SELECT 1 FROM CHECKIN_DAU_CO WHERE MaCheckIn = {cinn}) THROW 50005, N''Còn chi tiết đau cơ'', 1;';
+
+-- ===== Vòng 20: CHECK, UNIQUE và FK cho mã 6 số, nhân sự, lịch phân ca, nhật ký đăng nhập =====
+EXEC #thu 'V20CK01', N'CK_AspNetUsers_MaPinHash: hash không đủ 64 ký tự hex', 'LOI', N'UPDATE AspNetUsers SET MaPinHash = ''123456'' WHERE Id = {unv}', 'CK_AspNetUsers_MaPinHash';
+EXEC #thu 'V20CK02', N'CK_AspNetUsers_MaPinHash: hash 64 ký tự hex hợp lệ', 'OK', N'UPDATE AspNetUsers SET MaPinHash = REPLICATE(''a'', 64) WHERE Id = {unv}';
+EXEC #thu 'V20UQ01', N'IX_AspNetUsers_MaPinHash: trùng mã hash giữa hai tài khoản', 'LOI', N'UPDATE AspNetUsers SET MaPinHash = REPLICATE(''b'', 64) WHERE Id = {unv}; UPDATE AspNetUsers SET MaPinHash = REPLICATE(''b'', 64) WHERE Id = {uhv};', 'IX_AspNetUsers_MaPinHash';
+EXEC #thu 'V20CK03', N'CK_NHAN_VIEN_CaPhuTrach: ca ngoài Sang/Chieu', 'LOI', N'UPDATE NHAN_VIEN SET CaPhuTrach = ''Toi'' WHERE MaNhanVien = {nv}', 'CK_NHAN_VIEN_CaPhuTrach';
+EXEC #thu 'V20UQ02', N'IX_NHAN_VIEN_CaPhuTrach: hai nhân viên cùng giữ ca Sang', 'LOI', N'UPDATE NHAN_VIEN SET CaPhuTrach = ''Sang'' WHERE MaNhanVien = {nv}; INSERT NHAN_VIEN (MaTaiKhoan, HoTen, ChucVu, NgayVaoLam, TrangThai, CaPhuTrach) VALUES ({uhv}, N''KT trùng ca'', N''NV'', CAST(GETDATE() AS date), N''HoatDong'', ''Sang'');', 'IX_NHAN_VIEN_CaPhuTrach';
+EXEC #thu 'V20CK04', N'CK_NHAN_SU_SoDienThoai: SĐT nhân sự sai định dạng', 'LOI', N'UPDATE NHAN_SU SET SoDienThoai = ''12345'' WHERE MaNhanSu = {ns}', 'CK_NHAN_SU_SoDienThoai';
+EXEC #thu 'V20UQ03', N'IX_NHAN_SU_SoDienThoai: trùng SĐT nhân sự', 'LOI', N'INSERT NHAN_SU (HoTen, SoDienThoai, DangLam) VALUES (N''KT trùng'', ''0900000011'', 1)', 'IX_NHAN_SU_SoDienThoai';
+EXEC #thu 'V20CK05', N'CK_LICH_PHAN_CA_Ca: ca trực ngoài Sang/Chieu', 'LOI', N'INSERT LICH_PHAN_CA (Ngay, Ca, MaNhanSu) VALUES (DATEADD(day, 1, CAST(GETDATE() AS date)), ''Dem'', {ns})', 'CK_LICH_PHAN_CA_Ca';
+EXEC #thu 'V20UQ04', N'IX_LICH_PHAN_CA_Ngay_Ca: trùng (Ngay, Ca)', 'LOI', N'INSERT LICH_PHAN_CA (Ngay, Ca, MaNhanSu) SELECT Ngay, Ca, {ns2} FROM LICH_PHAN_CA WHERE MaLich = {lpc}', 'IX_LICH_PHAN_CA_Ngay_Ca';
+EXEC #thu 'V20CK06', N'CK_NHAT_KY_DANG_NHAP_VaiTro: vai trò ngoài QuanLy/NhanVien', 'LOI', N'UPDATE NHAT_KY_DANG_NHAP SET VaiTro = ''HoiVien'' WHERE Ma = {nkdn}', 'CK_NHAT_KY_DANG_NHAP_VaiTro';
+EXEC #thu 'V20CK07', N'CK_NHAT_KY_DANG_NHAP_KetQua: kết quả ngoài danh sách', 'LOI', N'UPDATE NHAT_KY_DANG_NHAP SET KetQua = ''Khac'' WHERE Ma = {nkdn}', 'CK_NHAT_KY_DANG_NHAP_KetQua';
+EXEC #thu 'V20CK08', N'CK_NHAT_KY_DANG_NHAP_KetQua: DangXuat hợp lệ', 'OK', N'INSERT NHAT_KY_DANG_NHAP (ThoiDiem, DiaChiIp, VaiTro, KetQua, MaTaiKhoan, NgoaiCa) VALUES (SYSUTCDATETIME(), ''127.0.0.1'', ''NhanVien'', ''DangXuat'', {unv}, 0)';
 
 -- Biến bảng không bị ROLLBACK hoàn tác, nên chép kết quả ra trước khi hoàn tác dữ liệu nền.
 DECLARE @kq TABLE (STT int, Ma nvarchar(12), RangBuoc nvarchar(220), MongDoi varchar(3), ThucTe varchar(3), KetQua nvarchar(10), Loi nvarchar(300));

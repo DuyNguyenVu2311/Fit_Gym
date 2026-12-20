@@ -10,6 +10,7 @@ public sealed class NhanVien
     public string ChucVu { get; set; } = string.Empty;
     public DateTime NgayVaoLam { get; set; }
     public string TrangThai { get; set; } = string.Empty;
+    public string? CaPhuTrach { get; set; }
 }
 
 public sealed class HoiVien
@@ -484,4 +485,34 @@ public sealed class BaoLuu
     public DateTime NgayTao { get; set; }
     public int? MaNguoiDuyet { get; set; }
     public DateTime? NgayDuyet { get; set; }
+}
+
+/// <summary>Real staff member on the gym roster (separate from shared shift login accounts).</summary>
+public sealed class NhanSu
+{
+    public int MaNhanSu { get; set; }
+    public string HoTen { get; set; } = string.Empty;
+    public string SoDienThoai { get; set; } = string.Empty;
+    public bool DangLam { get; set; } = true;
+}
+
+/// <summary>Scheduled shift assignment: one real staff member per (Ngay, Ca).</summary>
+public sealed class LichPhanCa
+{
+    public int MaLich { get; set; }
+    public DateTime Ngay { get; set; }
+    public string Ca { get; set; } = string.Empty;
+    public int MaNhanSu { get; set; }
+}
+
+/// <summary>Staff web login/logout/lockout audit log in SQL Server.</summary>
+public sealed class NhatKyDangNhap
+{
+    public int Ma { get; set; }
+    public DateTime ThoiDiem { get; set; }
+    public string DiaChiIp { get; set; } = string.Empty;
+    public string VaiTro { get; set; } = string.Empty;
+    public string KetQua { get; set; } = string.Empty;
+    public int? MaTaiKhoan { get; set; }
+    public bool NgoaiCa { get; set; }
 }

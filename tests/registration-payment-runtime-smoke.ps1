@@ -1,8 +1,7 @@
 param(
-    [Parameter(Mandatory)][string]$BootstrapUser,
-    [Parameter(Mandatory)][string]$BootstrapPassword,
+    [Parameter(Mandatory)][string]$BootstrapPin,
     [Parameter(Mandatory)][string]$OperatorUser,
-    [Parameter(Mandatory)][string]$OperatorPassword,
+    [Parameter(Mandatory)][string]$OperatorPin,
     [string]$OperatorRole = 'QuanLy',
     [string]$BaseUrl = 'https://localhost:7295'
 )
@@ -19,16 +18,15 @@ function Get-Token([string]$Html) {
     return $match.Groups[1].Value
 }
 
-function Login([string]$UserName, [string]$Password, [string]$Cookie, [string]$Role) {
+function Login([string]$Pin, [string]$Cookie, [string]$Role) {
     $html = curl.exe -k -s -c $Cookie "$BaseUrl/Account/Login"
     $token = Get-Token $html
     $status = curl.exe -k -s -o NUL -w '%{http_code}' -b $Cookie -c $Cookie `
         -X POST "$BaseUrl/Account/Login" `
         --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode "UserNameOrEmail=$UserName" `
         --data-urlencode "Role=$Role" `
-        --data-urlencode "Password=$Password"
-    if ($status -ne '302') { throw "Login for $UserName returned HTTP $status." }
+        --data-urlencode "Pin=$Pin"
+    if ($status -ne '302') { throw "Login for role $Role returned HTTP $status." }
 }
 
 function Read-RedirectId {
@@ -40,33 +38,21 @@ function Read-RedirectId {
 }
 
 try {
-    Login $BootstrapUser $BootstrapPassword $bootstrapCookie 'QuanLy'
+    Login $BootstrapPin $bootstrapCookie 'QuanLy'
     $accountForm = curl.exe -k -s -b $bootstrapCookie "$BaseUrl/Accounts/Create"
     $token = Get-Token $accountForm
     $accountStatus = curl.exe -k -s -o $body -D $headers -w '%{http_code}' -b $bootstrapCookie `
         -X POST "$BaseUrl/Accounts/Create" `
         --data-urlencode "__RequestVerificationToken=$token" `
         --data-urlencode "UserName=$OperatorUser" `
-        --data-urlencode "Email=$OperatorUser@example.test" `
-        --data-urlencode "Password=$OperatorPassword" `
+        --data-urlencode "Pin=$OperatorPin" `
         --data-urlencode 'HoTen=__FITGYM_TEST_OPERATOR__' `
         --data-urlencode 'ChucVu=Quan ly kiem thu' `
         --data-urlencode "NgayVaoLam=$([DateTime]::Today.ToString('yyyy-MM-dd'))" `
         --data-urlencode 'Role=QuanLy'
     if ($accountStatus -ne '302') { throw "Operator creation returned HTTP $accountStatus." }
 
-    Login $OperatorUser $OperatorPassword $operatorCookie $OperatorRole
-    # A new account starts with the manager-chosen password and must replace it before any other page opens.
-    $changeForm = curl.exe -k -s -b $operatorCookie "$BaseUrl/Account/ChangePassword"
-    $token = Get-Token $changeForm
-    $operatorNewPassword = "$OperatorPassword-N1"
-    $changeStatus = curl.exe -k -s -o NUL -w '%{http_code}' -b $operatorCookie -c $operatorCookie `
-        -X POST "$BaseUrl/Account/ChangePassword" `
-        --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode "CurrentPassword=$OperatorPassword" `
-        --data-urlencode "NewPassword=$operatorNewPassword" `
-        --data-urlencode "ConfirmPassword=$operatorNewPassword"
-    if ($changeStatus -ne '302') { throw "Operator first password change returned HTTP $changeStatus." }
+    Login $OperatorPin $operatorCookie $OperatorRole
 
     $run = (Get-Date).ToString('HHmmss') # unique per run so the smoke can be repeated on one database
     $packageForm = curl.exe -k -s -b $operatorCookie "$BaseUrl/Packages/Create"

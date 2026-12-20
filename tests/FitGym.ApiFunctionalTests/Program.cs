@@ -737,9 +737,8 @@ try
         "The previous password must no longer sign in after a change.");
     var employeeLogin = await http.PostAsJsonAsync("/api/auth/login", new
     { userNameOrEmail = "fitgym_api_employee_test", password = memberPassword });
-    Ensure((int)employeeLogin.StatusCode == 403 &&
-           (await employeeLogin.Content.ReadAsStringAsync()).Contains("Tài khoản nhân viên hoặc quản lý đăng nhập trên trang web."),
-        "An employee account must not sign in to the member app.");
+    Ensure((int)employeeLogin.StatusCode == 401,
+        "An employee account must be rejected with 401 at /api/auth/login without leaking role.");
     await LoginMemberAsync(changedPassword);
 
     foreach (var endpoint in new[]
@@ -1032,8 +1031,8 @@ try
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = memberUser.Id, RoleId = staffRole.Id }); await db.SaveChangesAsync();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Role changes must invalidate previously issued claims.");
     Ensure((int)(await http.PostAsJsonAsync("/api/auth/login", new
-    { userNameOrEmail = memberUserName, password = changedPassword + "Final1!" })).StatusCode == 403,
-        "A member promoted to NhanVien must no longer sign in to the member app.");
+    { userNameOrEmail = memberUserName, password = changedPassword + "Final1!" })).StatusCode == 401,
+        "A member promoted to NhanVien must be rejected with 401 at /api/auth/login.");
 
     // Five wrong passwords lock the account; the app must be told it is locked, not that the password is wrong.
     // Fixture users skip UserManager.CreateAsync, so lockout is not on by default as it is for real accounts.
