@@ -1,7 +1,24 @@
 @model FitGym.Web.Models.Account.LoginViewModel
 @inject FitGym.Application.Features.Organization.IOrganizationService OrganizationService
 @using FitGym.Application.Security
-@{ Layout = null; var organization = await OrganizationService.GetPublicAsync(); }
+@{
+    Layout = null;
+    var organization = await OrganizationService.GetPublicAsync();
+    var nowUtc = DateTime.UtcNow;
+    var nowVn = StaffPinRules.ToVietnamTime(nowUtc);
+    var shiftLabel = StaffPinRules.ResolveShift(nowUtc) switch
+    {
+        StaffPinRules.ShiftMorning => "Ca sáng · 06:00–14:00",
+        StaffPinRules.ShiftAfternoon => "Ca chiều · 14:00–22:00",
+        _ => "Ngoài giờ ca"
+    };
+    var isLocked = Model.LockedUntilUtc.HasValue && Model.LockedUntilUtc.Value > nowUtc;
+    var lockSeconds = isLocked ? Math.Max(0, (int)Math.Ceiling((Model.LockedUntilUtc!.Value - nowUtc).TotalSeconds)) : 0;
+    var lockCountdown = $"{lockSeconds / 60}:{lockSeconds % 60:00}";
+    var hasError = !ViewData.ModelState.IsValid && !isLocked;
+    var hasPostState = !ViewData.ModelState.IsValid || Model.LockedUntilUtc.HasValue;
+    var hasRoleQuery = !string.IsNullOrEmpty(Context.Request.Query["role"]);
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -14,39 +31,112 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/fitgym.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
 </head>
 <body class="operations-app login-page">
     <partial name="_Icons" />
     <main class="login-main">
-        <section class="login-card" aria-labelledby="login-title">
-            <div class="login-brand">@if (organization.HasLogo) { <img class="organization-brand-logo" src="@Url.Action("Logo", "Organization")" alt="" /> } else { <span class="brand-mark" aria-hidden="true">@(string.IsNullOrEmpty(organization.DisplayName) ? "F" : organization.DisplayName[..1].ToUpperInvariant())</span> }<strong>@organization.DisplayName</strong></div>
+        <section class="login-card @(isLocked ? "is-locked" : string.Empty)" aria-labelledby="login-title" data-login-card>
+            <header class="login-head">
+                <div class="login-brand">
+                    @if (organization.HasLogo)
+                    {
+                        <img class="organization-brand-logo" src="@Url.Action("Logo", "Organization")" alt="" />
+                    }
+                    else
+                    {
+                        <span class="brand-mark" aria-hidden="true">@(string.IsNullOrEmpty(organization.DisplayName) ? "F" : organization.DisplayName[..1].ToUpperInvariant())</span>
+                    }
+                    <strong>@organization.DisplayName</strong>
+                </div>
+                <div class="login-clock" data-server-utc="@nowUtc.ToString("O")" aria-live="off">
+                    <time datetime="@nowVn.ToString("yyyy-MM-ddTHH:mm:ss")" data-vn-clock>@nowVn.ToString("HH:mm:ss")</time>
+                    <span data-vn-shift>@shiftLabel</span>
+                </div>
+            </header>
+
             <h1 id="login-title">Đăng nhập</h1>
-            <p class="login-intro">Chọn vai trò và nhập mã 6 số</p>
-            <form asp-action="Login" asp-controller="Account" method="post" class="login-form">
+
+            <form asp-action="Login"
+                  asp-controller="Account"
+                  method="post"
+                  class="login-form"
+                  id="login-form"
+                  novalidate
+                  data-has-post-state="@hasPostState.ToString().ToLowerInvariant()"
+                  data-has-role-query="@hasRoleQuery.ToString().ToLowerInvariant()"
+                  data-locked-role="@(isLocked ? Model.Role : string.Empty)">
                 <input asp-for="ReturnUrl" type="hidden" />
-                <div asp-validation-summary="ModelOnly" class="login-validation" role="alert"></div>
-                @if (Model.LockedUntilUtc is { } lockedUntil)
-                {
-                    <div class="alert alert-warning" data-locked-until="@lockedUntil.ToString("O")">
-                        Tài khoản tạm khóa đến @StaffPinRules.ToVietnamTime(lockedUntil).ToString("HH:mm:ss").
-                    </div>
-                }
-                <fieldset class="login-role-choice">
-                    <legend>Vai trò</legend>
-                    <div class="role-seg">
-                        <label><input type="radio" name="Role" value="@FitGymRoles.NhanVien" checked="@(Model.Role != FitGymRoles.QuanLy)" /><span><svg class="icon"><use href="#i-user" /></svg>Nhân viên</span></label>
-                        <label><input type="radio" name="Role" value="@FitGymRoles.QuanLy" checked="@(Model.Role == FitGymRoles.QuanLy)" /><span><svg class="icon"><use href="#i-settings" /></svg>Quản lý</span></label>
+                <input asp-for="Pin" type="hidden" id="Pin" value="" />
+
+                <div class="login-alert login-alert-lock"
+                     role="alert"
+                     aria-live="polite"
+                     data-lock-banner
+                     data-locked-until="@(isLocked ? Model.LockedUntilUtc!.Value.ToString("O") : string.Empty)"
+                     hidden="@(isLocked ? null : "hidden")">
+                    <svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>
+                    <span data-lock-text>Tạm khóa. Đăng nhập lại sau <strong data-lock-countdown>@lockCountdown</strong></span>
+                </div>
+
+                <div asp-validation-summary="ModelOnly" class="login-validation" role="alert" aria-live="assertive"></div>
+
+                <fieldset class="role-fieldset">
+                    <legend class="visually-hidden">Chọn vai trò đăng nhập</legend>
+                    <div class="role-grid">
+                        <label class="role-card @(Model.Role != FitGymRoles.QuanLy ? "is-selected" : string.Empty)" data-role-card="@FitGymRoles.NhanVien">
+                            <input type="radio" name="Role" value="@FitGymRoles.NhanVien" checked="@(Model.Role != FitGymRoles.QuanLy)" />
+                            <svg class="icon" aria-hidden="true"><use href="#i-user" /></svg>
+                            <strong>Nhân viên</strong>
+                            <kbd aria-hidden="true">1</kbd>
+                        </label>
+                        <label class="role-card @(Model.Role == FitGymRoles.QuanLy ? "is-selected" : string.Empty)" data-role-card="@FitGymRoles.QuanLy">
+                            <input type="radio" name="Role" value="@FitGymRoles.QuanLy" checked="@(Model.Role == FitGymRoles.QuanLy)" />
+                            <svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg>
+                            <strong>Quản lý</strong>
+                            <kbd aria-hidden="true">2</kbd>
+                        </label>
                     </div>
                     <span asp-validation-for="Role" class="text-danger"></span>
                 </fieldset>
-                <div class="login-field">
-                    <label asp-for="Pin" class="form-label"></label>
-                    <input asp-for="Pin" class="form-control" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" autofocus />
+
+                <div class="pin-block">
+                    <label id="pin-label" class="pin-label" for="pin-digit-0">Mã 6 số</label>
+                    <div class="pin-group @(hasError ? "has-error is-shake" : string.Empty)" role="group" aria-labelledby="pin-label" aria-describedby="pin-hint" data-pin-group>
+                        @for (var i = 0; i < 6; i++)
+                        {
+                            <span class="pin-slot" data-pin-slot="@i">
+                                <input id="pin-digit-@i"
+                                       type="text"
+                                       class="pin-digit"
+                                       inputmode="numeric"
+                                       pattern="[0-9]*"
+                                       maxlength="1"
+                                       autocomplete="@(i == 0 ? "one-time-code" : "off")"
+                                       autocapitalize="off"
+                                       autocorrect="off"
+                                       spellcheck="false"
+                                       aria-label="Chữ số @(i + 1) trong 6"
+                                       data-pin-digit="@i"
+                                       disabled="@(isLocked ? "disabled" : null)" />
+                                <span class="pin-dot" aria-hidden="true"></span>
+                            </span>
+                        }
+                    </div>
+                    <p id="pin-hint" class="pin-hint">Nhập 6 chữ số, tự gửi khi đủ. Nhấn Esc để xóa.</p>
                     <span asp-validation-for="Pin" class="text-danger"></span>
                 </div>
-                <button class="btn btn-fitgym login-submit" type="submit">Đăng nhập<svg class="icon"><use href="#i-arrow" /></svg></button>
+
+                <button class="btn btn-fitgym login-submit" type="submit" data-login-submit disabled="@(isLocked ? "disabled" : null)">
+                    Đăng nhập
+                    <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                </button>
             </form>
-            <p class="login-footnote"><svg class="icon"><use href="#i-phone" /></svg>Hội viên đăng nhập trên ứng dụng di động</p>
+
+            <p class="login-footnote">
+                <svg class="icon" aria-hidden="true"><use href="#i-phone" /></svg>
+                Hội viên đăng nhập trên ứng dụng di động
+            </p>
         </section>
     </main>
     <script src="~/js/login.js" asp-append-version="true"></script>

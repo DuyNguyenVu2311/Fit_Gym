@@ -1,0 +1,402 @@
+/* D8 6-digit staff PIN login screen. Inherits FitGym light/dark tokens from fitgym.css. */
+
+body.login-page {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.login-main {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px 16px;
+}
+
+.login-card {
+  width: min(460px, 100%);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.login-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.login-brand strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.login-clock {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  flex: none;
+}
+
+.login-clock time {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.login-clock span {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.login-card h1 {
+  margin: 0 0 18px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.login-form {
+  display: grid;
+  gap: 18px;
+}
+
+/* Lock & validation banners */
+.login-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.login-alert[hidden] {
+  display: none;
+}
+
+.login-alert .icon {
+  margin-top: 2px;
+  flex: none;
+}
+
+.login-alert-lock {
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.login-alert-lock strong {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-validation:empty,
+.login-validation.validation-summary-valid,
+.login-card.is-locked .login-validation {
+  display: none;
+}
+
+.login-validation ul {
+  margin: 0;
+  padding: 12px 14px 12px 32px;
+  border: 1px solid var(--bad);
+  border-radius: var(--r-sm);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Role cards */
+.role-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.role-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 84px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunk);
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.role-card input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.role-card .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text-2);
+}
+
+.role-card strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.role-card kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.role-card:hover {
+  border-color: var(--n-500);
+  color: var(--text);
+}
+
+.role-card.is-selected,
+.role-card:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.role-card.is-selected .icon,
+.role-card:has(input:checked) .icon {
+  color: var(--accent-ink);
+}
+
+.role-card.is-selected kbd,
+.role-card:has(input:checked) kbd {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.role-card:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 6-digit PIN dot slots */
+.pin-block {
+  display: grid;
+  gap: 8px;
+}
+
+.pin-label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.pin-group {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pin-slot {
+  position: relative;
+  height: 56px;
+}
+
+.pin-digit {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: transparent;
+  caret-color: var(--text);
+  font-family: var(--mono);
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.pin-digit:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.pin-digit:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  background: var(--surface-sunk);
+}
+
+.pin-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--text);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.5);
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.pin-slot.is-filled .pin-dot {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.pin-group.has-error .pin-digit {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.pin-group.has-error .pin-dot {
+  background: var(--bad);
+}
+
+.pin-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.login-submit {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.login-submit:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.login-footnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.login-footnote .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pin-group.is-shake {
+    animation: pin-shake 360ms var(--ease);
+  }
+}
+
+@keyframes pin-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-group.is-shake {
+    animation: none;
+  }
+  .role-card,
+  .pin-digit,
+  .pin-dot {
+    transition: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .login-card {
+    padding: 24px 20px;
+  }
+  .login-card h1 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 20px 16px;
+  }
+  .login-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .login-clock {
+    justify-items: start;
+    text-align: left;
+  }
+  .role-card {
+    min-height: 72px;
+    padding: 12px;
+  }
+  .pin-group {
+    gap: 6px;
+  }
+  .pin-slot {
+    height: 50px;
+  }
+}

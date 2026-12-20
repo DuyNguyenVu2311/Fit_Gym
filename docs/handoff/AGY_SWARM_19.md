@@ -397,3 +397,27 @@ DEMO ĐÃ DUYỆT, kèm 2 điều kiện khi áp vào Flutter:
 - Đã xong: Toàn bộ mã nguồn, test, script SQL và script kiểm thử Vòng 20A; `dotnet build FitGym.sln` đạt `0 Warning(s), 0 Error(s)`, `RegistrationRulesTests` PASS, 2 contract script `.ps1` PASS.
 - Đang dở: Không còn trong phạm vi Vòng 20A.
 - Bước kế tiếp: Claude thực hiện chuỗi lệnh ở mục "Lệnh Claude cần chạy" (sao lưu DB, đặt user-secrets, tạo và áp migration `StaffPinAndShiftRoster`, chạy `FitGym_vong20_du_lieu.sql`, `FitGym_views.sql`, `set-staff-pins`, `kiem_thu_rang_buoc.sql` và toàn bộ test .NET) trước khi sang Vòng 20B.
+
+### Vòng 20B REPORT
+- Vòng việc: Vòng 20B (giao diện màn đăng nhập mã 6 số D8).
+- Skill đã dùng: `ponytail:ponytail` (lite), `superpowers:test-driven-development`, `ui-ux-pro-max:design`, `unslop:unslop`, `design-taste-frontend`, `quy-tac-viet-nghiem-ngat`, `superpowers:verification-before-completion`.
+- File đã sửa / tạo (mỗi file 1 dòng, +thêm/-xóa):
+  - `tests/FitGym.WebWorkflowTests/Program.cs` (+14/-0)
+  - `src/FitGym.Web/Views/Account/Login.cshtml` (+112/-22)
+  - `src/FitGym.Web/wwwroot/css/login.css` (mới, +402/-0)
+  - `src/FitGym.Web/wwwroot/js/login.js` (+369/-7)
+- RED (tên test + thông báo FAIL thật trước khi sửa giao diện):
+  - `tests/FitGym.WebWorkflowTests/Program.cs`: `Unhandled exception. System.Exception: Login must render 2 role cards (Nhân viên, Quản lý).` tại dòng 86.
+- Thay đổi hành vi chính (UI / tương tác / trợ năng):
+  - `Login.cshtml` + `login.css`: dùng biến màu và font của `fitgym.css` (hỗ trợ cả sáng và tối); bố cục gồm tên đơn vị, đồng hồ giờ Việt Nam + nhãn ca (`Ca sáng · 06:00–14:00`, `Ca chiều · 14:00–22:00`, `Ngoài giờ ca`), 2 thẻ vai trò lớn (`Nhân viên` phím `1`, `Quản lý` phím `2`), 6 ô chấm nhập mã, banner khóa đếm ngược `m:ss`, thông báo lỗi có viền/nền và chữ tường minh, giữ nguyên antiforgery token và `asp-validation-summary="ModelOnly"`.
+  - `login.js`: nhớ vai trò cuối trong `localStorage` (`fitgym.login.role`, không lưu mã); phím tắt `1`/`2` chọn vai trò khi không ở ô PIN (hoặc `Alt+1`/`Alt+2`); 6 ô tự nhảy, hỗ trợ dán 6 số, `Backspace` lùi, `Escape` xóa toàn bộ 6 ô, đủ 6 số tự gửi form; đồng hồ và đếm ngược khóa tính theo `data-server-utc` và `data-locked-until` từ máy chủ; chuyển sang vai trò không bị khóa sẽ mở khóa ô nhập ngay.
+  - Trợ năng và chuyển động: 6 ô có `inputmode="numeric"`, `autocomplete="one-time-code"` ở ô đầu, `aria-label="Chữ số 1..6 trong 6"`, `role="alert"` cho lỗi và khóa, hiệu ứng rung khi sai mã tắt khi `prefers-reduced-motion: reduce`.
+- Kết quả chạy thật (VERIFY):
+  - `dotnet build FitGym.sln`: `Build succeeded. 2 Warning(s), 0 Error(s)` (2 cảnh báo sẵn có ở `FreezesController.cs` và `SalesController.cs`).
+  - `dotnet run --project tests/FitGym.WebWorkflowTests`: `approved Web workflow behavioral scenarios: PASS`.
+  - `powershell -ExecutionPolicy Bypass -File tests/authentication-contract.ps1`: `authentication contract: PASS`.
+  - `git status --short`: chỉ thay đổi 4 file thuộc `OWN` (cùng `docs/handoff/AGY_SWARM_19.md`), không đụng `src/FitGym.Api`, `src/FitGym.Infrastructure`, `database/`, `mobile/`, `context.md`.
+- Cần Claude / Vòng 20C kiểm tra tiếp:
+  - Chạy `playwright-cli` trên bản web đang chạy tại `1366x768` và `390x844`, kiểm 0 lỗi console, chụp ảnh vào `BaoCao/MinhChung_Tuan10/lo1/` và kiểm các thao tác phím `1`/`2`, `Backspace`, `Esc`, tự gửi 6 số, rung khi sai mã và đếm ngược khóa `m:ss`.
+- Rủi ro / Chưa kiểm:
+  - Chưa chạy kiểm thử trình duyệt thật (`playwright-cli`) cho JS tương tác, đồng hồ thời gian thực, đếm ngược khóa và bố cục trên màn hình `390x844` (để cho Vòng 20C theo kế hoạch).

@@ -82,6 +82,20 @@ try
     var login = await http.GetStringAsync("/Account/Login");
     Ensure(login.Contains("name=\"Role\"") && login.Contains("name=\"Pin\"") && !login.Contains("ForgotPassword") && !login.Contains("RememberMe"),
         "Login must offer Role + 6-digit Pin without ForgotPassword or RememberMe.");
+    var loginDecoded = WebUtility.HtmlDecode(login);
+    Ensure(login.Contains("data-role-card=\"NhanVien\"")
+        && login.Contains("data-role-card=\"QuanLy\"")
+        && loginDecoded.Contains("Nhân viên")
+        && loginDecoded.Contains("Quản lý"),
+        "Login must render 2 role cards (Nhân viên, Quản lý).");
+    Ensure(Regex.Matches(login, "data-pin-digit=\"").Count == 6
+        && Regex.Matches(login, "inputmode=\"numeric\"").Count >= 6
+        && login.Contains("autocomplete=\"one-time-code\""),
+        "Login must render 6 numeric PIN inputs with one-time-code autocomplete.");
+    Ensure(!login.Contains("name=\"UserName\"")
+        && !login.Contains("name=\"Password\"")
+        && !login.Contains("type=\"password\""),
+        "Login must not contain username or password inputs.");
     Ensure(!login.Contains("QUẢN TRỊ VẬN HÀNH · FIT_GYM")
         && !login.Contains("Chọn vai trò và đăng nhập bằng tài khoản của bạn")
         && !login.Contains("Quyền truy cập được xác định")
