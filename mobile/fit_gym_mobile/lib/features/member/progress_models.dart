@@ -1,5 +1,5 @@
 /// Models for /api/member/progress/insights, rest check-in and member settings,
-/// plus the one-line "bước tiếp theo" under each progress figure (docs/QUYET_DINH_THIET_KE_LAI.md, mục Tiến độ).
+/// plus the one-line "bước tiếp theo" under each progress figure.
 library;
 
 double _d(Object? v) => (v as num).toDouble();

@@ -209,7 +209,7 @@ EXEC #thu 'CK29a', N'CK_THANH_TOAN_Nguon: có cả đăng ký và phiếu kho', 
 EXEC #thu 'CK29b', N'CK_THANH_TOAN_Nguon: không có nguồn', 'LOI', N'UPDATE THANH_TOAN SET MaDangKy = NULL WHERE MaThanhToan = {tt}', 'CK_THANH_TOAN_Nguon';
 EXEC #thu 'CK29c', N'CK_THANH_TOAN_Nguon: chỉ phiếu kho', 'OK', N'UPDATE THANH_TOAN SET MaDangKy = NULL, MaPhieuKho = {phieu} WHERE MaThanhToan = {tt}';
 EXEC #thu 'CK30a', N'CK_THANH_TOAN_SoTien: -1', 'LOI', N'UPDATE THANH_TOAN SET SoTien = -1 WHERE MaThanhToan = {tt}', 'CK_THANH_TOAN_SoTien';
-EXEC #thu 'CK30b', N'CK_THANH_TOAN_SoTien: 0 đồng (thiết kế tuần 3: số tiền thu > 0)', 'LOI', N'UPDATE THANH_TOAN SET SoTien = 0 WHERE MaThanhToan = {tt}', 'CK_THANH_TOAN_SoTien';
+EXEC #thu 'CK30b', N'CK_THANH_TOAN_SoTien: 0 đồng (khuyến mãi tới 100%, chốt 20/12/2026)', 'OK', N'UPDATE THANH_TOAN SET SoTien = 0 WHERE MaThanhToan = {tt}';
 EXEC #thu 'CK30c', N'CK_THANH_TOAN_SoTien: 1 đồng', 'OK', N'UPDATE THANH_TOAN SET SoTien = 1 WHERE MaThanhToan = {tt}';
 EXEC #thu 'CK31a', N'CK_AI_ChuSoHuu: có cả buổi tập và hội viên', 'LOI', N'UPDATE KET_QUA_PHAN_TICH_AI SET MaHoiVien = {hv} WHERE MaPhanTich = {ai}', 'CK_AI_ChuSoHuu';
 EXEC #thu 'CK31b', N'CK_AI_ChuSoHuu: không có buổi tập lẫn hội viên', 'LOI', N'UPDATE KET_QUA_PHAN_TICH_AI SET MaHoiVien = NULL WHERE MaPhanTich = {ai2}', 'CK_AI_ChuSoHuu';
@@ -383,7 +383,7 @@ EXEC #thu 'NFK07', N'FK_HO_SO_DINH_DUONG_HOI_VIEN: hội viên không tồn tạ
 EXEC #thu 'NFK08', N'FK_BUA_AN_GOI_Y_HOI_VIEN: hội viên không tồn tại', 'LOI', N'INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai) VALUES (2147483647, CAST(GETDATE() AS date), ''Trua'', {dish}, ''GoiY'')';
 EXEC #thu 'NFK09', N'FK_BUA_AN_GOI_Y_MON_AN: món ăn không tồn tại', 'LOI', N'INSERT BUA_AN_GOI_Y (MaHoiVien, Ngay, LoaiBua, MaMonAn, TrangThai) VALUES ({hv}, CAST(GETDATE() AS date), ''Trua'', 2147483647, ''GoiY'')';
 
--- ===== Swarm 19: CHECK, UNIQUE và CASCADE cho số điện thoại, check-in mỗi ngày và quên mật khẩu =====
+-- ===== Tuần 9: CHECK, UNIQUE và CASCADE cho số điện thoại, check-in mỗi ngày và quên mật khẩu =====
 EXEC #thu 'S19CK01a', N'CK_HOI_VIEN_SoDienThoai: số điện thoại không đúng 10 chữ số bắt đầu bằng 0', 'LOI', N'UPDATE HOI_VIEN SET SoDienThoai = N''12345'' WHERE MaHoiVien = {hv}', 'CK_HOI_VIEN_SoDienThoai';
 EXEC #thu 'S19CK01b', N'CK_HOI_VIEN_SoDienThoai: số 10 chữ số bắt đầu bằng 0 hợp lệ', 'OK', N'UPDATE HOI_VIEN SET SoDienThoai = N''0987654321'' WHERE MaHoiVien = {hv}';
 EXEC #thu 'S19CK02a', N'CK_CHECKIN_NGHI_NGOI_SucKhoe: giá trị ngoài Khoe/Met/Om', 'LOI', N'UPDATE CHECKIN_NGHI_NGOI SET SucKhoe = ''Khac'' WHERE MaCheckIn = {cinn}', 'CK_CHECKIN_NGHI_NGOI_SucKhoe';
@@ -402,7 +402,7 @@ EXEC #thu 'S19UQ03b', N'IX_YEU_CAU_DAT_LAI_MAT_KHAU_SoDienThoai_ChoXuLy: yêu c�
 EXEC #thu 'S19FKC1', N'CASCADE CHECKIN_NGHI_NGOI: xóa check-in xóa luôn chi tiết đau cơ', 'OK', N'DELETE FROM CHECKIN_NGHI_NGOI WHERE MaCheckIn = {cinn}; IF EXISTS (SELECT 1 FROM CHECKIN_DAU_CO WHERE MaCheckIn = {cinn}) THROW 50005, N''Còn chi tiết đau cơ'', 1;';
 
 -- ===== Vòng 20: CHECK, UNIQUE và FK cho mã 6 số, nhân sự, lịch phân ca, nhật ký đăng nhập =====
-EXEC #thu 'V20CK01', N'CK_AspNetUsers_MaPinHash: hash không đủ 64 ký tự hex', 'LOI', N'UPDATE AspNetUsers SET MaPinHash = ''123456'' WHERE Id = {unv}', 'CK_AspNetUsers_MaPinHash';
+EXEC #thu 'V20CK01', N'CK_AspNetUsers_MaPinHash: hash không đủ 64 ký tự hex', 'LOI', N'UPDATE AspNetUsers SET MaPinHash = ''abc123'' WHERE Id = {unv}', 'CK_AspNetUsers_MaPinHash';
 EXEC #thu 'V20CK02', N'CK_AspNetUsers_MaPinHash: hash 64 ký tự hex hợp lệ', 'OK', N'UPDATE AspNetUsers SET MaPinHash = REPLICATE(''a'', 64) WHERE Id = {unv}';
 EXEC #thu 'V20UQ01', N'IX_AspNetUsers_MaPinHash: trùng mã hash giữa hai tài khoản', 'LOI', N'UPDATE AspNetUsers SET MaPinHash = REPLICATE(''b'', 64) WHERE Id = {unv}; UPDATE AspNetUsers SET MaPinHash = REPLICATE(''b'', 64) WHERE Id = {uhv};', 'IX_AspNetUsers_MaPinHash';
 EXEC #thu 'V20CK03', N'CK_NHAN_VIEN_CaPhuTrach: ca ngoài Sang/Chieu', 'LOI', N'UPDATE NHAN_VIEN SET CaPhuTrach = ''Toi'' WHERE MaNhanVien = {nv}', 'CK_NHAN_VIEN_CaPhuTrach';

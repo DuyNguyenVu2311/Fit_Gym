@@ -15,16 +15,16 @@ using Microsoft.EntityFrameworkCore;
 var runId = Guid.NewGuid().ToString("N")[..12];
 var marker = "__FITGYM_APPROVED_WORKFLOW__" + runId + "__";
 var username = "fitgym_workflow_" + runId;
-var pepper = Environment.GetEnvironmentVariable("StaffPin__Pepper");
-if (string.IsNullOrWhiteSpace(pepper))
-{
-    var secretsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "UserSecrets", "fitgym-web-dev-secrets", "secrets.json");
-    if (File.Exists(secretsPath))
-    {
-        using var doc = JsonDocument.Parse(File.ReadAllText(secretsPath));
-        if (doc.RootElement.TryGetProperty("StaffPin:Pepper", out var val)) pepper = val.GetString();
-    }
-}
+var secretsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "UserSecrets", "fitgym-web-dev-secrets", "secrets.json");
+var secrets = File.Exists(secretsPath)
+    ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(secretsPath)) ?? new()
+    : new Dictionary<string, string>();
+string? Secret(string key) => Environment.GetEnvironmentVariable(key.Replace(":", "__")) ?? secrets.GetValueOrDefault(key);
+var pepper = Secret("StaffPin:Pepper");
+// Mã thật của 3 tài khoản mẫu chỉ nằm trong user-secrets (StaffPin:Seed:<tài khoản>), không nằm trong mã nguồn.
+var seedPins = new[] { ("admin", "QuanLy"), ("Fit_Gym1", "NhanVien"), ("Fit_Gym2", "NhanVien") }
+    .Select(x => (User: x.Item1, Role: x.Item2, Pin: Secret($"StaffPin:Seed:{x.Item1}")))
+    .Where(x => !string.IsNullOrWhiteSpace(x.Pin)).Select(x => (x.User, x.Role, Pin: x.Pin!)).ToArray();
 pepper = string.IsNullOrWhiteSpace(pepper) ? "test-pepper-vong20-only-for-workflow-tests" : pepper;
 var rng = new Random();
 var connection = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
@@ -35,7 +35,7 @@ async Task<string> NextUniquePinAsync(params string[] reserved)
     while (true)
     {
         var candidate = rng.Next(100000, 999999).ToString(CultureInfo.InvariantCulture);
-        if (reserved.Contains(candidate) || candidate is "231125" or "123456" or "234567") continue;
+        if (reserved.Contains(candidate) || seedPins.Any(x => x.Pin == candidate)) continue;
         var hash = StaffPinRules.HashPin(candidate, pepper);
         if (!await db.Users.AsNoTracking().AnyAsync(x => x.MaPinHash == hash)) return candidate;
     }
@@ -110,7 +110,7 @@ try
     Ensure(auth.StatusCode == HttpStatusCode.Redirect, "Test manager must log in with PIN.");
 
     // Verify D1 sample accounts if their PINs are already seeded with the active pepper.
-    foreach (var (d1User, d1Role, d1Pin) in new[] { ("admin", "QuanLy", "231125"), ("Fit_Gym1", "NhanVien", "123456"), ("Fit_Gym2", "NhanVien", "234567") })
+    foreach (var (d1User, d1Role, d1Pin) in seedPins)
     {
         var d1Hash = StaffPinRules.HashPin(d1Pin, pepper);
         if (await db.Users.AsNoTracking().AnyAsync(x => x.UserName == d1User && x.MaPinHash == d1Hash))
@@ -120,9 +120,9 @@ try
             var d1LoginPage = await d1Http.GetStringAsync("/Account/Login");
             var d1Token = WebUtility.HtmlDecode(Regex.Match(Regex.Match(d1LoginPage, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*>").Value, "value=\"([^\"]+)\"").Groups[1].Value);
             var d1Res = await d1Http.PostAsync("/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = d1Token, ["Role"] = d1Role, ["Pin"] = d1Pin }));
-            Ensure(d1Res.StatusCode == HttpStatusCode.Redirect, $"D1 account {d1User} must sign in with PIN {d1Pin}.");
+            Ensure(d1Res.StatusCode == HttpStatusCode.Redirect, $"D1 account {d1User} must sign in with its seeded PIN.");
             var d1Home = await d1Http.GetStringAsync(d1Role == "QuanLy" ? "/" : "/CheckIns");
-            Ensure(d1Home.Contains(d1User), $"D1 PIN {d1Pin} must sign into {d1User}.");
+            Ensure(d1Home.Contains(d1User), $"D1 seeded PIN must sign into {d1User}.");
         }
     }
 
@@ -718,7 +718,7 @@ try
     var staffWrite = await PostAsync("/Organization/Setup", await http.GetStringAsync("/Registrations/Create"), new() { ["OrganizationName"] = "forbidden" });
     Ensure(staffWrite.StatusCode == HttpStatusCode.Redirect && staffWrite.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot configure operator data.");
     var staffReset = await http.GetAsync($"/MemberAccounts/ResetPassword?memberId={member.MaHoiVien}");
-    // Swarm 19 B3: desk staff handle forgot-password requests, so they may open the member reset page.
+    // Desk staff handle forgot-password requests, so they may open the member reset page.
     Ensure(staffReset.StatusCode == HttpStatusCode.OK, "Desk staff can reset a member app password (B3 forgot-password flow).");
     var staffCancel = await PostAsync($"/Registrations/Cancel/{saved.MaDangKy}", await http.GetStringAsync("/Registrations/Create"), new());
     Ensure(staffCancel.StatusCode == HttpStatusCode.Redirect && staffCancel.Headers.Location!.ToString().Contains("AccessDenied"), "Ordinary staff cannot cancel registrations.");

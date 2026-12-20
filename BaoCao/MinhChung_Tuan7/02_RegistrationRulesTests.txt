@@ -1,4 +1,0 @@
-commit 3edfd33 | 29/11/2026 21:31
-$ dotnet run --project tests/FitGym.RegistrationRulesTests
-registration terms behavioral tests: PASS
-exit code: 0

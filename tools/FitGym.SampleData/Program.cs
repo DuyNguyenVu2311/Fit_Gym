@@ -25,7 +25,13 @@ if (args.Length > 0 && args[0] is "set-staff-pins" or "reset-pin")
 const string phoneNumber = "0909000369";
 const string userName = phoneNumber;
 const string legacyUserName = "hoivien_mau";
-const string password = "FitGym@123";
+var password = ResolveSecret("SampleData:MemberPassword");
+if (string.IsNullOrWhiteSpace(password))
+{
+    Console.Error.WriteLine("Thiếu SampleData:MemberPassword (biến môi trường SampleData__MemberPassword hoặc dotnet user-secrets cho FitGym.Web).");
+    Environment.Exit(1);
+    return;
+}
 var connection = args.FirstOrDefault() ?? defaultConnection;
 await using var db = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connection).Options);
 
@@ -133,7 +139,7 @@ for (var day = firstMonday; day <= today; day = day.AddDays(7))
     weight += 0.1m * rng.Next(1, 5);
 }
 await db.SaveChangesAsync();
-Console.WriteLine($"Dữ liệu mẫu: hội viên {member.MaHoiVien}, đăng nhập {userName} / {password}, {sessionNo - missed.Length} buổi, {logged} hiệp.");
+Console.WriteLine($"Dữ liệu mẫu: hội viên {member.MaHoiVien}, đăng nhập {userName} (mật khẩu trong user-secrets), {sessionNo - missed.Length} buổi, {logged} hiệp.");
 foreach (var (id, lift) in state) Console.WriteLine($"  {names[id].TenBaiTap}: {lift.Summary}");
 await WebSample.RunAsync(db);
 
@@ -174,7 +180,7 @@ async Task RemoveOldAsync()
 
 static async Task<int> HandlePinCommandAsync(string[] args)
 {
-    var pepper = ResolveStaffPinPepper();
+    var pepper = ResolveSecret("StaffPin:Pepper");
     if (string.IsNullOrWhiteSpace(pepper))
     {
         Console.Error.WriteLine("Thiếu StaffPin:Pepper (đặt qua biến môi trường StaffPin__Pepper hoặc dotnet user-secrets cho FitGym.Web).");
@@ -185,12 +191,13 @@ static async Task<int> HandlePinCommandAsync(string[] args)
     {
         var conn = args.Length > 1 ? args[1] : defaultConnection;
         await using var pinDb = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(conn).Options);
-        var targets = new (string UserName, string Pin)[]
+        // Mã thật không nằm trong mã nguồn: đọc StaffPin:Seed:<tài khoản> từ user-secrets hoặc biến môi trường.
+        var targets = new[] { "admin", "Fit_Gym1", "Fit_Gym2" }.Select(u => (UserName: u, Pin: ResolveSecret($"StaffPin:Seed:{u}") ?? "")).ToArray();
+        if (targets.FirstOrDefault(t => !StaffPinRules.IsValidPin(t.Pin)) is { UserName: not null } missing)
         {
-            ("admin", "231125"),
-            ("Fit_Gym1", "123456"),
-            ("Fit_Gym2", "234567")
-        };
+            Console.Error.WriteLine($"Thiếu hoặc sai StaffPin:Seed:{missing.UserName} (6 chữ số) trong user-secrets của FitGym.Web.");
+            return 1;
+        }
 
         foreach (var (uName, pin) in targets)
         {
@@ -251,9 +258,9 @@ static async Task<int> HandlePinCommandAsync(string[] args)
     return 1;
 }
 
-static string? ResolveStaffPinPepper()
+static string? ResolveSecret(string key)
 {
-    var env = Environment.GetEnvironmentVariable("StaffPin__Pepper");
+    var env = Environment.GetEnvironmentVariable(key.Replace(":", "__"));
     if (!string.IsNullOrWhiteSpace(env)) return env;
 
     var secretsPath = Path.Combine(
@@ -265,7 +272,7 @@ static string? ResolveStaffPinPepper()
     if (!File.Exists(secretsPath)) return null;
 
     using var doc = JsonDocument.Parse(File.ReadAllText(secretsPath));
-    return doc.RootElement.TryGetProperty("StaffPin:Pepper", out var val) ? val.GetString() : null;
+    return doc.RootElement.TryGetProperty(key, out var val) ? val.GetString() : null;
 }
 
 /// Double progression with the NSCA "2-for-2" rule: when the last set beats the target by 2 reps in two sessions

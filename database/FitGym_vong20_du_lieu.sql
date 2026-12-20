@@ -1,5 +1,4 @@
 -- Vòng 20 (D6, D7, D9, D12, D14): cập nhật CaPhuTrach, dữ liệu mẫu NHAN_SU & LICH_PHAN_CA (2 tuần),
--- chuyển giao dịch qa.manager / qa.staff sang Fit_Gym1 / Fit_Gym2 theo giờ Việt Nam rồi xóa 2 tài khoản qa,
 -- và xóa PasswordHash của mọi tài khoản nhân sự (QuanLy / NhanVien).
 -- KHÔNG đặt MaPinHash trong script SQL (D14: dùng dotnet run --project tools/FitGym.SampleData -- set-staff-pins).
 -- Idempotent: chạy lại nhiều lần không lỗi.
@@ -61,66 +60,7 @@ BEGIN
     SET @ngay = DATEADD(day, 1, @ngay);
 END
 
--- 3. Chuyển dữ liệu qa.manager, qa.staff theo giờ Việt Nam rồi xóa 2 tài khoản (D7)
-DECLARE @qaUsers TABLE (UserId int, MaNhanVien int NULL);
-INSERT INTO @qaUsers (UserId, MaNhanVien)
-SELECT u.Id, nv.MaNhanVien
-FROM dbo.AspNetUsers u
-LEFT JOIN dbo.NHAN_VIEN nv ON nv.MaTaiKhoan = u.Id
-WHERE u.UserName IN (N'qa.manager', N'qa.staff');
-
-IF EXISTS (SELECT 1 FROM @qaUsers)
-BEGIN
-    -- THANH_TOAN.NgayThanhToan lưu UTC -> cộng 7 giờ ra giờ Việt Nam
-    UPDATE t
-    SET t.MaNhanVien = CASE
-        WHEN DATEPART(hour, DATEADD(hour, 7, t.NgayThanhToan)) >= 6
-             AND DATEPART(hour, DATEADD(hour, 7, t.NgayThanhToan)) < 14 THEN @emp1
-        ELSE @emp2
-    END
-    FROM dbo.THANH_TOAN t
-    JOIN @qaUsers q ON q.MaNhanVien = t.MaNhanVien;
-
-    -- PHIEU_NHAP_XUAT_KHO.NgayLap lưu giờ Việt Nam (DateTime.Now) -> không cộng 7 giờ
-    UPDATE p
-    SET p.MaNhanVien = CASE
-        WHEN DATEPART(hour, p.NgayLap) >= 6 AND DATEPART(hour, p.NgayLap) < 14 THEN @emp1
-        ELSE @emp2
-    END
-    FROM dbo.PHIEU_NHAP_XUAT_KHO p
-    JOIN @qaUsers q ON q.MaNhanVien = p.MaNhanVien;
-
-    UPDATE p
-    SET p.MaNguoiXacNhan = CASE
-        WHEN DATEPART(hour, p.NgayLap) >= 6 AND DATEPART(hour, p.NgayLap) < 14 THEN @emp1
-        ELSE @emp2
-    END
-    FROM dbo.PHIEU_NHAP_XUAT_KHO p
-    JOIN @qaUsers q ON q.MaNhanVien = p.MaNguoiXacNhan;
-
-    -- DANG_KY_GOI_TAP đi theo người nhận thanh toán đầu tiên của chính đăng ký đó; không có thanh toán thì Fit_Gym1
-    UPDATE d
-    SET d.MaNhanVien = COALESCE((
-        SELECT TOP (1) t.MaNhanVien
-        FROM dbo.THANH_TOAN t
-        WHERE t.MaDangKy = d.MaDangKy AND t.MaNhanVien IS NOT NULL
-        ORDER BY t.NgayThanhToan ASC, t.MaThanhToan ASC
-    ), @emp1)
-    FROM dbo.DANG_KY_GOI_TAP d
-    JOIN @qaUsers q ON q.MaNhanVien = d.MaNhanVien;
-
-    -- Các FK phụ khác của nhân viên qa chuyển về Fit_Gym1 để xóa sạch không vướng FK
-    UPDATE b SET b.MaNguoiTao = @emp1 FROM dbo.BAO_LUU b JOIN @qaUsers q ON q.MaNhanVien = b.MaNguoiTao;
-    UPDATE b SET b.MaNguoiDuyet = @emp1 FROM dbo.BAO_LUU b JOIN @qaUsers q ON q.MaNhanVien = b.MaNguoiDuyet;
-    UPDATE c SET c.MaNhanVien = @emp1 FROM dbo.CA_LAM c JOIN @qaUsers q ON q.MaNhanVien = c.MaNhanVien;
-    UPDATE l SET l.MaNhanVien = @emp1 FROM dbo.LICH_SU_BAO_TRI l JOIN @qaUsers q ON q.MaNhanVien = l.MaNhanVien;
-    UPDATE y SET y.MaNhanVienXuLy = @emp1 FROM dbo.YEU_CAU_DAT_LAI_MAT_KHAU y JOIN @qaUsers q ON q.MaNhanVien = y.MaNhanVienXuLy;
-
-    -- Giữ nguyên NHAT_KY_THAO_TAC (chỉ gỡ liên kết MaTaiKhoan nếu có FK, bảng này không có FK tới AspNetUsers)
-    DELETE nv FROM dbo.NHAN_VIEN nv JOIN @qaUsers q ON q.MaNhanVien = nv.MaNhanVien;
-    DELETE ur FROM dbo.AspNetUserRoles ur JOIN @qaUsers q ON q.UserId = ur.UserId;
-    DELETE u FROM dbo.AspNetUsers u JOIN @qaUsers q ON q.UserId = u.Id;
-END
+-- 3. (Đã chạy một lần ngày 20/12/2026: chuyển giao dịch của 2 tài khoản kiểm thử cũ sang Fit_Gym1/Fit_Gym2 theo ca, rồi xóa 2 tài khoản đó.)
 
 -- 4. Xóa PasswordHash của toàn bộ tài khoản nhân sự (D9)
 UPDATE u

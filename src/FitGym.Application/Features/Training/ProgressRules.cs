@@ -1,4 +1,4 @@
-// Progress and daily check-in rules (swarm 19, W2).
+// Progress and daily check-in rules.
 using System.Globalization;
 
 namespace FitGym.Application.Features.Training;

@@ -954,7 +954,7 @@ try
     var frozenCode = await http.GetAsync("/api/member/check-in-code");
     Ensure(!frozenCode.IsSuccessStatusCode && (await frozenCode.Content.ReadAsStringAsync()).Contains("bảo lưu"), "The app must not issue a check-in code while the package is frozen.");
     db.BaoLuu.Remove(apiFreeze); await db.SaveChangesAsync();
-    // Swarm 19 API checks: daily check-in + defer, progress insights v2, forgot-password, PhaiDoiMatKhau 403 gate & logout.
+    // Week 9 API checks: daily check-in + defer, progress insights v2, forgot-password, PhaiDoiMatKhau 403 gate & logout.
     using (var beforeDc = JsonDocument.Parse(await http.GetStringAsync("/api/member/daily-checkin/today")))
         Ensure(beforeDc.RootElement.TryGetProperty("checkedIn", out _)
                && beforeDc.RootElement.TryGetProperty("deferredToday", out _)

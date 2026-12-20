@@ -408,7 +408,7 @@ try
         "Recovery must move from 48-96 hours to ready after 96 hours.");
 
     // Progress v2 (giai đoạn 3, 18/12/2026): warm-ups skipped, records by kind, weekly sets per group, AI faults per week,
-    // weight trend, rest check-in and reminder settings (docs/QUYET_DINH_THIET_KE_LAI.md, mục Tiến độ).
+    // weight trend, rest check-in and reminder settings.
     Ensure((await log.SaveSetAsync(member.MaHoiVien, sessionC, new LoggedSet(exercise.Value!, 9, 1, 100, Warmup: true))).Succeeded
            && await db.ChiTietBuoiTap.AnyAsync(x => x.MaBuoiTap == sessionC && x.HiepSo == 9 && x.LaKhoiDong), "A warm-up set must be saved with its flag.");
     var v2 = await log.SummaryAsync(member.MaHoiVien, monday.AddDays(60), 12);
@@ -558,7 +558,7 @@ try
     var oneMonthFreeze = await freezes.RequestMemberAsync(oneMonthRegistration.MaDangKy, member.MaHoiVien, today.AddDays(1), 1, null);
     Ensure(!oneMonthFreeze.Succeeded && oneMonthFreeze.Error!.Contains("1 tháng", StringComparison.Ordinal),
         "A one-month package must explain in Vietnamese that it cannot be frozen.");
-    await FitGym.TrainingFunctionalTests.Swarm19Scenarios.RunAsync(db, marker);
+    await FitGym.TrainingFunctionalTests.CheckInAccountScenarios.RunAsync(db, marker);
     Console.WriteLine("training foundation functional scenarios: PASS");
 }
 finally

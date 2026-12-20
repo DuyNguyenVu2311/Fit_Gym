@@ -50,8 +50,6 @@ flowchart LR
 - `src/FitGym.Api`: member API (bearer token) and door API (device key).
 - `mobile/fit_gym_mobile`: Flutter member app.
 
-The original component diagram is in `BaoCao/sơ đồ kiến trúc hệ thống.png`.
-
 ## 6. Database design
 SQL Server, 27 business tables plus 7 ASP.NET Core Identity tables, built from 17 EF Core migrations (30 CHECK constraints, 41 foreign keys, 16 unique indexes). Core tables:
 | Table | Purpose |
@@ -88,7 +86,7 @@ sqlcmd -S .\SQLEXPRESS -E -C -v TenCSDL="FitGymDev" TepBak="D:\SaoLuu\FitGymDev.
 ```
 The script makes a `COPY_ONLY` backup with `CHECKSUM` and runs `RESTORE VERIFYONLY`. To restore, uncomment step 3 in the script; it replaces the database of the same name. The backup contains face vectors and password hashes, so keep `.bak` files in a folder only administrators can read.
 
-Full schema, constraints and business rules: `PROJECT_KNOWLEDGE_BASE.md`. Week 9 evidence (constraint tests, data dictionary, ERD draft, security review): `BaoCao/MinhChung_Tuan9/`. Face check-in details: `docs/FACE_CHECK_IN.md`. AI squat check: `docs/AI_FORM_CHECK.md`.
+Schema and constraint scripts: `database/` (constraint tests: `database/kiem_thu_rang_buoc.sql`). Face check-in details: `docs/FACE_CHECK_IN.md`. AI squat check: `docs/AI_FORM_CHECK.md`.
 
 ## 7. Installation guide
 Requirements: Windows 10/11, .NET 9 SDK, SQL Server Express (instance `.\SQLEXPRESS`), Flutter 3 with Windows desktop support, PowerShell.

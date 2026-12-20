@@ -1,4 +1,4 @@
-// Daily check-in, plan adherence and account scenarios (swarm 19, W2).
+// Daily check-in, plan adherence and account scenarios.
 using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Training;
 using FitGym.Application.Models;
@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.TrainingFunctionalTests;
 
-internal static class Swarm19Scenarios
+internal static class CheckInAccountScenarios
 {
     public static async Task RunAsync(FitGymDbContext db, string marker)
     {

@@ -257,7 +257,7 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
     private static decimal Volume(IEnumerable<SetRow> rows) => rows.Sum(x => (x.Kg ?? 0) * x.Reps);
 
     /// <summary>
-    /// Brzycki estimate of the one-rep max: kg × 36 / (37 − reps), rounded half up to 0.1 kg (docs/QUYET_DINH_THIET_KE_LAI.md).
+    /// Brzycki estimate of the one-rep max: kg × 36 / (37 − reps), rounded half up to 0.1 kg.
     /// Null outside 1–10 reps, where rep-based estimates drift (LeSuer et al. 1997); sources in docs/exercise-guides.
     /// </summary>
     public static decimal? Estimated1Rm(decimal? kg, int? reps) =>

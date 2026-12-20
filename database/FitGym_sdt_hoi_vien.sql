@@ -1,6 +1,6 @@
--- Swarm 19: bổ sung số điện thoại hội viên và đổi UserName hội viên sang số điện thoại (W2 viết, Claude chạy). Phải chạy lại được nhiều lần.
+-- Bổ sung số điện thoại hội viên và đổi UserName hội viên sang số điện thoại. Phải chạy lại được nhiều lần.
 -- Chạy TRƯỚC khi áp migration thêm CHECK/UNIQUE lên HOI_VIEN.SoDienThoai.
--- Giữ nguyên số của Nguyễn Vũ Duy (MaHoiVien 93, 0775571311) và Nguyễn Như Ngọc (MaHoiVien 162, 0912345678).
+-- Số điện thoại hợp lệ đang có được giữ nguyên.
 -- Không đổi tài khoản nhân viên/quản lý; giữ nguyên mật khẩu hiện có.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -81,12 +81,6 @@ WHERE hv.LaHeThong = 0
       SELECT 1 FROM AspNetUsers other
       WHERE other.Id <> u.Id AND other.NormalizedUserName = UPPER(hv.SoDienThoai)
   );
-
--- 5. Kiểm chứng giữ nguyên số MaHoiVien 93 và 162 (nếu có trong CSDL).
-IF EXISTS (SELECT 1 FROM HOI_VIEN WHERE MaHoiVien = 93 AND SoDienThoai <> N'0775571311')
-    THROW 51002, N'Số điện thoại của MaHoiVien 93 bị lệch khỏi 0775571311.', 1;
-IF EXISTS (SELECT 1 FROM HOI_VIEN WHERE MaHoiVien = 162 AND SoDienThoai <> N'0912345678')
-    THROW 51003, N'Số điện thoại của MaHoiVien 162 bị lệch khỏi 0912345678.', 1;
 
 COMMIT TRANSACTION;
 

@@ -1,6 +1,6 @@
 # Quy tắc làm ảnh pha cơ (27 bài)
 
-Rút ra từ cặp One-arm Row được duyệt ngày 15/12/2026 (`tools/visuals/raw/staging/hybrid_row/`). Quyết định gốc: `docs/QUYET_DINH_ANH_PHA_CO_BAP.md`. Prompt dán Gemini: `docs/PROMPT_DAN_GEMINI.md`. Nhóm cơ và góc máy từng bài: `tools/visuals/phase_targets.json`.
+Rút ra từ cặp One-arm Row được duyệt ngày 15/12/2026 (`tools/visuals/raw/staging/hybrid_row/`). Nhóm cơ và góc máy từng bài: `tools/visuals/phase_targets.json`.
 
 ## 0. Số pha
 

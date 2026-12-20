@@ -1,4 +1,4 @@
-using FitGym.Application.Features.Registrations;
+﻿using FitGym.Application.Features.Registrations;
 using FitGym.Application.Security;
 
 var monthEnd = RegistrationTerms.Calculate(new DateTime(2027, 1, 31, 14, 30, 0), 1, 650000m);
@@ -37,19 +37,19 @@ Ensure(RegistrationValidity.Evaluate(RegistrationStatuses.Active, DateTime.Today
 Console.WriteLine("registration terms behavioral tests: PASS");
 
 // Staff PIN format, HMAC-SHA256 hashing, Vietnam shift resolution, and lockout rules.
-Ensure(StaffPinRules.IsValidPin("231125") && StaffPinRules.IsValidPin("123456") && StaffPinRules.IsValidPin("234567"),
+Ensure(StaffPinRules.IsValidPin("482913") && StaffPinRules.IsValidPin("000000") && StaffPinRules.IsValidPin("999999"),
     "6-digit numeric PINs must be accepted.");
 Ensure(!StaffPinRules.IsValidPin("") && !StaffPinRules.IsValidPin("12345") && !StaffPinRules.IsValidPin("1234567")
     && !StaffPinRules.IsValidPin("12345a") && !StaffPinRules.IsValidPin(" 12345"),
     "Non-6-digit or non-numeric PINs must be rejected.");
 
-var hash1 = StaffPinRules.HashPin("231125", "pepper-a");
-var hash2 = StaffPinRules.HashPin("231125", "pepper-a");
-var hashOtherPin = StaffPinRules.HashPin("123456", "pepper-a");
-var hashOtherPepper = StaffPinRules.HashPin("231125", "pepper-b");
+var hash1 = StaffPinRules.HashPin("482913", "pepper-a");
+var hash2 = StaffPinRules.HashPin("482913", "pepper-a");
+var hashOtherPin = StaffPinRules.HashPin("482914", "pepper-a");
+var hashOtherPepper = StaffPinRules.HashPin("482913", "pepper-b");
 Ensure(hash1.Length == 64 && hash1 == hash2 && hash1 != hashOtherPin && hash1 != hashOtherPepper,
     "HMAC-SHA256 PIN hash must be deterministic 64-char hex and depend on both PIN and pepper.");
-Reject(() => StaffPinRules.HashPin("231125", ""), "Missing pepper");
+Reject(() => StaffPinRules.HashPin("482913", ""), "Missing pepper");
 Reject(() => StaffPinRules.HashPin("12345", "pepper-a"), "Invalid PIN");
 
 Ensure(StaffPinRules.ResolveShift(new DateTime(2026, 12, 19, 23, 0, 0, DateTimeKind.Utc)) == StaffPinRules.ShiftMorning, "06:00 VN must be Sang.");
