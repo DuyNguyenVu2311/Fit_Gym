@@ -126,8 +126,7 @@
                 @if (Model.MaTaiKhoan.HasValue)
                 {
                     <p class="mb-3 text-secondary">Tên đăng nhập <strong class="mono" style="color:var(--text)">@(appUser ?? "—")</strong></p>
-                    @if (User.IsInRole("QuanLy")) { <a class="btn btn-outline-dark" asp-controller="MemberAccounts" asp-action="ResetPassword" asp-route-memberId="@Model.MaHoiVien"><svg class="icon"><use href="#i-key" /></svg>Đặt lại mật khẩu app</a> }
-                    else { <p class="mb-0 small text-muted">Chỉ quản lý được đặt lại mật khẩu app</p> }
+                    <a class="btn btn-outline-dark" asp-controller="MemberAccounts" asp-action="ResetPassword" asp-route-memberId="@Model.MaHoiVien"><svg class="icon"><use href="#i-key" /></svg>Đặt lại mật khẩu app</a>
                 }
                 else
                 {

@@ -1,3 +1,0 @@
-Unhandled exception. System.InvalidOperationException: FITGYM_TEST_CONNECTION is required.
-   at Program.<Main>$(String[] args) in d:\flutter_projects\Fit_Gym\tests\FitGym.EquipmentFunctionalTests\Program.cs:line 6
-   at Program.<Main>(String[] args)

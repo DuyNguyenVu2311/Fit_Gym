@@ -170,7 +170,7 @@ static class WebSample
             var registration = trainees[k];
             db.HoSoTapLuyen.Add(new HoSoTapLuyen
             {
-                MaHoiVien = registration.MaHoiVien, MucTieu = OnboardingOptions.Goals[k % 4], TrinhDo = OnboardingOptions.Levels[k % 3],
+                MaHoiVien = registration.MaHoiVien, MucTieu = OnboardingOptions.Goals[k % OnboardingOptions.Goals.Length], TrinhDo = OnboardingOptions.Levels[k % 3],
                 SoNgayTuan = daysPerWeek[k], SoPhutBuoi = minutes[k], NoiTap = "PhongGym", DungCu = string.Join(',', EquipmentCodes.All)
             });
             await db.SaveChangesAsync();
@@ -192,12 +192,11 @@ static class WebSample
                     var results = lift.Session(d, rng);
                     for (var i = 0; i < results.Count; i++)
                     {
-                        clock = clock.AddSeconds((d.ThoiGianGiay ?? 40) + (i == 0 ? 60 : d.NghiGiay) + rng.Next(0, 30));
+                        clock = clock.AddSeconds(40 + (i == 0 ? 60 : d.NghiGiay) + rng.Next(0, 30));
                         db.ChiTietBuoiTap.Add(new ChiTietBuoiTap
                         {
                             MaBuoiTap = session.MaBuoiTap, MaBaiTap = d.MaBaiTap, HiepSo = i + 1, ThoiDiem = clock,
-                            SoLan = d.ThoiGianGiay is null ? results[i] : null, ThoiGianGiay = d.ThoiGianGiay is null ? null : results[i],
-                            KhoiLuongKg = d.ThoiGianGiay is null ? kg : null
+                            SoLan = results[i], KhoiLuongKg = kg
                         });
                     }
                 }
@@ -333,7 +332,10 @@ static class WebSample
         var planIds = db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).Select(x => x.MaKeHoach);
         var sessionIds = db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).Select(x => x.MaBuoiTap);
         await db.ChiTietBuoiTap.Where(x => sessionIds.Contains(x.MaBuoiTap)).ExecuteDeleteAsync();
-        await db.KetQuaPhanTichAI.Where(x => sessionIds.Contains(x.MaBuoiTap)).ExecuteDeleteAsync();
+        // Session runs and practice runs (no session) of these members; CHI_TIET_LOI_AI goes with them (cascade).
+        await db.KetQuaPhanTichAI.Where(x => (x.MaBuoiTap != null && sessionIds.Contains(x.MaBuoiTap.Value))
+            || (x.MaHoiVien != null && memberIds.Contains(x.MaHoiVien.Value))).ExecuteDeleteAsync();
+        await db.ThongBaoDaDoc.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();
         await db.BuoiTap.Where(x => planIds.Contains(x.MaKeHoach)).ExecuteDeleteAsync();
         await db.ChiTietKeHoach.Where(x => planIds.Contains(x.MaKeHoach)).ExecuteDeleteAsync();
         await db.KeHoachTapLuyen.Where(x => memberIds.Contains(x.MaHoiVien)).ExecuteDeleteAsync();

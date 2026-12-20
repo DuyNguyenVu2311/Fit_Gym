@@ -27,19 +27,19 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             .Where(x => x.MaKeHoach == session.MaKeHoach && x.ThuTrongTuan == weekday)
             .OrderBy(x => x.ThuTu).ToListAsync(cancellationToken);
         var logged = await db.ChiTietBuoiTap.AsNoTracking().Where(x => x.MaBuoiTap == sessionId).ToListAsync(cancellationToken);
-        var ids = planned.Select(x => x.MaBaiTap).Concat(logged.Select(x => x.MaBaiTap)).Distinct().ToList();
+        var extras = await db.BaiThemBuoiTap.AsNoTracking().Where(x => x.MaBuoiTap == sessionId).OrderBy(x => x.NgayThem).ToListAsync(cancellationToken);
+        var ids = planned.Select(x => x.MaBaiTap).Concat(extras.Select(x => x.MaBaiTap)).Concat(logged.Select(x => x.MaBaiTap)).Distinct().ToList();
         var exercises = await db.BaiTap.AsNoTracking().Where(x => ids.Contains(x.MaBaiTap)).ToDictionaryAsync(x => x.MaBaiTap, cancellationToken);
         var rows = new List<ExerciseLog>();
         foreach (var id in ids)
         {
             var exercise = exercises[id];
             var plan = planned.FirstOrDefault(x => x.MaBaiTap == id);
-            var timed = exercise.LoaiDoLuong == "ThoiGian";
+            var extra = extras.FirstOrDefault(x => x.MaBaiTap == id);
             rows.Add(new ExerciseLog(
-                id, exercise.TenBaiTap, exercise.NhomCoChinh, exercise.LoaiDoLuong, exercise.CoTa,
-                plan?.SoHiep ?? 3,
-                timed ? null : plan?.SoLan ?? 10,
-                timed ? plan?.ThoiGianGiay ?? 30 : null,
+                id, exercise.TenBaiTap, exercise.NhomCoChinh, exercise.CoTa,
+                plan?.SoHiep ?? extra?.SoHiep ?? 3,
+                plan?.SoLan ?? extra?.SoLan ?? 10,
                 plan?.NghiGiay ?? 60,
                 logged.Where(x => x.MaBaiTap == id).OrderBy(x => x.HiepSo).Select(ToSet).ToList(),
                 await PreviousAsync(memberId, sessionId, id, cancellationToken),
@@ -78,11 +78,7 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         var exercise = await db.BaiTap.AsNoTracking().FirstOrDefaultAsync(x => x.MaBaiTap == set.ExerciseId, cancellationToken);
         if (exercise is null) return OperationResult.Failure("Không tìm thấy bài tập.");
         if (set.SetNumber is < 1 or > 20) return OperationResult.Failure("Số hiệp không hợp lệ.");
-        var timed = exercise.LoaiDoLuong == "ThoiGian";
-        if (timed && (set.Seconds is null or < 1 or > 3600 || set.Reps is not null))
-            return OperationResult.Failure("Bài này ghi theo số giây (1–3600).");
-        if (!timed && (set.Reps is null or < 1 or > 500 || set.Seconds is not null))
-            return OperationResult.Failure("Bài này ghi theo số lần (1–500).");
+        if (set.Reps is < 1 or > 500) return OperationResult.Failure("Số lần của hiệp phải từ 1 đến 500.");
         if (set.WeightKg is < 0 or > 1000) return OperationResult.Failure("Khối lượng không hợp lệ.");
         // 0 kg is allowed (empty bar, bodyweight); a blank weight would drop the set from volume and records.
         if (exercise.CoTa && set.WeightKg is null) return OperationResult.Failure("Nhập số kg của hiệp (0 nếu không thêm tạ).");
@@ -94,8 +90,8 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             db.ChiTietBuoiTap.Add(row);
         }
         row.SoLan = set.Reps;
-        row.ThoiGianGiay = set.Seconds;
         row.KhoiLuongKg = exercise.CoTa ? set.WeightKg : null;
+        row.LaKhoiDong = set.Warmup;
         row.ThoiDiem = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return OperationResult.Success();
@@ -130,13 +126,14 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         session.ThoiLuongPhut = minutes;
         await db.SaveChangesAsync(cancellationToken);
 
-        var volume = sets.Where(x => x.KhoiLuongKg is not null && x.SoLan is not null).Sum(x => x.KhoiLuongKg!.Value * x.SoLan!.Value);
+        var volume = sets.Where(x => x.KhoiLuongKg is not null && !x.LaKhoiDong).Sum(x => x.KhoiLuongKg!.Value * x.SoLan);
         var records = new List<string>();
         var owned = OwnedSessions(memberId).Select(x => x.MaBuoiTap);
-        foreach (var group in sets.GroupBy(x => x.MaBaiTap))
+        // Warm-up sets never make a record.
+        foreach (var group in sets.Where(x => !x.LaKhoiDong).GroupBy(x => x.MaBaiTap))
         {
             var earlier = await db.ChiTietBuoiTap.AsNoTracking()
-                .Where(x => x.MaBaiTap == group.Key && x.MaBuoiTap != sessionId && owned.Contains(x.MaBuoiTap))
+                .Where(x => x.MaBaiTap == group.Key && x.MaBuoiTap != sessionId && !x.LaKhoiDong && owned.Contains(x.MaBuoiTap))
                 .ToListAsync(cancellationToken);
             // A first-ever attempt is a baseline, not a record.
             if (earlier.Count == 0 || group.Max(Best) <= earlier.Max(Best)) continue;
@@ -152,23 +149,90 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         var exercise = log.Exercises.FirstOrDefault(x => x.ExerciseId == input.ExerciseId);
         if (exercise is null) return OperationResult<int>.Failure("Bài tập không thuộc buổi tập này.");
         if (!exercise.SupportsAi) return OperationResult<int>.Failure("Bài này chưa hỗ trợ phân tích AI.");
-        if (input.Reps is < 0 or > 500 || input.Confidence is < 0 or > 1)
+        return await StoreAnalysisAsync(sessionId, null, input, cancellationToken);
+    }
+
+    public async Task<OperationResult<int>> SavePracticeAnalysisAsync(int memberId, AnalysisInput input, CancellationToken cancellationToken = default)
+    {
+        if (!await db.HoiVien.AnyAsync(x => x.MaHoiVien == memberId, cancellationToken))
+            return OperationResult<int>.Failure("Không tìm thấy hội viên.");
+        var supportsAi = await db.BaiTap.Where(x => x.MaBaiTap == input.ExerciseId).Select(x => (bool?)x.HoTroAI).FirstOrDefaultAsync(cancellationToken);
+        if (supportsAi is null) return OperationResult<int>.Failure("Không tìm thấy bài tập.");
+        if (supportsAi == false) return OperationResult<int>.Failure("Bài này chưa hỗ trợ phân tích AI.");
+        return await StoreAnalysisAsync(null, memberId, input, cancellationToken);
+    }
+
+    // Owner is the session or the member, never both (CK_AI_ChuSoHuu). One SaveChanges is one transaction: the analysis and its fault rows land together or not at all.
+    private async Task<OperationResult<int>> StoreAnalysisAsync(int? sessionId, int? memberId, AnalysisInput input, CancellationToken cancellationToken)
+    {
+        if (input.Reps is < 0 or > 500 || input.Confidence is < 0 or > 1 || input.ManualReps is < 0 or > 500)
             return OperationResult<int>.Failure("Số lần hoặc độ tin cậy không hợp lệ.");
-        if (string.IsNullOrWhiteSpace(input.ModelVersion) || input.ModelVersion.Length > 100 || input.Note?.Length > 2000)
+        if (string.IsNullOrWhiteSpace(input.ModelVersion) || input.ModelVersion.Length > 100 || input.Note?.Length > 2000 || input.Device?.Length > 100)
             return OperationResult<int>.Failure("Phiên bản mô hình hoặc nhận xét không hợp lệ.");
+        if (input.Fps is <= 0 or > 240) return OperationResult<int>.Failure("FPS phải lớn hơn 0 và không quá 240.");
+        var faults = input.Faults ?? [];
+        if (faults.Any(f => string.IsNullOrWhiteSpace(f.Code) || f.Code.Trim().Length > 50 || f.Count is < 0 or > 500)
+            || faults.Select(f => f.Code.Trim()).Distinct().Count() != faults.Count)
+            return OperationResult<int>.Failure("Mã lỗi tư thế không hợp lệ hoặc bị lặp.");
+        var codes = faults.Select(f => f.Code.Trim()).ToList();
+        if (await db.DanhMucLoiAI.CountAsync(x => codes.Contains(x.MaLoi), cancellationToken) != codes.Count)
+            return OperationResult<int>.Failure("Mã lỗi tư thế không có trong danh mục.");
         var row = new KetQuaPhanTichAI
         {
             MaBuoiTap = sessionId,
+            MaHoiVien = memberId,
             MaBaiTap = input.ExerciseId,
             SoLanDemDuoc = input.Reps,
+            SoLanDemTay = input.ManualReps,
             DoTinCay = Math.Round(input.Confidence, 4),
+            Fps = input.Fps is null ? null : Math.Round(input.Fps.Value, 1),
+            ThietBi = string.IsNullOrWhiteSpace(input.Device) ? null : input.Device.Trim(),
             NhanXet = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
             PhienBanMoHinh = input.ModelVersion.Trim(),
-            NgayPhanTich = DateTime.UtcNow
+            NgayPhanTich = DateTime.UtcNow,
+            ChiTietLoi = faults.Select(f => new ChiTietLoiAI { MaLoi = f.Code.Trim(), SoLanLoi = f.Count }).ToList()
         };
         db.KetQuaPhanTichAI.Add(row);
         await db.SaveChangesAsync(cancellationToken);
         return OperationResult<int>.Success(row.MaPhanTich);
+    }
+
+    public async Task<AiRuleSet?> AiRulesAsync(int exerciseId, CancellationToken cancellationToken = default)
+    {
+        var config = await db.CauHinhAIBaiTap.AsNoTracking().FirstOrDefaultAsync(x => x.MaBaiTap == exerciseId, cancellationToken);
+        if (config is null || !await db.BaiTap.AnyAsync(x => x.MaBaiTap == exerciseId && x.HoTroAI, cancellationToken)) return null;
+        var rules = await db.DanhMucLoiAI.AsNoTracking().Where(x => x.MaBaiTap == exerciseId).OrderBy(x => x.ThuTu).ToListAsync(cancellationToken);
+        var codes = rules.Select(x => x.MaLoi).ToList();
+        var fixes = await (from f in db.BaiSuaLoi.AsNoTracking()
+                           join e in db.BaiTap.AsNoTracking() on f.MaBaiTapSua equals e.MaBaiTap
+                           where codes.Contains(f.MaLoi)
+                           orderby f.ThuTu
+                           select new { f.MaLoi, Fix = new AiFix(e.MaBaiTap, e.TenBaiTap, f.SoHiep, f.SoLan, f.NguonThamKhao) })
+            .ToListAsync(cancellationToken);
+        return new AiRuleSet(exerciseId, config.PhienBanLuat, config.HuongDanDatMay, config.NhacThuLai, config.DoRoToiThieu, config.CuaSoLamMuot,
+            config.GiayMatKhung, config.GocDung, config.GocXuong, config.SoRepLoiToiThieu,
+            rules.Select(r => new AiRule(r.MaLoi, r.TenLoi, r.ChiSo, r.DonVi, r.NguongMin, r.NguongMax, r.MucDo, r.LoiKhuyen, r.CauDat,
+                r.ChiSoGoc, r.SoRepGop, r.SoRepToiThieu, r.NguonThamKhao,
+                fixes.Where(f => f.MaLoi == r.MaLoi).Select(f => f.Fix).ToList())).ToList());
+    }
+
+    public async Task<OperationResult<int>> AddCorrectiveAsync(int memberId, string faultCode, int exerciseId, DateTime today, CancellationToken cancellationToken = default)
+    {
+        var fix = await db.BaiSuaLoi.AsNoTracking().FirstOrDefaultAsync(x => x.MaLoi == faultCode && x.MaBaiTapSua == exerciseId, cancellationToken);
+        if (fix is null) return OperationResult<int>.Failure("Bài này không phải bài sửa của lỗi đã chọn.");
+        // Next coming session of the applied plan; a past, missed session is not "next".
+        var next = await OwnedSessions(memberId)
+            .Where(x => x.TrangThai == SessionStatuses.Scheduled && x.NgayTap >= today.Date)
+            .Join(db.KeHoachTapLuyen.Where(p => p.TrangThai == PlanStatuses.Active), s => s.MaKeHoach, p => p.MaKeHoach, (s, _) => s)
+            .OrderBy(x => x.NgayTap).ThenBy(x => x.MaBuoiTap).Select(x => (int?)x.MaBuoiTap).FirstOrDefaultAsync(cancellationToken);
+        if (next is null) return OperationResult<int>.Failure("Chưa có buổi tập nào sắp tới.");
+        if (!await db.BaiThemBuoiTap.AnyAsync(x => x.MaBuoiTap == next && x.MaBaiTap == exerciseId, cancellationToken))
+        {
+            db.BaiThemBuoiTap.Add(new BaiThemBuoiTap { MaBuoiTap = next.Value, MaBaiTap = exerciseId, SoHiep = fix.SoHiep, SoLan = fix.SoLan,
+                MaLoiNguon = faultCode, NgayThem = DateTime.UtcNow });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        return OperationResult<int>.Success(next.Value);
     }
 
     public async Task<IReadOnlyList<AnalysisRecord>> AnalysesAsync(int memberId, int take, CancellationToken cancellationToken = default) =>
@@ -179,25 +243,25 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
                select new AnalysisRecord(a.MaPhanTich, s.MaBuoiTap, s.NgayTap, a.NgayPhanTich, a.MaBaiTap, e.TenBaiTap, a.SoLanDemDuoc, a.DoTinCay, a.NhanXet))
             .Take(Math.Clamp(take, 1, 100)).ToListAsync(cancellationToken);
 
-    private sealed record SetRow(int SessionId, DateTime Date, int ExerciseId, string Name, string Group, string Measure, bool UsesWeight,
-        int? Reps, int? Seconds, decimal? Kg, DateTime At);
+    private sealed record SetRow(int SessionId, DateTime Date, int ExerciseId, string Name, string Group, bool UsesWeight,
+        int Reps, decimal? Kg, DateTime At);
 
     private Task<List<SetRow>> MemberSetsAsync(int memberId, CancellationToken cancellationToken, int? exerciseId = null) =>
         (from d in db.ChiTietBuoiTap.AsNoTracking()
          join s in OwnedSessions(memberId) on d.MaBuoiTap equals s.MaBuoiTap
          join e in db.BaiTap.AsNoTracking() on d.MaBaiTap equals e.MaBaiTap
-         where exerciseId == null || d.MaBaiTap == exerciseId
-         select new SetRow(s.MaBuoiTap, s.NgayTap, e.MaBaiTap, e.TenBaiTap, e.NhomCoChinh, e.LoaiDoLuong, e.CoTa,
-             d.SoLan, d.ThoiGianGiay, d.KhoiLuongKg, d.ThoiDiem)).ToListAsync(cancellationToken);
+         where (exerciseId == null || d.MaBaiTap == exerciseId) && !d.LaKhoiDong
+         select new SetRow(s.MaBuoiTap, s.NgayTap, e.MaBaiTap, e.TenBaiTap, e.NhomCoChinh, e.CoTa,
+             d.SoLan, d.KhoiLuongKg, d.ThoiDiem)).ToListAsync(cancellationToken);
 
-    private static decimal Volume(IEnumerable<SetRow> rows) => rows.Sum(x => (x.Kg ?? 0) * (x.Reps ?? 0));
+    private static decimal Volume(IEnumerable<SetRow> rows) => rows.Sum(x => (x.Kg ?? 0) * x.Reps);
 
     /// <summary>
-    /// Epley estimate of the one-rep max: kg × (1 + reps / 30), rounded to 0.1 kg. Null outside 1–10 reps, where
-    /// rep-based estimates drift (LeSuer et al. 1997); sources in docs/exercise-guides.
+    /// Brzycki estimate of the one-rep max: kg × 36 / (37 − reps), rounded half up to 0.1 kg.
+    /// Null outside 1–10 reps, where rep-based estimates drift (LeSuer et al. 1997); sources in docs/exercise-guides.
     /// </summary>
     public static decimal? Estimated1Rm(decimal? kg, int? reps) =>
-        kg > 0 && reps is >= 1 and <= 10 ? Math.Round(kg.Value * (1 + reps.Value / 30m), 1) : null;
+        kg > 0 && reps is >= 1 and <= 10 ? Math.Round(kg.Value * 36m / (37 - reps.Value), 1, MidpointRounding.AwayFromZero) : null;
 
     /// <summary>Groups an exercise works: its guide's primary and secondary muscles, or NhomCoChinh when it has no usable guide.</summary>
     internal static IReadOnlyList<(string Group, bool Primary)> WorkedGroups(string? huongDan, string nhomCoChinh)
@@ -237,19 +301,16 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         {
             var week = sets.Where(x => x.Date >= w && x.Date < w.AddDays(7)).ToList();
             return new WeekProgress(w, done.Count(d => d >= w && d < w.AddDays(7)), Volume(week),
-                week.Where(x => !(x.Kg > 0)).Sum(x => x.Reps ?? 0), week.Sum(x => x.Seconds ?? 0));
+                week.Where(x => !(x.Kg > 0)).Sum(x => x.Reps));
         }).ToList();
         var records = sets.GroupBy(x => x.ExerciseId).Select(g =>
         {
-            var timed = g.First().Measure == "ThoiGian";
-            var weighted = !timed && g.Any(x => x.Kg > 0);
+            var weighted = g.Any(x => x.Kg > 0);
             // Weighted: highest estimated 1RM, so 37.5 kg × 10 beats 40 kg × 1; sets past 10 reps fall back to their kg.
-            var best = timed ? g.MaxBy(x => x.Seconds ?? 0)!
-                : weighted ? g.MaxBy(x => Estimated1Rm(x.Kg, x.Reps) ?? x.Kg ?? 0)!
-                : g.MaxBy(x => x.Reps ?? 0)!;
-            return new ExerciseRecord(g.Key, best.Name, best.Measure, weighted ? best.Kg : null,
-                timed ? null : best.Reps, timed ? best.Seconds : null, best.Date,
-                weighted ? Estimated1Rm(best.Kg, best.Reps) : null);
+            var best = weighted ? g.MaxBy(x => Estimated1Rm(x.Kg, x.Reps) ?? x.Kg ?? 0)! : g.MaxBy(x => x.Reps)!;
+            return new ExerciseRecord(g.Key, best.Name, weighted ? best.Kg : null, best.Reps, best.Date,
+                weighted ? Estimated1Rm(best.Kg, best.Reps) : null,
+                weighted ? g.Max(x => x.Kg) : null, weighted ? g.Max(x => (x.Kg ?? 0) * x.Reps) : null, g.Max(x => x.Reps));
         }).OrderByDescending(x => x.Date).ThenBy(x => x.Name, StringComparer.Ordinal).ToList();
         return new ProgressSummary(rows, records);
     }
@@ -257,8 +318,7 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
     public async Task<IReadOnlyList<ExerciseHistoryPoint>> HistoryAsync(int memberId, int exerciseId, CancellationToken cancellationToken = default) =>
         (await MemberSetsAsync(memberId, cancellationToken, exerciseId))
             .GroupBy(x => (x.SessionId, x.Date))
-            .Select(g => new ExerciseHistoryPoint(g.Key.SessionId, g.Key.Date, g.Count(), g.Max(x => x.Kg), g.Max(x => x.Reps),
-                g.Max(x => x.Seconds), Volume(g)))
+            .Select(g => new ExerciseHistoryPoint(g.Key.SessionId, g.Key.Date, g.Count(), g.Max(x => x.Kg), g.Max(x => x.Reps), Volume(g)))
             .OrderBy(x => x.Date).ThenBy(x => x.SessionId).ToList();
 
     public async Task<IReadOnlyList<MuscleActivity>> MuscleActivityAsync(int memberId, DateTime nowUtc, int days, CancellationToken cancellationToken = default)
@@ -287,11 +347,11 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         }).ToList();
     }
 
-    // Weighted sets compare kg, bodyweight sets compare reps, timed sets compare seconds.
-    // Same yardstick as the progress records: estimated 1RM for weighted sets (kg beyond 10 reps), else reps or seconds.
+    // Weighted sets compare kg, bodyweight sets compare reps.
+    // Same yardstick as the progress records: estimated 1RM for weighted sets (kg beyond 10 reps), else reps.
     private static decimal Best(ChiTietBuoiTap x) =>
         // KhoiLuongKg is only stored for weighted exercises, so one exercise never mixes kg and plain reps.
-        x.KhoiLuongKg is { } kg ? Estimated1Rm(kg, x.SoLan) ?? kg : x.SoLan ?? x.ThoiGianGiay ?? 0;
+        x.KhoiLuongKg is { } kg ? Estimated1Rm(kg, x.SoLan) ?? kg : x.SoLan;
 
-    private static LoggedSet ToSet(ChiTietBuoiTap x) => new(x.MaBaiTap, x.HiepSo, x.SoLan, x.ThoiGianGiay, x.KhoiLuongKg);
+    private static LoggedSet ToSet(ChiTietBuoiTap x) => new(x.MaBaiTap, x.HiepSo, x.SoLan, x.KhoiLuongKg, x.LaKhoiDong);
 }

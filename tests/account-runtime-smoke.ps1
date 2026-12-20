@@ -1,6 +1,5 @@
 param(
-    [Parameter(Mandatory)][string]$UserName,
-    [Parameter(Mandatory)][string]$Password,
+    [Parameter(Mandatory)][string]$Pin,
     [string]$Role = 'QuanLy',
     [string]$BaseUrl = 'https://localhost:7295'
 )
@@ -16,10 +15,8 @@ try {
     $postStatus = curl.exe -k -s -o NUL -w '%{http_code}' -b $cookie -c $cookie `
         -X POST "$BaseUrl/Account/Login" `
         --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode "UserNameOrEmail=$UserName" `
         --data-urlencode "Role=$Role" `
-        --data-urlencode "Password=$Password" `
-        --data-urlencode 'RememberMe=false'
+        --data-urlencode "Pin=$Pin"
     $accountsStatus = curl.exe -k -s -o NUL -w '%{http_code}' -b $cookie "$BaseUrl/Accounts"
 
     if ($postStatus -ne '302') { throw "Expected login HTTP 302, received $postStatus." }

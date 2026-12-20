@@ -1,13 +1,18 @@
 using FitGym.Application.Security;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-
+using FitGym.Infrastructure.Persistence;
 using FitGym.Web.Features.Shared;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 
 namespace FitGym.Web.Features.Accounts;
 
 [Authorize(Roles = FitGymRoles.QuanLy)]
-public sealed class AccountsController(AccountAdministrationService service, FitGym.Infrastructure.Persistence.FitGymDbContext auditDb) : Controller
+public sealed class AccountsController(
+    AccountAdministrationService service,
+    FitGymDbContext auditDb,
+    UserManager<AppUser> userManager,
+    SignInManager<AppUser> signInManager) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(string? search)
@@ -27,9 +32,14 @@ public sealed class AccountsController(AccountAdministrationService service, Fit
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreateAccountViewModel model)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid)
+        {
+            model.Pin = string.Empty;
+            return View(model);
+        }
 
         var result = await service.CreateAsync(model);
+        model.Pin = string.Empty;
         if (!result.Succeeded)
         {
             ModelState.AddModelError(string.Empty, result.Error!);
@@ -68,30 +78,42 @@ public sealed class AccountsController(AccountAdministrationService service, Fit
     }
 
     [HttpGet]
-    public async Task<IActionResult> ResetPassword(int id)
+    public async Task<IActionResult> SetPin(int id)
     {
         var account = await service.GetEditAsync(id);
         if (account is null) return NotFound();
-        return View(new ResetPasswordViewModel { UserId = id, UserName = account.UserName });
+        return View(new SetPinViewModel { UserId = id, UserName = account.UserName });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    public async Task<IActionResult> SetPin(SetPinViewModel model)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid)
+        {
+            model.NewPin = string.Empty;
+            model.ConfirmPin = string.Empty;
+            return View(model);
+        }
 
-        var self = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == model.UserId.ToString();
-        var result = await service.ResetPasswordAsync(model.UserId, model.NewPassword, forceChange: !self);
+        var result = await service.SetPinAsync(model.UserId, model.NewPin);
+        model.NewPin = string.Empty;
+        model.ConfirmPin = string.Empty;
         if (!result.Succeeded)
         {
             ModelState.AddModelError(string.Empty, result.Error!);
             return View(model);
         }
 
-        await AuditTrail.WriteAsync(auditDb, User, "Đặt lại mật khẩu", "Tài khoản", model.UserId, model.UserName);
-        TempData["Success"] = $"Đã đặt lại mật khẩu cho {model.UserName}.";
+        if (User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value == model.UserId.ToString())
+        {
+            var currentUser = await userManager.FindByIdAsync(model.UserId.ToString());
+            if (currentUser is not null)
+                await signInManager.RefreshSignInAsync(currentUser);
+        }
+
+        await AuditTrail.WriteAsync(auditDb, User, "Cấp/đổi mã đăng nhập", "Tài khoản", model.UserId, model.UserName);
+        TempData["Success"] = $"Đã cập nhật mã 6 số cho {model.UserName}.";
         return RedirectToAction(nameof(Index));
     }
 }
-

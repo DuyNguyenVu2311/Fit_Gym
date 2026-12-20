@@ -6,13 +6,12 @@ import 'package:path_provider/path_provider.dart';
 
 import 'squat_analyzer.dart';
 
-/// On-device AI data: camera consent, the last run's landmarks and the
-/// evaluation log. Nothing here is sent to the server.
+/// On-device AI data: camera consent and the last run's joint landmarks. Landmarks stay on the
+/// phone by design (docs/AI_FORM_CHECK.md); the counts and fault totals go to SQL through the API.
 abstract interface class AiLocalStore {
   Future<bool> hasConsent();
   Future<void> saveConsent();
   Future<void> saveRun(SquatAnalysis analysis);
-  Future<void> appendEval(String row);
   Future<void> clear();
 }
 
@@ -21,8 +20,8 @@ class DeviceAiStore implements AiLocalStore {
 
   static const _storage = FlutterSecureStorage();
   static const _consentKey = 'fitgym.ai.cameraConsentAt';
-  static const evalHeader =
-      'thoiDiem,soLanApp,soLanDemTay,SQ-DEPTH,SQ-TORSO,SQ-HEEL,SQ-TEMPO,SQ-FATIGUE,doTinCay,fps,may';
+  // Evaluation logs from before 17/12/2026; deleted on clear so no stray copy stays on the phone.
+  static const _oldEvalFiles = ['ai_eval.csv', 'ai_eval_pushup.csv'];
 
   Future<File> _file(String name) async =>
       File('${(await getApplicationSupportDirectory()).path}/$name');
@@ -49,16 +48,9 @@ class DeviceAiStore implements AiLocalStore {
   }
 
   @override
-  Future<void> appendEval(String row) async {
-    final file = await _file('ai_eval.csv');
-    final header = await file.exists() ? '' : '$evalHeader\n';
-    await file.writeAsString('$header$row\n', mode: FileMode.append);
-  }
-
-  @override
   Future<void> clear() async {
     await _storage.delete(key: _consentKey);
-    for (final name in ['ai_last_squat.json', 'ai_eval.csv']) {
+    for (final name in ['ai_last_squat.json', ..._oldEvalFiles]) {
       final file = await _file(name);
       if (await file.exists()) await file.delete();
     }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../member/plan_models.dart';
@@ -13,13 +14,17 @@ import 'workout_summary_page.dart';
 import '../ai/squat_check.dart';
 
 class _SetRow {
-  _SetRow({String kg = '', String value = '', this.done = false})
-    : kg = TextEditingController(text: kg),
-      value = TextEditingController(text: value);
+  _SetRow({
+    String kg = '',
+    String value = '',
+    this.done = false,
+    this.warmup = false,
+  }) : kg = TextEditingController(text: kg),
+       value = TextEditingController(text: value);
 
   final TextEditingController kg, value;
   // Typed by the member but not saved with ✓ yet; leaving the page would lose it.
-  bool done, saving = false, edited = false;
+  bool done, warmup, saving = false, edited = false;
 
   void dispose() {
     kg.dispose();
@@ -54,6 +59,13 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
   bool _finishing = false;
   Timer? _ticker, _restTimer;
   int _restLeft = 0;
+  int _restTotal = 0;
+
+  void _haptic() {
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      HapticFeedback.lightImpact();
+    }
+  }
 
   @override
   void initState() {
@@ -111,13 +123,12 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         (x.previous.isEmpty
             ? null
             : x.previous[(n - 1).clamp(0, x.previous.length - 1)]);
-    final value = x.timed
-        ? (source?.seconds ?? x.plannedSeconds)
-        : (source?.reps ?? x.plannedReps);
+    final value = source?.reps ?? x.plannedReps;
     return _SetRow(
       kg: source?.weightKg == null ? '' : fitKg(source!.weightKg!),
       value: value?.toString() ?? '',
       done: logged != null,
+      warmup: logged?.warmup ?? source?.warmup ?? false,
     );
   }
 
@@ -144,7 +155,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       }
       final value = int.tryParse(row.value.text.trim());
       if (value == null) {
-        _snack(x.timed ? 'Nhập số giây của hiệp' : 'Nhập số lần của hiệp');
+        _snack('Nhập số lần của hiệp');
         return;
       }
       final kg = double.tryParse(row.kg.text.trim().replaceAll(',', '.'));
@@ -153,9 +164,9 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         LoggedSet(
           exerciseId: x.exerciseId,
           setNumber: setNumber,
-          reps: x.timed ? null : value,
-          seconds: x.timed ? value : null,
+          reps: value,
           weightKg: x.usesWeight ? kg : null,
+          warmup: row.warmup,
         ),
       );
       if (!mounted) return;
@@ -175,7 +186,10 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
 
   void _startRest(int seconds) {
     _restTimer?.cancel();
-    setState(() => _restLeft = seconds);
+    setState(() {
+      _restTotal = seconds;
+      _restLeft = seconds;
+    });
     _restTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       setState(() => _restLeft--);
@@ -188,8 +202,12 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
   }
 
   void _skipRest() {
+    _haptic();
     _restTimer?.cancel();
-    setState(() => _restLeft = 0);
+    setState(() {
+      _restLeft = 0;
+      _restTotal = 0;
+    });
   }
 
   void _addSet(ExerciseLog x) {
@@ -317,6 +335,19 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     final log = _log;
     final elapsed = DateTime.now().difference(_startedAt).inSeconds;
     final canEdit = log != null && sessionOpen(log.date, gymToday());
+    final totalSets = log == null
+        ? 0
+        : log.exercises.fold<int>(
+            0,
+            (sum, x) => sum + (_rows[x.exerciseId]?.length ?? x.plannedSets),
+          );
+    final doneSets = log == null
+        ? 0
+        : log.exercises.fold<int>(
+            0,
+            (sum, x) =>
+                sum + (_rows[x.exerciseId]?.where((r) => r.done).length ?? 0),
+          );
     return PopScope(
       canPop: !_unsaved,
       onPopInvokedWithResult: (didPop, _) {
@@ -328,62 +359,156 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
             children: [
               FitBackHeader(
                 'Buổi tập',
-                trailing: Text(
-                  _clock(elapsed),
-                  style: FitText.number(22, color: FitColors.t2),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FitColors.raised,
+                    borderRadius: BorderRadius.circular(FitRadius.pill),
+                  ),
+                  child: Text(
+                    _clock(elapsed),
+                    style: FitText.number(22, color: FitColors.t1),
+                  ),
                 ),
               ),
               Expanded(
-                child: _error != null
-                    ? FitEmptyState(
-                        icon: LucideIcons300.cloudOff,
-                        message: _error!,
-                        onAction: _load,
-                      )
-                    : log == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-                        children: [
-                          Text(
-                            '${fitWeekdayLong(log.date.weekday)}, ${fitShortDate(log.date)}',
-                            style: FitText.caption13,
-                          ),
-                          const SizedBox(height: 16),
-                          if (log.exercises.isEmpty)
-                            Text(
-                              'Ngày này không có bài trong kế hoạch',
-                              style: FitText.body14,
+                child: FitStateSwitcher(
+                  child: _error != null
+                      ? FitEmptyState(
+                          key: const ValueKey('workout-log-error'),
+                          icon: LucideIcons300.cloudOff,
+                          message: _error!,
+                          onAction: _load,
+                        )
+                      : log == null
+                      ? const Center(
+                          key: ValueKey('workout-log-loading'),
+                          child: CircularProgressIndicator(),
+                        )
+                      : ListView(
+                          key: ValueKey('workout-log-${log.sessionId}'),
+                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                          children: [
+                            FitStaggerEntrance(
+                              index: 0,
+                              child: FitCard(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  children: [
+                                    FitProgressRing(
+                                      progress: totalSets == 0
+                                          ? 0
+                                          : doneSets / totalSets,
+                                      size: 56,
+                                      strokeWidth: 6,
+                                      color:
+                                          doneSets == totalSets && totalSets > 0
+                                          ? FitColors.positive
+                                          : FitColors.accent,
+                                      trackColor: FitColors.raised,
+                                      semanticsLabel:
+                                          'Đã ghi $doneSets trên $totalSets hiệp',
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '$doneSets/$totalSets',
+                                          style: FitText.number(
+                                            16,
+                                            color: FitColors.t1,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${fitWeekdayLong(log.date.weekday)}, ${fitShortDate(log.date)}',
+                                            style: FitText.caption13,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Wrap(
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.end,
+                                            spacing: 6,
+                                            children: [
+                                              Text(
+                                                '$doneSets/$totalSets',
+                                                style: FitText.number(
+                                                  28,
+                                                  color: FitColors.t1,
+                                                ),
+                                              ),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  bottom: 2,
+                                                ),
+                                                child: Text(
+                                                  'hiệp đã ghi',
+                                                  style: FitText.label12,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          if (!canEdit) ...[
-                            _note(
-                              log.date.isAfter(gymToday())
-                                  ? 'Buổi này chưa đến ngày nên chưa ghi được.'
-                                  : 'Đã quá 7 ngày nên chỉ xem lại, không sửa được.',
-                            ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 16),
+                            if (log.exercises.isEmpty)
+                              Text(
+                                'Ngày này không có bài trong kế hoạch',
+                                style: FitText.body14,
+                              ),
+                            if (!canEdit) ...[
+                              _note(
+                                log.date.isAfter(gymToday())
+                                    ? 'Buổi này chưa đến ngày nên chưa ghi được.'
+                                    : 'Đã quá 7 ngày nên chỉ xem lại, không sửa được.',
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            for (final (idx, x) in log.exercises.indexed) ...[
+                              FitStaggerEntrance(
+                                index: idx + 1,
+                                child: _exerciseCard(x, canEdit),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            const SizedBox(height: 8),
+                            if (canEdit && !log.completed)
+                              FitButton(
+                                label: 'Kết thúc buổi tập',
+                                busy: _finishing,
+                                onPressed: () {
+                                  _haptic();
+                                  _finish();
+                                },
+                              )
+                            else if (log.completed)
+                              _note(
+                                canEdit
+                                    ? 'Buổi đã kết thúc. Sửa hiệp vẫn được lưu, thời lượng giữ nguyên.'
+                                    : 'Buổi đã kết thúc.',
+                              ),
                           ],
-                          for (final x in log.exercises) ...[
-                            _exerciseCard(x, canEdit),
-                            const SizedBox(height: 12),
-                          ],
-                          const SizedBox(height: 8),
-                          if (canEdit && !log.completed)
-                            FitButton(
-                              label: 'Kết thúc buổi tập',
-                              busy: _finishing,
-                              onPressed: _finish,
-                            )
-                          else if (log.completed)
-                            _note(
-                              canEdit
-                                  ? 'Buổi đã kết thúc. Sửa hiệp vẫn được lưu, thời lượng giữ nguyên.'
-                                  : 'Buổi đã kết thúc.',
-                            ),
-                        ],
-                      ),
+                        ),
+                ),
               ),
-              if (_restLeft > 0) _restBar(),
+              FitStateSwitcher(
+                child: _restLeft > 0
+                    ? _restBar()
+                    : const SizedBox.shrink(key: ValueKey('rest-idle')),
+              ),
             ],
           ),
         ),
@@ -396,9 +521,10 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
 
   Widget _exerciseCard(ExerciseLog x, bool canEdit) {
     final rows = _rows[x.exerciseId]!;
+    final doneInEx = rows.where((r) => r.done).length;
     final header = FitText.label12.copyWith(color: FitColors.t3);
     return FitCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+      padding: const EdgeInsets.fromLTRB(12, 14, 8, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -410,16 +536,49 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
                   style: FitText.section15.copyWith(fontSize: 17),
                 ),
               ),
-              if (x.supportsAi)
-                IconButton(
-                  tooltip: 'Kiểm tra tư thế bằng AI',
-                  onPressed: () => _checkForm(x),
-                  icon: const Icon(
-                    LucideIcons300.scanLine,
-                    size: 20,
-                    color: FitColors.accent,
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: doneInEx == rows.length && rows.isNotEmpty
+                      ? FitColors.positiveSoft
+                      : FitColors.raised,
+                  borderRadius: BorderRadius.circular(FitRadius.pill),
+                ),
+                child: Text(
+                  '$doneInEx/${rows.length}',
+                  style: FitText.number(
+                    16,
+                    color: doneInEx == rows.length && rows.isNotEmpty
+                        ? FitColors.positive
+                        : FitColors.t2,
                   ),
                 ),
+              ),
+              if (x.supportsAi) ...[
+                const SizedBox(width: 4),
+                Semantics(
+                  button: true,
+                  label: 'Kiểm tra tư thế bằng AI',
+                  child: IconButton(
+                    tooltip: 'Kiểm tra tư thế bằng AI',
+                    style: IconButton.styleFrom(
+                      backgroundColor: FitColors.accentSoft,
+                      minimumSize: const Size(48, 48),
+                      fixedSize: const Size(48, 48),
+                    ),
+                    onPressed: () {
+                      _haptic();
+                      _checkForm(x);
+                    },
+                    icon: const Icon(
+                      LucideIcons300.scanLine,
+                      size: 20,
+                      color: FitColors.accent,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 2),
@@ -430,20 +589,16 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           const SizedBox(height: 12),
           Row(
             children: [
-              SizedBox(width: 32, child: Text('Hiệp', style: header)),
+              SizedBox(width: 28, child: Text('Hiệp', style: header)),
               Expanded(child: Text('Lần trước', style: header)),
               if (x.usesWeight)
                 SizedBox(
-                  width: 64,
+                  width: 60,
                   child: Text('kg', style: header, textAlign: TextAlign.center),
                 ),
               SizedBox(
-                width: 60,
-                child: Text(
-                  x.timed ? 'Giây' : 'Lần',
-                  style: header,
-                  textAlign: TextAlign.center,
-                ),
+                width: 56,
+                child: Text('Lần', style: header, textAlign: TextAlign.center),
               ),
               const SizedBox(width: 48),
             ],
@@ -451,15 +606,26 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           for (final (i, row) in rows.indexed) _setRow(x, i, row, canEdit),
           if (canEdit)
             Wrap(
+              spacing: 4,
               children: [
                 TextButton.icon(
-                  onPressed: () => _addSet(x),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () {
+                    _haptic();
+                    _addSet(x);
+                  },
                   icon: const Icon(LucideIcons300.plus, size: 16),
                   label: const Text('Thêm hiệp'),
                 ),
                 if (rows.length > 1)
                   TextButton.icon(
-                    onPressed: () => _removeSet(x),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () {
+                      _haptic();
+                      _removeSet(x);
+                    },
                     icon: const Icon(LucideIcons300.minus, size: 16),
                     label: const Text('Bớt hiệp'),
                   ),
@@ -475,66 +641,146 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     final prev = x.previous.where((s) => s.setNumber == n).firstOrNull;
     final prevText = prev == null
         ? '—'
-        : x.timed
-        ? '${prev.seconds} giây'
         : prev.weightKg == null
         ? '${prev.reps} lần'
         : '${fitKg(prev.weightKg!)} kg × ${prev.reps}';
-    return Container(
+    final muted = row.warmup;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final animDuration = reduceMotion ? Duration.zero : FitMotion.press;
+    return AnimatedContainer(
+      duration: animDuration,
+      curve: FitMotion.curve,
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(vertical: 2),
       decoration: BoxDecoration(
         color: row.done ? FitColors.accent.withValues(alpha: 0.08) : null,
         borderRadius: BorderRadius.circular(FitRadius.control),
       ),
-      child: Row(
+      child: Column(
         children: [
-          SizedBox(
-            width: 32,
-            child: Text('$n', style: FitText.number(20, color: FitColors.t2)),
-          ),
-          Expanded(child: Text(prevText, style: FitText.caption13)),
-          if (x.usesWeight)
-            SizedBox(
-              width: 64,
-              child: _field(
-                'kg-${x.exerciseId}-$n',
-                row,
-                row.kg,
-                row.done || !canEdit,
-                true,
-              ),
-            ),
-          SizedBox(
-            width: 60,
-            child: _field(
-              'reps-${x.exerciseId}-$n',
-              row,
-              row.value,
-              row.done || !canEdit,
-              false,
-            ),
-          ),
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              key: ValueKey('done-${x.exerciseId}-$n'),
-              tooltip: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
-              onPressed: canEdit ? () => _toggle(x, i) : null,
-              icon: Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: row.done ? FitColors.accent : FitColors.raised,
-                  borderRadius: BorderRadius.circular(FitRadius.chip),
-                ),
-                child: Icon(
-                  LucideIcons300.check,
-                  size: 18,
-                  color: row.done ? Colors.white : FitColors.t3,
+          Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$n',
+                      style: FitText.number(
+                        20,
+                        color: muted ? FitColors.t3 : FitColors.t2,
+                      ),
+                    ),
+                    if (muted)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FitColors.raised,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'KĐ',
+                          style: FitText.label12.copyWith(
+                            fontSize: 10,
+                            color: FitColors.t3,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
+              Expanded(
+                child: Text(
+                  prevText,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: FitText.caption13.copyWith(
+                    color: muted ? FitColors.t3 : null,
+                  ),
+                ),
+              ),
+              if (x.usesWeight)
+                SizedBox(
+                  width: 60,
+                  child: _field(
+                    'kg-${x.exerciseId}-$n',
+                    row,
+                    row.kg,
+                    row.done || !canEdit,
+                    true,
+                  ),
+                ),
+              SizedBox(
+                width: 56,
+                child: _field(
+                  'reps-${x.exerciseId}-$n',
+                  row,
+                  row.value,
+                  row.done || !canEdit,
+                  false,
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: Semantics(
+                  button: true,
+                  label: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
+                  child: IconButton(
+                    key: ValueKey('done-${x.exerciseId}-$n'),
+                    tooltip: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: canEdit ? () => _toggle(x, i) : null,
+                    icon: AnimatedContainer(
+                      duration: animDuration,
+                      curve: FitMotion.curve,
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: row.done ? FitColors.accent : FitColors.raised,
+                        borderRadius: BorderRadius.circular(FitRadius.chip),
+                      ),
+                      child: Icon(
+                        LucideIcons300.check,
+                        size: 18,
+                        color: row.done ? FitColors.onAccent : FitColors.t3,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              const SizedBox(width: 28),
+              Text(
+                'Khởi động',
+                style: FitText.label12.copyWith(
+                  color: muted ? FitColors.t2 : FitColors.t3,
+                ),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                height: 28,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Switch(
+                    key: Key('warmup-${x.exerciseId}-$n'),
+                    value: row.warmup,
+                    onChanged: canEdit && !row.done
+                        ? (v) => setState(() => row.warmup = v)
+                        : null,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -564,7 +810,10 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
           decimal ? RegExp(r'[0-9.,]') : RegExp(r'[0-9]'),
         ),
       ],
-      style: FitText.number(20),
+      style: FitText.number(
+        20,
+        color: row.warmup ? FitColors.t3 : FitColors.t1,
+      ),
       decoration: const InputDecoration(
         isDense: true,
         contentPadding: EdgeInsets.symmetric(vertical: 8),
@@ -573,22 +822,43 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
   );
 
   Widget _restBar() => Container(
+    key: const ValueKey('rest-active'),
     color: FitColors.t1,
     padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
     child: Row(
       children: [
+        FitProgressRing(
+          progress: _restTotal > 0 ? _restLeft / _restTotal : 0,
+          size: 36,
+          strokeWidth: 4,
+          color: FitColors.accent,
+          trackColor: FitColors.fieldLine,
+          semanticsLabel: 'Còn $_restLeft giây nghỉ',
+        ),
+        const SizedBox(width: 12),
         Text(
           'Nghỉ',
           style: FitText.body15.copyWith(color: FitColors.onDarkMuted),
         ),
-        const SizedBox(width: 12),
-        Text(_clock(_restLeft), style: FitText.number(32, color: Colors.white)),
-        const Spacer(),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _clock(_restLeft),
+                style: FitText.number(34, color: FitColors.onAccent),
+              ),
+            ),
+          ),
+        ),
         TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: _skipRest,
           child: Text(
             'Bỏ qua',
-            style: FitText.body15.copyWith(color: Colors.white),
+            style: FitText.body15.copyWith(color: FitColors.onAccent),
           ),
         ),
       ],

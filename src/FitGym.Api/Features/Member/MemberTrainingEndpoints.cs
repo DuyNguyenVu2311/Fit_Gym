@@ -2,6 +2,7 @@ using System.Security.Claims;
 using FitGym.Application.Features.Training;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Api.Features.Member;
 
@@ -106,7 +107,7 @@ public static class MemberTrainingEndpoints
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
         var exercises = await training.ListExercisesAsync(search, cancellationToken);
         return Results.Ok(exercises.Select(x => new MemberExerciseDto(
-            x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.HoTroAI, x.LoaiDoLuong, x.CoTa, x.DungCu)));
+            x.MaBaiTap, x.TenBaiTap, x.NhomCoChinh, x.HoTroAI, x.CoTa, x.DungCu)));
     }
 
     private static async Task<IResult> GetExerciseAsync(
@@ -119,11 +120,17 @@ public static class MemberTrainingEndpoints
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, cancellationToken);
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
         var exercise = await training.GetExerciseAsync(id, cancellationToken);
-        return exercise is null
-            ? Results.NotFound(new { message = "Không tìm thấy bài tập." })
-            : Results.Ok(new MemberExerciseDetailDto(exercise.MaBaiTap, exercise.TenBaiTap,
-                exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI, exercise.LoaiDoLuong, exercise.CoTa,
-                exercise.HuongDan is null ? null : System.Text.Json.JsonDocument.Parse(exercise.HuongDan).RootElement.Clone()));
+        if (exercise is null) return Results.NotFound(new { message = "Không tìm thấy bài tập." });
+        // Compound lifts take the main rep range and rest, Isolation lifts the accessory ones, as in PlanSuggestionRules.
+        var rules = (await db.MucTieuTap.AsNoTracking().ToListAsync(cancellationToken))
+            .OrderBy(x => Array.IndexOf(OnboardingOptions.Goals, x.TenMucTieu))
+            .Select(x => exercise.LaBaiChinh
+                ? new MemberGoalRuleDto(x.TenMucTieu, x.SoHiepToiDa, x.SoLanChinhToiThieu, x.SoLanChinhToiDa, x.NghiChinhGiay)
+                : new MemberGoalRuleDto(x.TenMucTieu, x.SoHiepToiDa, x.SoLanPhuToiThieu, x.SoLanPhuToiDa, x.NghiPhuGiay))
+            .ToList();
+        return Results.Ok(new MemberExerciseDetailDto(exercise.MaBaiTap, exercise.TenBaiTap,
+            exercise.NhomCoChinh, exercise.MoTa, exercise.LinkVideo, exercise.HoTroAI, exercise.CoTa, exercise.DungCu,
+            exercise.HuongDan is null ? null : System.Text.Json.JsonDocument.Parse(exercise.HuongDan).RootElement.Clone(), rules));
     }
 
     private static async Task<IResult> ChangePasswordAsync(
@@ -140,6 +147,8 @@ public static class MemberTrainingEndpoints
             return Results.BadRequest(new { message = "Vui lòng nhập đầy đủ mật khẩu hiện tại, mật khẩu mới và xác nhận." });
         if (request.NewPassword != request.ConfirmPassword)
             return Results.BadRequest(new { message = "Mật khẩu xác nhận không khớp." });
+        if (request.NewPassword == "1")
+            return Results.BadRequest(new { message = "Mật khẩu mới không được trùng mật khẩu mặc định." });
 
         var user = await users.GetUserAsync(principal);
         if (user is null) return Results.Unauthorized();
@@ -150,6 +159,11 @@ public static class MemberTrainingEndpoints
                 ? "Mật khẩu hiện tại không đúng."
                 : "Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.";
             return Results.BadRequest(new { message });
+        }
+        if (user.PhaiDoiMatKhau)
+        {
+            user.PhaiDoiMatKhau = false;
+            await users.UpdateAsync(user);
         }
         return Results.NoContent();
     }

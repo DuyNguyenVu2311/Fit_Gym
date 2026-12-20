@@ -1,4 +1,4 @@
-import '../../core/ui/figure3d.dart';
+import 'package:flutter/foundation.dart';
 
 class TrainingProfileInput {
   const TrainingProfileInput({
@@ -58,7 +58,6 @@ class ExerciseSummary {
     required this.name,
     required this.muscleGroup,
     required this.supportsAi,
-    this.timed = false,
     this.usesWeight = true,
     this.equipment,
   });
@@ -69,7 +68,6 @@ class ExerciseSummary {
         name: json['tenBaiTap'] as String,
         muscleGroup: json['nhomCoChinh'] as String,
         supportsAi: json['hoTroAI'] as bool,
-        timed: json['loaiDoLuong'] == 'ThoiGian',
         usesWeight: json['coTa'] as bool? ?? true,
         equipment: json['dungCu'] as String?,
       );
@@ -81,8 +79,6 @@ class ExerciseSummary {
   final String muscleGroup;
   final bool supportsAi;
 
-  /// Measured in seconds held (e.g. Plank) instead of reps.
-  final bool timed;
   final bool usesWeight;
 }
 
@@ -92,11 +88,12 @@ class ExerciseDetail extends ExerciseSummary {
     required super.name,
     required super.muscleGroup,
     required super.supportsAi,
-    super.timed,
     super.usesWeight,
+    super.equipment,
     this.description,
     this.videoUrl,
     this.guide,
+    this.goalRules = const [],
   });
 
   factory ExerciseDetail.fromJson(Map<String, dynamic> json) => ExerciseDetail(
@@ -104,13 +101,17 @@ class ExerciseDetail extends ExerciseSummary {
     name: json['tenBaiTap'] as String,
     muscleGroup: json['nhomCoChinh'] as String,
     supportsAi: json['hoTroAI'] as bool,
-    timed: json['loaiDoLuong'] == 'ThoiGian',
     usesWeight: json['coTa'] as bool? ?? true,
+    equipment: json['dungCu'] as String?,
     description: json['moTa'] as String?,
     videoUrl: json['linkVideo'] as String?,
     guide: json['guide'] is Map<String, dynamic>
         ? ExerciseGuide.fromJson(json['guide'] as Map<String, dynamic>)
         : null,
+    goalRules: [
+      for (final x in json['goiYMucTieu'] as List? ?? const [])
+        GoalRule.fromJson(x as Map<String, dynamic>),
+    ],
   );
 
   final String? description;
@@ -118,6 +119,22 @@ class ExerciseDetail extends ExerciseSummary {
 
   /// Step-by-step guide with sources (BAI_TAP.HuongDan); null when the exercise has only a description.
   final ExerciseGuide? guide;
+
+  /// Sets, reps and rest per goal for this exercise (MUC_TIEU_TAP), as plan suggestion uses them.
+  final List<GoalRule> goalRules;
+}
+
+class GoalRule {
+  const GoalRule(this.goal, this.sets, this.repsMin, this.repsMax, this.restSeconds);
+  factory GoalRule.fromJson(Map<String, dynamic> json) => GoalRule(
+    json['tenMucTieu'] as String,
+    json['soHiep'] as int,
+    json['soLanToiThieu'] as int,
+    json['soLanToiDa'] as int,
+    json['nghiGiay'] as int,
+  );
+  final String goal;
+  final int sets, repsMin, repsMax, restSeconds;
 }
 
 List<int> _src(Object? v) => [
@@ -240,4 +257,26 @@ class ExerciseGuide {
   final List<GuideMistake> mistakes;
   final List<GuideMuscle> muscles;
   final Map<int, String> refs;
+}
+
+/// One phase of the guide: muscles that shorten (co) or lengthen (giãn) during it.
+@immutable
+class MotionPhase {
+  const MotionPhase(
+    this.name, {
+    this.contract = const [],
+    this.lengthen = const [],
+    this.isometric = false,
+  });
+
+  factory MotionPhase.fromJson(Map<String, dynamic> j) => MotionPhase(
+    j['name'] as String,
+    contract: [for (final k in j['contract'] as List? ?? const []) k as String],
+    lengthen: [for (final k in j['lengthen'] as List? ?? const []) k as String],
+    isometric: j['isometric'] == true,
+  );
+
+  final String name;
+  final List<String> contract, lengthen;
+  final bool isometric;
 }

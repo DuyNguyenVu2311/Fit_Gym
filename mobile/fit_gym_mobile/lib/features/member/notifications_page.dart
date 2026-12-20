@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'notice_store.dart';
@@ -12,18 +14,18 @@ bool _isMembership(MemberNotice n) =>
     n.type == 'payment' || n.type == 'subscription';
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({
-    super.key,
-    required this.apiClient,
-    this.store = const DeviceNoticeStore(),
-  });
+  const NotificationsPage({super.key, required this.apiClient, this.store});
   final ApiClient apiClient;
-  final NoticeReadStore store;
+
+  /// Defaults to the server-side store; tests pass an in-memory one.
+  final NoticeReadStore? store;
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
+  late final NoticeReadStore _store =
+      widget.store ?? ApiNoticeStore(widget.apiClient);
   List<MemberNotice>? notices;
   Set<String> read = {};
   bool? membershipTab;
@@ -39,7 +41,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       final rows = await widget.apiClient.loadNotices();
       // Read state loads after the list, so a slow store never blocks it.
-      widget.store.readIds().then((ids) {
+      _store.readIds().then((ids) {
         if (mounted) setState(() => read = ids);
       });
       if (mounted) {
@@ -61,13 +63,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Future<void> _markRead(Iterable<String> ids) async {
     final all = {for (final n in notices!) n.id};
-    await widget.store.markRead(ids, keep: all);
+    await _store.markRead(ids, keep: all);
     if (mounted) setState(() => read = mergeReadIds(read, ids, all));
   }
 
   @override
   Widget build(BuildContext context) {
     final unread = notices?.where((n) => !read.contains(n.id)).toList() ?? [];
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -77,11 +80,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
               trailing: unread.isEmpty
                   ? null
                   : TextButton(
-                      onPressed: () => _markRead(unread.map((n) => n.id)),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () {
+                        if (!reduceMotion) HapticFeedback.lightImpact();
+                        _markRead(unread.map((n) => n.id));
+                      },
                       child: const Text('Đánh dấu đã đọc'),
                     ),
             ),
-            Expanded(child: _body()),
+            Expanded(child: FitStateSwitcher(child: _body())),
           ],
         ),
       ),
@@ -90,10 +99,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Widget _body() {
     if (notices == null && error == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        key: ValueKey('loading'),
+        child: CircularProgressIndicator(),
+      );
     }
     if (error != null) {
       return FitEmptyState(
+        key: const ValueKey('error'),
         icon: LucideIcons300.cloudOff,
         message: error!,
         onAction: load,
@@ -104,37 +117,72 @@ class _NotificationsPageState extends State<NotificationsPage> {
         .toList();
     final groups = fitGroupByDay(shown, (n) => n.date, DateTime.now());
     return RefreshIndicator(
+      key: const ValueKey('content'),
       onRefresh: load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
-          _topics(),
-          if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 48),
-              child: FitEmptyState(
-                icon: LucideIcons300.bell,
-                message: 'Chưa có thông báo',
-              ),
-            ),
-          for (final g in groups) ...[
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(g.label, style: FitText.label12),
-            ),
-            FitCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          FitEntrance(child: _topics()),
+          FitStateSwitcher(
+            child: KeyedSubtree(
+              key: ValueKey('topic-$membershipTab-${shown.length}'),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (i, n) in g.items.indexed) ...[
-                    if (i > 0) const Divider(),
-                    _row(n),
-                  ],
+                  if (shown.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 48),
+                      child: FitEmptyState(
+                        icon: LucideIcons300.bell,
+                        message: 'Chưa có thông báo',
+                      ),
+                    ),
+                  for (final (gi, g) in groups.indexed)
+                    FitStaggerEntrance(
+                      index: gi,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 16),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              children: [
+                                Text(
+                                  g.label,
+                                  style: FitText.label12.copyWith(
+                                    color: FitColors.t2,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Divider(
+                                    height: 1,
+                                    color: FitColors.line,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          FitCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              children: [
+                                for (final (i, n) in g.items.indexed) ...[
+                                  if (i > 0) const Divider(height: 1),
+                                  _row(n),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -156,18 +204,26 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Widget _topic(String label, bool membership) {
     final on = membershipTab == membership;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Expanded(
       child: Semantics(
         selected: on,
         button: true,
-        child: GestureDetector(
+        child: FitHapticPress(
+          enabled: true,
           onTap: () => setState(() => membershipTab = membership),
-          child: AnimatedContainer(
-            duration: FitMotion.press,
-            height: 40,
+          builder: (context, pressed) => AnimatedContainer(
+            duration: reduceMotion ? Duration.zero : FitMotion.press,
+            curve: FitMotion.curve,
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: on ? FitColors.card : Colors.transparent,
+              color: on
+                  ? FitColors.card
+                  : pressed
+                  ? FitColors.bg
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(FitRadius.pill),
             ),
             child: Text(
@@ -176,7 +232,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
               overflow: TextOverflow.ellipsis,
               style: FitText.caption13.copyWith(
                 color: on ? FitColors.t1 : FitColors.t2,
-                fontWeight: FontWeight.w500,
+                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -192,8 +248,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final time = n.date.hour == 0 && n.date.minute == 0
         ? ''
         : '${two(n.date.hour)}:${two(n.date.minute)}';
-    return InkWell(
-      onTap: fresh ? () => _markRead([n.id]) : null,
+    final rowBody = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
@@ -260,10 +316,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
             ),
             if (time.isNotEmpty) ...[
               const SizedBox(width: 8),
-              Text(time, style: FitText.label12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  time,
+                  style: FitText.number(
+                    15,
+                    color: fresh ? FitColors.accent : FitColors.t3,
+                  ),
+                ),
+              ),
             ],
           ],
         ),
+      ),
+    );
+    if (!fresh) return rowBody;
+    return FitHapticPress(
+      enabled: true,
+      onTap: () => _markRead([n.id]),
+      builder: (context, pressed) => ColoredBox(
+        color: pressed ? FitColors.bg : Colors.transparent,
+        child: rowBody,
       ),
     );
   }

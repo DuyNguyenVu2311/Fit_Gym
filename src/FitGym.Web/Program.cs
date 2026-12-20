@@ -1,6 +1,8 @@
+using FitGym.Application.Security;
 using FitGym.Infrastructure;
 using FitGym.Infrastructure.Identity;
 using FitGym.Infrastructure.Persistence;
+using FitGym.Infrastructure.Security;
 using FitGym.Web.Features.Accounts;
 using FitGym.Web.Features.Shared;
 using Microsoft.AspNetCore.Authentication;
@@ -11,11 +13,17 @@ var builder = WebApplication.CreateBuilder(args);
 var installation = CustomerInstallation.Resolve(builder.Configuration["FitGymDeployment:InstallationId"], builder.Environment.IsDevelopment());
 builder.Services.AddDataProtection().SetApplicationName(installation.ApplicationName);
 
+var staffPinPepper = builder.Configuration["StaffPin:Pepper"];
+if (string.IsNullOrWhiteSpace(staffPinPepper))
+    throw new InvalidOperationException("Thiếu cấu hình StaffPin:Pepper. Đặt giá trị bằng dotnet user-secrets hoặc biến môi trường StaffPin__Pepper.");
+
 // Add services to the container.
-builder.Services.AddControllersWithViews(options => options.Filters.Add<FitGym.Web.Features.Shared.PasswordChangeFilter>());
+builder.Services.AddControllersWithViews();
 builder.Services.AddFitGymInfrastructure(
     builder.Configuration.GetConnectionString("FitGym")
     ?? throw new InvalidOperationException("Missing ConnectionStrings:FitGym."));
+builder.Services.AddSingleton(new StaffPinOptions(staffPinPepper));
+builder.Services.AddScoped<IStaffPinService, StaffPinService>();
 builder.Services
     .AddAuthentication(options =>
     {

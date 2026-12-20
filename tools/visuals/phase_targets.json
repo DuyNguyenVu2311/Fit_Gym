@@ -1,0 +1,451 @@
+{
+  "_note": "Checklist ảnh pha cơ bắp. Góc khớp chỉ lấy từ bảng mục 4 docs/PHAN_TICH_CO_SINH_HOC_27_BAI_TAP.md (source=degrees); bài không có số độ trong bảng ghi mô tả chữ (source=text). Cơ lấy từ docs/exercise-guides/guides.json.",
+  "exercises": {
+    "squat": {
+      "pha_goc": "stretch",
+      "vung_dong": [[170, 19, 871, 703]],
+      "name": "Barbell Back Squat",
+      "camera": "three-quarter view from the front-left at 45 degrees, camera at hip height, full body visible head to feet",
+      "equipment": "one Olympic barbell with two black plates resting on the upper back (high-bar)",
+      "side": "both",
+      "fixed": ["both feet flat on the mat, shoulder width, toes slightly out, same spot in every phase", "barbell stays over mid-foot", "heels never lift"],
+      "pose": {
+        "stretch": "bottom position: knees flexed 90 to 115 degrees, hip crease level with or below the knee, torso leaning forward with a flat neutral spine, heels flat",
+        "contract": "standing tall: hips and knees fully extended but not hyperextended, barbell still on the upper back, feet unchanged"
+      },
+      "primary": ["gluteusMaximus", "quadriceps"],
+      "secondary": ["erectorSpinae", "adductorMagnus"],
+      "source": "degrees"
+    },
+    "lunge": {
+      "pha_goc": "stretch",
+      "vung_dong": [[240, 30, 750, 665]],
+      "name": "Bodyweight Forward Lunge",
+      "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
+      "equipment": "no equipment, bodyweight only",
+      "side": "both",
+      "fixed": ["left foot forward and right foot back in a long split stance, both feet stay on the same spots in every phase", "torso upright", "hands on hips"],
+      "pose": {
+        "stretch": "bottom of the lunge: front knee and back knee both bent to about 90 degrees, back knee just above the floor, front shin vertical, torso upright",
+        "contract": "top of the split stance: both knees almost straight, standing tall with the feet still split front and back on the same spots"
+      },
+      "primary": ["gluteusMaximus", "quadriceps", "hamstrings"],
+      "secondary": ["gluteusMedius", "obliques", "transversusAbdominis"],
+      "source": "degrees"
+    },
+    "pushUp": {
+      "pha_goc": "stretch",
+      "vung_dong": [[102, 13, 926, 589]],
+      "name": "Push-up",
+      "camera": "three-quarter view from the front-left at 30 degrees, camera 40 cm above the floor, whole body visible",
+      "equipment": "no equipment, exercise mat",
+      "side": "both",
+      "fixed": ["hands under the shoulders slightly wider than shoulder width, same spot in every phase", "toes on the mat, same spot", "body one straight line from head to heels, no sagging hips, no piked hips"],
+      "pose": {
+        "stretch": "bottom position: elbows bent about 90 degrees and tucked about 45 degrees from the torso, chest 2 to 3 cm above the mat",
+        "contract": "top position: elbows fully straight, shoulders over the hands, body a straight plank"
+      },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii", "rectusAbdominis", "gluteusMaximus", "quadriceps"],
+      "source": "degrees"
+    },
+    "benchPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[231, 31, 535, 441]],
+      "name": "Dumbbell Bench Press",
+      "camera": "three-quarter view from the lifter's left side at 45 degrees, camera slightly above bench height, whole body and bench visible",
+      "equipment": "one flat bench and two hexagonal dumbbells",
+      "side": "both",
+      "fixed": ["back, head and hips flat on the bench in every phase", "both feet flat on the floor, same spots"],
+      "pose": {
+        "stretch": "bottom position: dumbbells lowered wide beside the lower chest, elbows slightly below the bench surface, upper arms about 45 degrees from the torso",
+        "contract": "top position: arms straight above the shoulders, dumbbells close together but not touching"
+      },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii"],
+      "source": "degrees"
+    },
+    "row": {
+      "pha_goc": "stretch",
+      "vung_dong": [[195, 110, 715, 437], [305, 437, 450, 578]],
+      "name": "One-arm Dumbbell Row",
+      "camera": "three-quarter rear view from the right side at 45 degrees so the working right arm faces the camera, whole body and bench visible",
+      "equipment": "one flat bench and one hexagonal dumbbell in the right hand",
+      "side": "right",
+      "fixed": ["left knee and the whole left shin resting flat along the bench top, left hand flat on the bench under the left shoulder, right foot flat on the floor, identical in every phase", "the dumbbell is always in the RIGHT hand", "torso flat and parallel to the floor like a tabletop, no twisting"],
+      "pose": {
+        "stretch": "bottom position: right elbow completely straight, right arm hanging vertically below the right shoulder, dumbbell a hand's width above the floor mat, well below the bench top, shoulder blade stretched forward",
+        "contract": "top position: right elbow pulled up and back so it is level with or higher than the back, dumbbell beside the right hip, shoulder blade squeezed toward the spine"
+      },
+      "parts": {"trapezius": "middle and lower trapezius only"},
+      "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
+      "secondary": ["bicepsBrachii", "brachialis", "brachioradialis"],
+      "source": "text"
+    },
+    "pullUp": {
+      "pha_goc": "stretch",
+      "vung_dong": [[340, 0, 650, 700]],
+      "name": "Pull-up",
+      "camera": "three-quarter rear view from behind-left at 30 degrees, whole body and the bar visible",
+      "equipment": "one straight pull-up bar",
+      "side": "both",
+      "fixed": ["overhand grip slightly wider than shoulders, hands at the same spots on the bar in every phase", "legs straight together, no swinging", "feet never touch the floor"],
+      "pose": {
+        "stretch": "dead hang: arms fully straight overhead, body hanging vertically below the bar",
+        "contract": "top position: chin clearly above the bar, upper chest close to the bar, elbows pulled down beside the ribs"
+      },
+      "parts": {"trapezius": "middle and lower trapezius only"},
+      "primary": ["latissimusDorsi"],
+      "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius", "brachioradialis"],
+      "source": "text"
+    },
+    "shoulderPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[270, 0, 676, 315]],
+      "name": "Seated Dumbbell Shoulder Press",
+      "camera": "three-quarter view from the front-left at 30 degrees, whole body and bench visible",
+      "equipment": "one upright bench with back support and two hexagonal dumbbells",
+      "side": "both",
+      "fixed": ["back against the backrest in every phase", "feet flat on the floor, same spots", "elbows about 30 degrees forward of the body line (scapular plane)"],
+      "pose": {
+        "stretch": "bottom position: dumbbells at ear and shoulder level, elbows bent about 90 degrees",
+        "contract": "top position: elbows almost straight, dumbbells above the head"
+      },
+      "parts": {"deltoid": "anterior and lateral deltoid; posterior deltoid stays grey"},
+      "primary": ["deltoid", "tricepsBrachii"],
+      "secondary": [],
+      "source": "degrees"
+    },
+    "romanianDeadlift": {
+      "pha_goc": "stretch",
+      "vung_dong": [[205, 9, 833, 691]],
+      "name": "Romanian Deadlift",
+      "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
+      "equipment": "one Olympic barbell with two black plates, held in both hands",
+      "side": "both",
+      "fixed": ["feet hip width, same spot in every phase", "knees soft and fixed at 15 to 20 degrees of bend", "barbell slides in contact with the thighs and shins", "flat neutral spine"],
+      "pose": {
+        "stretch": "bottom position: hips pushed far back, torso hinged forward, barbell at mid-shin, knees still only 15 to 20 degrees bent",
+        "contract": "top position: standing tall with hips fully extended, barbell against the front of the thighs"
+      },
+      "primary": ["gluteusMaximus", "hamstrings"],
+      "secondary": ["erectorSpinae", "adductorMagnus"],
+      "source": "degrees"
+    },
+    "cableCrunch": {
+      "pha_goc": "stretch",
+      "vung_dong": [[358, 49, 731, 666]],
+      "name": "Kneeling Cable Crunch",
+      "camera": "pure side view from the left (90 degrees), whole body and cable machine visible",
+      "equipment": "one cable tower with the pulley set high and a rope attachment, lifter kneeling on a mat facing the machine",
+      "side": "both",
+      "fixed": ["kneeling on both knees at the same mat spot in every phase", "hands hold the rope ends beside the head in every phase, arms do not pull", "hips stay over the knees, they do not sit back toward the heels"],
+      "pose": {
+        "stretch": "top position: torso upright and slightly leaning forward, spine long, rope ends beside the ears",
+        "contract": "bottom position: spine rounded forward from the ribs down toward the pelvis, elbows near the middle of the thighs, head between the arms"
+      },
+      "primary": ["rectusAbdominis"],
+      "secondary": ["obliques"],
+      "source": "text"
+    },
+    "bicepsCurl": {
+      "pha_goc": "stretch",
+      "vung_dong": [[300, 122, 677, 436]],
+      "name": "Dumbbell Biceps Curl",
+      "camera": "three-quarter view from the front-left at 30 degrees, full body visible",
+      "equipment": "two hexagonal dumbbells, palms facing forward",
+      "side": "both",
+      "fixed": ["standing tall, feet hip width, same spots", "upper arms pinned to the sides of the torso in every phase"],
+      "pose": {
+        "stretch": "bottom position: elbows almost straight at about 170 degrees, dumbbells beside the thighs, palms facing forward",
+        "contract": "top position: elbows flexed to about 40 to 45 degrees, dumbbells near the shoulders, upper arms still vertical beside the torso"
+      },
+      "primary": ["bicepsBrachii"],
+      "secondary": ["brachialis", "brachioradialis"],
+      "source": "degrees"
+    },
+    "barbellBenchPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[175, 11, 697, 518]],
+      "name": "Barbell Bench Press",
+      "camera": "three-quarter view from the lifter's left side at 45 degrees, camera slightly above bench height, whole body, bench and rack visible",
+      "equipment": "one flat bench with a rack and one Olympic barbell with two black plates",
+      "side": "both",
+      "fixed": ["back, head and hips flat on the bench in every phase", "both feet flat on the floor", "hands slightly wider than shoulders, same grip spots"],
+      "pose": {
+        "stretch": "bottom position: barbell lightly touching the mid to lower sternum (never the neck or face), forearms vertical, elbows about 45 degrees from the torso",
+        "contract": "top position: arms straight, barbell directly above the shoulders"
+      },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii"],
+      "source": "degrees"
+    },
+    "inclinePress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[195, 15, 650, 425]],
+      "name": "Incline Dumbbell Press",
+      "camera": "three-quarter view from the lifter's left side at 45 degrees, whole body and bench visible",
+      "equipment": "one adjustable bench set to a 30 degree incline and two hexagonal dumbbells",
+      "side": "both",
+      "fixed": ["back and head on the 30 degree bench in every phase", "feet flat on the floor"],
+      "pose": {
+        "stretch": "bottom position: dumbbells level with the upper chest, upper arms about 45 degrees from the torso",
+        "contract": "top position: arms straight above the shoulders, dumbbells close together"
+      },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid", "tricepsBrachii"],
+      "source": "degrees"
+    },
+    "latPulldown": {
+      "pha_goc": "stretch",
+      "vung_dong": [[240, 58, 636, 418]],
+      "name": "Lat Pulldown",
+      "camera": "left side view rotated 20 degrees toward the back, so the bar path in front of the face and the left side of the back are both visible, whole machine visible",
+      "equipment": "one lat pulldown machine with a wide curved bar and thigh pads",
+      "side": "both",
+      "fixed": ["seated with thighs under the pads in every phase", "torso leaning back only about 10 degrees", "the bar always travels IN FRONT of the face, never behind the head"],
+      "pose": {
+        "stretch": "top position: arms fully straight overhead holding the bar, lats stretched",
+        "contract": "bottom position: bar at the upper chest in front of the collarbone, elbows down and back beside the ribs"
+      },
+      "parts": {"trapezius": "middle and lower trapezius only"},
+      "primary": ["latissimusDorsi"],
+      "secondary": ["bicepsBrachii", "brachialis", "rhomboidMajor", "trapezius", "brachioradialis"],
+      "source": "degrees"
+    },
+    "seatedRow": {
+      "pha_goc": "stretch",
+      "vung_dong": [[285, 95, 800, 465]],
+      "name": "Seated Cable Row",
+      "camera": "pure side view from the left (90 degrees), whole body and machine visible",
+      "equipment": "one seated cable row machine with a V-handle and foot plate",
+      "side": "both",
+      "fixed": ["feet on the foot plate, knees slightly bent, same in every phase", "torso upright and nearly still"],
+      "pose": {
+        "stretch": "start position: arms fully straight forward holding the V-handle, torso upright, shoulder blades spread",
+        "contract": "end position: V-handle pulled to the lower abdomen, elbows behind the torso, shoulder blades squeezed together"
+      },
+      "parts": {"trapezius": "middle and lower trapezius only"},
+      "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
+      "secondary": ["bicepsBrachii", "brachialis", "brachioradialis"],
+      "source": "text"
+    },
+    "legPress": {
+      "pha_goc": "stretch",
+      "vung_dong": [[355, 110, 905, 565]],
+      "name": "45-degree Leg Press",
+      "camera": "pure side view from the left (90 degrees), whole body and machine visible",
+      "equipment": "one 45 degree sled leg press machine with plates",
+      "side": "both",
+      "fixed": ["back and hips pressed against the seat pad in every phase", "feet mid-platform, same spot on the platform"],
+      "pose": {
+        "stretch": "bottom position: knees flexed 90 to 105 degrees, hips still on the pad",
+        "contract": "top position: knees almost straight but not locked, sled pushed up the rail"
+      },
+      "primary": ["quadriceps", "gluteusMaximus"],
+      "secondary": ["hamstrings"],
+      "source": "degrees"
+    },
+    "hipThrust": {
+      "pha_goc": "stretch",
+      "vung_dong": [[219, 153, 824, 570]],
+      "name": "Barbell Hip Thrust",
+      "camera": "pure side view from the left (90 degrees), whole body and bench visible",
+      "equipment": "one flat bench and one padded Olympic barbell with plates across the hips",
+      "side": "both",
+      "fixed": ["upper back on the bench edge in every phase", "feet flat on the floor, same spots"],
+      "pose": {
+        "stretch": "bottom position: hips lowered toward the floor, hips flexed",
+        "contract": "top position: hips fully extended to 0 degrees, torso and thighs one horizontal line like a tabletop, shins vertical"
+      },
+      "primary": ["gluteusMaximus"],
+      "secondary": ["hamstrings", "adductorMagnus", "gluteusMedius"],
+      "source": "degrees"
+    },
+    "lyingLegCurl": {
+      "pha_goc": "stretch",
+      "vung_dong": [[548, 229, 863, 528]],
+      "name": "Lying Leg Curl",
+      "camera": "pure side view from the left (90 degrees), whole body and machine visible",
+      "equipment": "one lying leg curl machine with an ankle roller pad",
+      "side": "both",
+      "fixed": ["the SAME machine in every phase", "lying face down, chest and hips pressed flat on the pad in every phase, pelvis never lifts", "hands on the handles"],
+      "pose": {
+        "stretch": "start position: knees almost straight, roller pad on the back of the ankles",
+        "contract": "end position: knees flexed 110 to 120 degrees, roller pad curled toward the glutes, hips still flat on the pad"
+      },
+      "primary": ["hamstrings"],
+      "secondary": ["gastrocnemius"],
+      "source": "degrees"
+    },
+    "legExtension": {
+      "pha_goc": "stretch",
+      "vung_dong": [[224, 357, 580, 662]],
+      "name": "Leg Extension",
+      "camera": "pure side view from the left (90 degrees), whole body and machine visible",
+      "equipment": "one leg extension machine with an ankle roller pad",
+      "side": "both",
+      "fixed": ["the SAME machine in every phase", "back against the backrest, hips on the seat in every phase", "knee joint aligned with the machine pivot"],
+      "pose": {
+        "stretch": "start position: knees flexed 90 degrees, roller pad on the front of the ankles",
+        "contract": "end position: knees fully straight at 0 degrees of flexion, legs horizontal"
+      },
+      "primary": ["quadriceps"],
+      "secondary": [],
+      "source": "degrees"
+    },
+    "calfRaise": {
+      "pha_goc": "stretch",
+      "vung_dong": [[290, 0, 545, 280], [540, 110, 650, 200], [290, 280, 500, 565], [280, 540, 385, 600]],
+      "name": "Standing Calf Raise",
+      "camera": "pure side view from the left (90 degrees), whole body and machine visible, feet clearly visible",
+      "equipment": "one standing calf raise machine with shoulder pads and a step platform",
+      "side": "both",
+      "fixed": ["knees straight in every phase", "balls of the feet on the step edge, same spot"],
+      "pose": {
+        "stretch": "bottom position: heels dropped clearly below the step edge, calves stretched",
+        "contract": "top position: up on the toes as high as possible, heels well above the step edge"
+      },
+      "primary": ["gastrocnemius", "soleus"],
+      "secondary": [],
+      "source": "text"
+    },
+    "lateralRaise": {
+      "pha_goc": "stretch",
+      "vung_dong": [[181, 129, 475, 458], [509, 132, 772, 431]],
+      "name": "Dumbbell Lateral Raise",
+      "camera": "front view rotated 20 degrees to the left, full body visible",
+      "equipment": "two hexagonal dumbbells",
+      "side": "both",
+      "fixed": ["standing tall, feet hip width, same spots", "elbows slightly bent and fixed", "arms 30 degrees forward of the body line (scapular plane)"],
+      "pose": {
+        "stretch": "bottom position: dumbbells beside the thighs",
+        "contract": "top position: arms raised to shoulder height at 85 to 90 degrees, not above the shoulders"
+      },
+      "parts": {"deltoid": "lateral deltoid (middle head) only", "trapezius": "upper trapezius only"},
+      "primary": ["deltoid"],
+      "secondary": ["trapezius"],
+      "source": "degrees"
+    },
+    "tricepsPushdown": {
+      "pha_goc": "stretch",
+      "vung_dong": [[377, 149, 574, 432]],
+      "name": "Cable Triceps Pushdown",
+      "camera": "pure side view from the left (90 degrees), whole body and cable machine visible",
+      "equipment": "one high-pulley cable machine with a rope attachment",
+      "side": "both",
+      "fixed": ["elbows pinned to the sides of the ribs in every phase", "standing tall, same foot spots"],
+      "pose": {
+        "stretch": "top position: elbows flexed 95 to 105 degrees, hands at chest height",
+        "contract": "bottom position: elbows fully straight at 180 degrees, hands beside the thighs"
+      },
+      "primary": ["tricepsBrachii"],
+      "secondary": [],
+      "source": "degrees"
+    },
+    "hammerCurl": {
+      "pha_goc": "stretch",
+      "vung_dong": [[321, 115, 651, 440]],
+      "name": "Hammer Curl",
+      "camera": "three-quarter view from the front-left at 30 degrees, full body visible",
+      "equipment": "two hexagonal dumbbells, palms facing each other (neutral grip)",
+      "side": "both",
+      "fixed": ["standing tall, same foot spots", "upper arms pinned to the torso", "wrists straight"],
+      "pose": {
+        "stretch": "bottom position: elbows almost straight, dumbbells beside the thighs, palms facing each other",
+        "contract": "top position: elbows fully flexed, dumbbells near the shoulders, palms still facing each other"
+      },
+      "primary": ["brachialis", "bicepsBrachii"],
+      "secondary": ["brachioradialis"],
+      "source": "text"
+    },
+    "deadlift": {
+      "pha_goc": "stretch",
+      "vung_dong": [[157, 14, 873, 720]],
+      "name": "Conventional Deadlift",
+      "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
+      "equipment": "one Olympic barbell with two black plates",
+      "side": "both",
+      "fixed": ["feet hip width under the bar, same spot in every phase", "both hands gripping the bar just outside the knees in every phase", "barbell travels vertically against the shins and thighs", "flat neutral spine"],
+      "pose": {
+        "stretch": "start position: barbell on the floor over mid-foot, hips higher than the knees, shins touching the bar, arms straight",
+        "contract": "lockout: standing tall with hips and knees extended, barbell against the upper thighs, no backward lean"
+      },
+      "parts": {"trapezius": "upper and middle trapezius"},
+      "primary": ["gluteusMaximus", "hamstrings", "erectorSpinae"],
+      "secondary": ["quadriceps", "trapezius", "adductorMagnus"],
+      "source": "text"
+    },
+    "barbellRow": {
+      "pha_goc": "stretch",
+      "vung_dong": [[151, 100, 891, 615]],
+      "name": "Barbell Bent-over Row",
+      "camera": "pure side view from the left (90 degrees), camera at hip height, full body visible",
+      "equipment": "one Olympic barbell with two black plates",
+      "side": "both",
+      "fixed": ["feet hip width, same spot in every phase", "torso hinged and fixed at 35 to 45 degrees in every phase", "knees slightly bent and fixed"],
+      "pose": {
+        "stretch": "bottom position: arms fully straight, barbell hanging below the knees",
+        "contract": "top position: barbell touching the lower abdomen, elbows behind the torso, shoulder blades squeezed"
+      },
+      "parts": {"trapezius": "middle and lower trapezius only"},
+      "primary": ["latissimusDorsi", "rhomboidMajor", "trapezius"],
+      "secondary": ["bicepsBrachii", "brachialis", "erectorSpinae", "brachioradialis"],
+      "source": "degrees"
+    },
+    "cableFly": {
+      "pha_goc": "stretch",
+      "vung_dong": [[330, 120, 700, 340]],
+      "name": "Cable Chest Fly",
+      "camera": "front view rotated 30 degrees to the left, whole body and both cable towers visible",
+      "equipment": "one dual cable crossover machine with single handles",
+      "side": "both",
+      "fixed": ["staggered stance, same foot spots in every phase", "elbows slightly bent and fixed at 15 to 20 degrees"],
+      "pose": {
+        "stretch": "open position: arms opened wide to the sides level with the chest, hands in line with the torso, not behind the shoulders",
+        "contract": "closed position: hands brought together in front of the mid-chest"
+      },
+      "parts": {"deltoid": "anterior deltoid (front head) only"},
+      "primary": ["pectoralisMajor"],
+      "secondary": ["deltoid"],
+      "source": "degrees"
+    },
+    "facePull": {
+      "pha_goc": "stretch",
+      "vung_dong": [[348, 75, 730, 655]],
+      "name": "Face Pull",
+      "camera": "three-quarter rear view from behind-left at 45 degrees, whole body and cable tower visible",
+      "equipment": "one cable tower with a rope attachment at face height",
+      "side": "both",
+      "fixed": ["standing tall, same foot spots in every phase", "elbows at or above shoulder height"],
+      "pose": {
+        "stretch": "start position: arms straight forward toward the pulley at face height",
+        "contract": "end position: rope pulled apart, hands beside the ears, elbows high at shoulder height, shoulders externally rotated"
+      },
+      "parts": {"deltoid": "posterior deltoid (rear head) only", "trapezius": "middle and lower trapezius only"},
+      "primary": ["deltoid", "rhomboidMajor", "trapezius"],
+      "secondary": ["bicepsBrachii", "brachialis", "brachioradialis"],
+      "source": "text"
+    },
+    "overheadTriceps": {
+      "pha_goc": "stretch",
+      "vung_dong": [[174, 40, 560, 251]],
+      "name": "Cable Overhead Triceps Extension",
+      "camera": "pure side view from the left (90 degrees), whole body and cable tower visible",
+      "equipment": "one cable tower with the pulley set high (above head height) and a rope attachment, lifter facing away from the machine",
+      "side": "both",
+      "fixed": ["staggered stance, same foot spots in every phase", "upper arms locked overhead beside the head in every phase"],
+      "pose": {
+        "stretch": "start position: elbows deeply bent behind the head, hands behind the neck, long head of the triceps stretched",
+        "contract": "end position: elbows fully straight, rope extended forward and up above the head"
+      },
+      "primary": ["tricepsBrachii"],
+      "secondary": [],
+      "source": "text"
+    }
+  }
+}

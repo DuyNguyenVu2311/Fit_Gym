@@ -6,16 +6,20 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/ui/body_figure.dart';
-import '../../core/ui/exercise_motions.dart';
-import '../../core/ui/figure3d.dart';
+import '../../core/ui/body_figure.dart' hide BodyFigure;
+import '../../core/ui/body_map_image.dart';
+import '../../core/ui/exercise_infographic.dart';
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import '../../core/ui/muscle_groups.dart';
 import '../ai/squat_check.dart';
 import '../onboarding/onboarding_models.dart';
-import '../workout/workout_models.dart';
 import 'training_models.dart';
+
+/// Short label for an equipment code, as the library and the detail badge show it.
+String equipmentLabelOf(String? code) =>
+    code == null ? 'Tay không' : equipmentLabels[code] ?? code;
 
 class ExercisesPage extends StatefulWidget {
   const ExercisesPage({super.key, required this.apiClient});
@@ -155,136 +159,195 @@ class _ExercisesPageState extends State<ExercisesPage> {
               (!_inPlan || (_planIds?.contains(r.id) ?? false)),
         )
         .toList();
+    final listKey = _loading && _rows.isEmpty
+        ? 'loading'
+        : _error != null
+        ? 'error'
+        : rows.isEmpty
+        ? 'empty'
+        : 'list-${rows.length}';
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
-          Text('Thư viện', style: FitText.title28),
+          FitStaggerEntrance(
+            index: 0,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: Text('Thư viện', style: FitText.title28)),
+                if (_error == null && !(_loading && _rows.isEmpty))
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: FitColors.accentSoft,
+                      borderRadius: BorderRadius.circular(FitRadius.pill),
+                    ),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        '${rows.length} bài',
+                        style: FitText.number(16, color: FitColors.accent),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
-          TextField(
-            controller: _search,
-            decoration: InputDecoration(
-              hintText: 'Tìm bài tập',
-              prefixIcon: const Icon(
-                LucideIcons300.search,
-                size: 18,
-                color: FitColors.t3,
+          FitStaggerEntrance(
+            index: 1,
+            child: TextField(
+              controller: _search,
+              decoration: InputDecoration(
+                hintText: 'Tìm bài tập',
+                prefixIcon: const Icon(
+                  LucideIcons300.search,
+                  size: 18,
+                  color: FitColors.t3,
+                ),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Xóa tìm kiếm',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: const Icon(LucideIcons300.x, size: 18),
+                        onPressed: () {
+                          _debounce?.cancel();
+                          _update(_search.clear);
+                          _load();
+                        },
+                      ),
               ),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Xóa tìm kiếm',
-                      icon: const Icon(LucideIcons300.x, size: 18),
-                      onPressed: () {
-                        _debounce?.cancel();
-                        _update(_search.clear);
-                        _load();
-                      },
+              onChanged: (_) {
+                _update(
+                  () {},
+                ); // show or hide the clear button, remember the text
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 300), _load);
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          FitStaggerEntrance(
+            index: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SingleChildScrollView(
+                  key: const ValueKey('group-chips'),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      if (_planIds?.isNotEmpty ?? false)
+                        _chip(
+                          'Trong kế hoạch',
+                          _inPlan,
+                          () => _update(() => _inPlan = !_inPlan),
+                        ),
+                      _chip(
+                        'Mọi nhóm cơ',
+                        _group == null,
+                        () => _update(() => _group = null),
+                      ),
+                      for (final g in groups)
+                        _chip(
+                          g.label,
+                          _group == g,
+                          () => _update(() => _group = g),
+                        ),
+                    ],
+                  ),
+                ),
+                if (tools.length > 1) ...[
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    key: const ValueKey('tool-chips'),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        _chip(
+                          'Mọi dụng cụ',
+                          _equipment == null,
+                          () => _update(() => _equipment = null),
+                        ),
+                        for (final t in tools)
+                          _chip(
+                            t.isEmpty ? 'Tay không' : equipmentLabels[t]!,
+                            _equipment == t,
+                            () => _update(() => _equipment = t),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (_filtered && _error == null && !(_loading && _rows.isEmpty)) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  foregroundColor: FitColors.accent,
+                ),
+                onPressed: _clearFilters,
+                child: const Text('Bỏ lọc'),
+              ),
+            ),
+          ] else
+            const SizedBox(height: 12),
+          FitStateSwitcher(
+            child: KeyedSubtree(
+              key: ValueKey(listKey),
+              child: _loading && _rows.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : _error != null
+                  ? FitEmptyState(
+                      icon: LucideIcons300.cloudOff,
+                      message: _error!,
+                      actionLabel: 'Thử lại',
+                      onAction: _load,
+                    )
+                  : rows.isEmpty
+                  ? FitEmptyState(
+                      icon: LucideIcons300.dumbbell,
+                      message: _filtered
+                          ? 'Không có bài nào khớp. Thử bỏ bớt bộ lọc hoặc tìm tên khác.'
+                          : 'Thư viện chưa có bài tập',
+                      actionLabel: _filtered ? 'Bỏ lọc' : null,
+                      onAction: _filtered ? _clearFilters : null,
+                    )
+                  : FitStaggerEntrance(
+                      index: 3,
+                      child: FitCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          children: [
+                            for (final (i, row) in rows.indexed) ...[
+                              if (i > 0) const Divider(height: 1),
+                              _row(row),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
             ),
-            onChanged: (_) {
-              _update(
-                () {},
-              ); // show or hide the clear button, remember the text
-              _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 300), _load);
-            },
           ),
-          const SizedBox(height: 12),
-          // Wrapped, not a clipped scroller, so every label stays readable at large text.
-          Wrap(
-            key: const ValueKey('group-chips'),
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (_planIds?.isNotEmpty ?? false)
-                _chip(
-                  'Trong kế hoạch',
-                  _inPlan,
-                  () => _update(() => _inPlan = !_inPlan),
-                ),
-              _chip(
-                'Mọi nhóm cơ',
-                _group == null,
-                () => _update(() => _group = null),
-              ),
-              for (final g in groups)
-                _chip(g.label, _group == g, () => _update(() => _group = g)),
-            ],
-          ),
-          if (tools.length > 1) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              key: const ValueKey('tool-chips'),
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _chip(
-                  'Mọi dụng cụ',
-                  _equipment == null,
-                  () => _update(() => _equipment = null),
-                ),
-                for (final t in tools)
-                  _chip(
-                    t.isEmpty ? 'Tay không' : equipmentLabels[t]!,
-                    _equipment == t,
-                    () => _update(() => _equipment = t),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          if (_error == null && !(_loading && _rows.isEmpty))
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text('${rows.length} bài', style: FitText.caption13),
-                  ),
-                ),
-                if (_filtered)
-                  TextButton(
-                    onPressed: _clearFilters,
-                    child: const Text('Bỏ lọc'),
-                  ),
-              ],
-            ),
-          const SizedBox(height: 4),
-          if (_loading && _rows.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_error != null)
-            FitEmptyState(
-              icon: LucideIcons300.cloudOff,
-              message: _error!,
-              actionLabel: 'Thử lại',
-              onAction: _load,
-            )
-          else if (rows.isEmpty)
-            FitEmptyState(
-              icon: LucideIcons300.dumbbell,
-              message: _filtered
-                  ? 'Không có bài nào khớp. Thử bỏ bớt bộ lọc hoặc tìm tên khác.'
-                  : 'Thư viện chưa có bài tập',
-              actionLabel: _filtered ? 'Bỏ lọc' : null,
-              onAction: _filtered ? _clearFilters : null,
-            )
-          else
-            FitCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  for (final (i, row) in rows.indexed) ...[
-                    if (i > 0) const Divider(),
-                    _row(row),
-                  ],
-                ],
-              ),
-            ),
         ],
       ),
     );
@@ -293,12 +356,19 @@ class _ExercisesPageState extends State<ExercisesPage> {
   Widget _chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
     label: Text(label),
     selected: selected,
-    onSelected: (_) => onTap(),
+    onSelected: (_) {
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        HapticFeedback.lightImpact();
+      }
+      onTap();
+    },
     showCheckmark: false,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
     labelStyle: FitText.caption13.copyWith(
-      color: selected ? Colors.white : FitColors.t2,
+      color: selected ? FitColors.onAccent : FitColors.t2,
+      fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
     ),
-    selectedColor: FitColors.t1,
+    selectedColor: FitColors.accent,
     backgroundColor: FitColors.raised,
     side: BorderSide.none,
     shape: RoundedRectangleBorder(
@@ -308,78 +378,98 @@ class _ExercisesPageState extends State<ExercisesPage> {
 
   Widget _row(ExerciseSummary row) {
     final groups = muscleGroupsFor(row.muscleGroup);
-    return InkWell(
+    return FitHapticPress(
+      enabled: true,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) =>
               ExerciseDetailPage(apiClient: widget.apiClient, id: row.id),
         ),
       ),
-      child: Padding(
+      builder: (context, pressed) => AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : FitMotion.press,
+        decoration: BoxDecoration(
+          color: pressed ? FitColors.bg : Colors.transparent,
+          borderRadius: BorderRadius.circular(FitRadius.control),
+        ),
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 60,
-              decoration: BoxDecoration(
-                color: FitColors.t1,
-                borderRadius: BorderRadius.circular(FitRadius.control),
-              ),
-              alignment: Alignment.center,
-              // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
-              child: BodyFigure(
-                fills: highlight(groups, FitColors.plateRed),
-                side: preferredSide(groups),
-                height: 54,
-                base: const Color(0xFF3A3833),
-                empty: const Color(0xFF4A4741),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(row.name, style: FitText.body15),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      row.muscleGroup,
-                      row.equipment == null
-                          ? 'Tay không'
-                          : equipmentLabels[row.equipment] ?? row.equipment!,
-                      if (row.timed) 'tính giờ',
-                    ].join(' · '),
-                    style: FitText.label12,
-                  ),
-                ],
-              ),
-            ),
-            if (row.supportsAi)
-              Semantics(
-                label: 'Hỗ trợ kiểm tra tư thế bằng AI',
-                excludeSemantics: true,
-                child: Container(
-                  margin: const EdgeInsets.only(left: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              ExerciseVisualThumb(
+                exerciseName: row.name,
+                radius: FitRadius.control,
+                fallback: Container(
+                  width: 48,
+                  height: 60,
                   decoration: BoxDecoration(
                     color: FitColors.raised,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(FitRadius.control),
                   ),
-                  child: Text('AI', style: FitText.label12),
+                  alignment: Alignment.center,
+                  child: BodyMapImage(
+                    fills: highlight(groups, musclePrimary),
+                    side: preferredSide(groups),
+                    height: 54,
+                  ),
                 ),
               ),
-            const SizedBox(width: 4),
-            const Icon(
-              LucideIcons300.chevronRight,
-              size: 18,
-              color: FitColors.t3,
-            ),
-          ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.name,
+                      style: FitText.body15.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        row.muscleGroup,
+                        equipmentLabelOf(row.equipment),
+                      ].join(' · '),
+                      style: FitText.label12,
+                    ),
+                  ],
+                ),
+              ),
+              if (row.supportsAi)
+                Semantics(
+                  label: 'Hỗ trợ kiểm tra tư thế bằng AI',
+                  excludeSemantics: true,
+                  child: Container(
+                    margin: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: FitColors.accentSoft,
+                      borderRadius: BorderRadius.circular(FitRadius.chip),
+                    ),
+                    child: Text(
+                      'AI',
+                      style: FitText.label12.copyWith(
+                        color: FitColors.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 6),
+              const Icon(
+                LucideIcons300.chevronRight,
+                size: 18,
+                color: FitColors.t3,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -405,13 +495,8 @@ class ExerciseDetailPage extends StatefulWidget {
 
 class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   ExerciseDetail? _exercise;
-  List<HistoryPoint>? _history;
   String? _error;
   bool _loading = true;
-
-  /// Muscle whose origin and insertion the 3D figure labels.
-  String? _focus;
-  final _figureKey = GlobalKey();
 
   @override
   void initState() {
@@ -419,20 +504,11 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     _load();
   }
 
-  // History is optional: a failure only hides the section.
-  Future<void> _loadHistory() async {
-    try {
-      final rows = await widget.apiClient.loadExerciseHistory(widget.id);
-      if (mounted) setState(() => _history = rows);
-    } catch (_) {}
-  }
-
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
-    _loadHistory();
     try {
       final exercise = await widget.apiClient.loadExercise(widget.id);
       if (mounted) setState(() => _exercise = exercise);
@@ -453,7 +529,20 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       child: Column(
         children: [
           const FitBackHeader('Chi tiết bài tập'),
-          Expanded(child: _body()),
+          Expanded(
+            child: FitStateSwitcher(
+              child: KeyedSubtree(
+                key: ValueKey(
+                  _loading
+                      ? 'detail-loading'
+                      : _error != null || _exercise == null
+                      ? 'detail-error'
+                      : 'detail-${_exercise!.id}',
+                ),
+                child: _body(),
+              ),
+            ),
+          ),
         ],
       ),
     ),
@@ -471,42 +560,65 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     }
     final exercise = _exercise!;
     final guide = exercise.guide;
-    final motion = guide == null ? null : exerciseMotions[guide.motion];
     final header = [
-      Text(exercise.name, style: FitText.title28),
-      const SizedBox(height: 4),
-      Text(
-        guide == null
-            ? exercise.muscleGroup
-            : '${exercise.muscleGroup} · ${guide.equipment}',
-        style: FitText.caption13,
+      FitStaggerEntrance(
+        index: 0,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(exercise.name, style: FitText.title28),
+            const SizedBox(height: 4),
+            Text(
+              guide == null
+                  ? exercise.muscleGroup
+                  : '${exercise.muscleGroup} · ${guide.equipment}',
+              style: FitText.caption13,
+            ),
+          ],
+        ),
       ),
       if (exercise.supportsAi) ...[
-        const SizedBox(height: 12),
-        FitButton(
-          label: 'Kiểm tra tư thế (tập thử)',
-          icon: LucideIcons300.scanLine,
-          kind: FitButtonKind.ghost,
-          onPressed: () => _practiceCheck(exercise),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Dùng camera đếm số lần và bắt lỗi. Kết quả chỉ lưu trên máy này.',
-          style: FitText.caption13,
+        const SizedBox(height: 14),
+        FitStaggerEntrance(
+          index: 1,
+          child: FitCard(
+            color: FitColors.accentSoft,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FitButton(
+                  label: 'Kiểm tra tư thế (tập thử)',
+                  icon: LucideIcons300.scanLine,
+                  kind: FitButtonKind.primary,
+                  onPressed: () {
+                    if (!MediaQuery.disableAnimationsOf(context)) {
+                      HapticFeedback.lightImpact();
+                    }
+                    _practiceCheck(exercise);
+                  },
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Dùng camera đếm số lần và bắt lỗi. Kết quả chỉ lưu trên máy này.',
+                  style: FitText.caption13.copyWith(color: FitColors.t1),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
       const SizedBox(height: 16),
     ];
-    if (guide != null && motion != null) {
-      // Not a ListView: the figure must stay mounted so tapping a muscle far below can scroll back to it.
+    if (guide != null) {
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ...header,
-            ..._guideSections(guide, motion),
-            ..._videoAndHistory(exercise),
+            ..._guideSections(exercise, guide),
+            ..._video(exercise),
             // Sources go last, like a reference list.
             ..._references(guide),
           ],
@@ -514,45 +626,54 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       );
     }
     final groups = muscleGroupsFor(exercise.muscleGroup);
-    final fills = highlight(groups, FitColors.plateRed);
+    final fills = highlight(groups, musclePrimary);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
         ...header,
-        FitCard(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _figure(fills, BodySide.front, 'Mặt trước'),
-              _figure(fills, BodySide.back, 'Mặt sau'),
-            ],
+        FitStaggerEntrance(
+          index: 2,
+          child: FitCard(
+            child: Row(
+              children: [
+                Expanded(child: _figure(fills, BodySide.front, 'Mặt trước')),
+                Expanded(child: _figure(fills, BodySide.back, 'Mặt sau')),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 20),
-        const FitSectionTitle('Cách thực hiện'),
-        Text(
-          exercise.description?.trim().isNotEmpty == true
-              ? exercise.description!
-              : 'Chưa có hướng dẫn cho bài tập này',
-          style: FitText.body15,
+        FitStaggerEntrance(
+          index: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const FitSectionTitle('Cách thực hiện'),
+              Text(
+                exercise.description?.trim().isNotEmpty == true
+                    ? exercise.description!
+                    : 'Chưa có hướng dẫn cho bài tập này',
+                style: FitText.body15,
+              ),
+            ],
+          ),
         ),
-        ..._videoAndHistory(exercise),
+        ..._video(exercise),
       ],
     );
   }
 
-  List<Widget> _videoAndHistory(ExerciseDetail exercise) => [
+  List<Widget> _video(ExerciseDetail exercise) => [
     const SizedBox(height: 20),
-    if (exercise.videoUrl != null)
+    if (exerciseVideoUrl(exercise) case final url?)
       FitButton(
         label: 'Xem video hướng dẫn',
         icon: LucideIcons300.play,
         kind: FitButtonKind.dark,
-        onPressed: () => _openVideo(exercise.videoUrl!),
+        onPressed: () => _openVideo(url),
       )
     else
       Text('Chưa có video hướng dẫn', style: FitText.body14),
-    if (_history != null) ..._historySection(exercise, _history!),
   ];
 
   // Only web links open; anything else, or a device without a browser, falls back to copying.
@@ -597,149 +718,79 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   List<Widget> _references(ExerciseGuide guide) => [
     if (guide.refs.isNotEmpty) ...[
       const SizedBox(height: 24),
-      const FitSectionTitle('Nguồn tham khảo'),
-      for (final e
-          in guide.refs.entries.toList()..sort((a, b) => a.key - b.key))
-        Padding(
-          key: ValueKey('ref-${e.key}'),
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text('[${e.key}] ${e.value}', style: FitText.caption13),
-        ),
-    ],
-  ];
-
-  Widget _number(int n) => Container(
-    width: 24,
-    height: 24,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(
-      color: FitColors.t1,
-      shape: BoxShape.circle,
-    ),
-    child: Text(
-      '$n',
-      style: FitText.label12.copyWith(color: FitColors.onAccent),
-    ),
-  );
-
-  List<Widget> _numbered(String title, List<GuideItem> items) => [
-    if (items.isNotEmpty) ...[
-      const SizedBox(height: 24),
-      FitSectionTitle(title),
-      for (final (i, x) in items.indexed)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _number(i + 1),
-              const SizedBox(width: 12),
-              Expanded(child: Text(x.text, style: FitText.body15)),
-            ],
+      // Collapsed by default: the list is long and few members read it.
+      FitCard(
+        padding: EdgeInsets.zero,
+        child: ExpansionTile(
+          key: const ValueKey('refs'),
+          title: Text(
+            'Nguồn tham khảo (${guide.refs.length})',
+            style: FitText.section15,
           ),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final e
+                in guide.refs.entries.toList()..sort((a, b) => a.key - b.key))
+              Padding(
+                key: ValueKey('ref-${e.key}'),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('[${e.key}] ${e.value}', style: FitText.caption13),
+              ),
+          ],
         ),
+      ),
     ],
   ];
 
-  List<Widget> _paragraphs(String title, List<GuideItem> items) => [
-    if (items.isNotEmpty) ...[
-      const SizedBox(height: 24),
-      FitSectionTitle(title),
-      for (final x in items)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(x.text, style: FitText.body15),
-        ),
-    ],
-  ];
-
-  void _pickMuscle(String key) {
-    setState(() => _focus = _focus == key ? null : key);
-    final target = _figureKey.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(
-        target,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : FitMotion.enter,
-        curve: FitMotion.curve,
-      );
-    }
-  }
-
-  List<Widget> _guideSections(ExerciseGuide guide, Motion motion) {
+  List<Widget> _guideSections(ExerciseDetail exercise, ExerciseGuide guide) {
     final primary = guide.primary.toSet();
     return [
-      _worked(guide),
-      const SizedBox(height: 16),
-      ExerciseFigure3D(
-        key: _figureKey,
-        motion: motion,
-        phases: guide.phases,
-        primary: guide.primary,
-        secondary: guide.secondary,
-        names: {for (final m in guide.muscles) m.key: m.name},
-        marks: [for (final p in guide.posture) p.at ?? ''],
-        focus: _focus,
-      ),
-      ..._numbered('Tư thế cần giữ', guide.posture),
-      ..._numbered('Chuẩn bị', guide.setup),
-      ..._numbered('Các bước', guide.steps),
-      if (guide.force != null) ..._paragraphs('Phát lực', [guide.force!]),
-      if (guide.breathing != null) ...[
-        ..._paragraphs('Hít thở', [guide.breathing!]),
-        if (guide.generalBreathing)
-          Text(
-            'Bài này không có nhịp thở riêng; đây là nguyên tắc thở chung khi tập sức mạnh.',
-            style: FitText.caption13,
-          ),
-      ],
-      if (guide.mistakes.isNotEmpty) ...[
-        const SizedBox(height: 24),
-        const FitSectionTitle('Lỗi thường gặp'),
-        for (final m in guide.mistakes)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: FitCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _mark(LucideIcons300.x, FitColors.negative, 'Sai', m.error),
-                  const SizedBox(height: 8),
-                  _mark(LucideIcons300.check, FitColors.positive, 'Sửa', m.fix),
-                ],
+      // The AI render card below already shows the worked muscles; the 2D map is only a fallback.
+      FutureBuilder<Set<String>>(
+        future: exerciseVisualAssets(),
+        builder: (context, snap) =>
+            !snap.hasData ||
+                primaryVisualAsset(guide.motion, snap.data!) != null
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _worked(guide),
               ),
-            ),
-          ),
-      ],
+      ),
+      FitStaggerEntrance(
+        index: 2,
+        child: ExerciseInfographicSection(
+          guide: guide,
+          muscleGroup: exercise.muscleGroup,
+          equipmentLabel: equipmentLabelOf(exercise.equipment),
+          goalRules: exercise.goalRules,
+        ),
+      ),
       if (guide.muscles.isNotEmpty) ...[
         const SizedBox(height: 24),
         const FitSectionTitle('Cơ tham gia'),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            'Chạm vào một cơ để xem nguyên ủy và bám tận trên mô hình.',
-            style: FitText.caption13,
+        for (final (idx, m) in guide.muscles.indexed)
+          FitStaggerEntrance(
+            index: 3 + idx,
+            child: _muscleCard(m, primary.contains(m.key)),
           ),
-        ),
-        for (final m in guide.muscles) _muscleCard(m, primary.contains(m.key)),
       ],
-      ..._paragraphs('Ghi chú', guide.notes),
-      ..._paragraphs('An toàn', guide.safety),
     ];
   }
 
-  /// Front and back body maps: primary groups solid red, secondary pale red.
+  /// Front and back body maps: primary groups red, secondary orange, as in the phase images.
   Widget _worked(ExerciseGuide guide) {
     Set<MuscleGroup> groups(List<String> keys) => {
       for (final k in keys) ?guideMuscleGroups[k],
     };
     final main = groups(guide.primary);
     final helper = groups(guide.secondary).difference(main);
-    final pale = FitColors.plateRed.withValues(alpha: 0.35);
     final fills = {
-      ...highlight(helper, pale),
-      ...highlight(main, FitColors.plateRed),
+      ...highlight(helper, muscleSecondary),
+      ...highlight(main, musclePrimary),
     };
     String names(Set<MuscleGroup> g) => g.map((x) => x.label).join(', ');
     Widget legend(Color color, String label, Set<MuscleGroup> g) => Padding(
@@ -778,34 +829,20 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
           Text('Nhóm cơ chịu tác động', style: FitText.section15),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _figure(fills, BodySide.front, 'Mặt trước'),
-              _figure(fills, BodySide.back, 'Mặt sau'),
+              Expanded(child: _figure(fills, BodySide.front, 'Mặt trước')),
+              Expanded(child: _figure(fills, BodySide.back, 'Mặt sau')),
             ],
           ),
           const SizedBox(height: 4),
-          if (main.isNotEmpty) legend(FitColors.plateRed, 'Cơ chính', main),
-          if (helper.isNotEmpty) legend(pale, 'Cơ phụ', helper),
+          if (main.isNotEmpty) legend(musclePrimary, 'Cơ chính', main),
+          if (helper.isNotEmpty) legend(muscleSecondary, 'Cơ phụ', helper),
         ],
       ),
     );
   }
 
-  Widget _mark(IconData icon, Color color, String label, String text) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Icon(icon, size: 18, color: color, semanticLabel: label),
-      ),
-      const SizedBox(width: 10),
-      Expanded(child: Text(text, style: FitText.body15)),
-    ],
-  );
-
   Widget _muscleCard(GuideMuscle m, bool isPrimary) {
-    final selected = _focus == m.key;
     Widget row(String label, String value) => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Text.rich(
@@ -818,103 +855,68 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       ),
     );
     return Padding(
+      key: ValueKey('muscle-${m.key}'),
       padding: const EdgeInsets.only(bottom: 10),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: Material(
-          color: FitColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(FitRadius.card),
-            side: BorderSide(
-              color: selected ? FitColors.plateRed : FitColors.line,
-              width: selected ? 2 : 1,
+      child: FitCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(m.name, style: FitText.section15)),
+                const SizedBox(width: 8),
+                FitStatusChip(
+                  isPrimary ? 'Cơ chính' : 'Cơ phụ',
+                  tone: isPrimary ? FitTone.ok : FitTone.off,
+                ),
+              ],
             ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('muscle-${m.key}'),
-            onTap: () => _pickMuscle(m.key),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(m.name, style: FitText.section15)),
-                      FitStatusChip(
-                        isPrimary ? 'Cơ chính' : 'Cơ phụ',
-                        tone: isPrimary ? FitTone.ok : FitTone.off,
-                      ),
-                    ],
-                  ),
-                  if (m.latin.isNotEmpty)
-                    Text(
-                      m.latin,
-                      style: FitText.caption13.copyWith(
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  row('Nguyên ủy', m.origin),
-                  row('Bám tận', m.insertion),
-                  row('Chức năng', m.action),
-                ],
+            if (m.latin.isNotEmpty)
+              Text(
+                m.latin,
+                style: FitText.caption13.copyWith(fontStyle: FontStyle.italic),
               ),
-            ),
-          ),
+            row('Nguyên ủy', m.origin),
+            row('Bám tận', m.insertion),
+            row('Chức năng', m.action),
+          ],
         ),
       ),
     );
   }
 
-  List<Widget> _historySection(
-    ExerciseDetail exercise,
-    List<HistoryPoint> rows,
-  ) {
-    // One scale for the whole line: kg once any session used weight, so kg and reps never mix.
-    final byKg = !exercise.timed && rows.any((x) => (x.bestWeightKg ?? 0) > 0);
-    final unit = exercise.timed ? 'giây' : (byKg ? 'kg' : 'lần');
-    String best(HistoryPoint x) => exercise.timed
-        ? '${x.bestSeconds ?? 0} giây'
-        : (x.bestWeightKg ?? 0) > 0
-        ? '${fitKg(x.bestWeightKg!)} kg'
-        : '${x.bestReps ?? 0} lần';
-    double value(HistoryPoint x) => exercise.timed
-        ? (x.bestSeconds ?? 0).toDouble()
-        : byKg
-        ? x.bestWeightKg ?? 0
-        : (x.bestReps ?? 0).toDouble();
-    return [
-      const SizedBox(height: 24),
-      const FitSectionTitle('Lịch sử của bạn'),
-      if (rows.isEmpty)
-        Text('Bạn chưa ghi hiệp nào với bài này', style: FitText.body14)
-      else ...[
-        if (rows.length >= 2) ...[
-          FitCard(child: FitTrendLine([for (final x in rows) value(x)])),
-          const SizedBox(height: 4),
-          Text('Mức tốt nhất mỗi buổi ($unit)', style: FitText.caption13),
-        ],
-        const SizedBox(height: 8),
-        for (final x in rows.reversed.take(5))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              '${fitShortDate(x.date)} · ${x.sets} hiệp · tốt nhất ${best(x)}',
-              style: FitText.body14,
-            ),
-          ),
-      ],
-    ];
-  }
-
   Widget _figure(Map<MuscleGroup, Color> fills, BodySide side, String label) =>
       Column(
         children: [
-          BodyFigure(fills: fills, side: side, height: 200),
+          BodyMapImage(fills: fills, side: side, height: 200),
           const SizedBox(height: 6),
           Text(label, style: FitText.label12),
         ],
       );
+}
+
+/// The exercise's own video, else the first YouTube tutorial the guide cites.
+String? exerciseVideoUrl(ExerciseDetail e) {
+  if (e.videoUrl?.trim().isNotEmpty == true) return e.videoUrl;
+  final g = e.guide;
+  if (g == null) return null;
+  final cited = <int>{
+    for (final x in [
+      ...g.setup,
+      ...g.steps,
+      ...g.posture,
+      ...g.notes,
+      ?g.force,
+      ?g.breathing,
+    ])
+      ...x.src,
+    for (final m in g.mistakes) ...m.src,
+    for (final m in g.muscles) ...m.src,
+  };
+  final youtube = RegExp(r'https://(www\.)?(youtube\.com|youtu\.be)/\S+');
+  for (final n in cited.toList()..sort()) {
+    final hit = youtube.firstMatch(g.refs[n] ?? '');
+    if (hit != null) return hit[0];
+  }
+  return null;
 }

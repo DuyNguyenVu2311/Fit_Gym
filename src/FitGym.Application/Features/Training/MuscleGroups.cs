@@ -19,6 +19,7 @@ public static class MuscleGroups
         ["erectorSpinae"] = "Lưng",
         ["bicepsBrachii"] = "Tay trước",
         ["brachialis"] = "Tay trước",
+        ["brachioradialis"] = "Tay trước",
         ["tricepsBrachii"] = "Tay sau",
         ["rectusAbdominis"] = "Bụng",
         ["transversusAbdominis"] = "Bụng",

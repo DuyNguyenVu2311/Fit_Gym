@@ -4,6 +4,7 @@ using FitGym.Application.Security;
 using FitGym.Infrastructure.Persistence;
 using FitGym.Web.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,10 +13,15 @@ namespace FitGym.Web.Features.Shifts;
 // Shift close: what this employee took since the last close (or since 00:00 Vietnam time today),
 // the cash actually counted in the drawer, and the difference. No "open shift" step.
 [Authorize(Roles = FitGymRoles.AllCsv)]
-public sealed class ShiftsController(FitGymDbContext db, CurrentEmployeeService currentEmployee) : Controller
+public sealed class ShiftsController(
+    FitGymDbContext db,
+    CurrentEmployeeService currentEmployee,
+    SignInManager<AppUser> signInManager,
+    UserManager<AppUser> userManager,
+    IStaffPinService staffPinService) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(bool logoutAfterClose = false, CancellationToken cancellationToken = default)
     {
         var employeeId = await currentEmployee.GetEmployeeIdAsync(User, cancellationToken);
         if (!employeeId.HasValue) return View(new ShiftViewModel { NoEmployee = true });
@@ -27,11 +33,11 @@ public sealed class ShiftsController(FitGymDbContext db, CurrentEmployeeService 
                              orderby c.DenLuc descending
                              select new ShiftRow(c.MaCa, e.HoTen, c.TuLuc.AddHours(7), c.DenLuc.AddHours(7), c.TienMatHeThong, c.TienMatThucDem, c.ChenhLech, c.QrHeThong, c.GhiChu))
             .Take(30).ToListAsync(cancellationToken);
-        return View(new ShiftViewModel { Open = open, History = history, IsManager = manager });
+        return View(new ShiftViewModel { Open = open, History = history, IsManager = manager, LogoutAfterClose = logoutAfterClose });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Close(decimal tienMatThucDem, string? ghiChu, long periodStart, CancellationToken cancellationToken)
+    public async Task<IActionResult> Close(decimal tienMatThucDem, string? ghiChu, long periodStart, bool logoutAfterClose = false, CancellationToken cancellationToken = default)
     {
         var employeeId = await currentEmployee.GetEmployeeIdAsync(User, cancellationToken);
         if (!employeeId.HasValue) { TempData["Error"] = "Tài khoản chưa liên kết hồ sơ nhân viên đang hoạt động."; return RedirectToAction(nameof(Index)); }
@@ -60,6 +66,18 @@ public sealed class ShiftsController(FitGymDbContext db, CurrentEmployeeService 
         }
         await AuditTrail.WriteAsync(db, User, "Chốt ca", "Ca làm", shift.MaCa,
             $"Tiền mặt hệ thống {VndMoney.Format(shift.TienMatHeThong)}, đếm được {VndMoney.Format(shift.TienMatThucDem)}, chênh lệch {VndMoney.Format(shift.ChenhLech)}", cancellationToken);
+        if (logoutAfterClose)
+        {
+            var user = await userManager.GetUserAsync(User);
+            if (user is not null)
+            {
+                var role = User.IsInRole(FitGymRoles.QuanLy) ? FitGymRoles.QuanLy : FitGymRoles.NhanVien;
+                var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                await staffPinService.RecordLogoutAsync(user.Id, role, ip, cancellationToken);
+            }
+            await signInManager.SignOutAsync();
+            return RedirectToAction("Login", "Account");
+        }
         TempData["Success"] = shift.ChenhLech == 0 ? "Đã chốt ca, tiền mặt khớp." : $"Đã chốt ca, chênh lệch {VndMoney.Format(shift.ChenhLech)}.";
         return RedirectToAction(nameof(Index));
     }
@@ -107,6 +125,7 @@ public sealed class ShiftViewModel
 {
     public bool NoEmployee { get; init; }
     public bool IsManager { get; init; }
+    public bool LogoutAfterClose { get; init; }
     public OpenShift? Open { get; init; }
     public IReadOnlyList<ShiftRow> History { get; init; } = [];
 }

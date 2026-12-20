@@ -1,4 +1,4 @@
-using FitGym.Application.Features.Equipment;
+﻿using FitGym.Application.Features.Equipment;
 using FitGym.Infrastructure.Features.Equipment;
 using FitGym.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,8 +9,9 @@ var options = new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connec
 await using var db = new FitGymDbContext(options);
 var employeeId = await db.NhanVien
     .Where(x => x.HoTen == "Test Authorization Employee")
+    .OrderByDescending(x => x.MaNhanVien) // account-authorization-smoke can run more than once on one database
     .Select(x => x.MaNhanVien)
-    .SingleAsync();
+    .FirstAsync();
 var service = new EquipmentService(db);
 
 var futureEquipment = await service.CreateAsync(new EquipmentCreateRequest(

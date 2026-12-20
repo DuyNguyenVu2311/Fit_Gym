@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/workout/workout_log_page.dart';
+import 'package:fit_gym_mobile/features/workout/workout_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,11 +14,14 @@ http.Response _json(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
 class _Server {
-  _Server({this.daysAgo = 0, this.status = 'DaLenLich'});
+  _Server({this.daysAgo = 0, this.status = 'DaLenLich', this.pushup = false});
 
   /// Days between the session and today: sessions are writable for 0–6 days.
   final int daysAgo;
   final String status;
+
+  /// Adds Push-up (exercise 4), the second exercise with the AI form check.
+  final bool pushup;
   final puts = <Map<String, dynamic>>[];
   final deletes = <String>[];
   int finishes = 0;
@@ -40,11 +44,9 @@ class _Server {
               'exerciseId': 1,
               'name': 'Squat',
               'muscleGroup': 'Đùi trước',
-              'measure': 'SoLan',
               'usesWeight': true,
               'plannedSets': 2,
               'plannedReps': 10,
-              'plannedSeconds': null,
               'restSeconds': 90,
               'sets': [],
               'previous': [
@@ -54,17 +56,28 @@ class _Server {
             },
             {
               'exerciseId': 2,
-              'name': 'Plank',
+              'name': 'Cable Crunch',
               'muscleGroup': 'Bụng',
-              'measure': 'ThoiGian',
-              'usesWeight': false,
+              'usesWeight': true,
               'plannedSets': 1,
-              'plannedReps': null,
-              'plannedSeconds': 30,
+              'plannedReps': 15,
               'restSeconds': 30,
               'sets': [],
               'previous': [],
             },
+            if (pushup)
+              {
+                'exerciseId': 4,
+                'name': 'Push-up',
+                'muscleGroup': 'Ngực',
+                'usesWeight': false,
+                'supportsAi': true,
+                'plannedSets': 2,
+                'plannedReps': 10,
+                'restSeconds': 60,
+                'sets': [],
+                'previous': [],
+              },
           ],
         });
       }
@@ -97,6 +110,8 @@ Future<_Server> _pump(
   WidgetTester tester, {
   int daysAgo = 0,
   String status = 'DaLenLich',
+  bool pushup = false,
+  Future<int?> Function(BuildContext context, ExerciseLog exercise)? squatCheck,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
@@ -104,7 +119,7 @@ Future<_Server> _pump(
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
-  final server = _Server(daysAgo: daysAgo, status: status);
+  final server = _Server(daysAgo: daysAgo, status: status, pushup: pushup);
   final api = server.client();
   await api.login('m', 'p');
   // Opened over another page, like the schedule, so leaving can be tested.
@@ -118,7 +133,8 @@ Future<_Server> _pump(
   );
   navigator.currentState!.push(
     MaterialPageRoute<void>(
-      builder: (_) => WorkoutLogPage(apiClient: api, sessionId: 3),
+      builder: (_) =>
+          WorkoutLogPage(apiClient: api, sessionId: 3, squatCheck: squatCheck),
     ),
   );
   await tester.pump();
@@ -139,11 +155,35 @@ void main() {
     expect(find.text('40 kg × 10'), findsOneWidget);
   });
 
-  testWidgets('timed exercise shows only a seconds field', (tester) async {
+  testWidgets('the AI check opens for Push-up and fills its counted reps', (
+    tester,
+  ) async {
+    final checked = <ExerciseLog>[];
+    await _pump(
+      tester,
+      pushup: true,
+      squatCheck: (context, x) async {
+        checked.add(x);
+        return 12;
+      },
+    );
+    // Only Push-up supports the check in this session (Squat here has hoTroAI off).
+    final button = find.byTooltip('Kiểm tra tư thế bằng AI');
+    expect(button, findsOneWidget);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pump();
+    expect(checked.single.name, 'Push-up');
+    expect(checked.single.exerciseId, 4);
+    expect(_field(tester, 'reps-4-1'), '12');
+  });
+
+  testWidgets('a new exercise starts from the planned reps', (tester) async {
     await _pump(tester);
-    expect(_field(tester, 'reps-2-1'), '30');
-    expect(find.byKey(const ValueKey('kg-2-1')), findsNothing);
-    expect(find.text('Giây'), findsOneWidget);
+    expect(_field(tester, 'reps-2-1'), '15');
+    expect(find.byKey(const ValueKey('kg-2-1')), findsOneWidget);
+    expect(find.text('Giây'), findsNothing);
   });
 
   testWidgets('tick saves the edited set and starts the rest timer', (
@@ -158,8 +198,8 @@ void main() {
       'exerciseId': 1,
       'setNumber': 1,
       'reps': 10,
-      'seconds': null,
       'weightKg': 42.5,
+      'warmup': false,
     });
     expect(find.text('1:30'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('done-1-1')));
@@ -172,7 +212,11 @@ void main() {
     final server = await _pump(tester);
     await tester.tap(find.byKey(const ValueKey('done-1-1')));
     await tester.pump();
-    await tester.ensureVisible(find.text('Kết thúc buổi tập'));
+    await tester.scrollUntilVisible(
+      find.text('Kết thúc buổi tập'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Kết thúc buổi tập'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -239,7 +283,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('done-1-1')));
     await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('reps-1-2')), '9');
-    await tester.ensureVisible(find.text('Kết thúc buổi tập'));
+    await tester.scrollUntilVisible(
+      find.text('Kết thúc buổi tập'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Kết thúc buổi tập'));
     await tester.pump();
     expect(server.finishes, 0);

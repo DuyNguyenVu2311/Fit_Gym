@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'fit_effects.dart';
 import 'fit_tokens.dart';
 
 ThemeData buildFitTheme() {
@@ -25,6 +26,7 @@ ThemeData buildFitTheme() {
   return base.copyWith(
     scaffoldBackgroundColor: FitColors.bg,
     splashFactory: NoSplash.splashFactory,
+    pageTransitionsTheme: fitPageTransitionsTheme(),
     textTheme: base.textTheme.apply(
       bodyColor: FitColors.t1,
       displayColor: FitColors.t1,
@@ -52,9 +54,10 @@ ThemeData buildFitTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       labelStyle: FitText.body14,
       hintStyle: FitText.body14.copyWith(color: FitColors.t3),
+      errorStyle: FitText.caption13.copyWith(color: FitColors.negative),
       border: border(FitColors.fieldLine),
       enabledBorder: border(FitColors.fieldLine),
-      focusedBorder: border(FitColors.t1, 1.5),
+      focusedBorder: border(FitColors.accent, 1.5),
       errorBorder: border(FitColors.negative),
       focusedErrorBorder: border(FitColors.negative, 1.5),
     ),

@@ -20,7 +20,7 @@ import 'package:http/testing.dart';
 import 'support/squat_frames.dart';
 
 final _config = SquatConfig.fromJson(
-  jsonDecode(File('assets/ai/squat_rules.json').readAsStringSync())
+  jsonDecode(File('../../tools/ai_eval/luat/squat_rules.json').readAsStringSync())
       as Map<String, dynamic>,
 );
 
@@ -52,7 +52,6 @@ class _FakeSource implements PoseSource {
 class _FakeStore implements AiLocalStore {
   _FakeStore({this.consent = false});
   bool consent, cleared = false;
-  final evalRows = <String>[];
   SquatAnalysis? lastRun;
 
   @override
@@ -62,8 +61,6 @@ class _FakeStore implements AiLocalStore {
   @override
   Future<void> saveRun(SquatAnalysis analysis) async => lastRun = analysis;
   @override
-  Future<void> appendEval(String row) async => evalRows.add(row);
-  @override
   Future<void> clear() async => cleared = true;
 }
 
@@ -71,7 +68,6 @@ const _squat = ExerciseLog(
   exerciseId: 1,
   name: 'Squat',
   muscleGroup: 'Đùi trước',
-  timed: false,
   usesWeight: true,
   plannedSets: 2,
   plannedReps: 10,
@@ -96,8 +92,12 @@ Future<ApiClient> _api(List<Map<String, dynamic>> posts) async {
       if (request.url.path == '/api/auth/login') {
         return http.Response('{"accessToken":"t"}', 200);
       }
-      if (request.url.path == '/api/member/training-sessions/3/analyses') {
-        posts.add(jsonDecode(request.body) as Map<String, dynamic>);
+      if (request.url.path == '/api/member/training-sessions/3/analyses' ||
+          request.url.path == '/api/member/analyses') {
+        posts.add({
+          ...jsonDecode(request.body) as Map<String, dynamic>,
+          '_path': request.url.path,
+        });
         return http.Response('{"maPhanTich":9}', 201);
       }
       return http.Response('not found', 404);
@@ -119,6 +119,11 @@ Future<int? Function()> _launch(
   await tester.pumpWidget(
     MaterialApp(
       theme: buildFitTheme(),
+      // Reduced motion skips the 3-2-1 countdown so the fake frames are counted.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -144,6 +149,87 @@ Future<int? Function()> _launch(
 }
 
 void main() {
+  test('rules come from the API and correctives are posted to it', () async {
+    final rulesJson = File(
+      '../../tools/ai_eval/luat/squat_rules.json',
+    ).readAsStringSync();
+    final posted = <Map<String, dynamic>>[];
+    final api = ApiClient(
+      client: MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          return http.Response('{"accessToken":"t"}', 200);
+        }
+        if (request.url.path == '/api/member/exercises/144/ai-rules') {
+          return http.Response.bytes(utf8.encode(rulesJson), 200);
+        }
+        if (request.url.path == '/api/member/correctives') {
+          posted.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response('{"sessionId":77}', 200);
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    await api.login('m', 'p');
+    final config = await loadFormConfig(api, 144);
+    expect(config.version, 'luat-1.0');
+    expect(config.minFaultReps, 2);
+    expect(config.rules.first.fixes.first.name, 'Leg Press');
+    expect(await api.addCorrective('SQ-HEEL', 237), 77);
+    expect(posted.single, {'faultCode': 'SQ-HEEL', 'exerciseId': 237});
+  });
+
+  testWidgets('the result gives a verdict and a plan with correctives', (
+    tester,
+  ) async {
+    _size(tester, const Size(393, 2400));
+    final analyzer = SquatAnalyzer(_config);
+    squatFrames([
+      const RepSpec(),
+      const RepSpec(bottom: 105),
+      const RepSpec(bottom: 105),
+    ]).forEach(analyzer.add);
+    final added = <(String, int)>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: SquatResultPage(
+          run: LiveRun(analyzer.finish(), 24),
+          exerciseName: 'Squat',
+          onSave: (_) async {},
+          onClear: () async {},
+          onAddFix: (code, exerciseId) async => added.add((code, exerciseId)),
+        ),
+      ),
+    );
+    expect(find.text('Cần chỉnh'), findsOneWidget);
+    expect(find.text('Kế hoạch cải thiện'), findsOneWidget);
+    expect(find.text('Leg Press'), findsOneWidget);
+    expect(find.text('3 × 12'), findsOneWidget);
+    await tester.tap(find.text('Thêm vào buổi tập tới').first);
+    await tester.pumpAndSettle();
+    expect(added, [('SQ-DEPTH', 232)]);
+    expect(find.text('Đã thêm vào buổi tập tới'), findsOneWidget);
+  });
+
+  testWidgets('one rep only cannot be judged', (tester) async {
+    _size(tester, const Size(393, 1600));
+    final analyzer = SquatAnalyzer(_config);
+    squatFrames([const RepSpec()]).forEach(analyzer.add);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: SquatResultPage(
+          run: LiveRun(analyzer.finish(), 24),
+          exerciseName: 'Squat',
+          onSave: (_) async {},
+          onClear: () async {},
+        ),
+      ),
+    );
+    expect(find.text('Không đánh giá được'), findsOneWidget);
+    expect(find.text('Kế hoạch cải thiện'), findsNothing);
+  });
+
   testWidgets('declining consent never opens the camera', (tester) async {
     _size(tester);
     final source = _FakeSource(squatFrames([const RepSpec()]));
@@ -184,12 +270,20 @@ void main() {
     expect(posts.single['reps'], 3);
     expect(posts.single['modelVersion'], 'mediapipe-pose-lite + luat-1.0');
     expect(posts.single['confidence'], closeTo(0.9, 0.01));
-    expect(store.evalRows.single, contains(',3,3,'));
+    // The accuracy data goes to SQL with the analysis, not to a CSV on the phone.
+    expect(posts.single['_path'], '/api/member/training-sessions/3/analyses');
+    expect(posts.single['manualReps'], 3);
+    expect(posts.single['fps'], isA<num>());
+    expect(posts.single['device'], isNotEmpty);
+    expect(
+      [for (final f in posts.single['faults'] as List) f['code']],
+      contains('SQ-DEPTH'),
+    );
     expect(store.lastRun, isNotNull);
     expect(result(), 3);
   });
 
-  testWidgets('a practice run from the library stays on this device', (
+  testWidgets('a practice run from the library is saved for the member', (
     tester,
   ) async {
     _size(tester);
@@ -208,10 +302,11 @@ void main() {
     await tester.tap(find.text('Dừng và xem kết quả'));
     await tester.pumpAndSettle();
     expect(find.text('Lưu vào buổi tập'), findsNothing);
-    await tester.ensureVisible(find.text('Lưu trên máy'));
-    await tester.tap(find.text('Lưu trên máy'));
+    await tester.ensureVisible(find.text('Lưu kết quả'));
+    await tester.tap(find.text('Lưu kết quả'));
     await tester.pumpAndSettle();
-    expect(posts, isEmpty);
+    expect(posts.single['_path'], '/api/member/analyses');
+    expect(posts.single['reps'], 2);
     expect(store.lastRun, isNotNull);
     expect(result(), 2);
   });
@@ -227,7 +322,11 @@ void main() {
   testWidgets('a shallow rep shows the depth fault card', (tester) async {
     _size(tester);
     final source = _FakeSource(
-      squatFrames([const RepSpec(), const RepSpec(bottom: 105)]),
+      squatFrames([
+        const RepSpec(),
+        const RepSpec(bottom: 105),
+        const RepSpec(bottom: 105),
+      ]),
     );
     await _launch(tester, await _api([]), source, _FakeStore(consent: true));
     await tester.tap(find.text('Dừng và xem kết quả'));
@@ -264,6 +363,123 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('telemetry follows the latest frame and resets when the body is lost', () {
+    final analyzer = SquatAnalyzer(_config);
+    expect(analyzer.telemetry.kneeDeg, isNull);
+    expect(analyzer.telemetry.depthTargetDeg, 100);
+    // Standing frames and the whole descent of one rep, stopping at the bottom.
+    squatFrames([const RepSpec()]).take(60).forEach(analyzer.add);
+    final live = analyzer.telemetry;
+    expect(live.fullBodyVisible, isTrue);
+    expect(live.kneeDeg, lessThanOrEqualTo(100));
+    expect(live.torsoDeg, closeTo(30, 1));
+    expect(live.depthReached, isTrue);
+    analyzer.add(squatFrame(2100, 90, 30, 0, visibility: 0.1));
+    expect(analyzer.telemetry.fullBodyVisible, isFalse);
+    expect(analyzer.telemetry.kneeDeg, isNull);
+    expect(analyzer.telemetry.torsoDeg, isNull);
+    expect(analyzer.telemetry.depthReached, isFalse);
+  });
+
+  Widget livePage(PoseSource source, {int countdown = 3, bool still = false}) =>
+      MaterialApp(
+        theme: buildFitTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: still),
+          child: child!,
+        ),
+        home: SquatLivePage(
+          source: source,
+          config: _config,
+          countdownSeconds: countdown,
+        ),
+      );
+
+  testWidgets('a 3-2-1 countdown runs before reps are counted', (tester) async {
+    _size(tester);
+    final source = _FakeSource(squatFrames([const RepSpec()]));
+    await tester.pumpWidget(livePage(source));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Chuẩn bị vào tư thế…'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('2'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Chuẩn bị vào tư thế…'), findsNothing);
+    // Frames sent during the countdown are not counted.
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('rep-count'))).data,
+      '0',
+    );
+  });
+
+  testWidgets('reduced motion and countdownSeconds 0 skip the countdown', (
+    tester,
+  ) async {
+    _size(tester);
+    for (final (countdown, still) in [(3, true), (0, false)]) {
+      final source = _FakeSource(squatFrames([const RepSpec()]));
+      await tester.pumpWidget(
+        livePage(source, countdown: countdown, still: still),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Chuẩn bị vào tư thế…'), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('rep-count'))).data,
+        '1',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the HUD shows knee, torso, framing and depth', (tester) async {
+    _size(tester);
+    final source = _FakeSource(
+      squatFrames([const RepSpec()]).take(60).toList(),
+    );
+    await tester.pumpWidget(livePage(source, countdown: 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Đủ toàn thân'), findsOneWidget);
+    expect(find.textContaining('Góc gối: '), findsOneWidget);
+    expect(find.text('Thân: 30°'), findsOneWidget);
+    expect(find.text('Đạt độ sâu'), findsOneWidget);
+  });
+
+  testWidgets('the result lists each rep with its measures', (tester) async {
+    _size(tester, const Size(393, 2400));
+    final analyzer = SquatAnalyzer(_config);
+    squatFrames([
+      const RepSpec(),
+      const RepSpec(bottom: 105),
+      const RepSpec(bottom: 105),
+    ]).forEach(analyzer.add);
+    final analysis = analyzer.finish();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: SquatResultPage(
+          run: LiveRun(analysis, 24),
+          exerciseName: 'Squat',
+          onSave: (_) async {},
+          onClear: () async {},
+        ),
+      ),
+    );
+    expect(find.text('Chi tiết từng lần'), findsOneWidget);
+    for (final head in ['Lần', 'Góc gối', 'Thân', 'Nhịp', 'Kết quả']) {
+      expect(find.text(head), findsOneWidget);
+    }
+    expect(find.text('Đạt'), findsOneWidget);
+    expect(find.text('SQ-DEPTH'), findsNWidgets(2));
+    final pace = analysis.reps.first.descentSeconds
+        .toStringAsFixed(1)
+        .replaceAll('.', ',');
+    expect(find.text('${pace}s'), findsWidgets);
+  });
+
   testWidgets('the logger fills the next set from the AI count', (
     tester,
   ) async {
@@ -284,7 +500,6 @@ void main() {
                   'exerciseId': 1,
                   'name': 'Squat',
                   'muscleGroup': 'Đùi trước',
-                  'measure': 'SoLan',
                   'usesWeight': true,
                   'plannedSets': 2,
                   'plannedReps': 10,

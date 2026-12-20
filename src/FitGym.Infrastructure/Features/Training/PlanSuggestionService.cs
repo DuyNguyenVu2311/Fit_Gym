@@ -14,18 +14,29 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
             return OperationResult<int>.Failure("Khoảng ngày kế hoạch không hợp lệ (tối đa 367 ngày).");
         var profile = await db.HoSoTapLuyen.AsNoTracking().FirstOrDefaultAsync(x => x.MaHoiVien == memberId, cancellationToken);
         if (profile is null) return OperationResult<int>.Failure("Hội viên chưa có hồ sơ mục tiêu tập luyện.");
+        var rule = await db.MucTieuTap.AsNoTracking().FirstOrDefaultAsync(x => x.TenMucTieu == profile.MucTieu, cancellationToken);
+        if (rule is null) return OperationResult<int>.Failure("Mục tiêu tập luyện không hợp lệ.");
+        var days = Math.Min(profile.SoNgayTuan, PlanRuleSettings.MaxDays);
+        var schedule = await db.MauLichTap.AsNoTracking().FirstOrDefaultAsync(x => x.SoBuoiTuan == days, cancellationToken);
+        if (schedule is null) return OperationResult<int>.Failure("Chưa có lịch mẫu cho số buổi này.");
+        var template = await db.MauBaiTap.AsNoTracking().Where(x => x.MaMau == schedule.MaMau).ToListAsync(cancellationToken);
         var library = await db.BaiTap.AsNoTracking().ToListAsync(cancellationToken);
-        var details = PlanSuggestionRules.Build(profile, library);
+        // Every applied 4-week plan moves the next one to other lifts of the same groups.
+        var block = await db.KeHoachTapLuyen.CountAsync(x => x.MaHoiVien == memberId && (x.TrangThai == PlanStatuses.Active || x.TrangThai == PlanStatuses.Ended), cancellationToken);
+        var draft = PlanSuggestionRules.Build(profile, rule, template, library, block);
+        var details = draft.Exercises;
         if (details.Count == 0) return OperationResult<int>.Failure("Cần ít nhất một bài tập và thời lượng từ 15 phút mỗi buổi.");
-        // Only the latest preview is kept; older unapplied suggestions are discarded.
+        // Only the latest preview is kept; older unapplied suggestions are discarded. One transaction, so a failed insert keeps the old preview.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var stale = await db.KeHoachTapLuyen.Where(x => x.MaHoiVien == memberId && x.TrangThai == PlanStatuses.Suggested).Select(x => x.MaKeHoach).ToListAsync(cancellationToken);
         db.ChiTietKeHoach.RemoveRange(db.ChiTietKeHoach.Where(x => stale.Contains(x.MaKeHoach)));
         db.KeHoachTapLuyen.RemoveRange(db.KeHoachTapLuyen.Where(x => stale.Contains(x.MaKeHoach)));
-        var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu} · {PlanSuggestionRules.Split(profile.SoNgayTuan).Name}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested };
+        var plan = new KeHoachTapLuyen { MaHoiVien = memberId, TenKeHoach = $"Kế hoạch {profile.MucTieu} · {schedule.TenLich}", NgayBatDau = start.Date, NgayKetThuc = end.Date, TrangThai = PlanStatuses.Suggested, PhutCardioMoiBuoi = draft.CardioMinutes, MaMau = schedule.MaMau };
         db.KeHoachTapLuyen.Add(plan);
         await db.SaveChangesAsync(cancellationToken);
-        db.ChiTietKeHoach.AddRange(details.Select(x => new ChiTietKeHoach { MaKeHoach = plan.MaKeHoach, MaBaiTap = x.ExerciseId, ThuTrongTuan = x.Weekday, ThuTu = x.Order, SoHiep = x.Sets, SoLan = x.Reps, NghiGiay = x.RestSeconds, ThoiGianGiay = x.Seconds }));
+        db.ChiTietKeHoach.AddRange(details.Select(x => new ChiTietKeHoach { MaKeHoach = plan.MaKeHoach, MaBaiTap = x.ExerciseId, ThuTrongTuan = x.Weekday, ThuTu = x.Order, SoHiep = x.Sets, SoLan = x.Reps, SoLanToiDa = x.RepsMax, NghiGiay = x.RestSeconds }));
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return OperationResult<int>.Success(plan.MaKeHoach);
     }
 
@@ -42,8 +53,13 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
                              join exercise in db.BaiTap.AsNoTracking() on d.MaBaiTap equals exercise.MaBaiTap
                              where d.MaKeHoach == id
                              orderby d.ThuTrongTuan, d.ThuTu
-                             select new PlanExercise(d.MaChiTietKeHoach, d.MaBaiTap, exercise.TenBaiTap, exercise.NhomCoChinh, d.ThuTrongTuan, d.ThuTu, d.SoHiep, d.SoLan, d.NghiGiay, d.ThoiGianGiay)).ToListAsync(cancellationToken);
-        return new TrainingPlan(id, row.Plan.MaHoiVien, row.HoTen, row.Plan.TenKeHoach, row.Plan.NgayBatDau, row.Plan.NgayKetThuc, row.Plan.TrangThai, row.Conditions, details);
+                             select new PlanExercise(d.MaChiTietKeHoach, d.MaBaiTap, exercise.TenBaiTap, exercise.NhomCoChinh, d.ThuTrongTuan, d.ThuTu, d.SoHiep, d.SoLan, d.SoLanToiDa, d.NghiGiay, null)).ToListAsync(cancellationToken);
+        // Session names (Push, Upper A...) come from the template days; a day the member added by hand has none.
+        var dayNames = row.Plan.MaMau is int template
+            ? await db.MauBuoiTap.AsNoTracking().Where(x => x.MaMau == template).ToDictionaryAsync(x => x.ThuTrongTuan, x => x.TenBuoi, cancellationToken)
+            : [];
+        details = details.Select(x => x with { DayName = dayNames.GetValueOrDefault(x.Weekday) }).ToList();
+        return new TrainingPlan(id, row.Plan.MaHoiVien, row.HoTen, row.Plan.TenKeHoach, row.Plan.NgayBatDau, row.Plan.NgayKetThuc, row.Plan.TrangThai, row.Conditions, details, row.Plan.PhutCardioMoiBuoi);
     }
 
     public async Task<TrainingPlan?> GetCurrentAsync(int memberId, DateTime today, CancellationToken cancellationToken = default)
@@ -66,11 +82,11 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         var plan = await db.KeHoachTapLuyen.FindAsync([id], cancellationToken);
         if (plan is null) return OperationResult.Failure("Không tìm thấy kế hoạch.");
         if (plan.TrangThai != PlanStatuses.Suggested) return OperationResult.Failure("Chỉ sửa kế hoạch chưa duyệt.");
-        if (exercises.Count == 0 || exercises.Any(x => x.Weekday is < 1 or > 7 || x.Order < 1 || x.Sets < 1 || x.Reps < 1 || x.RestSeconds < 0))
+        if (exercises.Count == 0 || exercises.Any(x => x.Weekday is < 1 or > 7 || x.Order < 1 || x.Sets < 1 || x.Reps < 1 || x.RepsMax < x.Reps || x.RepsMax > 100 || x.RestSeconds < 0))
             return OperationResult.Failure("Chi tiết bài tập không hợp lệ.");
         var profile = await db.HoSoTapLuyen.AsNoTracking().FirstOrDefaultAsync(x => x.MaHoiVien == plan.MaHoiVien, cancellationToken);
         if (profile is null || exercises.Select(x => x.Weekday).Distinct().Count() > profile.SoNgayTuan ||
-            exercises.GroupBy(x => x.Weekday).Any(x => x.Count() * 12 > profile.SoPhutBuoi))
+            exercises.GroupBy(x => x.Weekday).Any(x => PlanRuleSettings.SessionMinutes(plan.PhutCardioMoiBuoi, x) > profile.SoPhutBuoi))
             return OperationResult.Failure("Số ngày hoặc thời lượng vượt quá mục tiêu của hội viên.");
         var ids = exercises.Select(x => x.ExerciseId).Distinct().ToList();
         if (await db.BaiTap.CountAsync(x => ids.Contains(x.MaBaiTap), cancellationToken) != ids.Count)
@@ -78,15 +94,20 @@ public sealed class PlanSuggestionService(FitGymDbContext db) : IPlanSuggestionS
         var existing = await db.ChiTietKeHoach.Where(x => x.MaKeHoach == id).ToListAsync(cancellationToken);
         if (exercises.Any(x => x.Id != 0 && existing.All(y => y.MaChiTietKeHoach != x.Id)) || exercises.GroupBy(x => (x.Weekday, x.Order)).Any(x => x.Count() > 1))
             return OperationResult.Failure("Chi tiết hoặc thứ tự bài tập không hợp lệ.");
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.ChiTietKeHoach.RemoveRange(existing.Where(x => exercises.All(y => y.Id != x.MaChiTietKeHoach)));
+        // Park kept rows on unique negative slots first, so reordering never collides on (MaKeHoach, ThuTrongTuan, ThuTu).
+        foreach (var row in existing.Where(x => exercises.Any(y => y.Id == x.MaChiTietKeHoach))) row.ThuTu = -row.MaChiTietKeHoach;
+        await db.SaveChangesAsync(cancellationToken);
         foreach (var edit in exercises)
         {
             var row = existing.FirstOrDefault(x => x.MaChiTietKeHoach == edit.Id);
             if (row is null) { row = new ChiTietKeHoach { MaKeHoach = id }; db.ChiTietKeHoach.Add(row); }
             row.MaBaiTap = edit.ExerciseId; row.ThuTrongTuan = edit.Weekday; row.ThuTu = edit.Order;
-            row.SoHiep = edit.Sets; row.SoLan = edit.Reps; row.NghiGiay = edit.RestSeconds;
+            row.SoHiep = edit.Sets; row.SoLan = edit.Reps; row.SoLanToiDa = edit.RepsMax; row.NghiGiay = edit.RestSeconds;
         }
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return OperationResult.Success();
     }
 

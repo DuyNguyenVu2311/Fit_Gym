@@ -1,11 +1,16 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
+using FitGym.Application.Models;
 using FitGym.Infrastructure.Persistence;
 using FitGym.Infrastructure.Identity;
+using FitGym.Infrastructure.Features.Freezes;
 using FitGym.Application.Features.Registrations;
+using FitGym.Application.Features.Freezes;
 using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Packages;
 using FitGym.Application.Features.Payments;
 using FitGym.Application.Features.Organization;
+using FitGym.Application.Security;
 using QRCoder;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
@@ -14,19 +19,37 @@ using Microsoft.Extensions.Options;
 
 namespace FitGym.Api.Features.Member;
 
+public sealed record CurrentMemberSubscriptionDto(
+    int RegistrationId,
+    string PackageName,
+    DateTime StartDate,
+    DateTime EndDate,
+    decimal TotalAmount,
+    string RegistrationStatus,
+    string? PaymentMethod,
+    string? PaymentStatus,
+    string? PaymentRequestCode,
+    DateTime EffectiveEndDate,
+    DateTime? FrozenUntil,
+    int MaxFreezeDays,
+    bool PendingFreeze);
+public sealed record ForgotPasswordRequest(string? PhoneNumber, string? Note = null);
+
 public static class MemberEndpoints
 {
+    public const string PasswordChangeRequiredCode = "PASSWORD_CHANGE_REQUIRED";
+    private const string ForgotPasswordNeutralMessage =
+        "Nếu số điện thoại đã đăng ký tài khoản hội viên, yêu cầu đặt lại mật khẩu đã được gửi tới nhân viên phòng tập.";
+
     public static IEndpointRouteBuilder MapMemberEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/auth/login", LoginAsync).AllowAnonymous();
         endpoints.MapPost("/api/auth/refresh", RefreshAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/forgot-password", ForgotPasswordAsync).AllowAnonymous();
 
         var memberApi = endpoints.MapGroup(string.Empty).RequireAuthorization();
-        memberApi.AddEndpointFilter(async (context, next) =>
-        {
-            var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
-            return await AccountSession.IsCurrentAsync(context.HttpContext.User, users) ? await next(context) : Results.Unauthorized();
-        });
+        AddSessionAndPasswordGate(memberApi);
+        memberApi.MapPost("/api/auth/logout", LogoutAsync);
         memberApi.MapGet("/api/member/me", GetProfileAsync);
         memberApi.MapGet("/api/member/subscriptions/current", GetCurrentSubscriptionAsync);
         memberApi.MapGet("/api/member/subscriptions", GetSubscriptionsAsync);
@@ -45,11 +68,101 @@ public static class MemberEndpoints
         return endpoints;
     }
 
+    internal static void AddSessionAndPasswordGate(RouteGroupBuilder group)
+    {
+        group.AddEndpointFilter(async (context, next) =>
+        {
+            var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>();
+            if (!await AccountSession.IsCurrentAsync(context.HttpContext.User, users))
+                return Results.Unauthorized();
+
+            var path = context.HttpContext.Request.Path.Value ?? string.Empty;
+            var allowedWhenMustChange = path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase);
+            if (!allowedWhenMustChange)
+            {
+                var user = await users.GetUserAsync(context.HttpContext.User);
+                if (user is { PhaiDoiMatKhau: true })
+                {
+                    return Results.Json(
+                        new
+                        {
+                            code = PasswordChangeRequiredCode,
+                            message = "Bạn cần đổi mật khẩu lần đầu trước khi tiếp tục sử dụng ứng dụng."
+                        },
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+            }
+            return await next(context);
+        });
+    }
+
+    private static async Task<IResult> LogoutAsync(ClaimsPrincipal principal, UserManager<AppUser> userManager)
+    {
+        var user = await userManager.GetUserAsync(principal);
+        if (user is null) return Results.Unauthorized();
+        await userManager.UpdateSecurityStampAsync(user);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ForgotPasswordAsync(
+        ForgotPasswordRequest request,
+        FitGymDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var phone = request.PhoneNumber?.Trim() ?? string.Empty;
+        if (!Regex.IsMatch(phone, "^0[0-9]{9}$"))
+            return Results.BadRequest(new { message = "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0." });
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note is { Length: > 300 })
+            return Results.BadRequest(new { message = "Ghi chú không vượt quá 300 ký tự." });
+
+        var member = await db.HoiVien.AsNoTracking()
+            .SingleOrDefaultAsync(x => !x.LaHeThong && x.SoDienThoai == phone && x.MaTaiKhoan != null, cancellationToken);
+        if (member is not null)
+        {
+            var hasPending = await db.YeuCauDatLaiMatKhau.AsNoTracking()
+                .AnyAsync(x => x.SoDienThoai == phone && x.TrangThai == "ChoXuLy", cancellationToken);
+            if (!hasPending)
+            {
+                var vnToday = DateTime.UtcNow.AddHours(7).Date;
+                var dayStartUtc = vnToday.AddHours(-7);
+                var dayEndUtc = dayStartUtc.AddDays(1);
+                var countToday = await db.YeuCauDatLaiMatKhau.AsNoTracking()
+                    .CountAsync(x => x.SoDienThoai == phone && x.NgayTao >= dayStartUtc && x.NgayTao < dayEndUtc, cancellationToken);
+                if (countToday < 3)
+                {
+                    db.YeuCauDatLaiMatKhau.Add(new YeuCauDatLaiMatKhau
+                    {
+                        MaHoiVien = member.MaHoiVien,
+                        SoDienThoai = phone,
+                        TrangThai = "ChoXuLy",
+                        GhiChu = note,
+                        NgayTao = DateTime.UtcNow
+                    });
+                    try
+                    {
+                        await db.SaveChangesAsync(cancellationToken);
+                    }
+                    catch (DbUpdateException)
+                    {
+                        // Concurrent duplicate ChoXuLy request hits the filtered unique index; stay neutral.
+                        db.ChangeTracker.Clear();
+                    }
+                }
+            }
+        }
+
+        return Results.Ok(new { message = ForgotPasswordNeutralMessage });
+    }
+
     private static async Task<IResult> LoginAsync(
         ApiLoginRequest request,
         UserManager<AppUser> userManager,
         SignInManager<AppUser> signInManager,
-        IUserClaimsPrincipalFactory<AppUser> principalFactory)
+        IUserClaimsPrincipalFactory<AppUser> principalFactory,
+        FitGymDbContext db)
     {
         if (string.IsNullOrWhiteSpace(request.UserNameOrEmail) || string.IsNullOrWhiteSpace(request.Password))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["credentials"] = ["Vui lòng nhập tài khoản và mật khẩu."] });
@@ -59,6 +172,8 @@ public static class MemberEndpoints
             ? await userManager.FindByEmailAsync(value)
             : await userManager.FindByNameAsync(value);
         if (user is null || user.TrangThai != "HoatDong") return Results.Unauthorized();
+        // D9: API login is strictly for HoiVien; reject QuanLy/NhanVien before password check without leaking role.
+        if (!await IsMemberOnlyAsync(user, userManager, db)) return Results.Unauthorized();
         var passwordResult = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
         if (passwordResult.IsLockedOut)
         {
@@ -79,7 +194,8 @@ public static class MemberEndpoints
         ApiRefreshRequest request,
         IOptionsMonitor<BearerTokenOptions> bearerOptions,
         UserManager<AppUser> userManager,
-        IUserClaimsPrincipalFactory<AppUser> principalFactory)
+        IUserClaimsPrincipalFactory<AppUser> principalFactory,
+        FitGymDbContext db)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken)) return Results.Unauthorized();
         var ticket = bearerOptions.Get(IdentityConstants.BearerScheme).RefreshTokenProtector.Unprotect(request.RefreshToken);
@@ -88,7 +204,16 @@ public static class MemberEndpoints
             !await AccountSession.IsCurrentAsync(ticket.Principal, userManager))
             return Results.Unauthorized();
         var user = (await userManager.GetUserAsync(ticket.Principal))!;
+        if (!await IsMemberOnlyAsync(user, userManager, db)) return Results.Unauthorized();
         return Results.SignIn(await principalFactory.CreateAsync(user), authenticationScheme: IdentityConstants.BearerScheme);
+    }
+
+    /// The app is for members only: staff and managers sign in on the web, and every app account needs a HOI_VIEN record.
+    private static async Task<bool> IsMemberOnlyAsync(AppUser user, UserManager<AppUser> userManager, FitGymDbContext db)
+    {
+        var roles = await userManager.GetRolesAsync(user);
+        if (roles.Contains(FitGymRoles.QuanLy) || roles.Contains(FitGymRoles.NhanVien)) return false;
+        return await db.HoiVien.AsNoTracking().AnyAsync(x => x.MaTaiKhoan == user.Id);
     }
 
     private static async Task<IResult> GetProfileAsync(
@@ -115,7 +240,7 @@ public static class MemberEndpoints
     {
         var member = await ResolveMemberAsync(principal, db, cancellationToken);
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
-        var today = DateTime.Today;
+        var today = DateTime.UtcNow.AddHours(7).Date;
         var subscription = await (
             from registration in db.DangKyGoiTap.AsNoTracking()
             join package in db.GoiTap.AsNoTracking() on registration.MaGoiTap equals package.MaGoiTap
@@ -125,20 +250,28 @@ public static class MemberEndpoints
                 && registration.NgayBatDau <= today && registration.NgayKetThuc >= today
                 && payment != null && payment.TrangThai == PaymentStatuses.Succeeded
             orderby registration.NgayKetThuc descending, registration.MaDangKy descending
-            select new CurrentSubscriptionDto(
-                registration.MaDangKy,
-                package.TenGoi,
-                registration.NgayBatDau,
-                registration.NgayKetThuc,
-                registration.TongTien,
-                registration.TrangThai,
-                payment == null ? null : payment.PhuongThuc,
-                payment == null ? null : payment.TrangThai,
-                payment == null ? null : payment.MaYeuCau))
+            select new
+            {
+                registration.MaDangKy, package.TenGoi, registration.NgayBatDau, registration.NgayKetThuc,
+                registration.TongTien, registration.TrangThai, package.ThoiHanThang,
+                PaymentMethod = payment.PhuongThuc, PaymentStatus = payment.TrangThai, PaymentRequestCode = payment.MaYeuCau
+            })
             .FirstOrDefaultAsync(cancellationToken);
-        return subscription is null ? Results.NoContent() : Results.Ok(subscription);
+        if (subscription is null) return Results.NoContent();
+        var frozenUntil = await FreezeService.FrozenUntilAsync(db, subscription.MaDangKy, today, cancellationToken);
+        var approvedFreezeDays = await db.BaoLuu.AsNoTracking()
+            .Where(x => x.MaDangKy == subscription.MaDangKy && x.TrangThai == FreezeStatuses.Approved)
+            .SumAsync(x => (int?)x.SoNgay, cancellationToken) ?? 0;
+        var pendingFreeze = await db.BaoLuu.AsNoTracking()
+            .AnyAsync(x => x.MaDangKy == subscription.MaDangKy && x.TrangThai == FreezeStatuses.Pending, cancellationToken);
+        var effectiveEndDate = subscription.NgayKetThuc;
+        return Results.Ok(new CurrentMemberSubscriptionDto(
+            subscription.MaDangKy, subscription.TenGoi, subscription.NgayBatDau,
+            effectiveEndDate.AddDays(-approvedFreezeDays),
+            subscription.TongTien, subscription.TrangThai, subscription.PaymentMethod, subscription.PaymentStatus,
+            subscription.PaymentRequestCode, effectiveEndDate, frozenUntil,
+            IFreezeService.MaxDays(subscription.ThoiHanThang), pendingFreeze));
     }
-
     private static async Task<IResult> GetSubscriptionsAsync(
         ClaimsPrincipal principal,
         FitGymDbContext db,

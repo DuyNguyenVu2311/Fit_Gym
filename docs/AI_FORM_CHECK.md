@@ -76,7 +76,7 @@ Khuôn một luật trong cấu hình:
   - `PhienBanMoHinh`: ví dụ "mediapipe-pose-lite + luat-1.0".
   - `NgayPhanTich`, `MaBuoiTap`, `MaBaiTap`.
 - API mới (nhóm hội viên, dùng lại `ResolveMemberAsync`): `POST /api/member/training-sessions/{id}/analyses` nhận 5 trường trên, kiểm tra bài thuộc buổi tập của hội viên đó, trả 400 nếu `DoTinCay` ngoài [0,1] hoặc `SoLanDemDuoc` < 0. `GET .../analyses` đã có trong `MemberPlanEndpoints`.
-- Không lưu số đo từng lần lên máy chủ (không có cột). Nếu sau này cần thống kê lỗi theo thời gian, thêm bảng riêng bằng migration `AddChiTietPhanTich`.
+- Cập nhật 17/12/2026 (quy tắc mọi dữ liệu nghiệp vụ nằm trong SQL): migration `AiDetailsAndNoticeRead` thêm vào `KET_QUA_PHAN_TICH_AI` các cột `SoLanDemTay`, `Fps`, `ThietBi`, `MaHoiVien` (cho `MaBuoiTap` để trống), ràng buộc `CK_AI_ChuSoHuu` (có buổi tập hoặc có hội viên, đúng một trong hai), `CK_AI_SoLanDemTay`, `CK_AI_Fps`; bảng mới `CHI_TIET_LOI_AI` (`MaPhanTich`, `MaLoi`, `SoLanLoi`, khóa chính kép, xóa theo lần phân tích). Lần tập thử từ thư viện gửi `POST /api/member/analyses`. Tọa độ khớp vẫn chỉ nằm trên điện thoại.
 
 ## 8. Clip mô hình cơ bắp (không có ảnh người)
 **Vẽ bằng `CustomPainter`** từ tọa độ khớp đã lưu, phát lại theo thời gian thực hoặc 0,5×.
@@ -97,11 +97,11 @@ Khuôn một luật trong cấu hình:
 - Điều khiển: phát/dừng, kéo thời gian, tốc độ 0,5× và 1×, chuyển "Cơ bắp / Khung xương".
 
 ## 8b. Đã code (30/11/2026, nhánh `ai-squat`)
-- Lõi: `lib/features/ai/squat_analyzer.dart` (góc, đếm lần, 5 luật), ngưỡng trong `assets/ai/squat_rules.json`. Gót: độ nhấc so với chiều cao vai–gót lúc đứng. Nhịp xuống: từ lúc góc gối < 160° đến đáy.
+- Lõi: `lib/features/ai/squat_analyzer.dart` (góc, đếm lần, 5 luật), ngưỡng, câu nhắc và bài sửa trong SQL (`CAU_HINH_AI_BAI_TAP`, `DANH_MUC_LOI_AI`, `BAI_SUA_LOI`), app lấy qua `GET /api/member/exercises/{id}/ai-rules`. Gót: độ nhấc so với chiều cao vai–gót lúc đứng. Nhịp xuống: từ lúc góc gối < 160° đến đáy.
 - Camera: `pose_source.dart` (webcam Windows, MediaPipe Pose Landmarker Lite, CPU). Lưu cả tọa độ ảnh và tọa độ thế giới (3D).
 - Mở từ màn ghi buổi tập: nút quét ở bài có `HoTroAI`. Lưu kết quả → `POST /api/member/training-sessions/{id}/analyses` (201), điền số lần vào hiệp chưa ✓.
 - Xem lại: khung xương 3D xoay bằng kéo tay, lớp cơ (chính 90%, phụ 40%), 0,5×/1×, vạch đỏ ở đáy các lần lỗi, vòng đỏ quanh gối khi phát đến lần lỗi. Chưa vẽ nét đứt mức cần đạt.
-- Đánh giá: mỗi lần lưu ghi một dòng vào `ai_eval.csv` (thư mục hỗ trợ của app): thời điểm, số lần app đếm, số lần tự đếm, số lần bắt từng mã lỗi, độ tin cậy, FPS, tên máy. Số liệu báo cáo chỉ lấy từ file này.
+- Đánh giá: từ 17/12/2026 mỗi lần lưu gửi lên máy chủ số lần app đếm, số lần tự đếm, số lần bắt từng mã lỗi (`CHI_TIET_LOI_AI`), độ tin cậy, FPS, tên máy. App không còn ghi `ai_eval.csv`; xuất bảng chấm điểm từ view `dbo.vw_DanhGiaAI` (`database/FitGym_views.sql`) rồi chạy `tools/ai_eval/cham_diem.py`. Số liệu báo cáo chỉ lấy từ view này.
 - Chưa thử trên webcam thật tại thời điểm ghi.
 
 ## 9. Màn hình (đã thiết kế)

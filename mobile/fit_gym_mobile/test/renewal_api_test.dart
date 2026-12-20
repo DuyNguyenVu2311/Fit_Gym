@@ -143,6 +143,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: RenewalPage(apiClient: client)));
     await tester.pumpAndSettle();
     expect(find.text('300.000 ₫'), findsWidgets);
+    expect(find.text('Khuyến mãi'), findsNothing);
     expect(find.text('Gia hạn bằng mã QR'), findsOneWidget);
     await tester.ensureVisible(find.text('Gia hạn bằng mã QR'));
     await tester.tap(find.text('Gia hạn bằng mã QR'));
@@ -160,6 +161,45 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a quote below the package price shows the promotion discount', (
+    tester,
+  ) async {
+    final client = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return http.Response('{"accessToken":"member-token"}', 200);
+          case '/api/member/subscriptions':
+            return http.Response.bytes(
+              utf8.encode(
+                '[{"registrationId":4,"packageName":"Gói 3 tháng","startDate":"2026-11-01T00:00:00","endDate":"2027-01-29T00:00:00","registrationStatus":"HieuLuc","paymentStatus":"ThanhCong","validity":"Usable"}]',
+              ),
+              200,
+            );
+          case '/api/member/packages':
+            return http.Response.bytes(
+              utf8.encode(
+                '[{"packageId":2,"name":"Gói 3 tháng","durationMonths":3,"price":850000}]',
+              ),
+              200,
+            );
+          case '/api/member/renewals/quote':
+            return http.Response(
+              '{"startDate":"2027-01-30T00:00:00","endDate":"2027-04-29T00:00:00","totalAmount":765000}',
+              200,
+            );
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    await client.login('member', 'password');
+    await tester.pumpWidget(MaterialApp(home: RenewalPage(apiClient: client)));
+    await tester.pumpAndSettle();
+    expect(find.text('Khuyến mãi'), findsOneWidget);
+    expect(find.text('−85.000 ₫'), findsOneWidget);
+    expect(find.text('765.000 ₫'), findsOneWidget);
   });
 
   testWidgets('pending payment blocks a second renewal request', (

@@ -10,6 +10,7 @@ public sealed class NhanVien
     public string ChucVu { get; set; } = string.Empty;
     public DateTime NgayVaoLam { get; set; }
     public string TrangThai { get; set; } = string.Empty;
+    public string? CaPhuTrach { get; set; }
 }
 
 public sealed class HoiVien
@@ -136,10 +137,69 @@ public sealed class ChiTietBuoiTap
     public int MaBuoiTap { get; set; }
     public int MaBaiTap { get; set; }
     public int HiepSo { get; set; }
-    public int? SoLan { get; set; }
-    public int? ThoiGianGiay { get; set; }
+    public int SoLan { get; set; }
     public decimal? KhoiLuongKg { get; set; }
     public DateTime ThoiDiem { get; set; }
+    /// <summary>Warm-up set: kept in the log but left out of records, e1RM, volume and weekly sets.</summary>
+    public bool LaKhoiDong { get; set; }
+}
+
+/// <summary>Member's own answers before training, one row per day (hội viên tự khai).</summary>
+public sealed class CheckInNghiNgoi
+{
+    public int MaCheckIn { get; set; }
+    public int MaHoiVien { get; set; }
+    public DateTime Ngay { get; set; }
+    public decimal GioNgu { get; set; }
+    public int NangLuong { get; set; }
+    public int DauCo { get; set; }
+    public string SucKhoe { get; set; } = "Khoe";
+    public int TamTrang { get; set; } = 3;
+    public DateTime ThoiDiem { get; set; }
+    public List<CheckInDauCo> DauCoTheoNhom { get; set; } = [];
+}
+
+/// <summary>Per-muscle soreness reported inside a daily check-in (one row per muscle group per check-in).</summary>
+public sealed class CheckInDauCo
+{
+    public int MaCheckInDauCo { get; set; }
+    public int MaCheckIn { get; set; }
+    public string NhomCo { get; set; } = string.Empty;
+    public int MucDau { get; set; }
+}
+
+/// <summary>Member app settings; no row means the defaults (reminder on at 07:00, nutrition off).</summary>
+public sealed class CaiDatHoiVien
+{
+    public int MaHoiVien { get; set; }
+    public TimeOnly GioNhacNghiNgoi { get; set; } = new(7, 0);
+    public bool BatNhacNghiNgoi { get; set; } = true;
+    public bool BatDinhDuong { get; set; }
+    /// <summary>Local date (UTC+7) when the member tapped "Để sau" on the daily check-in sheet.</summary>
+    public DateTime? NgayHoanCheckIn { get; set; }
+}
+
+/// <summary>Member forgot-password request reviewed and reset by gym staff on the web.</summary>
+public sealed class YeuCauDatLaiMatKhau
+{
+    public int MaYeuCau { get; set; }
+    public int MaHoiVien { get; set; }
+    public string SoDienThoai { get; set; } = string.Empty;
+    public string TrangThai { get; set; } = "ChoXuLy";
+    public string? GhiChu { get; set; }
+    public DateTime NgayTao { get; set; }
+    public int? MaNhanVienXuLy { get; set; }
+    public DateTime? NgayXuLy { get; set; }
+}
+
+/// <summary>Named numeric rule (project convention or cited source), read by the business logic instead of hard-coded numbers.</summary>
+public sealed class ThamSoHeThong
+{
+    public string MaThamSo { get; set; } = string.Empty;
+    public decimal GiaTri { get; set; }
+    public string DonVi { get; set; } = string.Empty;
+    public string MoTa { get; set; } = string.Empty;
+    public string NguonThamKhao { get; set; } = string.Empty;
 }
 
 public sealed class ChiSoCoThe
@@ -202,7 +262,6 @@ public sealed class BaiTap
     public string? MoTa { get; set; }
     public string? LinkVideo { get; set; }
     public bool HoTroAI { get; set; }
-    public string LoaiDoLuong { get; set; } = "SoLan";
     public bool CoTa { get; set; } = true;
     public string? DungCu { get; set; }
     public bool LaBaiChinh { get; set; }
@@ -219,6 +278,48 @@ public sealed class KeHoachTapLuyen
     public DateTime NgayKetThuc { get; set; }
     public DateTime? NgayDuyet { get; set; }
     public string TrangThai { get; set; } = string.Empty;
+    public int PhutCardioMoiBuoi { get; set; }
+    /// Schedule template the plan was built from; null for plans made before templates (17/12/2026).
+    public int? MaMau { get; set; }
+}
+
+/// Training rules per goal (rep ranges, sets, rest, cardio share). Sources: WHO 2020, ACSM 2009/2026, user decisions 17/12/2026.
+public sealed class MucTieuTap
+{
+    public string TenMucTieu { get; set; } = string.Empty;
+    public int SoLanChinhToiThieu { get; set; }
+    public int SoLanChinhToiDa { get; set; }
+    public int SoLanPhuToiThieu { get; set; }
+    public int SoLanPhuToiDa { get; set; }
+    public int SoHiepToiDa { get; set; }
+    public int SoBaiToiDa { get; set; }
+    public int NghiChinhGiay { get; set; }
+    public int NghiPhuGiay { get; set; }
+    public int TyLeCardio { get; set; }
+    public int PhutCardioToiThieu { get; set; }
+}
+
+/// One weekly schedule per number of training days (1-6).
+public sealed class MauLichTap
+{
+    public int MaMau { get; set; }
+    public int SoBuoiTuan { get; set; }
+    public string TenLich { get; set; } = string.Empty;
+}
+
+public sealed class MauBuoiTap
+{
+    public int MaMau { get; set; }
+    public int ThuTrongTuan { get; set; }
+    public string TenBuoi { get; set; } = string.Empty;
+}
+
+public sealed class MauBaiTap
+{
+    public int MaMau { get; set; }
+    public int ThuTrongTuan { get; set; }
+    public int ThuTu { get; set; }
+    public int MaBaiTap { get; set; }
 }
 
 public sealed class ChiTietKeHoach
@@ -230,8 +331,8 @@ public sealed class ChiTietKeHoach
     public int ThuTu { get; set; }
     public int SoHiep { get; set; }
     public int SoLan { get; set; }
+    public int SoLanToiDa { get; set; }
     public int NghiGiay { get; set; }
-    public int? ThoiGianGiay { get; set; }
 }
 
 public sealed class BuoiTap
@@ -244,16 +345,101 @@ public sealed class BuoiTap
     public string? GhiChu { get; set; }
 }
 
+/// <summary>
+/// One on-device form check. The owner is the session's member (MaBuoiTap set) or, for a practice run from the
+/// library, MaHoiVien; CK_AI_ChuSoHuu allows exactly one of the two so the owner is never stored twice.
+/// </summary>
 public sealed class KetQuaPhanTichAI
 {
     public int MaPhanTich { get; set; }
-    public int MaBuoiTap { get; set; }
+    public int? MaBuoiTap { get; set; }
+    public int? MaHoiVien { get; set; }
     public int MaBaiTap { get; set; }
     public int SoLanDemDuoc { get; set; }
+    /// <summary>Reps the member counted by hand, the reference for the accuracy table.</summary>
+    public int? SoLanDemTay { get; set; }
     public string? NhanXet { get; set; }
     public decimal DoTinCay { get; set; }
+    public decimal? Fps { get; set; }
+    public string? ThietBi { get; set; }
     public DateTime NgayPhanTich { get; set; }
     public string PhienBanMoHinh { get; set; } = string.Empty;
+    public List<ChiTietLoiAI> ChiTietLoi { get; set; } = [];
+}
+
+/// <summary>How many reps one form rule (MaLoi, e.g. SQ-DEPTH) flagged in one analysis.</summary>
+public sealed class ChiTietLoiAI
+{
+    public int MaPhanTich { get; set; }
+    public string MaLoi { get; set; } = string.Empty;
+    public int SoLanLoi { get; set; }
+}
+
+/// <summary>One form rule of an AI-checked exercise: the metric, its pass range and the cue shown to the member.</summary>
+public sealed class DanhMucLoiAI
+{
+    public string MaLoi { get; set; } = string.Empty;
+    public int MaBaiTap { get; set; }
+    public int ThuTu { get; set; }
+    public string TenLoi { get; set; } = string.Empty;
+    public string ChiSo { get; set; } = string.Empty;
+    public string DonVi { get; set; } = string.Empty;
+    public decimal? NguongMin { get; set; }
+    public decimal? NguongMax { get; set; }
+    public int MucDo { get; set; }
+    public string LoiKhuyen { get; set; } = string.Empty;
+    public string CauDat { get; set; } = string.Empty;
+    /// <summary>depthLossDeg only: the per-rep metric compared, reps averaged at each end, fewest reps needed.</summary>
+    public string? ChiSoGoc { get; set; }
+    public int SoRepGop { get; set; } = 1;
+    public int SoRepToiThieu { get; set; } = 2;
+    public string NguonThamKhao { get; set; } = string.Empty;
+}
+
+/// <summary>Counting and visibility settings of one AI-checked exercise (rep hysteresis: stand above GocDung, down below GocXuong).</summary>
+public sealed class CauHinhAIBaiTap
+{
+    public int MaBaiTap { get; set; }
+    public string PhienBanLuat { get; set; } = string.Empty;
+    public string HuongDanDatMay { get; set; } = string.Empty;
+    public string NhacThuLai { get; set; } = string.Empty;
+    public decimal DoRoToiThieu { get; set; }
+    public int CuaSoLamMuot { get; set; }
+    public decimal GiayMatKhung { get; set; }
+    public decimal GocDung { get; set; }
+    public decimal GocXuong { get; set; }
+    /// <summary>A fault is reported only when at least this many reps show it.</summary>
+    public int SoRepLoiToiThieu { get; set; }
+}
+
+/// <summary>A corrective exercise suggested for a fault; the member adds it to a session only on request.</summary>
+public sealed class BaiSuaLoi
+{
+    public string MaLoi { get; set; } = string.Empty;
+    public int MaBaiTapSua { get; set; }
+    public int ThuTu { get; set; }
+    public int SoHiep { get; set; }
+    public int SoLan { get; set; }
+    public string NguonThamKhao { get; set; } = string.Empty;
+}
+
+/// <summary>An exercise the member added to one session outside the plan (a corrective from an AI check).</summary>
+public sealed class BaiThemBuoiTap
+{
+    public int MaBuoiTap { get; set; }
+    public int MaBaiTap { get; set; }
+    public int SoHiep { get; set; }
+    public int SoLan { get; set; }
+    public string? MaLoiNguon { get; set; }
+    public DateTime NgayThem { get; set; }
+}
+
+/// <summary>A notice the member has read. MaThongBao is the id the API derives: payment-, registration- or plan- plus a key.</summary>
+public sealed class ThongBaoDaDoc
+{
+    public int MaHoiVien { get; set; }
+    public string MaThongBao { get; set; } = string.Empty;
+    public DateTime NgayDoc { get; set; }
 }
 
 
@@ -294,8 +480,39 @@ public sealed class BaoLuu
     public int SoNgay { get; set; }
     public string? LyDo { get; set; }
     public string TrangThai { get; set; } = string.Empty;
-    public int MaNguoiTao { get; set; }
+    public int? MaNguoiTao { get; set; }
+    public int? MaHoiVienYeuCau { get; set; }
     public DateTime NgayTao { get; set; }
     public int? MaNguoiDuyet { get; set; }
     public DateTime? NgayDuyet { get; set; }
+}
+
+/// <summary>Real staff member on the gym roster (separate from shared shift login accounts).</summary>
+public sealed class NhanSu
+{
+    public int MaNhanSu { get; set; }
+    public string HoTen { get; set; } = string.Empty;
+    public string SoDienThoai { get; set; } = string.Empty;
+    public bool DangLam { get; set; } = true;
+}
+
+/// <summary>Scheduled shift assignment: one real staff member per (Ngay, Ca).</summary>
+public sealed class LichPhanCa
+{
+    public int MaLich { get; set; }
+    public DateTime Ngay { get; set; }
+    public string Ca { get; set; } = string.Empty;
+    public int MaNhanSu { get; set; }
+}
+
+/// <summary>Staff web login/logout/lockout audit log in SQL Server.</summary>
+public sealed class NhatKyDangNhap
+{
+    public int Ma { get; set; }
+    public DateTime ThoiDiem { get; set; }
+    public string DiaChiIp { get; set; } = string.Empty;
+    public string VaiTro { get; set; } = string.Empty;
+    public string KetQua { get; set; } = string.Empty;
+    public int? MaTaiKhoan { get; set; }
+    public bool NgoaiCa { get; set; }
 }

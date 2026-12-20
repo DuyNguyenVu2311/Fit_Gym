@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FitGym.Application.Common;
 using FitGym.Application.Features.Members;
 using FitGym.Application.Models;
@@ -48,8 +49,8 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
         if (validationError is not null) return OperationResult<int>.Failure(validationError);
 
         var phone = request.SoDienThoai.Trim();
-        if (await dbContext.HoiVien.AnyAsync(x => x.SoDienThoai == phone, cancellationToken))
-            return OperationResult<int>.Failure("Số điện thoại đã được sử dụng cho hội viên khác.");
+        if (await dbContext.HoiVien.AnyAsync(x => !x.LaHeThong && x.SoDienThoai == phone, cancellationToken))
+            return OperationResult<int>.Failure("Số điện thoại đã có tài khoản.");
 
         var member = new HoiVien
         {
@@ -80,9 +81,9 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
 
         var phone = request.SoDienThoai.Trim();
         if (await dbContext.HoiVien.AnyAsync(
-                x => x.SoDienThoai == phone && x.MaHoiVien != request.MaHoiVien,
+                x => !x.LaHeThong && x.SoDienThoai == phone && x.MaHoiVien != request.MaHoiVien,
                 cancellationToken))
-            return OperationResult.Failure("Số điện thoại đã được sử dụng cho hội viên khác.");
+            return OperationResult.Failure("Số điện thoại đã có tài khoản.");
 
         member.HoTen = request.HoTen.Trim();
         member.NgaySinh = request.NgaySinh?.Date;
@@ -114,6 +115,7 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
     {
         if (string.IsNullOrWhiteSpace(name)) return "Vui lòng nhập họ tên hội viên.";
         if (string.IsNullOrWhiteSpace(phone)) return "Vui lòng nhập số điện thoại.";
+        if (!Regex.IsMatch(phone.Trim(), "^0[0-9]{9}$")) return "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.";
         if (birthDate?.Date > DateTime.Today) return "Ngày sinh không thể ở tương lai.";
         if (joinedDate == default) return "Ngày tham gia không hợp lệ.";
         return null;

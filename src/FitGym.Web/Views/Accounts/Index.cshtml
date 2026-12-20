@@ -43,6 +43,7 @@
                         <th>Nhân viên</th>
                         <th>Tài khoản</th>
                         <th>Chức vụ</th>
+                        <th>Ca phụ trách</th>
                         <th>Vai trò</th>
                         <th>Trạng thái</th>
                         <th class="text-end">Thao tác</th>
@@ -57,6 +58,7 @@
                             <div>@account.UserName</div>
                         </td>
                         <td>@account.ChucVu</td>
+                        <td>@(account.CaPhuTrach == "Sang" ? "Ca sáng" : account.CaPhuTrach == "Chieu" ? "Ca chiều" : "—")</td>
                         <td><span class="status-pill neutral">@account.Role</span></td>
                         <td>
                             <span class="status-pill @(account.TrangThai == AccountAdministrationService.ActiveStatus ? "active" : "inactive")">
@@ -65,7 +67,7 @@
                         </td>
                         <td class="text-end text-nowrap">
                             <a class="btn btn-sm btn-outline-dark" asp-action="Edit" asp-route-id="@account.UserId">@(string.IsNullOrWhiteSpace(account.HoTen) ? "Hoàn thiện hồ sơ" : "Chỉnh sửa")</a>
-                            <a class="btn btn-sm btn-outline-secondary" asp-action="ResetPassword" asp-route-id="@account.UserId">Đặt lại mật khẩu</a>
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="SetPin" asp-route-id="@account.UserId">Cấp / đổi mã</a>
                         </td>
                     </tr>
                 }
@@ -74,4 +76,3 @@
         </div>
     }
 </section>
-

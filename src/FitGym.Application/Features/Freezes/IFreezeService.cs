@@ -18,6 +18,7 @@ public interface IFreezeService
     static int MaxDays(int months) => months >= 12 ? 30 : months >= 3 ? 7 : 0;
 
     Task<OperationResult<int>> RequestAsync(int registrationId, DateTime start, int days, string? reason, int employeeId, CancellationToken cancellationToken = default);
+    Task<OperationResult<int>> RequestMemberAsync(int registrationId, int memberId, DateTime start, int days, string? reason, CancellationToken cancellationToken = default);
     Task<OperationResult> ApproveAsync(int freezeId, int employeeId, CancellationToken cancellationToken = default);
     Task<OperationResult> RejectAsync(int freezeId, int employeeId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FreezeSummary>> ListAsync(string? status, CancellationToken cancellationToken = default);

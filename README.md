@@ -50,10 +50,8 @@ flowchart LR
 - `src/FitGym.Api`: member API (bearer token) and door API (device key).
 - `mobile/fit_gym_mobile`: Flutter member app.
 
-The original component diagram is in `BaoCao/sơ đồ kiến trúc hệ thống.png`.
-
 ## 6. Database design
-SQL Server, about 25 business tables plus the ASP.NET Core Identity tables. Core tables:
+SQL Server, 27 business tables plus 7 ASP.NET Core Identity tables, built from 17 EF Core migrations (30 CHECK constraints, 41 foreign keys, 16 unique indexes). Core tables:
 | Table | Purpose |
 |---|---|
 | `HOI_VIEN` | Members |
@@ -67,16 +65,38 @@ SQL Server, about 25 business tables plus the ASP.NET Core Identity tables. Core
 | `DONG_Y_SINH_TRAC_HOC`, `DU_LIEU_KHUON_MAT` | Biometric consent and the 128-number face vector (no photos) |
 | `KET_QUA_PHAN_TICH_AI` | AI squat summaries |
 
-Full schema, constraints and business rules: `PROJECT_KNOWLEDGE_BASE.md`. Face check-in details: `docs/FACE_CHECK_IN.md`. AI squat check: `docs/AI_FORM_CHECK.md`.
+**SQL scripts** in `database/` (run with `sqlcmd -S .\SQLEXPRESS -E -C -d <database> -b -f 65001 -i <file>`):
+
+| File | Purpose |
+|---|---|
+| `FitGym_schema.sql` | Whole schema, generated from the migrations; safe to run again |
+| `FitGym_danh_muc.sql` | Minimum catalog: 1- and 3-month packages (sample prices) and 10 basic exercises with guides |
+| `du_lieu_mau_hoi_vien.sql` | Sample data for testing the member app (account in `@TenDangNhap`, default `Duy`): weekly body metrics, past sessions with sets, check-ins, AI results for Squat and Push-up; runs once per member |
+| `FitGym_views.sql` | Report views `vw_DoanhThuTheoNgay`, `vw_TonKho`, `vw_TinhTrangDangKy` |
+| `phan_quyen.sql` | Least-privilege roles: `fitgym_ungdung` (read/write data, no schema changes) and `fitgym_baocao` (the 3 views only, no face data or accounts) |
+| `kiem_thu_phan_quyen.sql`, `kiem_thu_rang_buoc.sql` | Tests for the roles and for every CHECK, UNIQUE and foreign key; print PASS/FAIL |
+| `truy_van_kiem_chung.sql` | Queries that recompute the `/Reports` figures for cross-checking |
+| `tranh_chap_ban_hang.sql` | Two-session demo of the stock lock during a counter sale |
+| `sao_luu_phuc_hoi.sql` | Backup, verify and (commented) restore |
+| `metadata.sql`, `sinh_tu_dien_du_lieu.py`, `sinh_erd.py` | Generate the data dictionary and a Mermaid ERD from the live schema |
+
+**Backup and restore.** The target folder must exist and be writable by the SQL Server service account:
+```powershell
+sqlcmd -S .\SQLEXPRESS -E -C -v TenCSDL="FitGymDev" TepBak="D:\SaoLuu\FitGymDev.bak" -i database/sao_luu_phuc_hoi.sql
+```
+The script makes a `COPY_ONLY` backup with `CHECKSUM` and runs `RESTORE VERIFYONLY`. To restore, uncomment step 3 in the script; it replaces the database of the same name. The backup contains face vectors and password hashes, so keep `.bak` files in a folder only administrators can read.
+
+Schema and constraint scripts: `database/` (constraint tests: `database/kiem_thu_rang_buoc.sql`). Face check-in details: `docs/FACE_CHECK_IN.md`. AI squat check: `docs/AI_FORM_CHECK.md`.
 
 ## 7. Installation guide
 Requirements: Windows 10/11, .NET 9 SDK, SQL Server Express (instance `.\SQLEXPRESS`), Flutter 3 with Windows desktop support, PowerShell.
 
-1. **Database.** The development connection string is in `appsettings.Development.json` of the Web and API projects (`FitGymDev`, Windows authentication). Create the schema:
+1. **Database.** The development connection string is in `appsettings.Development.json` of the Web and API projects (`FitGymDev`, Windows authentication). Other environments set `ConnectionStrings__FitGym`. Create the schema with EF Core:
    ```powershell
    dotnet tool restore
    dotnet tool run dotnet-ef database update --project src/FitGym.Infrastructure/FitGym.Infrastructure.csproj --startup-project src/FitGym.Api/FitGym.Api.csproj --context FitGymDbContext
    ```
+   Or, without the .NET tools, create an empty database and run `database/FitGym_schema.sql`, then `database/FitGym_danh_muc.sql` and `database/FitGym_views.sql` (commands in section 6). The apps never migrate the database on start, so the account they connect with only needs the `fitgym_ungdung` role from `database/phan_quyen.sql`.
 2. **First manager account.** Set `FITGYM_BOOTSTRAP_ADMIN_USER` and `FITGYM_BOOTSTRAP_ADMIN_PASSWORD` before the first start of the Web app; it creates the manager account once.
 3. **Face models** (about 39 MB, not in Git): `powershell -File scripts/get-face-models.ps1`.
 4. **Run the staff web** at `http://localhost:5057/Account/Login`:
@@ -94,6 +114,20 @@ Requirements: Windows 10/11, .NET 9 SDK, SQL Server Express (instance `.\SQLEXPR
    flutter run -d windows --dart-define=FITGYM_API_URL=http://localhost:5202 --dart-define=FITGYM_GATE_KEY=<same key>
    ```
 7. **Set up the gym.** Sign in as manager, fill in **Thông tin đơn vị** (gym name and site), create packages, then register members at the counter and give each one an app account from the member page (**Cấp tài khoản app**).
+
+**Sample data.** The repository ships no member data. The packages and exercises in `FitGym_danh_muc.sql` are sample values. `tests/FitGym.DataImporter` loads a `sample_data.json` that is not in Git, so a fresh clone starts with an empty gym. Figures and screenshots in the reports come from the author's local `FitGymDev` and are labelled as sample data.
+
+**Demo accounts.** No accounts or passwords are stored in the repository. For a demo:
+- Manager: the bootstrap account from step 2.
+- Staff: the manager creates it under **Tài khoản & nhân viên** with a temporary password; the employee must change it at the first sign-in.
+- Member: register a member at the counter, then **Cấp tài khoản app** on the member page; sign in to the app with that user name.
+
+**Android.** The app has the `INTERNET` permission and allows plain HTTP (`usesCleartextTraffic`) for local testing. Without `FITGYM_API_URL`, an Android build calls `http://10.0.2.2:5202`, the host PC seen from the Android emulator (`lib/core/network/api_client.dart`):
+```powershell
+flutter emulators --launch <emulator id>
+flutter run -d emulator-5554
+```
+On a physical phone on the same Wi-Fi, start the API on all interfaces (`dotnet run --project src/FitGym.Api --no-launch-profile --urls http://0.0.0.0:5202`), allow port 5202 in Windows Firewall, and run `flutter run -d <device id> --dart-define=FITGYM_API_URL=http://<PC IP>:5202`. The AI squat check needs a real camera, so it does not work on the emulator. These Android steps were not re-run in week 9 (no emulator on the build machine).
 
 ## 8. Screenshots & demo
 Member app, v3 layout (sample data, captured from the Flutter web build at 393×659 on 03/12/2026):

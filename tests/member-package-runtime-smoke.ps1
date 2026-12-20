@@ -1,6 +1,5 @@
-param(
-    [Parameter(Mandatory)][string]$ManagerUser,
-    [Parameter(Mandatory)][string]$ManagerPassword,
+﻿param(
+    [Parameter(Mandatory)][string]$ManagerPin,
     [string]$BaseUrl = 'https://localhost:7295'
 )
 
@@ -21,9 +20,8 @@ try {
     $loginStatus = curl.exe -k -s -o NUL -w '%{http_code}' -b $cookie -c $cookie `
         -X POST "$BaseUrl/Account/Login" `
         --data-urlencode "__RequestVerificationToken=$token" `
-        --data-urlencode "UserNameOrEmail=$ManagerUser" `
         --data-urlencode 'Role=QuanLy' `
-        --data-urlencode "Password=$ManagerPassword"
+        --data-urlencode "Pin=$ManagerPin"
     if ($loginStatus -ne '302') { throw "Manager login returned HTTP $loginStatus." }
 
     foreach ($path in @('/Members', '/Packages')) {

@@ -1,11 +1,14 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import 'fit_effects.dart';
 import 'fit_tokens.dart';
 
 enum FitButtonKind { primary, dark, ghost, light, danger }
 
-class FitButton extends StatefulWidget {
+class FitButton extends StatelessWidget {
   const FitButton({
     super.key,
     required this.label,
@@ -22,82 +25,86 @@ class FitButton extends StatefulWidget {
   final bool busy;
 
   @override
-  State<FitButton> createState() => _FitButtonState();
-}
-
-class _FitButtonState extends State<FitButton> {
-  bool _down = false;
-
-  @override
   Widget build(BuildContext context) {
-    final enabled = widget.onPressed != null && !widget.busy;
-    final (bg, fg) = switch (widget.kind) {
-      FitButtonKind.primary => (FitColors.accent, FitColors.onAccent),
-      FitButtonKind.dark => (FitColors.t1, Colors.white),
+    final enabled = onPressed != null && !busy;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration = reduceMotion ? Duration.zero : FitMotion.press;
+    final (bg, pressedBg, fg) = switch (kind) {
+      FitButtonKind.primary => (
+        FitColors.volt,
+        FitColors.voltPressed,
+        FitColors.onVolt,
+      ),
+      FitButtonKind.dark => (
+        FitColors.darkBg,
+        FitColors.darkCard,
+        FitColors.onDark,
+      ),
       // For dark surfaces, where the dark primary would vanish.
-      FitButtonKind.light => (Colors.white, FitColors.t1),
-      FitButtonKind.ghost => (Colors.transparent, FitColors.t2),
+      FitButtonKind.light => (Colors.white, FitColors.raised, FitColors.t1),
+      FitButtonKind.ghost => (
+        Colors.transparent,
+        FitColors.raised,
+        FitColors.t2,
+      ),
       // Ghost with a red label, for destructive actions.
-      FitButtonKind.danger => (Colors.transparent, FitColors.negative),
+      FitButtonKind.danger => (
+        Colors.transparent,
+        FitColors.negativeSoft,
+        FitColors.negative,
+      ),
     };
     return Semantics(
       button: true,
       enabled: enabled,
-      label: widget.label,
+      label: label,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-        onTap: enabled ? widget.onPressed : null,
-        child: AnimatedScale(
-          scale: _down ? 0.98 : 1,
-          duration: FitMotion.press,
-          curve: FitMotion.curve,
-          child: AnimatedOpacity(
-            opacity: enabled || widget.busy ? 1 : 0.4,
-            duration: FitMotion.press,
-            child: Container(
-              height:
-                  widget.kind == FitButtonKind.ghost ||
-                      widget.kind == FitButtonKind.danger
-                  ? 44
-                  : 52,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(FitRadius.pill),
-              ),
-              alignment: Alignment.center,
-              child: widget.busy
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: fg,
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.icon != null) ...[
-                          Icon(widget.icon, size: 18, color: fg),
-                          const SizedBox(width: 8),
-                        ],
-                        Flexible(
-                          child: Text(
-                            widget.label,
-                            overflow: TextOverflow.ellipsis,
-                            style: FitText.section15.copyWith(
-                              fontSize: 16,
-                              color: fg,
-                            ),
+      child: FitPressEffect(
+        enabled: enabled,
+        onTap: onPressed,
+        builder: (context, pressed) => AnimatedOpacity(
+          opacity: enabled || busy ? 1 : 0.4,
+          duration: duration,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: FitMotion.curve,
+            height: kind == FitButtonKind.ghost || kind == FitButtonKind.danger
+                ? 44
+                : 52,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: pressed ? pressedBg : bg,
+              borderRadius: BorderRadius.circular(FitRadius.pill),
+            ),
+            alignment: Alignment.center,
+            child: busy
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: fg,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 18, color: fg),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: FitText.section15.copyWith(
+                            fontSize: 16,
+                            color: fg,
                           ),
                         ),
-                      ],
-                    ),
-            ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),
@@ -552,6 +559,10 @@ List<DateTime?> fitMonthCells(DateTime month) {
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// Days a package can still be used, counting its end day as the web does.
+int fitDaysLeft(DateTime endDate, DateTime today) =>
+    max(0, _day(endDate).difference(_day(today)).inDays + 1);
+
 /// "Hôm nay", "Hôm qua" or dd/MM/yyyy.
 String fitDayLabel(DateTime date, DateTime today) {
   final gap = _day(today).difference(_day(date)).inDays;
@@ -625,14 +636,15 @@ class FitMonthCalendar extends StatelessWidget {
     final mark = marks[d];
     final isSelected = selected != null && _day(selected!) == d;
     final isToday = _day(today) == d;
-    final (bg, fg) = isSelected
-        ? (FitColors.t1, Colors.white)
-        : switch (mark) {
-            FitDayMark.trained => (FitColors.accent, FitColors.onAccent),
-            FitDayMark.visited => (FitColors.accentSoft, FitColors.accent),
-            FitDayMark.started => (Colors.transparent, FitColors.accent),
-            null => (Colors.transparent, isToday ? FitColors.t1 : FitColors.t2),
-          };
+    final (bg, fg) = switch (mark) {
+      FitDayMark.trained => (FitColors.accent, FitColors.onAccent),
+      FitDayMark.visited => (FitColors.accentSoft, FitColors.accent),
+      FitDayMark.started => (Colors.transparent, FitColors.accent),
+      null => (
+        isSelected ? FitColors.bg : Colors.transparent,
+        isToday || isSelected ? FitColors.t1 : FitColors.t2,
+      ),
+    };
     // The mark is spoken too, so the calendar does not rely on colour alone.
     final spoken = switch (mark) {
       FitDayMark.trained => ', đã tập',
@@ -654,7 +666,7 @@ class FitMonthCalendar extends StatelessWidget {
             color: bg,
             borderRadius: BorderRadius.circular(FitRadius.control),
             border: isSelected
-                ? null
+                ? Border.all(color: FitColors.accent, width: 2)
                 : isToday
                 ? Border.all(color: FitColors.t1, width: 2)
                 : mark == FitDayMark.started

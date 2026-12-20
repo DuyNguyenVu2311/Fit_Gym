@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:fit_gym_mobile/app.dart';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
+import 'package:fit_gym_mobile/features/nutrition/nutrition_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -59,7 +61,7 @@ void main() {
             }
             return http.Response.bytes(
               utf8.encode(
-                '{"hasProfile":true,"goal":"${savedGoal == null ? 'Duy trì thể lực' : 'Tăng cơ'}",'
+                '{"hasProfile":true,"goal":"${savedGoal == null ? 'Duy trì sức khỏe' : 'Tăng cơ'}",'
                 '"level":"Mới bắt đầu","daysPerWeek":3,"minutesPerSession":60,'
                 '"focusGroups":[],"missing":["gender"]}',
               ),
@@ -80,10 +82,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'member');
     await tester.enterText(find.byType(TextFormField).at(1), 'secret');
-    await tester.tap(find.text('Đăng nhập'));
+    await tester.tap(find.widgetWithText(FitButton, 'Đăng nhập'));
     await tester.pumpAndSettle();
 
-    const tabs = ['Hôm nay', 'Tập luyện', 'Tiến bộ', 'Thư viện', 'Tôi'];
+    const tabs = ['Hôm nay', 'Tập luyện', 'Tiến bộ', 'Dinh dưỡng', 'Thư viện'];
     for (var i = 0; i < tabs.length; i++) {
       expect(
         find.descendant(
@@ -94,22 +96,53 @@ void main() {
       );
     }
     expect(find.text('Tiến độ'), findsNothing);
-    await tester.tap(find.text('Thư viện').last);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('tab-4')),
+        matching: find.text('Tôi'),
+      ),
+      findsNothing,
+    );
+
+    final avatarFinder = find.byKey(const ValueKey('member-avatar-button'));
+    final noticeFinder = find.byKey(const ValueKey('member-notice-button'));
+    expect(avatarFinder, findsOneWidget);
+    expect(noticeFinder, findsOneWidget);
+    expect(tester.getSize(avatarFinder).width, greaterThanOrEqualTo(44));
+    expect(tester.getSize(avatarFinder).height, greaterThanOrEqualTo(44));
+    expect(tester.getSize(noticeFinder).width, greaterThanOrEqualTo(44));
+    expect(tester.getSize(noticeFinder).height, greaterThanOrEqualTo(44));
+
+    // Tab 3 opens NutritionPage directly.
+    await tester.tap(find.byKey(const ValueKey('tab-3')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NutritionPage), findsOneWidget);
+
+    // Tab 4 opens ExercisesPage.
+    await tester.tap(find.byKey(const ValueKey('tab-4')));
     await tester.pumpAndSettle();
     expect(find.text('Thư viện chưa có bài tập'), findsOneWidget);
 
-    await tester.tap(find.text('Tôi').last);
+    // Avatar button opens the existing Account ("Tôi") screen.
+    await tester.tap(avatarFinder);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gói tập & hợp đồng'));
+    expect(find.text('Tôi'), findsOneWidget);
+    await tester.tap(find.text('Chưa có gói tập'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có gói tập'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Lịch sử vào phòng & thanh toán'));
+    await tester.ensureVisible(find.text('Thanh toán'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lịch sử vào phòng & thanh toán'));
+    await tester.tap(find.text('Thanh toán'));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có giao dịch thanh toán'), findsOneWidget);
+    expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Check-in'));
+    await tester.tap(find.text('Check-in'));
+    await tester.pumpAndSettle();
     expect(find.text('Chưa có lượt vào phòng trong 30 ngày'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -142,6 +175,6 @@ void main() {
     expect(changedPassword?['currentPassword'], 'old');
     await tester.tap(find.text('Đăng nhập lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Đăng nhập'), findsOneWidget);
+    expect(find.widgetWithText(FitButton, 'Đăng nhập'), findsOneWidget);
   });
 }

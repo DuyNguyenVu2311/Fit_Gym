@@ -19,12 +19,17 @@ import 'package:http/testing.dart';
 String _day(DateTime x) =>
     '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
 
-Future<ApiClient> _api(Map<String, Object> routes) async {
+Future<ApiClient> _api(
+  Map<String, Object> routes, {
+  http.Response? Function(http.Request request)? intercept,
+}) async {
   final api = ApiClient(
     client: MockClient((request) async {
       if (request.url.path == '/api/auth/login') {
         return http.Response('{"accessToken":"t"}', 200);
       }
+      final response = intercept?.call(request);
+      if (response != null) return response;
       final body = routes[request.url.path];
       if (body is http.Response) return body;
       return body == null
@@ -35,6 +40,74 @@ Future<ApiClient> _api(Map<String, Object> routes) async {
   await api.login('m', 'p');
   return api;
 }
+
+Map<String, Object> _memberAccountRoutes({
+  int maxFreezeDays = 0,
+  bool pendingFreeze = false,
+  DateTime? effectiveEndDate,
+  List<Object> freezes = const [],
+}) {
+  final today = DateUtils.dateOnly(DateTime.now());
+  return {
+    '/api/member/me': {
+      'memberId': 12,
+      'fullName': 'Hội viên A',
+      'phoneNumber': '0900000000',
+      'joinedDate': '2026-11-01T00:00:00',
+      'status': 'HoatDong',
+      'hasActiveBiometricConsent': false,
+      'hasActiveFaceData': false,
+    },
+    '/api/member/payments': [],
+    '/api/member/check-ins': [],
+    '/api/member/subscriptions': [],
+    '/api/member/notifications': [],
+    '/api/member/subscriptions/current': {
+      'registrationId': 3,
+      'packageName': 'Gói 3 tháng',
+      'startDate': '2026-09-11T00:00:00',
+      'endDate': today.add(const Duration(days: 20)).toIso8601String(),
+      if (effectiveEndDate != null)
+        'effectiveEndDate': effectiveEndDate.toIso8601String(),
+      'totalAmount': 1500000,
+      'registrationStatus': 'HoatDong',
+      'maxFreezeDays': maxFreezeDays,
+      'pendingFreeze': pendingFreeze,
+    },
+    '/api/member/training-profile': http.Response('', 204),
+    '/api/member/gym': http.Response('', 204),
+    '/api/member/analyses': [],
+    '/api/member/freezes': freezes,
+  };
+}
+
+Future<void> _showAccount(
+  WidgetTester tester,
+  Map<String, Object> routes, {
+  http.Response? Function(http.Request request)? intercept,
+}) async {
+  tester.view.physicalSize = const Size(393, 852);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildFitTheme(),
+      home: MemberHomePage(
+        apiClient: await _api(routes, intercept: intercept),
+        onLogout: () {},
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('member-avatar-button')));
+  await tester.pumpAndSettle();
+}
+
+String _displayDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year.toString().padLeft(4, '0')}';
 
 void main() {
   _accountTabTests();
@@ -252,7 +325,7 @@ void main() {
     for (final label in ['Còn hiệu lực', 'Chưa bắt đầu', 'Hết hạn']) {
       expect(find.text(label), findsWidgets);
     }
-    expect(find.text('Còn 28 ngày'), findsOneWidget);
+    expect(find.text('Còn 29 ngày'), findsOneWidget);
     expect(find.text('Đã thanh toán · Tiền mặt'), findsOneWidget);
     expect(find.text('Mở mã QR thanh toán'), findsOneWidget);
 
@@ -298,10 +371,11 @@ void main() {
         home: MemberHomePage(
           apiClient: api,
           onLogout: () => loggedOut++,
-          initialTab: 4,
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('member-avatar-button')));
     await tester.pumpAndSettle();
     expect(find.text('HV-00012 · Chưa có gói'), findsOneWidget);
     expect(find.text('0900000000'), findsOneWidget);
@@ -385,13 +459,15 @@ void _accountTabTests() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildFitTheme(),
-          home: MemberHomePage(apiClient: api, onLogout: () {}, initialTab: 4),
+          home: MemberHomePage(apiClient: api, onLogout: () {}),
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('member-avatar-button')));
+      await tester.pumpAndSettle();
       expect(find.text('HV-00012 · Gói 3 tháng'), findsOneWidget);
       final package = tester.widget<Text>(
-        find.text('Gói 3 tháng · còn 5 ngày'),
+        find.text('Gói 3 tháng · còn 6 ngày'),
       );
       expect(package.style?.color, FitColors.warn);
 
@@ -402,10 +478,10 @@ void _accountTabTests() {
       expect(find.text('Gửi email'), findsNothing); // no email on file
 
       await tester.scrollUntilVisible(
-        find.text('Lịch sử kiểm tra tư thế'),
+        find.text('Lịch sử AI đánh giá tư thế'),
         -200,
       );
-      await tester.tap(find.text('Lịch sử kiểm tra tư thế'));
+      await tester.tap(find.text('Lịch sử AI đánh giá tư thế'));
       await tester.pumpAndSettle();
       expect(find.text('Squat'), findsOneWidget);
       expect(find.text('8 lần'), findsOneWidget);
@@ -413,6 +489,131 @@ void _accountTabTests() {
       expect(find.text('Độ tin cậy 0,86'), findsOneWidget);
     },
   );
+
+  testWidgets('freeze is unavailable when the package has no freeze days', (
+    tester,
+  ) async {
+    await _showAccount(tester, _memberAccountRoutes());
+    await tester.ensureVisible(find.text('Bảo lưu'));
+    await tester.tap(find.text('Bảo lưu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gói hiện tại không áp dụng bảo lưu'), findsOneWidget);
+    expect(find.text('Đóng'), findsOneWidget);
+    expect(find.byKey(const ValueKey('freeze-submit')), findsNothing);
+  });
+
+  testWidgets(
+    'pending freeze shows its date and does not allow another request',
+    (tester) async {
+      final start = DateUtils.dateOnly(DateTime.now());
+      await _showAccount(
+        tester,
+        _memberAccountRoutes(
+          pendingFreeze: true,
+          maxFreezeDays: 10,
+          freezes: [
+            {
+              'id': 8,
+              'registrationId': 3,
+              'packageName': 'Gói 3 tháng',
+              'start': _day(start),
+              'days': 5,
+              'reason': 'Đi công tác',
+              'status': 'ChoDuyet',
+              'createdAt': start.toIso8601String(),
+            },
+          ],
+        ),
+      );
+      await tester.ensureVisible(find.text('Bảo lưu'));
+      await tester.tap(find.text('Bảo lưu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang chờ quầy duyệt'), findsOneWidget);
+      expect(
+        find.text('Bắt đầu ${_displayDate(start)} · 5 ngày'),
+        findsOneWidget,
+      );
+      expect(find.text('Lý do: Đi công tác'), findsOneWidget);
+      expect(find.byKey(const ValueKey('freeze-submit')), findsNothing);
+    },
+  );
+
+  testWidgets('valid freeze request sends the API body and confirmation', (
+    tester,
+  ) async {
+    Map<String, dynamic>? submitted;
+    await _showAccount(
+      tester,
+      _memberAccountRoutes(maxFreezeDays: 10),
+      intercept: (request) {
+        if (request.url.path != '/api/member/freezes' ||
+            request.method != 'POST') {
+          return null;
+        }
+        submitted = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response('{"id":9}', 200);
+      },
+    );
+    await tester.ensureVisible(find.text('Bảo lưu'));
+    await tester.tap(find.text('Bảo lưu'));
+    await tester.pumpAndSettle();
+    final daysField = find.byKey(const ValueKey('freeze-days'));
+    await tester.ensureVisible(daysField);
+    await tester.enterText(daysField, '4');
+    final reasonField = find.byKey(const ValueKey('freeze-reason'));
+    await tester.ensureVisible(reasonField);
+    await tester.enterText(reasonField, 'Đi công tác');
+    final submit = find.byKey(const ValueKey('freeze-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(submitted, {
+      'start': _day(DateTime.now()),
+      'days': 4,
+      'reason': 'Đi công tác',
+    });
+    expect(find.text('Đã gửi yêu cầu bảo lưu, chờ quầy duyệt'), findsOneWidget);
+  });
+
+  testWidgets('freeze request shows the server 400 message', (tester) async {
+    await _showAccount(
+      tester,
+      _memberAccountRoutes(maxFreezeDays: 10),
+      intercept: (request) {
+        if (request.url.path == '/api/member/freezes' &&
+            request.method == 'POST') {
+          // Vietnamese text needs UTF-8 bytes; a String body is encoded as Latin-1.
+          return http.Response.bytes(
+            utf8.encode('{"message":"Ngày bảo lưu không hợp lệ"}'),
+            400,
+          );
+        }
+        return null;
+      },
+    );
+    await tester.ensureVisible(find.text('Bảo lưu'));
+    await tester.tap(find.text('Bảo lưu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('freeze-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ngày bảo lưu không hợp lệ'), findsOneWidget);
+    expect(find.byKey(const ValueKey('freeze-submit')), findsOneWidget);
+  });
+
+  testWidgets('package card marks an effective end date extended by freeze', (
+    tester,
+  ) async {
+    final effectiveEnd = DateUtils.dateOnly(DateTime.now())
+        .add(const Duration(days: 30));
+    await _showAccount(
+      tester,
+      _memberAccountRoutes(effectiveEndDate: effectiveEnd),
+    );
+    expect(
+      find.text('Hạn đến ${_displayDate(effectiveEnd)} (đã cộng ngày bảo lưu)'),
+      findsOneWidget,
+    );
+  });
 }
 
 class _MemoryNoticeStore implements NoticeReadStore {

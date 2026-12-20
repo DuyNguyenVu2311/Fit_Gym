@@ -16,11 +16,13 @@ public static class SessionStatuses
     public const string Completed = "HoanThanh";
 }
 
-public sealed record PlanExercise(int Id, int ExerciseId, string Name, string MuscleGroup, int Weekday, int Order, int Sets, int Reps, int RestSeconds, int? Seconds);
-public sealed record TrainingPlan(int Id, int MemberId, string MemberName, string Title, DateTime Start, DateTime End, string Status, string? Conditions, IReadOnlyList<PlanExercise> Exercises);
+public sealed record PlanExercise(int Id, int ExerciseId, string Name, string MuscleGroup, int Weekday, int Order, int Sets, int Reps, int RepsMax, int RestSeconds, string? DayName = null);
+public sealed record TrainingPlan(int Id, int MemberId, string MemberName, string Title, DateTime Start, DateTime End, string Status, string? Conditions, IReadOnlyList<PlanExercise> Exercises, int CardioMinutes = 0);
 /// LoggedSets counts the sets already saved, so a started but unfinished session can be shown as in progress.
 public sealed record TrainingSession(int Id, int PlanId, DateTime Date, int DurationMinutes, string Status, string? Note, int LoggedSets = 0);
-public sealed record PlanExerciseEdit(int Id, int ExerciseId, int Weekday, int Order, int Sets, int Reps, int RestSeconds, int? Seconds = null);
+public sealed record PlanExerciseEdit(int Id, int ExerciseId, int Weekday, int Order, int Sets, int Reps, int RepsMax, int RestSeconds);
+/// A suggested week: cardio minutes at the end of every session plus the lifts.
+public sealed record PlanDraft(int CardioMinutes, IReadOnlyList<PlanExerciseEdit> Exercises);
 
 public interface IPlanSuggestionService
 {
@@ -36,105 +38,78 @@ public interface IPlanSuggestionService
     Task<OperationResult> CompleteAsync(int memberId, int sessionId, CancellationToken cancellationToken = default);
 }
 
-// Sources: ACSM position stand "Progression models in resistance training for healthy adults" (2009) and
-// Garber et al., ACSM position stand on exercise quantity and quality (2011). Not yet confirmed by a coach; change them here only.
+// Goal rules (reps, sets, rest, cardio share) live in SQL table MUC_TIEU_TAP; weekly schedules in MAU_LICH_TAP / MAU_BAI_TAP.
+// Assumptions not set by WHO or ACSM (stated in the report): 5 min warm-up, 45 s of work per set.
 public static class PlanRuleSettings
 {
-    public const int MaxPerGroup = 2;
-    /// More than six days leaves no full rest day, so a 7-day profile gets the 6-day split.
+    /// More than six days leaves no full rest day, so a 7-day profile gets the 6-day schedule.
     public const int MaxDays = 6;
-    public static int ExercisesFor(int minutes) => minutes <= 30 ? 3 : minutes <= 45 ? 4 : minutes <= 60 ? 5 : 6;
-    /// Multi-joint main lifts: heavier, fewer reps, longer rest; single-joint accessories: more reps, shorter rest.
-    public static (int Sets, int Reps, int RestSeconds) ForGoal(string goal, bool mainLift) => (goal, mainLift) switch
-    {
-        ("Tăng cơ", true) => (3, 8, 120),
-        ("Tăng cơ", false) => (3, 12, 75),
-        ("Giảm mỡ", true) => (3, 10, 60),
-        ("Giảm mỡ", false) => (3, 12, 45),
-        ("Tăng sức bền", _) => (2, 15, 30),
-        (_, true) => (2, 10, 90),
-        _ => (2, 12, 60)
-    };
-    public static int TimedSeconds(bool beginner) => beginner ? 30 : 45;
+    public const int WarmUpMinutes = 5;
+    public const int SecondsPerSet = 45;
+    public static double SessionMinutes(int cardioMinutes, IEnumerable<PlanExerciseEdit> day) =>
+        WarmUpMinutes + cardioMinutes + day.Sum(x => x.Sets * (SecondsPerSet + x.RestSeconds)) / 60.0;
 }
 
 public static class PlanSuggestionRules
 {
-    // Day templates: muscle-group slots, most important first. A group repeated in a template gets a second exercise.
-    static readonly string[] FullBody = ["Đùi trước", "Ngực", "Lưng", "Đùi sau", "Vai", "Bụng", "Mông", "Tay sau", "Tay trước", "Bắp chân"];
-    static readonly string[] Upper = ["Ngực", "Lưng", "Vai", "Lưng", "Tay trước", "Tay sau"];
-    static readonly string[] Lower = ["Đùi trước", "Đùi sau", "Mông", "Bắp chân", "Bụng", "Đùi trước"];
-    static readonly string[] Push = ["Ngực", "Vai", "Ngực", "Tay sau", "Vai", "Tay sau"];
-    // No core or shoulder slot: either would land the day before or after another day that trains it (48 h rule).
-    static readonly string[] Pull = ["Lưng", "Lưng", "Tay trước", "Tay trước"];
-
-    /// Split by training days: total body for 1-3 days, upper/lower for 4, upper/lower + push/pull for 5,
-    /// push/pull/legs twice for 6. Each muscle group gets 2 days a week where days allow, never on back-to-back days.
-    public static (string Name, string[][] Days) Split(int days) => Math.Min(days, PlanRuleSettings.MaxDays) switch
-    {
-        <= 3 => ("Toàn thân", Enumerable.Repeat(FullBody, days).ToArray()),
-        4 => ("Thân trên/Thân dưới", [Upper, Lower, Upper, Lower]),
-        5 => ("Trên/Dưới + Đẩy/Kéo", [Upper, Lower, Push, Pull, Lower]),
-        _ => ("Đẩy/Kéo/Chân", [Push, Pull, Lower, Push, Pull, Lower])
-    };
-
-    // Within a group: main lifts first, then free weights before cables and machines, so the first pick is the classic lift.
+    // Within a group: free weights before cables and machines, so the first alternative is the classic lift.
     static int EquipmentRank(string? code) => code switch
     {
         "Barbell" => 0, "Dumbbell" => 1, "Cable" => 2, "Machine" => 3, "PullUpBar" => 4, _ => 5
     };
 
-    // Monday=1 ... Sunday=7. Pure and stable for a given profile and exercise list.
-    // Profile DungCu: comma-separated equipment codes, "" = bodyweight only, null = no filter.
-    public static IReadOnlyList<PlanExerciseEdit> Build(HoSoTapLuyen profile, IReadOnlyList<BaiTap> library)
+    /// Monday=1 ... Sunday=7. Pure and stable for the same inputs.
+    /// block = plans the member already applied; every 4-week plan moves each slot to the next lift of the same group and kind.
+    /// Profile DungCu: comma-separated equipment codes, "" = bodyweight only, null = no filter.
+    public static PlanDraft Build(HoSoTapLuyen profile, MucTieuTap rule, IReadOnlyList<MauBaiTap> template, IReadOnlyList<BaiTap> library, int block)
     {
-        if (profile.SoNgayTuan is < 1 or > 7 || profile.SoPhutBuoi < 15) return [];
+        if (profile.SoNgayTuan is < 1 or > 7 || profile.SoPhutBuoi < 15 || template.Count == 0) return new(0, []);
+        var minutes = profile.SoPhutBuoi;
+        // Cardio share of the session, at least the goal's minimum, never more than half of the time after warm-up nor 120 (CK_KE_HOACH_PhutCardio).
+        var cardio = rule.TyLeCardio == 0 ? 0 : Math.Min(Math.Min(Math.Max(rule.PhutCardioToiThieu, (int)Math.Round(minutes * rule.TyLeCardio / 100.0)),
+            (minutes - PlanRuleSettings.WarmUpMinutes) / 2), 120);
         const StringSplitOptions split = StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries;
         var owned = profile.DungCu?.Split(',', split).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Allowed(BaiTap x) => owned is null || x.DungCu is null || owned.Contains(x.DungCu);
         var preferred = (profile.NhomCoUuTien ?? string.Empty).Split(',', split).ToHashSet(StringComparer.Ordinal);
-        var byGroup = library.Where(x => owned is null || x.DungCu is null || owned.Contains(x.DungCu))
-            .OrderByDescending(x => x.LaBaiChinh).ThenBy(x => EquipmentRank(x.DungCu))
-            .ThenBy(x => x.TenBaiTap, StringComparer.Ordinal).ThenBy(x => x.MaBaiTap)
-            .GroupBy(x => x.NhomCoChinh).ToDictionary(g => g.Key, g => g.ToList());
-        if (byGroup.Count == 0) return [];
-        var templates = Split(profile.SoNgayTuan).Days;
-        var days = Enumerable.Range(0, templates.Length).Select(i => 1 + i * 7 / templates.Length).ToArray();
-        var beginner = profile.TrinhDo.Contains("mới", StringComparison.OrdinalIgnoreCase);
-        var advanced = profile.TrinhDo.Contains("nâng cao", StringComparison.OrdinalIgnoreCase);
-        var perDay = PlanRuleSettings.ExercisesFor(profile.SoPhutBuoi);
-        var seen = new Dictionary<string[], int>(ReferenceEqualityComparer.Instance);
-        var result = new List<PlanExerciseEdit>();
-        for (var dayIndex = 0; dayIndex < templates.Length; dayIndex++)
+        var byId = library.ToDictionary(x => x.MaBaiTap);
+        var days = new List<(int Weekday, List<BaiTap> Lifts)>();
+        foreach (var day in template.GroupBy(x => x.ThuTrongTuan).OrderBy(x => x.Key))
         {
-            var template = templates[dayIndex];
-            // The same day type later in the week rotates to the next exercise of each group, for variety.
-            var occurrence = seen[template] = seen.GetValueOrDefault(template, -1) + 1;
-            var picked = new List<(BaiTap Exercise, int Slot)>();
-            // Preferred groups of this day are filled first; groups the day does not train are not added.
-            foreach (var (group, slot) in template.Select((g, i) => (g, i)).OrderBy(t => preferred.Contains(t.g) ? 0 : 1).ThenBy(t => t.i))
+            var picked = new List<BaiTap>();
+            foreach (var slot in day.OrderBy(x => x.ThuTu))
             {
-                if (picked.Count == perDay) break;
-                if (!byGroup.TryGetValue(group, out var all) || picked.Count(p => p.Exercise.NhomCoChinh == group) >= PlanRuleSettings.MaxPerGroup) continue;
-                var left = all.Where(x => picked.All(p => p.Exercise != x)).ToList();
-                var mains = left.Where(x => x.LaBaiChinh).ToList();
-                // A group's first exercise of the day is a main lift when one exists.
-                var from = mains.Count > 0 && picked.All(p => p.Exercise.NhomCoChinh != group) ? mains : left;
-                if (from.Count > 0) picked.Add((from[occurrence % from.Count], slot));
+                if (!byId.TryGetValue(slot.MaBaiTap, out var planned)) continue;
+                IEnumerable<BaiTap> Candidates(bool sameKind) => library.Where(x => x.NhomCoChinh == planned.NhomCoChinh && (!sameKind || x.LaBaiChinh == planned.LaBaiChinh)
+                    && Allowed(x) && !picked.Contains(x)).OrderBy(x => x.MaBaiTap == planned.MaBaiTap ? 0 : 1).ThenBy(x => EquipmentRank(x.DungCu))
+                    .ThenBy(x => x.TenBaiTap, StringComparer.Ordinal).ThenBy(x => x.MaBaiTap);
+                // Missing equipment falls back to any lift of the same group; none left skips the slot.
+                var options = Candidates(true).ToList() is { Count: > 0 } same ? same : Candidates(false).ToList();
+                if (options.Count > 0) picked.Add(options[block % options.Count]);
             }
-            var order = 0;
-            // Multi-joint main lifts before single-joint accessories, then in template order (large groups first).
-            foreach (var (x, _) in picked.OrderByDescending(p => p.Exercise.LaBaiChinh).ThenBy(p => p.Slot))
-            {
-                var timed = x.LoaiDoLuong == "ThoiGian";
-                var (sets, reps, rest) = PlanRuleSettings.ForGoal(profile.MucTieu, x.LaBaiChinh);
-                // Beginners: one set fewer and at least 10 reps; advanced: one more set on main lifts.
-                if (beginner) (sets, reps) = (Math.Max(1, sets - 1), Math.Max(reps, 10));
-                else if (advanced && x.LaBaiChinh) sets++;
-                // Timed rows keep SoLan = 1 so the existing CHI_TIET_KE_HOACH check still holds.
-                result.Add(new PlanExerciseEdit(0, x.MaBaiTap, days[dayIndex], ++order, sets, timed ? 1 : reps, rest,
-                    timed ? PlanRuleSettings.TimedSeconds(beginner) : null));
-            }
+            // Compound before Isolation, the member's preferred groups first; the goal caps the number of lifts (fat loss keeps fewer).
+            var lifts = picked.Select((x, i) => (x, i)).OrderByDescending(p => p.x.LaBaiChinh).ThenBy(p => preferred.Contains(p.x.NhomCoChinh) ? 0 : 1)
+                .ThenBy(p => p.i).Select(p => p.x).Take(rule.SoBaiToiDa).ToList();
+            if (lifts.Count > 0) days.Add((day.Key, lifts));
         }
-        return result;
+        List<PlanExerciseEdit> Rows(int weekday, List<BaiTap> lifts, int sets) => lifts.Select((x, i) => new PlanExerciseEdit(0, x.MaBaiTap, weekday, i + 1, sets,
+            x.LaBaiChinh ? rule.SoLanChinhToiThieu : rule.SoLanPhuToiThieu, x.LaBaiChinh ? rule.SoLanChinhToiDa : rule.SoLanPhuToiDa,
+            x.LaBaiChinh ? rule.NghiChinhGiay : rule.NghiPhuGiay)).ToList();
+        bool Over(int weekday, List<BaiTap> lifts, int sets) => PlanRuleSettings.SessionMinutes(cardio, Rows(weekday, lifts, sets)) > minutes;
+        // One set count for the whole week: if any day overruns, every day drops to 2 sets (user rule 17/12/2026).
+        var weekSets = days.Any(d => Over(d.Weekday, d.Lifts, rule.SoHiepToiDa)) ? Math.Min(rule.SoHiepToiDa, 2) : rule.SoHiepToiDa;
+        var result = new List<PlanExerciseEdit>();
+        foreach (var (weekday, lifts) in days)
+        {
+            // Still too long: drop the last Isolation lift outside the preferred groups, then any Isolation, then the last lift; one set as a last resort.
+            while (Over(weekday, lifts, weekSets) && lifts.Count > 1)
+            {
+                var last = lifts.FindLastIndex(x => !x.LaBaiChinh && !preferred.Contains(x.NhomCoChinh));
+                if (last < 0) last = lifts.FindLastIndex(x => !x.LaBaiChinh);
+                lifts.RemoveAt(last >= 0 ? last : lifts.Count - 1);
+            }
+            result.AddRange(Rows(weekday, lifts, Over(weekday, lifts, weekSets) ? 1 : weekSets));
+        }
+        return new(cardio, result);
     }
 }

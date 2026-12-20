@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/squat_frames.dart';
 
 Map<String, dynamic> _rulesJson() =>
-    jsonDecode(File('assets/ai/squat_rules.json').readAsStringSync())
+    jsonDecode(File('../../tools/ai_eval/luat/squat_rules.json').readAsStringSync())
         as Map<String, dynamic>;
 
 SquatConfig _config([void Function(Map<String, dynamic>)? edit]) {
@@ -32,13 +32,45 @@ void main() {
     expect(result.confidence, closeTo(0.9, 0.01));
   });
 
-  test('a rep between 100 and 110 degrees counts and fails depth', () {
+  test('reps between 100 and 110 degrees count and fail depth', () {
+    final result = _analyze(
+      squatFrames([
+        const RepSpec(),
+        const RepSpec(bottom: 105),
+        const RepSpec(bottom: 105),
+      ]),
+    );
+    expect(result.reps, hasLength(3));
+    expect(result.faults.single.code, 'SQ-DEPTH');
+    expect(result.faults.single.reps, [2, 3]);
+    expect(result.verdict, FormVerdict.needsWork);
+  });
+
+  test('a fault on one rep only is not reported (minFaultReps 2)', () {
     final result = _analyze(
       squatFrames([const RepSpec(), const RepSpec(bottom: 105)]),
     );
-    expect(result.reps, hasLength(2));
-    expect(result.faults.single.code, 'SQ-DEPTH');
-    expect(result.faults.single.reps, [2]);
+    expect(result.allFaults, isEmpty);
+    expect(result.verdict, FormVerdict.pass);
+    // Not "every rep reached depth": one did not, so no praise for that rule.
+    expect(result.goodNote, isNot(contains('Độ sâu đạt ở mọi lần')));
+  });
+
+  test('fewer reps than minFaultReps cannot be judged', () {
+    expect(
+      _analyze(squatFrames([const RepSpec()])).verdict,
+      FormVerdict.unknown,
+    );
+    expect(_analyze(const []).verdict, FormVerdict.unknown);
+  });
+
+  test('rules carry their corrective exercises from the API answer', () {
+    final config = _config();
+    expect(config.minFaultReps, 2);
+    final heel = config.rules.firstWhere((r) => r.code == 'SQ-HEEL');
+    expect(heel.fixes.single.name, 'Standing Calf Raise');
+    expect(heel.fixes.single.sets, 3);
+    expect(config.rules.firstWhere((r) => r.code == 'SQ-TEMPO').fixes, isEmpty);
   });
 
   test('a half squat above 110 degrees is not counted', () {
@@ -53,18 +85,11 @@ void main() {
   });
 
   test('fast descent, forward torso and heel rise are each flagged', () {
-    expect(
-      _analyze(squatFrames([const RepSpec(descent: 0.5)])).faults.single.code,
-      'SQ-TEMPO',
-    );
-    expect(
-      _analyze(squatFrames([const RepSpec(torso: 60)])).faults.single.code,
-      'SQ-TORSO',
-    );
-    expect(
-      _analyze(squatFrames([const RepSpec(heelRise: 0.04)])).faults.single.code,
-      'SQ-HEEL',
-    );
+    String only(RepSpec spec) =>
+        _analyze(squatFrames([spec, spec])).faults.single.code;
+    expect(only(const RepSpec(descent: 0.5)), 'SQ-TEMPO');
+    expect(only(const RepSpec(torso: 60)), 'SQ-TORSO');
+    expect(only(const RepSpec(heelRise: 0.04)), 'SQ-HEEL');
   });
 
   test('depth loss over a set is fatigue and only two faults are shown', () {
@@ -105,7 +130,7 @@ void main() {
       final depth = rules.firstWhere((r) => r['code'] == 'SQ-DEPTH') as Map;
       (depth['pass'] as Map)['max'] = 80;
     });
-    final result = _analyze(squatFrames([const RepSpec()]), strict);
+    final result = _analyze(squatFrames(List.filled(2, const RepSpec())), strict);
     expect(result.faults.single.code, 'SQ-DEPTH');
   });
 }

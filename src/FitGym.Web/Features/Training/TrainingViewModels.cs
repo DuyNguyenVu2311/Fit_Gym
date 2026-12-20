@@ -35,9 +35,6 @@ public sealed class ExerciseFormViewModel
     [Display(Name = "App phân tích động tác được bài này")]
     public bool HoTroAI { get; set; }
 
-    [Display(Name = "Cách đo")]
-    public string LoaiDoLuong { get; set; } = "SoLan";
-
     [Display(Name = "Có dùng tạ (ghi số kg)")]
     public bool CoTa { get; set; } = true;
 

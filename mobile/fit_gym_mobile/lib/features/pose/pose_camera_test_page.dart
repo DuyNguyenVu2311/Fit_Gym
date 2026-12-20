@@ -3,8 +3,13 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:mediapipe_vision/mediapipe_vision.dart';
 
+import '../../core/ui/fit_effects.dart';
+import '../../core/ui/fit_tokens.dart';
+import '../../core/ui/fit_widgets.dart';
 import 'frame_rate_tracker.dart';
 
 /// Isolated live-camera experiment. Frames and landmarks stay in memory.
@@ -201,65 +206,249 @@ class _PoseCameraTestPageState extends State<PoseCameraTestPage> {
   @override
   Widget build(BuildContext context) {
     final camera = _camera;
+    final active = camera != null && camera.value.isInitialized;
+    final ringColor = _pose.length == 33
+        ? FitColors.positive
+        : FitColors.accent;
     return Scaffold(
-      appBar: AppBar(title: const Text('Thử camera và khung xương')),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('MediaPipe Pose Landmarker Lite · CPU · Windows'),
-              const SizedBox(height: 10),
-              const Text('Chỉ xử lý trong bộ nhớ. Không lưu ảnh hoặc video.'),
-              const SizedBox(height: 14),
-              Expanded(
-                child: Center(
-                  child: camera == null || !camera.value.isInitialized
-                      ? const Text('Nhấn “Bắt đầu camera” để dùng webcam')
-                      : AspectRatio(
-                          aspectRatio: camera.value.aspectRatio,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              CameraPreview(camera),
-                              CustomPaint(
-                                painter: _PosePainter(_pose, mirror: true),
-                              ),
-                            ],
+        child: Column(
+          children: [
+            const FitBackHeader('Thử camera và khung xương'),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FitStaggerEntrance(
+                      index: 0,
+                      child: FitCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'MediaPipe Pose Landmarker Lite · CPU · Windows',
+                              style: FitText.section15,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Chỉ xử lý trong bộ nhớ. Không lưu ảnh hoặc video.',
+                              style: FitText.caption13,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: FitColors.t1,
+                          borderRadius: BorderRadius.circular(FitRadius.card),
+                          border: Border.all(color: FitColors.line),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(FitRadius.card),
+                          child: FitStateSwitcher(
+                            child: active
+                                ? Center(
+                                    key: const ValueKey('camera-active'),
+                                    child: AspectRatio(
+                                      aspectRatio: camera.value.aspectRatio,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          CameraPreview(camera),
+                                          CustomPaint(
+                                            painter: _PosePainter(
+                                              _pose,
+                                              mirror: true,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : Center(
+                                    key: const ValueKey('camera-idle'),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(20),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            LucideIcons300.camera,
+                                            size: 28,
+                                            color: FitColors.onDarkFaint,
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            'Nhấn “Bắt đầu camera” để dùng webcam',
+                                            textAlign: TextAlign.center,
+                                            style: FitText.body14.copyWith(
+                                              color: FitColors.onDarkMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                           ),
                         ),
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      FitCard(
+                        color: FitColors.negativeSoft,
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _error!,
+                          style: FitText.caption13.copyWith(
+                            color: FitColors.negative,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    FitStaggerEntrance(
+                      index: 1,
+                      child: FitCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                FitProgressRing(
+                                  progress: (_pose.length / 33).clamp(0.0, 1.0),
+                                  size: 50,
+                                  strokeWidth: 5,
+                                  color: ringColor,
+                                  semanticsLabel:
+                                      'Khớp đang vẽ ${_pose.length} trên 33',
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${_pose.length}',
+                                      style: FitText.number(
+                                        18,
+                                        color: ringColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                _fps.toStringAsFixed(1),
+                                                style: FitText.number(28),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text('FPS', style: FitText.label12),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                '${_pose.length}/33',
+                                                style: FitText.number(
+                                                  28,
+                                                  color: ringColor,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Điểm khớp',
+                                              style: FitText.label12,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            const Divider(height: 1),
+                            const SizedBox(height: 8),
+                            Text(
+                              'FPS suy luận (5 giây): ${_fps.toStringAsFixed(1)}',
+                              style: FitText.caption13,
+                            ),
+                            Text(
+                              'Khung MediaPipe bỏ: $_dropped',
+                              style: FitText.caption13,
+                            ),
+                            Text(
+                              'Khung nhận: $_received · kết quả: $_completed',
+                              style: FitText.caption13,
+                            ),
+                            Text(
+                              'Khớp đang vẽ: ${_pose.length}/33',
+                              style: FitText.caption13,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FitButton(
+                      label: _starting
+                          ? 'Đang mở camera…'
+                          : camera == null
+                          ? 'Bắt đầu camera'
+                          : 'Dừng camera',
+                      icon: camera == null
+                          ? LucideIcons300.camera
+                          : LucideIcons300.square,
+                      kind: camera == null
+                          ? FitButtonKind.primary
+                          : FitButtonKind.dark,
+                      onPressed: _starting
+                          ? null
+                          : () {
+                              if (!MediaQuery.disableAnimationsOf(context)) {
+                                HapticFeedback.lightImpact();
+                              }
+                              if (camera == null) {
+                                _start();
+                              } else {
+                                _stop();
+                              }
+                            },
+                    ),
+                  ],
                 ),
               ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    _error!,
-                    style: const TextStyle(color: Colors.redAccent),
-                  ),
-                ),
-              Text('FPS suy luận (5 giây): ${_fps.toStringAsFixed(1)}'),
-              Text('Khung MediaPipe bỏ: $_dropped'),
-              Text('Khung nhận: $_received · kết quả: $_completed'),
-              Text('Khớp đang vẽ: ${_pose.length}/33'),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: _starting
-                    ? null
-                    : camera == null
-                    ? _start
-                    : _stop,
-                child: Text(
-                  _starting
-                      ? 'Đang mở camera…'
-                      : camera == null
-                      ? 'Bắt đầu camera'
-                      : 'Dừng camera',
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -275,7 +464,7 @@ class _PosePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (pose.length != 33) return;
     final line = Paint()
-      ..color = const Color(0xFFFF6A2B)
+      ..color = FitColors.plateRed
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     final dot = Paint()..color = Colors.white;

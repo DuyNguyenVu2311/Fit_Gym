@@ -20,7 +20,6 @@ public sealed record MemberExerciseDto(
     string TenBaiTap,
     string NhomCoChinh,
     bool HoTroAI,
-    string LoaiDoLuong,
     bool CoTa,
     string? DungCu);
 
@@ -31,9 +30,13 @@ public sealed record MemberExerciseDetailDto(
     string? MoTa,
     string? LinkVideo,
     bool HoTroAI,
-    string LoaiDoLuong,
     bool CoTa,
-    System.Text.Json.JsonElement? Guide);
+    string? DungCu,
+    System.Text.Json.JsonElement? Guide,
+    IReadOnlyList<MemberGoalRuleDto> GoiYMucTieu);
+
+/// Sets, reps and rest a goal gives this exercise (MUC_TIEU_TAP), the same numbers plan suggestion uses.
+public sealed record MemberGoalRuleDto(string TenMucTieu, int SoHiep, int SoLanToiThieu, int SoLanToiDa, int NghiGiay);
 
 public sealed record MemberChangePasswordRequest(
     string? CurrentPassword,

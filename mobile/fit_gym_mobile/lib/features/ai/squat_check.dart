@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
@@ -12,15 +12,20 @@ import '../../core/ui/fit_widgets.dart';
 import 'ai_store.dart';
 import 'pose_frame.dart';
 import 'pose_source.dart';
+import 'pushup_analyzer.dart';
 import 'squat_analyzer.dart';
 import 'squat_replay_page.dart';
 
 const _trialNote = 'Kết quả thử nghiệm, chỉ để tham khảo.';
 
-Future<SquatConfig> loadSquatConfig() async => SquatConfig.fromJson(
-  jsonDecode(await rootBundle.loadString('assets/ai/squat_rules.json'))
-      as Map<String, dynamic>,
-);
+bool _isPushup(String exerciseName) => exerciseName == 'Push-up';
+
+/// The rules of the exercise's check, from SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI).
+Future<SquatConfig> loadFormConfig(ApiClient api, int exerciseId) async =>
+    SquatConfig.fromJson(await api.aiRules(exerciseId));
+
+FormAnalyzer analyzerFor(String exerciseName, SquatConfig config) =>
+    _isPushup(exerciseName) ? PushupAnalyzer(config) : SquatAnalyzer(config);
 
 /// A finished live run and the inference rate it ran at.
 class LiveRun {
@@ -33,7 +38,7 @@ class LiveRun {
 Future<int?> openSquatCheck(
   BuildContext context, {
   required ApiClient api,
-  // Null when opened from the library: a practice run kept on this device only.
+  // Null when opened from the library: a practice run, saved for the member without a session.
   int? sessionId,
   required int exerciseId,
   required String exerciseName,
@@ -42,18 +47,23 @@ Future<int?> openSquatCheck(
   SquatConfig? config,
 }) async {
   final nav = Navigator.of(context);
+  final rules = config ?? await loadFormConfig(api, exerciseId);
   if (!await store.hasConsent()) {
     final ok = await nav.push<bool>(
-      MaterialPageRoute(builder: (_) => const AiConsentPage()),
+      MaterialPageRoute(
+        builder: (_) => AiConsentPage(setupHint: rules.setupHint),
+      ),
     );
     if (ok != true) return null;
     await store.saveConsent();
   }
-  final rules = config ?? await loadSquatConfig();
   final run = await nav.push<LiveRun>(
     MaterialPageRoute(
-      builder: (_) =>
-          SquatLivePage(source: source ?? WebcamPoseSource(), config: rules),
+      builder: (_) => SquatLivePage(
+        source: source ?? WebcamPoseSource(),
+        config: rules,
+        exerciseName: exerciseName,
+      ),
     ),
   );
   if (run == null) return null;
@@ -62,47 +72,56 @@ Future<int?> openSquatCheck(
       builder: (_) => SquatResultPage(
         run: run,
         exerciseName: exerciseName,
-        saveLabel: sessionId == null ? 'Lưu trên máy' : 'Lưu vào buổi tập',
+        retryHint: rules.retryHint,
+        saveLabel: sessionId == null ? 'Lưu kết quả' : 'Lưu vào buổi tập',
         onClear: store.clear,
+        onAddFix: (code, id) => api.addCorrective(code, id),
         onSave: (manual) async {
           final a = run.analysis;
-          if (sessionId != null) {
-            await api.saveAnalysis(
-              sessionId,
-              exerciseId: exerciseId,
-              reps: a.reps.length,
-              confidence: a.confidence,
-              note: a.note,
-              modelVersion: 'mediapipe-pose-lite + ${rules.version}',
-            );
-          }
+          // The accuracy data (hand count, fault counts, FPS, device) goes to SQL with the analysis.
+          await api.saveAnalysis(
+            sessionId,
+            exerciseId: exerciseId,
+            reps: a.reps.length,
+            confidence: a.confidence,
+            note: a.note,
+            modelVersion: 'mediapipe-pose-lite + ${rules.version}',
+            manualReps: manual,
+            fps: run.fps,
+            device: kIsWeb ? 'web' : Platform.localHostname,
+            faults: faultCounts(a, rules),
+          );
           await store.saveRun(a);
-          await store.appendEval(evalRow(a, manual, run.fps, rules));
         },
       ),
     ),
   );
 }
 
-/// One CSV line for the accuracy table (see DeviceAiStore.evalHeader).
-String evalRow(
+/// Reps each rule of [config] flagged in [a], in rule order; 0 when the rule never fired.
+/// Stored as CHI_TIET_LOI_AI rows, one per rule.
+List<({String code, int count})> faultCounts(
   SquatAnalysis a,
-  int? manual,
-  double fps,
   SquatConfig config,
 ) => [
-  DateTime.now().toIso8601String(),
-  a.reps.length,
-  manual ?? '',
   for (final rule in config.rules)
-    a.allFaults.where((f) => f.code == rule.code).firstOrNull?.reps.length ?? 0,
-  a.confidence.toStringAsFixed(3),
-  fps.toStringAsFixed(1),
-  Platform.localHostname,
-].join(',');
+    (
+      code: rule.code,
+      count:
+          a.allFaults
+              .where((f) => f.code == rule.code)
+              .firstOrNull
+              ?.reps
+              .length ??
+          0,
+    ),
+];
 
 class AiConsentPage extends StatelessWidget {
-  const AiConsentPage({super.key});
+  const AiConsentPage({super.key, this.setupHint = defaultSetupHint});
+
+  /// Where to put the phone for the exercise being checked.
+  final String setupHint;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -145,13 +164,7 @@ class AiConsentPage extends StatelessWidget {
                   ),
                 const SizedBox(height: 8),
                 const FitSectionTitle('Cách đặt máy'),
-                FitCard(
-                  child: Text(
-                    'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, '
-                    'thấy cả người từ đầu đến bàn chân, đủ sáng.',
-                    style: FitText.body14,
-                  ),
-                ),
+                FitCard(child: Text(setupHint, style: FitText.body14)),
                 const SizedBox(height: 24),
                 FitButton(
                   label: 'Cho phép và bắt đầu',
@@ -173,26 +186,54 @@ class AiConsentPage extends StatelessWidget {
 }
 
 class SquatLivePage extends StatefulWidget {
-  const SquatLivePage({super.key, required this.source, required this.config});
+  const SquatLivePage({
+    super.key,
+    required this.source,
+    required this.config,
+    this.exerciseName = 'Squat',
+    this.countdownSeconds = 3,
+  });
 
   final PoseSource source;
   final SquatConfig config;
+  final String exerciseName;
+
+  /// Seconds to get into position before reps are counted; skipped under reduced motion.
+  final int countdownSeconds;
 
   @override
   State<SquatLivePage> createState() => _SquatLivePageState();
 }
 
 class _SquatLivePageState extends State<SquatLivePage> {
-  late final SquatAnalyzer _analyzer = SquatAnalyzer(widget.config);
+  late final FormAnalyzer _analyzer = analyzerFor(
+    widget.exerciseName,
+    widget.config,
+  );
   StreamSubscription<PoseFrame>? _sub;
   PoseFrame? _last;
   String? _error;
   bool _running = false, _done = false;
+  int _countdown = 0;
+  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  void _startCountdown() {
+    _tick?.cancel();
+    _countdown = MediaQuery.disableAnimationsOf(context)
+        ? 0
+        : widget.countdownSeconds;
+    if (_countdown <= 0) return;
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _countdown--);
+      if (_countdown <= 0) t.cancel();
+    });
   }
 
   Future<void> _start() async {
@@ -201,7 +242,8 @@ class _SquatLivePageState extends State<SquatLivePage> {
       (frame) {
         if (!mounted) return;
         setState(() {
-          _analyzer.add(frame);
+          // The skeleton follows the camera during the countdown; reps start after it.
+          if (_countdown <= 0) _analyzer.add(frame);
           _last = frame;
         });
       },
@@ -211,7 +253,12 @@ class _SquatLivePageState extends State<SquatLivePage> {
     );
     try {
       await widget.source.start();
-      if (mounted) setState(() => _running = true);
+      if (mounted) {
+        setState(() {
+          _running = true;
+          _startCountdown();
+        });
+      }
     } catch (e) {
       await _sub?.cancel();
       if (mounted) {
@@ -230,6 +277,7 @@ class _SquatLivePageState extends State<SquatLivePage> {
 
   @override
   void dispose() {
+    _tick?.cancel();
     if (!_done) {
       unawaited(widget.source.stop());
       unawaited(_sub?.cancel());
@@ -238,7 +286,8 @@ class _SquatLivePageState extends State<SquatLivePage> {
   }
 
   String get _status => switch (_analyzer.status) {
-    SquatStatus.waiting => 'Đứng nghiêng, lùi ra xa để thấy toàn thân',
+    SquatStatus.waiting =>
+      'Nghiêng người so với camera, lùi ra xa để thấy toàn thân',
     SquatStatus.notVisible => 'Chưa thấy toàn thân, hãy lùi ra xa',
     SquatStatus.tracking => 'Đang theo dõi',
   };
@@ -251,7 +300,7 @@ class _SquatLivePageState extends State<SquatLivePage> {
       body: SafeArea(
         child: Column(
           children: [
-            const FitBackHeader('Kiểm tra Squat'),
+            FitBackHeader('Kiểm tra ${widget.exerciseName}'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -272,6 +321,17 @@ class _SquatLivePageState extends State<SquatLivePage> {
                               widget.source.aspectRatio,
                             ),
                           ),
+                          if (_analyzer case final SquatAnalyzer squat
+                              when _running && _countdown <= 0)
+                            Positioned(
+                              left: 12,
+                              top: 12,
+                              child: _LiveHud(
+                                squat.telemetry,
+                                widget.config.standAboveDeg,
+                              ),
+                            ),
+                          if (_countdown > 0) _Countdown(_countdown),
                         ],
                       ),
                     ),
@@ -357,6 +417,122 @@ class _LivePainter extends CustomPainter {
   bool shouldRepaint(covariant _LivePainter old) => old.frame != frame;
 }
 
+/// Framing light, knee and torso angles and a depth bar over the camera.
+class _LiveHud extends StatelessWidget {
+  const _LiveHud(this.live, this.standDeg);
+  final LiveFormTelemetry live;
+  final double standDeg;
+
+  @override
+  Widget build(BuildContext context) {
+    final knee = live.kneeDeg, torso = live.torsoDeg;
+    final white = FitText.label12.copyWith(color: Colors.white);
+    final framed = live.fullBodyVisible;
+    // 0 standing, 1 at the SQ-DEPTH angle.
+    final depth = knee == null
+        ? 0.0
+        : ((standDeg - knee) / (standDeg - live.depthTargetDeg)).clamp(
+            0.0,
+            1.0,
+          );
+    return Container(
+      width: 184,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xB3000000),
+        borderRadius: BorderRadius.circular(FitRadius.control),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: framed ? FitColors.plateGreen : FitColors.plateYellow,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  framed ? 'Đủ toàn thân' : 'Lùi lại để thấy toàn thân',
+                  style: white,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Text(
+                'Góc gối: ${knee == null ? '--' : '${knee.round()}°'}',
+                style: white,
+              ),
+              Text(
+                'Thân: ${torso == null ? '--' : '${torso.round()}°'}',
+                style: white,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              value: depth,
+              minHeight: 4,
+              backgroundColor: const Color(0x33FFFFFF),
+              color: live.depthReached ? FitColors.plateGreen : Colors.white,
+              semanticsLabel: 'Độ sâu',
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            live.depthReached
+                ? 'Đạt độ sâu'
+                : 'Mục tiêu ${live.depthTargetDeg.round()}°',
+            style: white.copyWith(
+              color: live.depthReached
+                  ? FitColors.plateGreen
+                  : FitColors.onDarkMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Countdown extends StatelessWidget {
+  const _Countdown(this.seconds);
+  final int seconds;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xB3000000),
+    child: Semantics(
+      liveRegion: true,
+      label: 'Bắt đầu sau $seconds giây',
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('$seconds', style: FitText.number(96, color: Colors.white)),
+          const SizedBox(height: 8),
+          Text(
+            'Chuẩn bị vào tư thế…',
+            style: FitText.body15.copyWith(color: Colors.white),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class SquatResultPage extends StatefulWidget {
   const SquatResultPage({
     super.key,
@@ -365,9 +541,17 @@ class SquatResultPage extends StatefulWidget {
     required this.onSave,
     required this.onClear,
     this.saveLabel = 'Lưu vào buổi tập',
+    this.retryHint = defaultRetryHint,
+    this.onAddFix,
   });
 
   final String saveLabel;
+
+  /// Adds a corrective to the member's next session; null hides the button.
+  final Future<void> Function(String faultCode, int exerciseId)? onAddFix;
+
+  /// Shown when nothing was counted: how to get in view for this exercise.
+  final String retryHint;
 
   final LiveRun run;
   final String exerciseName;
@@ -381,6 +565,19 @@ class SquatResultPage extends StatefulWidget {
 class _SquatResultPageState extends State<SquatResultPage> {
   final _manual = TextEditingController();
   bool _saving = false;
+  final _added = <int>{};
+
+  Future<void> _addFix(String code, FormFix fix) async {
+    try {
+      await widget.onAddFix!(code, fix.exerciseId);
+      if (mounted) setState(() => _added.add(fix.exerciseId));
+      _snack('Đã thêm vào buổi tập tới');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('Không thêm được bài, hãy thử lại');
+    }
+  }
 
   @override
   void dispose() {
@@ -443,18 +640,58 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  Text(
+                    a.verdict.label,
+                    style: FitText.section15.copyWith(
+                      color: switch (a.verdict) {
+                        FormVerdict.pass => FitColors.positive,
+                        FormVerdict.needsWork => FitColors.warn,
+                        FormVerdict.unknown => FitColors.t2,
+                      },
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   if (counted == 0)
-                    Text(
-                      'Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân rồi thử lại.',
-                      style: FitText.body15,
-                    ),
+                    Text(widget.retryHint, style: FitText.body15),
                   if (a.faults.isNotEmpty) ...[
                     const FitSectionTitle('Cần sửa'),
                     for (final f in a.faults) ...[
                       _faultCard(f),
                       const SizedBox(height: 10),
                     ],
+                  ],
+                  if (a.faults.any((f) => f.rule.fixes.isNotEmpty)) ...[
+                    const SizedBox(height: 6),
+                    const FitSectionTitle('Kế hoạch cải thiện'),
+                    for (final f in a.faults)
+                      for (final fix in f.rule.fixes) ...[
+                        // Stacked, not side by side: the button label does not fit beside a long name at 360 px.
+                        FitCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(fix.name, style: FitText.section15),
+                              Text(
+                                '${fix.sets} × ${fix.reps}',
+                                style: FitText.caption13,
+                              ),
+                              if (widget.onAddFix != null)
+                                TextButton(
+                                  onPressed: _added.contains(fix.exerciseId)
+                                      ? null
+                                      : () => _addFix(f.code, fix),
+                                  child: Text(
+                                    _added.contains(fix.exerciseId)
+                                        ? 'Đã thêm'
+                                        : 'Thêm vào buổi tập tới',
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                   ],
                   if (a.goodNote.isNotEmpty) ...[
                     const SizedBox(height: 6),
@@ -472,6 +709,13 @@ class _SquatResultPageState extends State<SquatResultPage> {
                         ),
                       ],
                     ),
+                  ],
+                  // Push-up reps carry elbow angles, not knee angles: no table there.
+                  if (a.reps.isNotEmpty &&
+                      a.reps.first.values.containsKey('minKneeDeg')) ...[
+                    const SizedBox(height: 8),
+                    const FitSectionTitle('Chi tiết từng lần'),
+                    FitCard(child: _RepTable(a)),
                   ],
                   const SizedBox(height: 20),
                   TextField(
@@ -538,4 +782,58 @@ class _SquatResultPageState extends State<SquatResultPage> {
       ],
     ),
   );
+}
+
+/// One row per counted squat rep; the result lists the fault codes that name it.
+class _RepTable extends StatelessWidget {
+  const _RepTable(this.analysis);
+  final SquatAnalysis analysis;
+
+  @override
+  Widget build(BuildContext context) {
+    String deg(double? v) => v == null ? '--' : '${v.round()}°';
+    Widget cell(String text, {TextStyle? style}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(text, style: style ?? FitText.body14),
+    );
+    return Table(
+      columnWidths: const {0: IntrinsicColumnWidth(), 4: FlexColumnWidth(1.6)},
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: [
+        TableRow(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: FitColors.line)),
+          ),
+          children: [
+            for (final head in ['Lần', 'Góc gối', 'Thân', 'Nhịp', 'Kết quả'])
+              cell(head, style: FitText.label12.copyWith(color: FitColors.t2)),
+          ],
+        ),
+        for (final rep in analysis.reps)
+          TableRow(
+            children: [
+              cell('${rep.index}  '),
+              cell(deg(rep.values['minKneeDeg'])),
+              cell(deg(rep.values['torsoAtBottomDeg'])),
+              cell(
+                '${rep.descentSeconds.toStringAsFixed(1).replaceAll('.', ',')}s',
+              ),
+              switch ([
+                for (final f in analysis.allFaults)
+                  if (f.reps.contains(rep.index)) f.code,
+              ]) {
+                [] => cell(
+                  'Đạt',
+                  style: FitText.body14.copyWith(color: FitColors.positive),
+                ),
+                final codes => cell(
+                  codes.join(', '),
+                  style: FitText.body14.copyWith(color: FitColors.negative),
+                ),
+              },
+            ],
+          ),
+      ],
+    );
+  }
 }

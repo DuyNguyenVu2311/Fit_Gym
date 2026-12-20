@@ -5,6 +5,7 @@ import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/home/check_in_sheet.dart';
 import 'package:fit_gym_mobile/features/home/home_tab.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -120,6 +121,7 @@ class _Fixture {
                   'soHiep': 2,
                   'soLan': 12,
                   'nghiGiay': 60,
+                  'tenBuoi': 'Legs',
                 },
               {
                 'maBaiTap': 9,
@@ -162,6 +164,12 @@ class _Fixture {
             'focusGroups': [],
             'missing': missing,
           });
+        case '/api/member/muscle-activity':
+          return _json([
+            {'group': 'Ngực', 'sets': 6, 'state': 'VuaTap'},
+            {'group': 'Lưng', 'sets': 4, 'state': 'DangHoiPhuc'},
+            {'group': 'Mông', 'sets': 0, 'state': 'ChuaTap'},
+          ]);
         case '/api/member/check-in-code':
           final index = codeRequests++;
           return codeResponses[index.clamp(0, codeResponses.length - 1)]();
@@ -182,6 +190,7 @@ Future<void> _pumpHome(
   WidgetTester tester,
   _Fixture f, {
   Size size = const Size(393, 852),
+  Future<void> Function()? onOpenNotices,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -195,7 +204,11 @@ Future<void> _pumpHome(
     MaterialApp(
       theme: buildFitTheme(),
       home: Scaffold(
-        body: HomeTab(apiClient: api, onOpenSchedule: () {}),
+        body: HomeTab(
+          apiClient: api,
+          onOpenSchedule: () {},
+          onOpenNotices: onOpenNotices,
+        ),
       ),
     ),
   );
@@ -228,12 +241,38 @@ Future<void> _pumpSheet(
 }
 
 void main() {
+  testWidgets('today card opens the muscle recovery map in a sheet', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture());
+    await tester.ensureVisible(find.text('Xem hồi phục nhóm cơ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem hồi phục nhóm cơ'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recovery')), findsOneWidget);
+    expect(
+      find.text('Cần nghỉ ngơi (vừa chịu tải): Ngực', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Đang hồi phục: Lưng', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Chưa ghi nhận: Mông', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Không đo độ mỏi thật'), findsOneWidget);
+  });
+
   testWidgets(
     'today session shows exercise count, set count and start button',
     (tester) async {
       await _pumpHome(tester, _Fixture());
       expect(find.text('3 bài'), findsOneWidget);
       expect(find.text('6 hiệp'), findsOneWidget);
+      // The session name from the schedule template leads the title.
+      expect(find.text('Legs · Đùi trước, Mông, Đùi sau'), findsOneWidget);
       expect(find.text('Bắt đầu buổi tập'), findsOneWidget);
       expect(find.text('AI Squat'), findsNothing);
       // Without the door-device key (a member release) Check-in opens the QR code directly.
@@ -244,6 +283,15 @@ void main() {
     },
   );
 
+  testWidgets('inside the member shell the hero leaves name and bell to the top bar', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture(), onOpenNotices: () async {});
+    expect(find.text('Fit_Gym Q9'), findsNothing);
+    expect(find.byTooltip('Thông báo'), findsNothing);
+    expect(find.text('Chào 7'), findsOneWidget);
+  });
+
   testWidgets('hero shows the gym, the member and the package card', (
     tester,
   ) async {
@@ -252,7 +300,7 @@ void main() {
     expect(find.text('Chào 7'), findsOneWidget); // last word of the name
     expect(find.text('Đang hiệu lực'), findsOneWidget);
     expect(find.text('2'), findsOneWidget); // failed face scans do not count
-    expect(find.text('80'), findsOneWidget);
+    expect(find.text('81'), findsOneWidget); // end day counts, like the web
     for (final label in ['Check-in', 'Khuôn mặt', 'Gia hạn', 'Lịch sử']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -263,6 +311,18 @@ void main() {
     );
     expect(find.text('Gói đang dùng'), findsNWidgets(2));
     expect(find.text('850.000 ₫'), findsOneWidget);
+  });
+
+  testWidgets('package card labels stay whole at 360 px', (tester) async {
+    await _pumpHome(tester, _Fixture(), size: const Size(360, 732));
+    for (final label in ['Lượt vào', 'Ngày còn lại', 'Ngày hết hạn']) {
+      final p = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(
+        p.size.width,
+        greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5),
+        reason: label,
+      );
+    }
   });
 
   testWidgets('completed today shows done state', (tester) async {
@@ -357,6 +417,20 @@ void main() {
   testWidgets('a complete profile shows no invite', (tester) async {
     await _pumpHome(tester, _Fixture());
     expect(find.text('Bổ sung hồ sơ để kế hoạch sát hơn'), findsNothing);
+  });
+
+  testWidgets('daily check-in card description caps at 2 lines', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture());
+    final card = find.byKey(const ValueKey('home-daily-checkin-card'));
+    final desc = tester.widget<Text>(
+      find.descendant(
+        of: card,
+        matching: find.textContaining('Cập nhật cân nặng'),
+      ),
+    );
+    expect(desc.maxLines, 2);
   });
 
   testWidgets('home fits a 360 px window', (tester) async {

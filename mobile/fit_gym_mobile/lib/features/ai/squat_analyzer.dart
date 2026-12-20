@@ -2,7 +2,14 @@ import 'dart:math';
 
 import 'pose_frame.dart';
 
-/// Thresholds and rules read from assets/ai/squat_rules.json.
+/// Thresholds and rules from SQL, served by GET /api/member/exercises/{id}/ai-rules.
+/// Placement and retry hints for a rules file that has none (the squat's side view).
+const defaultSetupHint =
+    'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, '
+    'thấy cả người từ đầu đến bàn chân, đủ sáng.';
+const defaultRetryHint =
+    'Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân rồi thử lại.';
+
 class SquatConfig {
   const SquatConfig({
     required this.version,
@@ -12,6 +19,9 @@ class SquatConfig {
     required this.standAboveDeg,
     required this.downBelowDeg,
     required this.rules,
+    this.setupHint = defaultSetupHint,
+    this.retryHint = defaultRetryHint,
+    this.minFaultReps = 2,
   });
 
   factory SquatConfig.fromJson(Map<String, dynamic> json) => SquatConfig(
@@ -25,12 +35,19 @@ class SquatConfig {
       for (final r in json['rules'] as List<dynamic>)
         SquatRule.fromJson(r as Map<String, dynamic>),
     ],
+    setupHint: json['setupHint'] as String? ?? defaultSetupHint,
+    retryHint: json['retryHint'] as String? ?? defaultRetryHint,
+    minFaultReps: json['minFaultReps'] as int? ?? 2,
   );
 
   final String version;
   final double minVisibility, missingSeconds, standAboveDeg, downBelowDeg;
   final int smoothWindow;
+
+  /// A per-rep fault is reported only when at least this many reps show it.
+  final int minFaultReps;
   final List<SquatRule> rules;
+  final String setupHint, retryHint;
 }
 
 class SquatRule {
@@ -44,6 +61,10 @@ class SquatRule {
     required this.severity,
     required this.advice,
     required this.good,
+    this.of = 'minKneeDeg',
+    this.window = 1,
+    this.minReps = 2,
+    this.fixes = const [],
   });
 
   factory SquatRule.fromJson(Map<String, dynamic> json) {
@@ -58,12 +79,27 @@ class SquatRule {
       severity: json['severity'] as int,
       advice: json['advice'] as String,
       good: json['good'] as String,
+      of: json['of'] as String? ?? 'minKneeDeg',
+      window: json['window'] as int? ?? 1,
+      minReps: json['minReps'] as int? ?? 2,
+      fixes: [
+        for (final f in json['fixes'] as List<dynamic>? ?? const [])
+          FormFix.fromJson(f as Map<String, dynamic>),
+      ],
     );
   }
+
+  /// Corrective exercises (BAI_SUA_LOI); suggestions only, added on request.
+  final List<FormFix> fixes;
 
   final String code, name, metric, unit, advice, good;
   final double? max, min;
   final int severity;
+
+  /// depthLossDeg only: the per-rep angle compared, how many reps are averaged
+  /// at each end of the set, and the fewest reps the rule needs.
+  final String of;
+  final int window, minReps;
 
   bool passes(double value) =>
       (max == null || value <= max!) && (min == null || value >= min!);
@@ -72,33 +108,57 @@ class SquatRule {
       max != null ? '≤ ${_fmt(max!)}$unit' : '≥ ${_fmt(min!)}$unit';
 }
 
+class FormFix {
+  const FormFix({
+    required this.exerciseId,
+    required this.name,
+    required this.sets,
+    required this.reps,
+    this.source = '',
+  });
+
+  factory FormFix.fromJson(Map<String, dynamic> json) => FormFix(
+    exerciseId: json['exerciseId'] as int,
+    name: json['name'] as String,
+    sets: json['sets'] as int,
+    reps: json['reps'] as int,
+    source: json['source'] as String? ?? '',
+  );
+
+  final int exerciseId, sets, reps;
+  final String name, source;
+}
+
+/// Đạt, Cần chỉnh, or Không đánh giá được (too few reps to see a repeated fault).
+enum FormVerdict {
+  pass('Đạt'),
+  needsWork('Cần chỉnh'),
+  unknown('Không đánh giá được');
+
+  const FormVerdict(this.label);
+  final String label;
+}
+
 String _fmt(double v) => v == v.roundToDouble()
     ? v.toInt().toString()
     : v.toStringAsFixed(v.abs() < 1 ? 3 : 1).replaceAll('.', ',');
 
-/// Measurements of one counted rep (1-based [index]).
+/// Measurements of one counted rep (1-based [index]), keyed by rule metric name.
 class SquatRep {
   const SquatRep({
     required this.index,
     required this.startMs,
     required this.bottomMs,
     required this.endMs,
-    required this.minKneeDeg,
-    required this.torsoAtBottomDeg,
-    required this.heelRiseRatio,
+    required this.values,
   });
 
   final int index, startMs, bottomMs, endMs;
-  final double minKneeDeg, torsoAtBottomDeg, heelRiseRatio;
+  final Map<String, double> values;
   double get descentSeconds => (bottomMs - startMs) / 1000;
 
-  double? metric(String name) => switch (name) {
-    'minKneeDeg' => minKneeDeg,
-    'torsoAtBottomDeg' => torsoAtBottomDeg,
-    'heelRiseRatio' => heelRiseRatio,
-    'descentSeconds' => descentSeconds,
-    _ => null,
-  };
+  double? metric(String name) =>
+      name == 'descentSeconds' ? descentSeconds : values[name];
 }
 
 class SquatFault {
@@ -121,8 +181,10 @@ class SquatAnalysis {
     required this.confidence,
     required this.frames,
     required this.version,
+    this.verdict = FormVerdict.unknown,
   });
 
+  final FormVerdict verdict;
   final List<SquatRep> reps;
   final List<SquatFault> allFaults;
   final String goodNote, version;
@@ -139,15 +201,103 @@ class SquatAnalysis {
 
 enum SquatStatus { waiting, tracking, notVisible }
 
+/// What the live HUD shows for the latest frame.
+class LiveFormTelemetry {
+  const LiveFormTelemetry({
+    this.kneeDeg,
+    this.torsoDeg,
+    this.fullBodyVisible = false,
+    this.depthTargetDeg = 100,
+  });
+
+  /// Smoothed knee angle and torso lean; null when the side is not visible.
+  final double? kneeDeg, torsoDeg;
+  final bool fullBodyVisible;
+
+  /// SQ-DEPTH pass.max: the knee angle a rep must reach.
+  final double depthTargetDeg;
+
+  bool get depthReached => kneeDeg != null && kneeDeg! <= depthTargetDeg;
+}
+
+/// A live form check fed one camera frame at a time (Squat, Push-up).
+abstract interface class FormAnalyzer {
+  SquatStatus get status;
+  int get repCount;
+  void add(PoseFrame frame);
+  SquatAnalysis finish();
+}
+
+/// Applies [config]'s rules to counted [reps]: per-rep rules list the failing
+/// reps, depthLossDeg compares the first and last reps of the set.
+SquatAnalysis analyzeReps(
+  SquatConfig config,
+  List<SquatRep> reps,
+  List<PoseFrame> frames,
+  double confidence,
+) {
+  final faults = <SquatFault>[];
+  final good = <String>[];
+  for (final rule in config.rules) {
+    if (rule.metric == 'depthLossDeg') {
+      if (reps.length < rule.minReps) continue;
+      double mean(Iterable<SquatRep> rs) =>
+          rs.map((r) => r.metric(rule.of)!).reduce((a, b) => a + b) /
+          rule.window;
+      final loss =
+          mean(reps.skip(reps.length - rule.window)) -
+          mean(reps.take(rule.window));
+      rule.passes(loss)
+          ? good.add(rule.good)
+          : faults.add(SquatFault(rule, [reps.last.index], loss));
+      continue;
+    }
+    final failed = reps
+        .where((r) => !rule.passes(r.metric(rule.metric)!))
+        .toList();
+    if (failed.isEmpty) {
+      if (reps.isNotEmpty) good.add(rule.good);
+      continue;
+    }
+    // One stray rep is noise, not a habit: neither reported nor praised.
+    if (failed.length < config.minFaultReps) continue;
+    final values = failed.map((r) => r.metric(rule.metric)!);
+    faults.add(
+      SquatFault(rule, [
+        for (final r in failed) r.index,
+      ], rule.max != null ? values.reduce(max) : values.reduce(min)),
+    );
+  }
+  faults.sort(
+    (a, b) => (b.reps.length * b.rule.severity).compareTo(
+      a.reps.length * a.rule.severity,
+    ),
+  );
+  return SquatAnalysis(
+    reps: List.unmodifiable(reps),
+    allFaults: faults,
+    goodNote: good.take(2).join(' '),
+    confidence: confidence,
+    frames: List.unmodifiable(frames),
+    version: config.version,
+    verdict: reps.length < config.minFaultReps
+        ? FormVerdict.unknown
+        : faults.isEmpty
+        ? FormVerdict.pass
+        : FormVerdict.needsWork,
+  );
+}
+
 /// Side-view squat analysis: smoothing, rep counting with hysteresis
 /// (stand above / down below thresholds) and the rules in [SquatConfig].
-class SquatAnalyzer {
+class SquatAnalyzer implements FormAnalyzer {
   SquatAnalyzer(this.config);
 
   final SquatConfig config;
   final List<PoseFrame> _frames = [];
   final List<double> _window = [];
   final List<SquatRep> _reps = [];
+  @override
   SquatStatus status = SquatStatus.waiting;
   int? _lastSeenMs, _firstMs;
   double _visibilitySum = 0;
@@ -160,14 +310,23 @@ class SquatAnalyzer {
   int _bottomMs = 0;
   double _standHeelY = 0, _bodyHeight = 1;
 
+  @override
   int get repCount => _reps.length;
   double? lastKneeDeg;
 
+  late final double _depthTarget =
+      config.rules.where((r) => r.code == 'SQ-DEPTH').firstOrNull?.max ?? 100;
+  late LiveFormTelemetry telemetry = LiveFormTelemetry(
+    depthTargetDeg: _depthTarget,
+  );
+
+  @override
   void add(PoseFrame frame) {
     _firstMs ??= frame.ms;
     _frames.add(frame);
     final side = _side(frame);
     if (side == null) {
+      telemetry = LiveFormTelemetry(depthTargetDeg: _depthTarget);
       final since = _lastSeenMs ?? _firstMs!;
       if (frame.ms - since > config.missingSeconds * 1000) {
         status = SquatStatus.notVisible;
@@ -179,11 +338,17 @@ class SquatAnalyzer {
     _accepted++;
     _visibilitySum += side.visibility;
 
-    _window.add(_angle(side.hip, side.knee, side.ankle));
+    _window.add(angleDeg(side.hip, side.knee, side.ankle));
     if (_window.length > config.smoothWindow) _window.removeAt(0);
     final knee = _window.reduce((a, b) => a + b) / _window.length;
     lastKneeDeg = knee;
     final torso = _fromVertical(side.hip, side.shoulder);
+    telemetry = LiveFormTelemetry(
+      kneeDeg: knee,
+      torsoDeg: torso,
+      fullBodyVisible: true,
+      depthTargetDeg: _depthTarget,
+    );
 
     if (knee >= config.standAboveDeg) {
       if (_down) {
@@ -193,9 +358,11 @@ class SquatAnalyzer {
             startMs: _leftStandMs,
             bottomMs: _bottomMs,
             endMs: frame.ms,
-            minKneeDeg: _minKnee,
-            torsoAtBottomDeg: _torsoAtBottom,
-            heelRiseRatio: max(0, (_standHeelY - _minHeelY) / _bodyHeight),
+            values: {
+              'minKneeDeg': _minKnee,
+              'torsoAtBottomDeg': _torsoAtBottom,
+              'heelRiseRatio': max(0, (_standHeelY - _minHeelY) / _bodyHeight),
+            },
           ),
         );
         _down = false;
@@ -216,46 +383,13 @@ class SquatAnalyzer {
     if (knee < config.downBelowDeg) _down = true;
   }
 
-  SquatAnalysis finish() {
-    final faults = <SquatFault>[];
-    final good = <String>[];
-    for (final rule in config.rules) {
-      if (rule.metric == 'depthLossDeg') {
-        if (_reps.length < 2) continue;
-        final loss = _reps.last.minKneeDeg - _reps.first.minKneeDeg;
-        rule.passes(loss)
-            ? good.add(rule.good)
-            : faults.add(SquatFault(rule, [_reps.last.index], loss));
-        continue;
-      }
-      final failed = _reps
-          .where((r) => !rule.passes(r.metric(rule.metric)!))
-          .toList();
-      if (failed.isEmpty) {
-        if (_reps.isNotEmpty) good.add(rule.good);
-        continue;
-      }
-      final values = failed.map((r) => r.metric(rule.metric)!);
-      faults.add(
-        SquatFault(rule, [
-          for (final r in failed) r.index,
-        ], rule.max != null ? values.reduce(max) : values.reduce(min)),
-      );
-    }
-    faults.sort(
-      (a, b) => (b.reps.length * b.rule.severity).compareTo(
-        a.reps.length * a.rule.severity,
-      ),
-    );
-    return SquatAnalysis(
-      reps: List.unmodifiable(_reps),
-      allFaults: faults,
-      goodNote: good.take(2).join(' '),
-      confidence: _accepted == 0 ? 0 : _visibilitySum / _accepted,
-      frames: List.unmodifiable(_frames),
-      version: config.version,
-    );
-  }
+  @override
+  SquatAnalysis finish() => analyzeReps(
+    config,
+    _reps,
+    _frames,
+    _accepted == 0 ? 0 : _visibilitySum / _accepted,
+  );
 
   /// The body side facing the camera, if all its joints are visible enough.
   _Side? _side(PoseFrame f) {
@@ -284,7 +418,7 @@ class _Side {
 }
 
 /// Angle at [b] between b→a and b→c, in degrees.
-double _angle(Joint a, Joint b, Joint c) {
+double angleDeg(Joint a, Joint b, Joint c) {
   final v1 = Point(a.x - b.x, a.y - b.y), v2 = Point(c.x - b.x, c.y - b.y);
   final cos = (v1.x * v2.x + v1.y * v2.y) / (v1.magnitude * v2.magnitude);
   return acos(cos.clamp(-1.0, 1.0)) * 180 / pi;

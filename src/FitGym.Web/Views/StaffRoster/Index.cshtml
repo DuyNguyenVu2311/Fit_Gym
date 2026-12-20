@@ -1,0 +1,140 @@
+@model FitGym.Web.Features.Accounts.StaffRosterViewModel
+@using FitGym.Application.Security
+@{
+    ViewData["Title"] = "Nhân sự & lịch phân ca";
+    var activeStaff = Model.Staff.Where(x => x.DangLam).ToList();
+    var days = Enumerable.Range(0, 14).Select(i => Model.WeekStart.AddDays(i)).ToList();
+}
+
+<div class="page-heading">
+    <div>
+        <h1>Nhân sự & lịch phân ca</h1>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="status">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<section class="fit-card mb-3">
+    <h2 class="h6 mb-3">Thêm nhân sự</h2>
+    <form asp-action="SaveStaff" method="post" class="registration-fields">
+        <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+        <div>
+            <label class="form-label" for="hoTen">Họ và tên</label>
+            <input id="hoTen" name="hoTen" class="form-control" maxlength="200" required />
+        </div>
+        <div>
+            <label class="form-label" for="soDienThoai">Số điện thoại</label>
+            <input id="soDienThoai" name="soDienThoai" class="form-control" pattern="0[0-9]{9}" maxlength="10" required />
+        </div>
+        <button class="btn btn-fitgym" type="submit">Thêm nhân sự</button>
+    </form>
+
+    <div class="table-responsive mt-3">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th>Họ và tên</th><th>Số điện thoại</th><th>Trạng thái</th><th class="text-end">Cập nhật</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var person in Model.Staff)
+            {
+                <tr>
+                    <td>@person.HoTen</td>
+                    <td>@person.SoDienThoai</td>
+                    <td>@(person.DangLam ? "Đang làm" : "Nghỉ việc")</td>
+                    <td class="text-end">
+                        <form asp-action="SaveStaff" method="post" class="d-inline">
+                            <input type="hidden" name="maNhanSu" value="@person.MaNhanSu" />
+                            <input type="hidden" name="hoTen" value="@person.HoTen" />
+                            <input type="hidden" name="soDienThoai" value="@person.SoDienThoai" />
+                            <input type="hidden" name="dangLam" value="@(person.DangLam ? "false" : "true")" />
+                            <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                            <button class="btn btn-sm btn-outline-secondary" type="submit">@(person.DangLam ? "Đánh dấu nghỉ" : "Kích hoạt lại")</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="fit-card">
+    <div class="collection-header work-list-header">
+        <h2 class="h6 mb-0">Lịch phân ca 14 ngày (@Model.WeekStart.ToString("dd/MM") – @Model.WeekStart.AddDays(13).ToString("dd/MM/yyyy"))</h2>
+        <div>
+            <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-weekStart="@Model.WeekStart.AddDays(-7).ToString("yyyy-MM-dd")">Tuần trước</a>
+            <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-weekStart="@Model.WeekStart.AddDays(7).ToString("yyyy-MM-dd")">Tuần sau</a>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th>Ngày</th><th>Ca sáng (06:00–14:00)</th><th>Ca chiều (14:00–22:00)</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var day in days)
+            {
+                var morning = Model.Schedules.FirstOrDefault(x => x.Ngay.Date == day && x.Ca == StaffPinRules.ShiftMorning);
+                var afternoon = Model.Schedules.FirstOrDefault(x => x.Ngay.Date == day && x.Ca == StaffPinRules.ShiftAfternoon);
+                <tr>
+                    <td class="text-nowrap">@day.ToString("dd/MM/yyyy (ddd)")</td>
+                    <td>
+                        @if (morning is not null)
+                        {
+                            <span>@morning.HoTen</span>
+                            <form asp-action="DeleteShift" method="post" class="d-inline ms-2">
+                                <input type="hidden" name="maLich" value="@morning.MaLich" />
+                                <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
+                            </form>
+                        }
+                        else if (activeStaff.Count > 0)
+                        {
+                            <form asp-action="AssignShift" method="post" class="d-flex gap-2">
+                                <input type="hidden" name="ngay" value="@day.ToString("yyyy-MM-dd")" />
+                                <input type="hidden" name="ca" value="@StaffPinRules.ShiftMorning" />
+                                <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                                <select name="maNhanSu" class="form-select form-select-sm">
+                                    @foreach (var s in activeStaff) { <option value="@s.MaNhanSu">@s.HoTen</option> }
+                                </select>
+                                <button class="btn btn-sm btn-outline-dark" type="submit">Xếp</button>
+                            </form>
+                        }
+                    </td>
+                    <td>
+                        @if (afternoon is not null)
+                        {
+                            <span>@afternoon.HoTen</span>
+                            <form asp-action="DeleteShift" method="post" class="d-inline ms-2">
+                                <input type="hidden" name="maLich" value="@afternoon.MaLich" />
+                                <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
+                            </form>
+                        }
+                        else if (activeStaff.Count > 0)
+                        {
+                            <form asp-action="AssignShift" method="post" class="d-flex gap-2">
+                                <input type="hidden" name="ngay" value="@day.ToString("yyyy-MM-dd")" />
+                                <input type="hidden" name="ca" value="@StaffPinRules.ShiftAfternoon" />
+                                <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
+                                <select name="maNhanSu" class="form-select form-select-sm">
+                                    @foreach (var s in activeStaff) { <option value="@s.MaNhanSu">@s.HoTen</option> }
+                                </select>
+                                <button class="btn btn-sm btn-outline-dark" type="submit">Xếp</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>

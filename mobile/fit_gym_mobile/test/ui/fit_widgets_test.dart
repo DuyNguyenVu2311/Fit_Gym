@@ -68,6 +68,18 @@ void main() {
     );
   });
 
+  test('BodyFigure uses the phase-image palette on light cards', () {
+    // Same colours as the phase images (docs/QUY_TAC_ANH_PHA_CO.md).
+    expect(musclePrimary, const Color(0xFFD32F2F));
+    expect(muscleSecondary, const Color(0xFFF57C00));
+    expect(muscleOther, const Color(0xFF9A9A9A));
+    const figure = BodyFigure(fills: {});
+    expect(figure.empty, muscleOther);
+    // Skin is neutral grey, no beige cast.
+    final b = figure.base;
+    expect(b.r == b.g && b.g == b.b, isTrue);
+  });
+
   testWidgets('BodyFigure paints thumbnails and the dark card', (tester) async {
     final fills = highlight({MuscleGroup.back}, FitColors.plateRed);
     await tester.pumpWidget(
@@ -97,5 +109,31 @@ void main() {
     await tester.tap(find.byType(FitButton));
     await tester.pump();
     expect(taps, 0);
+  });
+
+  test('FitColors defines approved Volt Track palette tokens', () {
+    expect(FitColors.bg, const Color(0xFFF4F5F2));
+    expect(FitColors.t1, const Color(0xFF111418));
+    expect(FitColors.darkBg, const Color(0xFF0B0D10));
+    expect(FitColors.volt, const Color(0xFFC6F432));
+    expect(FitColors.onVolt, const Color(0xFF0B0D10));
+    expect(FitColors.accent, const Color(0xFF365314));
+  });
+
+  testWidgets('FitButton primary uses volt background and dark text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(FitButton(label: 'Đăng nhập', onPressed: () {})),
+    );
+    final container = tester.widget<AnimatedContainer>(
+      find.descendant(
+        of: find.byType(FitButton),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    expect((container.decoration! as BoxDecoration).color, FitColors.volt);
+    final label = tester.widget<Text>(find.text('Đăng nhập'));
+    expect(label.style?.color, FitColors.onVolt);
   });
 }

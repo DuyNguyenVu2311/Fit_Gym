@@ -521,3 +521,34 @@ BaoCao/[[]4] Huong dan viet DACN.doc
 src/FitGym.Api/models/
 # Playwright CLI session files
 .playwright-cli/
+
+# Raw Veo videos and offline AI eval Python venv/videos
+tools/visuals/raw/
+tools/ai_eval/videos_*/
+.venv-ai-eval/
+graphify-out/cache/
+.claude-live.log
+
+# Tài liệu làm việc nội bộ và tài liệu báo cáo: giữ trên máy, không đưa lên GitHub
+BaoCao/
+AGENTS.md
+PROJECT_KNOWLEDGE_BASE.md
+docs/handoff/
+docs/superpowers/
+docs/*_HANDOFF.md
+docs/NHAT_KY_*.md
+docs/GEMINI_*.md
+docs/PROMPT_DAN_GEMINI.md
+docs/HUONG_DAN_LAM_CLIP_AI_GEMINI.md
+docs/QUYET_DINH_*.md
+docs/KE_HOACH_*.md
+docs/SO_DO_DU_AN.md
+tools/visuals/make_prompts.py
+tools/visuals/ingest_gemini_image.py
+tools/visuals/test_make_prompts.py
+tools/visuals/split_sheet.py
+tools/visuals/test_split_sheet.py
+graphify-out/
+.agents/
+.codex/
+.codex-build/

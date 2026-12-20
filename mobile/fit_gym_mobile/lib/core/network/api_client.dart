@@ -5,19 +5,23 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 
 import '../../features/member/member_models.dart';
+import '../../features/member/freeze_models.dart';
 import '../../features/member/renewal_models.dart';
 import '../../features/member/training_models.dart';
 import '../../features/member/plan_models.dart';
+import '../../features/member/progress_models.dart';
+import '../../features/nutrition/nutrition_models.dart';
 import '../../features/organization/organization_brand.dart';
 import '../../features/onboarding/onboarding_models.dart';
 import '../../features/workout/workout_models.dart';
 import 'token_store.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.code});
 
   final String message;
   final int? statusCode;
+  final String? code;
 
   @override
   String toString() => message;
@@ -43,6 +47,7 @@ class ApiClient {
   String? _refreshToken;
   Future<bool>? _refreshing;
   void Function()? onSessionExpired;
+  void Function()? onPasswordChangeRequired;
 
   Future<OrganizationBrand> loadBrand() async {
     final response = await _client
@@ -73,6 +78,13 @@ class ApiClient {
           }),
         )
         .timeout(const Duration(seconds: 12));
+    if (response.statusCode == 403) {
+      throw ApiException(
+        _message(response) ??
+            'Tài khoản nhân viên hoặc quản lý đăng nhập trên trang web.',
+        statusCode: 403,
+      );
+    }
     if (response.statusCode == 423) {
       throw ApiException(
         _message(response) ??
@@ -177,7 +189,51 @@ class ApiClient {
     }
   }
 
-  void logout() => unawaited(clearSession().catchError((Object _) {}));
+  void logout() {
+    final token = _accessToken;
+    if (token != null) {
+      unawaited(
+        _client
+            .post(
+              Uri.parse('$baseUrl/api/auth/logout'),
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Accept': 'application/json',
+              },
+            )
+            .timeout(const Duration(seconds: 6))
+            .catchError((Object _) => http.Response('', 204)),
+      );
+    }
+    unawaited(clearSession().catchError((Object _) {}));
+  }
+
+  Future<String> forgotPassword(String phoneNumber, {String? note}) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/api/auth/forgot-password'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: jsonEncode({
+            'phoneNumber': phoneNumber.trim(),
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        _message(response) ?? 'Không gửi được yêu cầu đặt lại mật khẩu.',
+        statusCode: response.statusCode,
+        code: _code(response),
+      );
+    }
+    final json =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    return (json['message'] as String?) ??
+        'Nếu số điện thoại đã đăng ký tài khoản hội viên, yêu cầu đặt lại mật khẩu đã được gửi tới nhân viên phòng tập.';
+  }
 
   Future<void> _enqueueStorage(Future<void> Function() action) {
     final task = _storageTask.then((_) => action());
@@ -246,20 +302,159 @@ class ApiClient {
         '/api/member/training-sessions/$sessionId/sets/$exerciseId/$setNumber',
       );
 
+  /// Stores one form check in KET_QUA_PHAN_TICH_AI with its fault counts (CHI_TIET_LOI_AI).
+  /// [sessionId] null is a practice run from the library, owned by the member.
   Future<void> saveAnalysis(
-    int sessionId, {
+    int? sessionId, {
     required int exerciseId,
     required int reps,
     required double confidence,
     required String note,
     required String modelVersion,
-  }) => _post('/api/member/training-sessions/$sessionId/analyses', {
-    'exerciseId': exerciseId,
-    'reps': reps,
-    'confidence': double.parse(confidence.toStringAsFixed(4)),
-    'note': note,
-    'modelVersion': modelVersion,
-  });
+    int? manualReps,
+    double? fps,
+    String? device,
+    List<({String code, int count})> faults = const [],
+  }) => _post(
+    sessionId == null
+        ? '/api/member/analyses'
+        : '/api/member/training-sessions/$sessionId/analyses',
+    {
+      'exerciseId': exerciseId,
+      'reps': reps,
+      'confidence': double.parse(confidence.toStringAsFixed(4)),
+      'note': note,
+      'modelVersion': modelVersion,
+      'manualReps': manualReps,
+      if (fps != null) 'fps': double.parse(fps.toStringAsFixed(1)),
+      'device': device,
+      'faults': [
+        for (final f in faults) {'code': f.code, 'count': f.count},
+      ],
+    },
+  );
+
+  /// Form rules of an AI-checked exercise from SQL, in the shape SquatConfig.fromJson reads.
+  Future<Map<String, dynamic>> aiRules(int exerciseId) async =>
+      await _get('/api/member/exercises/$exerciseId/ai-rules')
+          as Map<String, dynamic>;
+
+  /// Adds a corrective of [faultCode] to the next scheduled session (BAI_THEM_BUOI_TAP); returns that session's id.
+  Future<int> addCorrective(String faultCode, int exerciseId) async =>
+      ((await _post('/api/member/correctives', {
+            'faultCode': faultCode,
+            'exerciseId': exerciseId,
+          })) as Map<String, dynamic>)['sessionId']
+          as int;
+
+  /// Weekly sets per group, AI faults per week, weight trend and today's rest check-in.
+  Future<ProgressInsights> progressInsights() async =>
+      ProgressInsights.fromJson(
+        await _get('/api/member/progress/insights') as Map<String, dynamic>,
+      );
+
+  Future<NutritionProfileModel> nutritionProfile() async =>
+      NutritionProfileModel.fromJson(
+        await _get('/api/member/nutrition/profile') as Map<String, dynamic>,
+      );
+
+  Future<NutritionProfileModel> saveNutritionProfile(
+    NutritionProfileUpdateModel profile,
+  ) async => NutritionProfileModel.fromJson(
+    await _put('/api/member/nutrition/profile', profile.toJson())
+        as Map<String, dynamic>,
+  );
+
+  Future<NutritionWeekModel> nutritionWeek({DateTime? start}) async =>
+      NutritionWeekModel.fromJson(
+        await _get('/api/member/nutrition/week${nutritionDayQuery(start)}')
+            as Map<String, dynamic>,
+      );
+
+  Future<NutritionWeekModel> createNutritionWeek(DateTime start) async =>
+      NutritionWeekModel.fromJson(
+        await _post('/api/member/nutrition/week', {
+          'start': start.toIso8601String().substring(0, 10),
+        }) as Map<String, dynamic>,
+      );
+
+  Future<void> updateNutritionMeal(
+    int mealId,
+    NutritionMealStatusUpdateModel update,
+  ) => _put(
+    '/api/member/nutrition/meals/$mealId',
+    update.toJson(),
+    allowNoContent: true,
+  );
+
+  Future<List<NutritionPriceModel>> nutritionPrices() async => [
+    for (final price in await _get('/api/member/nutrition/prices') as List)
+      NutritionPriceModel.fromJson(price as Map<String, dynamic>),
+  ];
+
+  Future<void> saveNutritionPrice(NutritionPriceUpdateModel price) => _put(
+    '/api/member/nutrition/prices',
+    price.toJson(),
+    allowNoContent: true,
+  );
+
+  Future<List<NutritionSafetyAlertModel>> nutritionWarnings({
+    DateTime? start,
+  }) async => [
+    for (final alert in await _get(
+      '/api/member/nutrition/warnings${nutritionDayQuery(start)}',
+    ) as List)
+      NutritionSafetyAlertModel.fromJson(alert as Map<String, dynamic>),
+  ];
+
+  /// Saves today's rest check-in (CHECKIN_NGHI_NGOI, hội viên tự khai) and returns whether to train lighter.
+  Future<RecoveryAdvice> saveRecovery(
+    double sleepHours,
+    int energy,
+    int soreness, {
+    String? health,
+    int? mood,
+    double? weightKg,
+    List<MuscleSorenessEntry>? muscleSoreness,
+  }) async => RecoveryAdvice.fromJson(
+    await _post('/api/member/recovery-checkins', {
+      'sleepHours': sleepHours,
+      'energy': energy,
+      'soreness': soreness,
+      'health': ?health,
+      'mood': ?mood,
+      'weightKg': ?weightKg,
+      if (muscleSoreness != null && muscleSoreness.isNotEmpty)
+        'muscleSoreness': [for (final x in muscleSoreness) x.toJson()],
+    }) as Map<String, dynamic>,
+  );
+
+  Future<DailyCheckInToday> loadDailyCheckInToday() async =>
+      DailyCheckInToday.fromJson(
+        await _get('/api/member/daily-checkin/today') as Map<String, dynamic>,
+      );
+
+  Future<void> deferDailyCheckIn() =>
+      _post('/api/member/daily-checkin/defer', {}, allowNoContent: true);
+
+  Future<MemberSettings> settings() async => MemberSettings.fromJson(
+    await _get('/api/member/settings') as Map<String, dynamic>,
+  );
+
+  Future<void> saveSettings(MemberSettings settings) =>
+      _put('/api/member/settings', settings.toJson(), allowNoContent: true);
+
+  /// Ids of the notices the member has read (THONG_BAO_DA_DOC).
+  Future<Set<String>> loadReadNoticeIds() async =>
+      ((await _get('/api/member/notifications/read')) as List<dynamic>)
+          .cast<String>()
+          .toSet();
+
+  Future<void> markNoticesRead(Iterable<String> ids) => _post(
+    '/api/member/notifications/read',
+    {'ids': ids.toList()},
+    allowNoContent: true,
+  );
 
   static const faceConsentVersion = 'FITGYM-FACE-CONSENT-001';
 
@@ -362,6 +557,23 @@ class ApiClient {
       'startedAtUtc': startedAt.toUtc().toIso8601String(),
     }) as Map<String, dynamic>,
   );
+
+  Future<List<MemberFreeze>> loadFreezes() async => [
+    for (final row in await _get('/api/member/freezes') as List<dynamic>)
+      MemberFreeze.fromJson(row as Map<String, dynamic>),
+  ];
+
+  Future<int> requestFreeze(FreezeRequest request) async =>
+      (await _post('/api/member/freezes', request.toJson())
+              as Map<String, dynamic>)['id']
+          as int;
+
+  Future<PlanProgress?> loadPlanProgress() async {
+    final row = await _get('/api/member/progress/plan', allowNoContent: true);
+    return row == null
+        ? null
+        : PlanProgress.fromJson(row as Map<String, dynamic>);
+  }
 
   Future<MemberProgress> loadProgress(String period) async =>
       MemberProgress.fromJson(
@@ -586,11 +798,33 @@ class ApiClient {
       _expireSession();
       throw const ApiException('Phiên đăng nhập đã hết hạn.', statusCode: 401);
     }
+    if (response.statusCode == 403) {
+      final code = _code(response);
+      if (code == 'PASSWORD_CHANGE_REQUIRED') {
+        onPasswordChangeRequired?.call();
+      }
+      throw ApiException(
+        _message(response) ?? 'Không có quyền thực hiện thao tác này.',
+        statusCode: 403,
+        code: code,
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         _message(response) ?? 'Không thể xử lý yêu cầu.',
         statusCode: response.statusCode,
+        code: _code(response),
       );
+    }
+  }
+
+  String? _code(http.Response response) {
+    try {
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return body['code'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 

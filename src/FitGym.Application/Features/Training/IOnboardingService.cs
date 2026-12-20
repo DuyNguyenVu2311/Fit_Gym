@@ -11,7 +11,7 @@ public static class OnboardingOptions
 {
     public static readonly string[] Genders = ["Nam", "Nữ", "Khác"];
     public static readonly string[] Levels = ["Mới bắt đầu", "Trung bình", "Nâng cao"];
-    public static readonly string[] Goals = ["Giảm mỡ", "Tăng cơ", "Tăng sức bền", "Duy trì thể lực"];
+    public static readonly string[] Goals = ["Giảm mỡ", "Tăng cơ", "Duy trì sức khỏe"];
     public static readonly string[] Places = ["PhongGym", "TaiNha"];
 }
 

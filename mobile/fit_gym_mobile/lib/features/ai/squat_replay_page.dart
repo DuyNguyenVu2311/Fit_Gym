@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'pose_frame.dart';
@@ -79,8 +81,20 @@ class _SquatReplayPageState extends State<SquatReplayPage> {
   @override
   Widget build(BuildContext context) {
     final rep = _currentRep;
+    final hasFault = rep != null && _faultReps.contains(rep.index);
+    final totalReps = widget.analysis.reps.length;
+    final cleanReps = max(0, totalReps - _faultReps.length);
+    final cleanRatio = totalReps == 0 ? 0.0 : cleanReps / totalReps;
+    final ringColor = totalReps == 0
+        ? FitColors.t3
+        : _faultReps.isEmpty
+        ? FitColors.positive
+        : FitColors.warn;
     final first = _frames.isEmpty ? 0 : _frames.first.ms;
     final span = _frames.isEmpty ? 1 : max(1, _frames.last.ms - first);
+    final statusLabel = rep == null
+        ? 'Đứng'
+        : 'Lần ${rep.index}${hasFault ? ' · có lỗi' : ''}';
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -90,128 +104,300 @@ class _SquatReplayPageState extends State<SquatReplayPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                 children: [
-                  Text(
-                    'Mô hình minh họa, không phải ảnh của bạn. Kéo để xoay.',
-                    style: FitText.caption13,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final (label, value) in const [
-                        ('Cơ bắp', true),
-                        ('Khung xương', false),
-                      ])
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: _muscles == value,
-                          onSelected: (_) => setState(() => _muscles = value),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  GestureDetector(
-                    key: const ValueKey('replay-canvas'),
-                    onPanUpdate: (d) => setState(() {
-                      _yaw += d.delta.dx * 0.01;
-                      _pitch = (_pitch + d.delta.dy * 0.01).clamp(-0.8, 0.8);
-                    }),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: FitColors.raised,
-                          borderRadius: BorderRadius.circular(FitRadius.card),
-                        ),
-                        child: _frames.isEmpty
-                            ? Center(
-                                child: Text(
-                                  'Không có khung hình để xem lại',
-                                  style: FitText.body14,
-                                ),
-                              )
-                            : CustomPaint(
-                                painter: _BodyPainter(
-                                  _frames[_index],
-                                  yaw: _yaw,
-                                  pitch: _pitch,
-                                  muscles: _muscles,
-                                  fault:
-                                      rep != null &&
-                                      _faultReps.contains(rep.index),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    rep == null
-                        ? 'Đứng'
-                        : 'Lần ${rep.index}${_faultReps.contains(rep.index) ? ' · có lỗi' : ''}',
-                    style: FitText.body14,
-                  ),
-                  // Red ticks mark the bottom of reps with a fault.
-                  SizedBox(
-                    height: 10,
-                    child: LayoutBuilder(
-                      builder: (context, box) => Stack(
+                  FitStaggerEntrance(
+                    index: 0,
+                    child: FitCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
                         children: [
-                          for (final r in widget.analysis.reps)
-                            if (_faultReps.contains(r.index))
-                              Positioned(
-                                left:
-                                    24 +
-                                    (box.maxWidth - 48) *
-                                        (r.bottomMs - first) /
-                                        span,
-                                child: Container(
-                                  width: 3,
-                                  height: 10,
-                                  color: FitColors.negative,
-                                ),
+                          FitProgressRing(
+                            progress: cleanRatio,
+                            size: 52,
+                            strokeWidth: 5,
+                            color: ringColor,
+                            semanticsLabel: '$cleanReps trên $totalReps lần đạt',
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '$cleanReps/$totalReps',
+                                style: FitText.number(15, color: ringColor),
                               ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    statusLabel,
+                                    style: FitText.number(
+                                      24,
+                                      color: hasFault
+                                          ? FitColors.negative
+                                          : FitColors.t1,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Mô hình minh họa, không phải ảnh của bạn. Kéo để xoay.',
+                                  style: FitText.caption13,
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  Slider(
-                    value: _index.toDouble(),
-                    max: max(1, _frames.length - 1).toDouble(),
-                    onChanged: _frames.isEmpty
-                        ? null
-                        : (v) => setState(() => _index = v.round()),
+                  const SizedBox(height: 12),
+                  FitStaggerEntrance(
+                    index: 1,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (label, value) in const [
+                          ('Cơ bắp', true),
+                          ('Khung xương', false),
+                        ])
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: _muscles == value,
+                            showCheckmark: false,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.padded,
+                            labelStyle: FitText.caption13.copyWith(
+                              color: _muscles == value
+                                  ? FitColors.onAccent
+                                  : FitColors.t2,
+                              fontWeight: _muscles == value
+                                  ? FontWeight.w500
+                                  : FontWeight.w400,
+                            ),
+                            selectedColor: FitColors.accent,
+                            backgroundColor: FitColors.raised,
+                            side: BorderSide.none,
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(FitRadius.pill),
+                            ),
+                            onSelected: (_) {
+                              if (!MediaQuery.disableAnimationsOf(context)) {
+                                HapticFeedback.lightImpact();
+                              }
+                              setState(() => _muscles = value);
+                            },
+                          ),
+                      ],
+                    ),
                   ),
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: _timer == null ? 'Phát' : 'Tạm dừng',
-                        onPressed: _frames.isEmpty ? null : _toggle,
-                        icon: Icon(
-                          _timer == null
-                              ? LucideIcons300.play
-                              : LucideIcons300.pause,
+                  const SizedBox(height: 12),
+                  FitStaggerEntrance(
+                    index: 2,
+                    child: GestureDetector(
+                      key: const ValueKey('replay-canvas'),
+                      onPanUpdate: (d) => setState(() {
+                        _yaw += d.delta.dx * 0.01;
+                        _pitch = (_pitch + d.delta.dy * 0.01).clamp(-0.8, 0.8);
+                      }),
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: FitColors.raised,
+                            borderRadius: BorderRadius.circular(FitRadius.card),
+                            border: Border.all(
+                              color: hasFault
+                                  ? FitColors.negative
+                                  : FitColors.line,
+                              width: hasFault ? 2 : 1,
+                            ),
+                          ),
+                          child: _frames.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    'Không có khung hình để xem lại',
+                                    style: FitText.body14,
+                                  ),
+                                )
+                              : CustomPaint(
+                                  painter: _BodyPainter(
+                                    _frames[_index],
+                                    yaw: _yaw,
+                                    pitch: _pitch,
+                                    muscles: _muscles,
+                                    fault: hasFault,
+                                  ),
+                                ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () =>
-                            setState(() => _speed = _speed == 1 ? 0.5 : 1),
-                        child: Text(_speed == 1 ? 'Tốc độ 1×' : 'Tốc độ 0,5×'),
-                      ),
-                    ],
+                    ),
                   ),
-                  if (_muscles) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Chính: đùi trước, mông · Phụ: đùi sau, lưng dưới và bụng, bắp chân',
-                      style: FitText.body14,
+                  const SizedBox(height: 12),
+                  FitStaggerEntrance(
+                    index: 3,
+                    child: FitCard(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                      child: Column(
+                        children: [
+                          // Red ticks mark the bottom of reps with a fault.
+                          SizedBox(
+                            height: 10,
+                            child: LayoutBuilder(
+                              builder: (context, box) => Stack(
+                                children: [
+                                  for (final r in widget.analysis.reps)
+                                    if (_faultReps.contains(r.index))
+                                      Positioned(
+                                        left:
+                                            24 +
+                                            (box.maxWidth - 48) *
+                                                (r.bottomMs - first) /
+                                                span,
+                                        child: Container(
+                                          width: 3,
+                                          height: 10,
+                                          decoration: BoxDecoration(
+                                            color: FitColors.negative,
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Slider(
+                            value: _index.toDouble(),
+                            max: max(1, _frames.length - 1).toDouble(),
+                            activeColor: FitColors.accent,
+                            inactiveColor: FitColors.raised,
+                            onChanged: _frames.isEmpty
+                                ? null
+                                : (v) => setState(() => _index = v.round()),
+                          ),
+                          Row(
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: _frames.isEmpty
+                                      ? FitColors.raised
+                                      : FitColors.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: IconButton(
+                                  tooltip: _timer == null ? 'Phát' : 'Tạm dừng',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  color: _frames.isEmpty
+                                      ? FitColors.t3
+                                      : FitColors.onAccent,
+                                  onPressed: _frames.isEmpty
+                                      ? null
+                                      : () {
+                                          if (!MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )) {
+                                            HapticFeedback.lightImpact();
+                                          }
+                                          _toggle();
+                                        },
+                                  icon: Icon(
+                                    _timer == null
+                                        ? LucideIcons300.play
+                                        : LucideIcons300.pause,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  foregroundColor: FitColors.t1,
+                                  backgroundColor: FitColors.raised,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      FitRadius.pill,
+                                    ),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  if (!MediaQuery.disableAnimationsOf(
+                                    context,
+                                  )) {
+                                    HapticFeedback.lightImpact();
+                                  }
+                                  setState(
+                                    () => _speed = _speed == 1 ? 0.5 : 1,
+                                  );
+                                },
+                                child: Text(
+                                  _speed == 1 ? 'Tốc độ 1×' : 'Tốc độ 0,5×',
+                                  style: FitText.caption13.copyWith(
+                                    color: FitColors.t1,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${_frames.isEmpty ? 0 : _index + 1}/${_frames.length}',
+                                      style: FitText.number(
+                                        16,
+                                        color: FitColors.t2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Màu thể hiện cơ làm việc theo bài tập, không đo từ điện cơ.',
-                      style: FitText.caption13,
-                    ),
-                  ],
+                  ),
+                  const SizedBox(height: 12),
+                  FitStateSwitcher(
+                    child: _muscles
+                        ? FitCard(
+                            key: const ValueKey('muscle-legend'),
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Chính: đùi trước, mông · Phụ: đùi sau, lưng dưới và bụng, bắp chân',
+                                  style: FitText.body14.copyWith(
+                                    color: FitColors.t1,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Màu thể hiện cơ làm việc theo bài tập, không đo từ điện cơ.',
+                                  style: FitText.caption13,
+                                ),
+                              ],
+                            ),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('no-legend')),
+                  ),
                 ],
               ),
             ),

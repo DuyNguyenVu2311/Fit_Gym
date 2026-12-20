@@ -14,7 +14,8 @@ public sealed record AccountOperationResult(bool Succeeded, string? Error = null
 
 public sealed class AccountAdministrationService(
     FitGymDbContext dbContext,
-    UserManager<AppUser> userManager)
+    UserManager<AppUser> userManager,
+    IStaffPinService staffPinService)
 {
     public const string ActiveStatus = "HoatDong";
     public const string InactiveStatus = "NgungHoatDong";
@@ -50,8 +51,10 @@ public sealed class AccountAdministrationService(
                 UserName = row.User.UserName ?? string.Empty,
                 HoTen = row.Employee?.HoTen ?? string.Empty,
                 ChucVu = row.Employee?.ChucVu ?? string.Empty,
+                CaPhuTrach = row.Employee?.CaPhuTrach,
                 Role = roles.SingleOrDefault() ?? string.Empty,
-                TrangThai = row.User.TrangThai
+                TrangThai = row.User.TrangThai,
+                HasPin = !string.IsNullOrEmpty(row.User.MaPinHash)
             });
         }
 
@@ -74,6 +77,7 @@ public sealed class AccountAdministrationService(
             HoTen = employee?.HoTen ?? string.Empty,
             ChucVu = employee?.ChucVu ?? string.Empty,
             NgayVaoLam = employee?.NgayVaoLam,
+            CaPhuTrach = employee?.CaPhuTrach,
             Role = roles.SingleOrDefault() ?? string.Empty,
             TrangThai = user.TrangThai
         };
@@ -83,16 +87,24 @@ public sealed class AccountAdministrationService(
     {
         var role = NormalizeRole(model.Role);
         if (role is null) return AccountOperationResult.Failure("Vai trò không hợp lệ.");
+        if (!StaffPinRules.IsValidPin(model.Pin))
+            return AccountOperationResult.Failure("Mã đăng nhập phải gồm đúng 6 chữ số.");
+        var shift = NormalizeShift(model.CaPhuTrach, out var shiftError);
+        if (shiftError is not null) return AccountOperationResult.Failure(shiftError);
         if (await userManager.FindByNameAsync(model.UserName.Trim()) is not null)
             return AccountOperationResult.Failure("Tên đăng nhập đã tồn tại.");
+        if (shift is not null && await dbContext.NhanVien.AsNoTracking().AnyAsync(x => x.CaPhuTrach == shift))
+            return AccountOperationResult.Failure("Ca phụ trách này đã được gán cho tài khoản khác.");
+
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
         var user = new AppUser
         {
             UserName = model.UserName.Trim(),
-            TrangThai = ActiveStatus
+            TrangThai = ActiveStatus,
+            PhaiDoiMatKhau = false
         };
 
-        var createResult = await userManager.CreateAsync(user, model.Password);
+        var createResult = await userManager.CreateAsync(user);
         if (!createResult.Succeeded)
             return AccountOperationResult.Failure(JoinErrors(createResult));
 
@@ -102,13 +114,18 @@ public sealed class AccountAdministrationService(
             HoTen = model.HoTen.Trim(),
             ChucVu = model.ChucVu.Trim(),
             NgayVaoLam = model.NgayVaoLam.Date,
-            TrangThai = ActiveStatus
+            TrangThai = ActiveStatus,
+            CaPhuTrach = shift
         });
         await dbContext.SaveChangesAsync();
 
         var roleResult = await userManager.AddToRoleAsync(user, role);
         if (!roleResult.Succeeded)
             return AccountOperationResult.Failure(JoinErrors(roleResult));
+
+        var pinResult = await staffPinService.SetPinAsync(user.Id, model.Pin);
+        if (!pinResult.Succeeded)
+            return AccountOperationResult.Failure(pinResult.Error ?? "Không thể đặt mã đăng nhập.");
 
         await transaction.CommitAsync();
         return AccountOperationResult.Success();
@@ -121,12 +138,16 @@ public sealed class AccountAdministrationService(
         if (role is null) return AccountOperationResult.Failure("Vai trò không hợp lệ.");
         if (model.TrangThai is not (ActiveStatus or InactiveStatus))
             return AccountOperationResult.Failure("Trạng thái không hợp lệ.");
+        var shift = NormalizeShift(model.CaPhuTrach, out var shiftError);
+        if (shiftError is not null) return AccountOperationResult.Failure(shiftError);
 
         var user = await userManager.FindByIdAsync(model.UserId.ToString());
         if (user is null) return AccountOperationResult.Failure("Không tìm thấy tài khoản.");
         if (!(await userManager.GetRolesAsync(user)).Any(FitGymRoles.All.Contains) || await dbContext.HoiVien.AnyAsync(x => x.MaTaiKhoan == user.Id))
             return AccountOperationResult.Failure("Tài khoản này không phải tài khoản nhân viên.");
         var employee = await dbContext.NhanVien.SingleOrDefaultAsync(x => x.MaTaiKhoan == model.UserId);
+        if (shift is not null && await dbContext.NhanVien.AsNoTracking().AnyAsync(x => x.CaPhuTrach == shift && x.MaTaiKhoan != model.UserId))
+            return AccountOperationResult.Failure("Ca phụ trách này đã được gán cho tài khoản khác.");
 
         var isCurrentUser = string.Equals(user.UserName, currentUserName, StringComparison.OrdinalIgnoreCase);
         if (isCurrentUser && model.TrangThai == InactiveStatus)
@@ -145,6 +166,7 @@ public sealed class AccountAdministrationService(
         employee.ChucVu = model.ChucVu.Trim();
         employee.NgayVaoLam = model.NgayVaoLam.Value.Date;
         employee.TrangThai = model.TrangThai;
+        employee.CaPhuTrach = shift;
 
         var updateResult = await userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
@@ -170,28 +192,26 @@ public sealed class AccountAdministrationService(
         return AccountOperationResult.Success();
     }
 
-    /// <param name="forceChange">True when a manager resets someone else's password: that person must pick a new one at next sign-in.</param>
-    public async Task<AccountOperationResult> ResetPasswordAsync(int userId, string newPassword, bool forceChange = false)
+    public async Task<AccountOperationResult> SetPinAsync(int userId, string newPin)
     {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null) return AccountOperationResult.Failure("Không tìm thấy tài khoản.");
-        if (!(await userManager.GetRolesAsync(user)).Any(FitGymRoles.All.Contains) || await dbContext.HoiVien.AnyAsync(x => x.MaTaiKhoan == userId))
-            return AccountOperationResult.Failure("Tài khoản này không phải tài khoản nhân viên.");
-
-        var token = await userManager.GeneratePasswordResetTokenAsync(user);
-        var result = await userManager.ResetPasswordAsync(user, token, newPassword);
-        if (result.Succeeded && forceChange)
-        {
-            user.PhaiDoiMatKhau = true;
-            result = await userManager.UpdateAsync(user);
-        }
+        var result = await staffPinService.SetPinAsync(userId, newPin);
         return result.Succeeded
             ? AccountOperationResult.Success()
-            : AccountOperationResult.Failure(JoinErrors(result));
+            : AccountOperationResult.Failure(result.Error ?? "Không thể cập nhật mã 6 số.");
     }
 
     private static string? NormalizeRole(string role) =>
         FitGymRoles.All.Contains(role, StringComparer.Ordinal) ? role : null;
+
+    private static string? NormalizeShift(string? raw, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var trimmed = raw.Trim();
+        if (trimmed is StaffPinRules.ShiftMorning or StaffPinRules.ShiftAfternoon) return trimmed;
+        error = "Ca phụ trách không hợp lệ.";
+        return null;
+    }
 
     private static string JoinErrors(IdentityResult result) =>
         string.Join(" ", result.Errors.Select(x => x.Description));

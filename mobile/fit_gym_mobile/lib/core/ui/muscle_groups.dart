@@ -36,6 +36,7 @@ const guideMuscleGroups = <String, MuscleGroup>{
   'erectorSpinae': MuscleGroup.back,
   'bicepsBrachii': MuscleGroup.biceps,
   'brachialis': MuscleGroup.biceps,
+  'brachioradialis': MuscleGroup.biceps,
   'tricepsBrachii': MuscleGroup.triceps,
   'rectusAbdominis': MuscleGroup.abs,
   'transversusAbdominis': MuscleGroup.abs,

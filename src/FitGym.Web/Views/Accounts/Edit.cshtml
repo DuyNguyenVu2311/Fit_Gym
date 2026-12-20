@@ -43,6 +43,14 @@
             </select>
         </div>
         <div>
+            <label asp-for="CaPhuTrach" class="form-label"></label>
+            <select asp-for="CaPhuTrach" class="form-select">
+                <option value="">Không gắn ca</option>
+                <option value="@StaffPinRules.ShiftMorning">Ca sáng (06:00–14:00)</option>
+                <option value="@StaffPinRules.ShiftAfternoon">Ca chiều (14:00–22:00)</option>
+            </select>
+        </div>
+        <div>
             <label asp-for="TrangThai" class="form-label"></label>
             <select asp-for="TrangThai" class="form-select">
                 <option value="@AccountAdministrationService.ActiveStatus">Đang hoạt động</option>
@@ -57,4 +65,3 @@
 </form>
 
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }
-
