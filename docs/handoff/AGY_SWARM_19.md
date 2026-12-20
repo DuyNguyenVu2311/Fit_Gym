@@ -421,3 +421,27 @@ DEMO ĐÃ DUYỆT, kèm 2 điều kiện khi áp vào Flutter:
   - Chạy `playwright-cli` trên bản web đang chạy tại `1366x768` và `390x844`, kiểm 0 lỗi console, chụp ảnh vào `BaoCao/MinhChung_Tuan10/lo1/` và kiểm các thao tác phím `1`/`2`, `Backspace`, `Esc`, tự gửi 6 số, rung khi sai mã và đếm ngược khóa `m:ss`.
 - Rủi ro / Chưa kiểm:
   - Chưa chạy kiểm thử trình duyệt thật (`playwright-cli`) cho JS tương tác, đồng hồ thời gian thực, đếm ngược khóa và bố cục trên màn hình `390x844` (để cho Vòng 20C theo kế hoạch).
+
+
+### Vòng 20C REPORT
+- Vòng việc: Vòng 20C (kiểm thử trình duyệt thật màn đăng nhập mã 6 số bằng `playwright-cli`, cập nhật 1 dòng gợi ý trên `Login.cshtml`).
+- Skill đã dùng: `ponytail:ponytail` (lite), `playwright-cli`, `superpowers:verification-before-completion`, `quy-tac-viet-nghiem-ngat`.
+- File đã sửa / tạo:
+  - `src/FitGym.Web/Views/Account/Login.cshtml` (+1/-1, dòng 126 thêm `Alt+1 / Alt+2 đổi vai trò` vào `#pin-hint`).
+  - 15 ảnh minh chứng trong `BaoCao/MinhChung_Tuan10/lo1/20c_*.png`.
+- Lệnh VERIFY và kết quả thật:
+  - `dotnet build FitGym.sln`: `Build succeeded. 2 Warning(s), 0 Error(s)` (2 cảnh báo sẵn có ở `FreezesController.cs` và `SalesController.cs`).
+  - `dotnet run --project tests/FitGym.WebWorkflowTests`: `approved Web workflow behavioral scenarios: PASS` (exit code 0).
+  - Kiểm trình duyệt `playwright-cli` trên `http://localhost:5057` (`FitGym.Web`) và `http://localhost:5202` (`FitGym.Api`): 0 lỗi console (`Errors: 0, Warnings: 0`), 0 lỗi trang (`pageErrors: []`), 0 HTTP lỗi ngoài phản hồi `401` chủ đích của kịch bản 7. Đã tắt 2 tiến trình tự bật và kiểm tra lại cổng `5057: FREE`, `5202: FREE`.
+- Kết quả 8 kịch bản (chạy theo thứ tự 1, 2, 4, 5, 6, 7, 8 rồi 3 cuối cùng):
+  1. **Kịch bản 1 (ĐẠT):** Chọn thẻ `Quản lý` (phím `2`), nhập `231125` tự gửi, chuyển tới `http://localhost:5057/` với tài khoản `admin` và đủ menu Quản lý (`Tổng quan`, `Báo cáo`, `Tài khoản & nhân viên`, `Nhân sự & lịch ca`, `Nhật ký thao tác`). Ảnh: `BaoCao/MinhChung_Tuan10/lo1/20c_1_quanly_home.png`.
+  2. **Kịch bản 2 (ĐẠT):** Thẻ `Nhân viên` nhập `123456` vào `http://localhost:5057/CheckIns` với tài khoản `Fit_Gym1`; nhập `234567` vào tài khoản `Fit_Gym2`; nhập mã Quản lý `231125` ở thẻ `Nhân viên` bị giữ tại `/Account/Login` kèm thông báo `Mã không đúng, còn 4 lần.`. Ảnh: `20c_2_fitgym1.png`, `20c_2_fitgym2.png`, `20c_2_pin_quanly_bi_tu_choi.png`.
+  3. **Kịch bản 4 (ĐẠT):** Dòng gợi ý `#pin-hint` hiển thị `Nhập 6 chữ số, tự gửi khi đủ. Nhấn Esc để xóa, Alt+1 / Alt+2 đổi vai trò.`. Phím `2` chọn `QuanLy` và focus `#pin-digit-0`; `Alt+1` đổi về `NhanVien`, `Alt+2` đổi sang `QuanLy`; gõ `123` điền 3 ô và focus `#pin-digit-3`; `Backspace` xóa còn `12` và lùi `#pin-digit-2`; `Esc` xóa sạch về rỗng và focus `#pin-digit-0`; gõ đủ 6 số `234567` tự gửi form vào `/CheckIns`. Không tràn ngang ở cả `1366x768` (`overflow1366: false`) và `390x844` (`overflow390: false`), 0 lỗi console. Ảnh: `20c_4_login_1366x768.png`, `20c_4_login_390x844.png`.
+  4. **Kịch bản 5 (ĐẠT):** Quản lý mở `Cấp / đổi mã 6 số: Fit_Gym2`, nhập trùng mã `123456` của `Fit_Gym1` bị chặn với lỗi `Mã đã được dùng.`; đổi sang `654321` thành công, mã cũ `234567` bị từ chối, mã mới `654321` đăng nhập được `Fit_Gym2`; sau đó đã đổi lại về `234567` (`Đã cập nhật mã 6 số cho Fit_Gym2.`) và kiểm chứng đăng nhập lại bằng `234567` vào đúng `Fit_Gym2`. Ảnh: `20c_5_doi_ma_trung_loi.png`, `20c_5_doi_lai_234567.png`.
+  5. **Kịch bản 6 (ĐẠT):** Mở 2 tab cùng trang `/StaffRoster?weekStart=2027-01-04`, tab 1 xếp lịch ngày `04/01/2027` ca sáng thành công, tab 2 xếp trùng `(04/01/2027, Sang)` bị ràng buộc UNIQUE chặn với cảnh báo `Ca này đã có người trực.`. Đã xóa dòng lịch thử nghiệm sau khi chụp ảnh. Ảnh: `20c_6_lich_trung_ca.png`.
+  6. **Kịch bản 7 (ĐẠT):** Gọi `POST http://localhost:5202/api/auth/login` với `Fit_Gym1` trả `HTTP 401 Unauthorized` (body rỗng), gọi với `admin` cũng trả `HTTP 401 Unauthorized` (đúng D9). Ảnh: `20c_7_api_login_bi_tu_choi.png`.
+  7. **Kịch bản 8 (ĐẠT):** Đăng nhập `Fit_Gym1` (`123456`), bấm `Đăng xuất` khi còn ca chưa chốt được chuyển tới `/Shifts?logoutAfterClose=True` kèm cảnh báo `Bạn cần chốt ca trước khi đăng xuất.`; sau khi nhập tiền mặt đếm được `0 VND`, xác nhận dialog và bấm `Chốt ca`, hệ thống đăng xuất và chuyển về `/Account/Login` (đúng D16). Ảnh: `20c_8_chot_ca_truoc_dang_xuat.png`, `20c_8_sau_chot_ca_ve_login.png`.
+  8. **Kịch bản 3 (ĐẠT, chạy cuối cùng):** Nhập sai `999999` trên thẻ `Nhân viên` 4 lần hiển thị lần lượt `còn 4 lần`, `còn 3 lần`, `còn 2 lần`, `còn 1 lần`; lần 5 hiện banner `Tạm khóa. Đăng nhập lại sau 5:00` và vô hiệu hóa 6 ô nhập mã + nút gửi; bấm chuyển sang thẻ `Quản lý` trên cùng máy thì mở khóa ô nhập ngay, nhập `231125` vào thẳng `http://localhost:5057/`. Ảnh: `20c_3_sai_4_lan_con_1.png`, `20c_3_khoa_dem_nguoc.png`, `20c_3_quanly_van_vao.png`.
+- Rủi ro / Chưa kiểm:
+  - Do kịch bản 3 chạy cuối cùng, thẻ `Nhân viên` từ IP loopback của máy dev đang khóa 5 phút (tự hết sau 5 phút kể từ 12:53:38) và đã có 1 bản ghi chốt ca `0 VND` của `Fit_Gym1` từ kịch bản 8 trong `CA_LAM` (dữ liệu dev).
+  - Chưa chạy lại `flutter test`, `ApiFunctionalTests`, `TrainingFunctionalTests` hoặc `kiem_thu_rang_buoc.sql` trong vòng này vì chỉ sửa 1 dòng chuỗi giao diện ở `Login.cshtml`.
