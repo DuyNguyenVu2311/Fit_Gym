@@ -21,7 +21,7 @@ IF @emp1 IS NULL OR @emp2 IS NULL
 UPDATE dbo.NHAN_VIEN SET CaPhuTrach = 'Sang' WHERE MaNhanVien = @emp1;
 UPDATE dbo.NHAN_VIEN SET CaPhuTrach = 'Chieu' WHERE MaNhanVien = @emp2;
 
--- 2. Dữ liệu mẫu NHAN_SU (4 nhân sự mẫu) và LICH_PHAN_CA (2 tuần theo giờ VN hiện tại)
+-- 2. Dữ liệu mẫu NHAN_SU (4 nhân sự mẫu) và LICH_PHAN_CA (từ ngày có dữ liệu cũ nhất đến 13 ngày tới, giờ VN)
 DECLARE @ns TABLE (HoTen nvarchar(200), SoDienThoai varchar(15));
 INSERT INTO @ns (HoTen, SoDienThoai) VALUES
     (N'Trần Minh Khoa (dữ liệu mẫu)', '0901111001'),
@@ -40,19 +40,25 @@ DECLARE @ns3 int = (SELECT MaNhanSu FROM dbo.NHAN_SU WHERE SoDienThoai = '090111
 DECLARE @ns4 int = (SELECT MaNhanSu FROM dbo.NHAN_SU WHERE SoDienThoai = '0901111004');
 
 DECLARE @vnToday date = CAST(DATEADD(hour, 7, SYSUTCDATETIME()) AS date);
-DECLARE @d int = 0;
-WHILE @d < 14
+-- Lịch phủ từ ngày có ca/thao tác cũ nhất đến 13 ngày tới, để mọi chênh lệch cũ truy được người trực.
+DECLARE @tu date = (SELECT MIN(x) FROM (VALUES
+    (@vnToday),
+    ((SELECT CAST(DATEADD(hour, 7, MIN(TuLuc)) AS date) FROM dbo.CA_LAM)),
+    ((SELECT CAST(DATEADD(hour, 7, MIN(ThoiGian)) AS date) FROM dbo.NHAT_KY_THAO_TAC))) v(x));
+DECLARE @ngay date = @tu;
+WHILE @ngay <= DATEADD(day, 13, @vnToday)
 BEGIN
-    DECLARE @ngay date = DATEADD(day, @d, @vnToday);
-    DECLARE @sangNs int = CASE WHEN @d % 2 = 0 THEN @ns1 ELSE @ns3 END;
-    DECLARE @chieuNs int = CASE WHEN @d % 2 = 0 THEN @ns2 ELSE @ns4 END;
+    -- Xếp theo ngày cố định (ngày chẵn kể từ 02/01/2026: Khoa sáng, Hà chiều; ngày lẻ: Bảo sáng, Linh chiều).
+    DECLARE @chan bit = CASE WHEN DATEDIFF(day, '2026-01-02', @ngay) % 2 = 0 THEN 1 ELSE 0 END;
+    DECLARE @sangNs int = CASE WHEN @chan = 1 THEN @ns1 ELSE @ns3 END;
+    DECLARE @chieuNs int = CASE WHEN @chan = 1 THEN @ns2 ELSE @ns4 END;
 
     IF NOT EXISTS (SELECT 1 FROM dbo.LICH_PHAN_CA WHERE Ngay = @ngay AND Ca = 'Sang')
         INSERT INTO dbo.LICH_PHAN_CA (Ngay, Ca, MaNhanSu) VALUES (@ngay, 'Sang', @sangNs);
     IF NOT EXISTS (SELECT 1 FROM dbo.LICH_PHAN_CA WHERE Ngay = @ngay AND Ca = 'Chieu')
         INSERT INTO dbo.LICH_PHAN_CA (Ngay, Ca, MaNhanSu) VALUES (@ngay, 'Chieu', @chieuNs);
 
-    SET @d += 1;
+    SET @ngay = DATEADD(day, 1, @ngay);
 END
 
 -- 3. Chuyển dữ liệu qa.manager, qa.staff theo giờ Việt Nam rồi xóa 2 tài khoản (D7)

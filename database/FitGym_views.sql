@@ -173,3 +173,47 @@ LEFT JOIN dbo.LICH_PHAN_CA l
 LEFT JOIN dbo.NHAN_SU ns ON ns.MaNhanSu = l.MaNhanSu;
 GO
 
+
+-- Vòng 20: ca lệch tiền nối với người trực theo LICH_PHAN_CA (luật: thất thoát ở ca nào xét người trực ca đó).
+-- Ca xác định theo thời điểm chốt (DenLuc giờ VN, lùi 1 giây để ca kết thúc đúng 14:00 vẫn là ca sáng).
+CREATE OR ALTER VIEW dbo.vw_ChenhLechCa
+AS
+WITH CaVN AS (
+    SELECT cl.MaCa,
+           cl.MaNhanVien,
+           DATEADD(hour, 7, cl.TuLuc) AS TuLucVN,
+           DATEADD(hour, 7, cl.DenLuc) AS DenLucVN,
+           DATEADD(second, -1, DATEADD(hour, 7, cl.DenLuc)) AS MocCa,
+           cl.TienMatHeThong,
+           cl.TienMatThucDem,
+           cl.ChenhLech,
+           cl.GhiChu
+    FROM dbo.CA_LAM cl
+    WHERE cl.ChenhLech <> 0
+)
+SELECT c.MaCa,
+       CAST(c.MocCa AS date) AS NgayCa,
+       CASE WHEN DATEPART(hour, c.MocCa) >= 6 AND DATEPART(hour, c.MocCa) < 14 THEN 'Sang'
+            WHEN DATEPART(hour, c.MocCa) >= 14 AND DATEPART(hour, c.MocCa) < 22 THEN 'Chieu'
+            ELSE NULL END AS Ca,
+       c.TuLucVN,
+       c.DenLucVN,
+       u.UserName AS TaiKhoanChotCa,
+       nv.CaPhuTrach AS CaCuaTaiKhoan,
+       c.TienMatHeThong,
+       c.TienMatThucDem,
+       c.ChenhLech,
+       c.GhiChu,
+       ns.HoTen AS NguoiTruc,
+       ns.SoDienThoai AS SoDienThoaiNguoiTruc,
+       CAST(CASE WHEN ns.MaNhanSu IS NULL THEN 1 ELSE 0 END AS bit) AS KhongCoLich
+FROM CaVN c
+LEFT JOIN dbo.NHAN_VIEN nv ON nv.MaNhanVien = c.MaNhanVien
+LEFT JOIN dbo.AspNetUsers u ON u.Id = nv.MaTaiKhoan
+LEFT JOIN dbo.LICH_PHAN_CA l
+       ON l.Ngay = CAST(c.MocCa AS date)
+      AND l.Ca = CASE WHEN DATEPART(hour, c.MocCa) >= 6 AND DATEPART(hour, c.MocCa) < 14 THEN 'Sang'
+                      WHEN DATEPART(hour, c.MocCa) >= 14 AND DATEPART(hour, c.MocCa) < 22 THEN 'Chieu'
+                      ELSE NULL END
+LEFT JOIN dbo.NHAN_SU ns ON ns.MaNhanSu = l.MaNhanSu;
+GO
