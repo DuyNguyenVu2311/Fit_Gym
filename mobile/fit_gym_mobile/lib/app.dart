@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'core/network/api_client.dart';
 import 'core/network/token_store.dart';
 import 'core/ui/fit_theme.dart';
+import 'features/auth/first_password_page.dart';
+import 'features/auth/forgot_password_page.dart';
 import 'features/auth/login_page.dart';
 import 'features/home/member_home_page.dart';
 import 'features/organization/organization_brand.dart';
@@ -23,6 +25,7 @@ class _FitGymAppState extends State<FitGymApp> {
       ApiClient(tokenStore: kIsWeb ? null : const SecureTokenStore());
   final _navigatorKey = GlobalKey<NavigatorState>();
   bool _authenticated = false;
+  bool _requirePasswordChange = false;
   bool _checkingSession = true;
   OrganizationBrand _brand = OrganizationBrand.fallback;
 
@@ -30,8 +33,15 @@ class _FitGymAppState extends State<FitGymApp> {
   void initState() {
     super.initState();
     _apiClient.onSessionExpired = _signOut;
+    _apiClient.onPasswordChangeRequired = _handlePasswordChangeRequired;
     _restoreSession();
     _loadBrand();
+  }
+
+  void _handlePasswordChangeRequired() {
+    if (!mounted || _requirePasswordChange) return;
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    setState(() => _requirePasswordChange = true);
   }
 
   Future<void> _restoreSession() async {
@@ -47,7 +57,12 @@ class _FitGymAppState extends State<FitGymApp> {
   void _signOut() {
     _apiClient.logout();
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    if (mounted) setState(() => _authenticated = false);
+    if (mounted) {
+      setState(() {
+        _authenticated = false;
+        _requirePasswordChange = false;
+      });
+    }
   }
 
   Future<void> _loadBrand() async {
@@ -66,8 +81,17 @@ class _FitGymAppState extends State<FitGymApp> {
       title: _brand.displayName,
       debugShowCheckedModeBanner: false,
       theme: buildFitTheme(),
+      routes: {
+        '/forgot-password': (_) => ForgotPasswordPage(apiClient: _apiClient),
+      },
       home: _checkingSession
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _authenticated && _requirePasswordChange
+          ? FirstPasswordPage(
+              apiClient: _apiClient,
+              onCompleted: _signOut,
+              onLogout: _signOut,
+            )
           : _authenticated
           ? MemberHomePage(
               organizationName: _brand.displayName,
@@ -80,7 +104,10 @@ class _FitGymAppState extends State<FitGymApp> {
                   ? '${ApiClient.baseUrl}/api/organization/logo'
                   : null,
               apiClient: _apiClient,
-              onLoggedIn: () => setState(() => _authenticated = true),
+              onLoggedIn: () => setState(() {
+                _authenticated = true;
+                _requirePasswordChange = false;
+              }),
             ),
     );
   }

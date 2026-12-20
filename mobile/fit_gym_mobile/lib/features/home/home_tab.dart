@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/ui/body_figure.dart';
+import '../../core/ui/body_figure.dart' hide BodyFigure;
+import '../../core/ui/body_map_image.dart';
 import '../../core/ui/exercise_infographic.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
@@ -60,6 +61,8 @@ class _HomeTabState extends State<HomeTab> {
   OrganizationBrand _brand = OrganizationBrand.fallback;
   List<MemberPackage> _packages = const [];
   ProgressInsights? _insights;
+  DailyCheckInToday? _dailyCheckIn;
+  bool _promptedDailyCheckIn = false;
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
   DateTime get _weekStart =>
@@ -80,10 +83,39 @@ class _HomeTabState extends State<HomeTab> {
       final insights = await widget.apiClient.progressInsights();
       if (mounted) setState(() => _insights = insights);
     } catch (_) {}
+    try {
+      final daily = await widget.apiClient.loadDailyCheckInToday();
+      if (!mounted) return;
+      setState(() => _dailyCheckIn = daily);
+      if (daily.shouldPrompt && !_promptedDailyCheckIn) {
+        _promptedDailyCheckIn = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openRecoveryCheckIn();
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _openRecoveryCheckIn() async {
-    final advice = await showRecoverySheet(context, widget.apiClient);
+    final advice = await showRecoverySheet(
+      context,
+      widget.apiClient,
+      initial: _dailyCheckIn?.checkIn ?? _insights?.recovery,
+      onDeferred: () {
+        if (mounted && _dailyCheckIn != null) {
+          setState(() {
+            _dailyCheckIn = DailyCheckInToday(
+              date: _dailyCheckIn!.date,
+              checkedIn: _dailyCheckIn!.checkedIn,
+              deferredToday: true,
+              shouldPrompt: false,
+              checkIn: _dailyCheckIn!.checkIn,
+              advice: _dailyCheckIn!.advice,
+            );
+          });
+        }
+      },
+    );
     if (advice == null || !mounted) return;
     showRecoveryAdviceSnackBar(context, advice);
     await _loadInsights();
@@ -222,6 +254,8 @@ class _HomeTabState extends State<HomeTab> {
     FitStateSwitcher(
       child: _invite ?? const SizedBox.shrink(key: ValueKey('invite-hidden')),
     ),
+    const SizedBox(height: 12),
+    _dailyCheckInCard(),
     const SizedBox(height: 20),
     _todayCard(todaySession, upcoming),
     if (_plan != null) ...[
@@ -252,6 +286,76 @@ class _HomeTabState extends State<HomeTab> {
       _packageRow(),
     ],
   ];
+
+  Widget _dailyCheckInCard() {
+    final daily = _dailyCheckIn;
+    final checkedIn = daily?.checkedIn == true;
+    final checkIn = daily?.checkIn ?? _insights?.recovery;
+    final advice = daily?.advice ?? _insights?.advice;
+    final needsAttention =
+        advice != null && (advice.shouldRest || advice.reduceLoad);
+    final healthLabel = switch (checkIn?.health) {
+      'Met' => 'Mệt',
+      'Om' => 'Ốm',
+      _ => 'Khỏe',
+    };
+    return FitCard(
+      key: const ValueKey('home-daily-checkin-card'),
+      color: needsAttention ? FitColors.warnSoft : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: needsAttention ? FitColors.card : FitColors.accentSoft,
+              borderRadius: BorderRadius.circular(FitRadius.control),
+            ),
+            child: Icon(
+              needsAttention
+                  ? LucideIcons300.triangleAlert
+                  : LucideIcons300.heartPulse,
+              size: 20,
+              color: needsAttention ? FitColors.warn : FitColors.accent,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  checkedIn ? 'Đã check-in hôm nay' : 'Check-in mỗi ngày',
+                  style: FitText.section15,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  checkedIn && checkIn != null
+                      ? 'Ngủ ${fmtNumber(checkIn.sleepHours)} giờ · $healthLabel'
+                      : 'Cập nhật cân nặng, giấc ngủ và độ mỏi cơ',
+                  style: FitText.caption13,
+                ),
+                if (needsAttention) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    advice.message,
+                    style: FitText.caption13.copyWith(color: FitColors.warn),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+            onPressed: _openRecoveryCheckIn,
+            child: Text(checkedIn ? 'Sửa' : 'Check-in ngay'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget? get _invite {
     final p = _onboarding;
@@ -862,12 +966,10 @@ class _HomeTabState extends State<HomeTab> {
                 ExerciseVisualThumb(
                   exerciseName: first?.name ?? '',
                   size: 104,
-                  fallback: BodyFigure(
+                  fallback: BodyMapImage(
                     fills: highlight(groups, musclePrimary),
                     side: preferredSide(groups),
-                    height: 160,
-                    base: FitColors.t2,
-                    empty: FitColors.fieldLine,
+                    height: 140,
                   ),
                 ),
               ],

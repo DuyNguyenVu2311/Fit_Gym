@@ -87,6 +87,7 @@ flutter:
     - assets/exercise_visuals/
     # Muscle-recovery body map: {front|back}_base.png and {side}_{MuscleGroup.name}.png overlays (tools/visuals/make_body_map.py).
     - assets/body_map/
+    - assets/branding/
 
 hooks:
   user_defines:

@@ -6,7 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/ui/body_figure.dart';
+import '../../core/ui/body_figure.dart' hide BodyFigure;
+import '../../core/ui/body_map_image.dart';
 import '../../core/ui/exercise_infographic.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
@@ -405,17 +406,14 @@ class _ExercisesPageState extends State<ExercisesPage> {
                   width: 48,
                   height: 60,
                   decoration: BoxDecoration(
-                    color: FitColors.t1,
+                    color: FitColors.raised,
                     borderRadius: BorderRadius.circular(FitRadius.control),
                   ),
                   alignment: Alignment.center,
-                  // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
-                  child: BodyFigure(
+                  child: BodyMapImage(
                     fills: highlight(groups, musclePrimary),
                     side: preferredSide(groups),
                     height: 54,
-                    base: FitColors.t2,
-                    empty: FitColors.fieldLine,
                   ),
                 ),
               ),
@@ -890,7 +888,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   Widget _figure(Map<MuscleGroup, Color> fills, BodySide side, String label) =>
       Column(
         children: [
-          BodyFigure(fills: fills, side: side, height: 200),
+          BodyMapImage(fills: fills, side: side, height: 200),
           const SizedBox(height: 6),
           Text(label, style: FitText.label12),
         ],

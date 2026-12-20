@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/ui/body_figure.dart';
+import '../../core/ui/body_figure.dart' hide BodyFigure;
+import '../../core/ui/body_map_image.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -745,8 +746,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  BodyFigure(fills: fills, side: BodySide.front, height: 170),
-                  BodyFigure(fills: fills, side: BodySide.back, height: 170),
+                  BodyMapImage(fills: fills, side: BodySide.front, height: 170),
+                  BodyMapImage(fills: fills, side: BodySide.back, height: 170),
                 ],
               ),
             ],

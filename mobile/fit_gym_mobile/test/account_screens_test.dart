@@ -98,10 +98,11 @@ Future<void> _showAccount(
       home: MemberHomePage(
         apiClient: await _api(routes, intercept: intercept),
         onLogout: () {},
-        initialTab: 4,
       ),
     ),
   );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('member-avatar-button')));
   await tester.pumpAndSettle();
 }
 
@@ -370,10 +371,11 @@ void main() {
         home: MemberHomePage(
           apiClient: api,
           onLogout: () => loggedOut++,
-          initialTab: 4,
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('member-avatar-button')));
     await tester.pumpAndSettle();
     expect(find.text('HV-00012 · Chưa có gói'), findsOneWidget);
     expect(find.text('0900000000'), findsOneWidget);
@@ -457,9 +459,11 @@ void _accountTabTests() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildFitTheme(),
-          home: MemberHomePage(apiClient: api, onLogout: () {}, initialTab: 4),
+          home: MemberHomePage(apiClient: api, onLogout: () {}),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('member-avatar-button')));
       await tester.pumpAndSettle();
       expect(find.text('HV-00012 · Gói 3 tháng'), findsOneWidget);
       final package = tester.widget<Text>(

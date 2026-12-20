@@ -1069,9 +1069,205 @@ class _MemberHomePageState extends State<MemberHomePage> {
     }
   }
 
+  String _initials(String fullName) {
+    final names = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((x) => x.isNotEmpty)
+        .toList();
+    return names.isEmpty
+        ? '?'
+        : names.reversed
+              .take(2)
+              .toList()
+              .reversed
+              .map((x) => x[0])
+              .join()
+              .toUpperCase();
+  }
+
+  Future<void> _openNotices() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsPage(apiClient: widget.apiClient),
+      ),
+    );
+    if (mounted) await _loadAccountDetails();
+  }
+
+  Future<void> _openAccount() async {
+    final data = _data;
+    if (data == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: SafeArea(
+            child: Column(
+              children: [
+                const FitBackHeader(''),
+                Expanded(
+                  child: _AccountTab(
+                    data: data,
+                    trainingProfile: _trainingProfile,
+                    onboarding: _onboarding,
+                    noticeCount: _noticeCount,
+                    freezes: _freezes,
+                    onOpenFreeze: _openFreezeSheet,
+                    onOpenPackage: () =>
+                        _open(SubscriptionsPage(apiClient: widget.apiClient)),
+                    onOpenRenewal: () =>
+                        _open(RenewalPage(apiClient: widget.apiClient)),
+                    onOpenFace: () =>
+                        _open(FaceSettingsPage(apiClient: widget.apiClient)),
+                    onOpenGoals: () =>
+                        _open(TrainingProfilePage(apiClient: widget.apiClient)),
+                    onEditGoals: () => _open(
+                      OnboardingPage(
+                        apiClient: widget.apiClient,
+                        initial: _onboarding,
+                        steps: const ['goal', 'schedule'],
+                      ),
+                    ),
+                    onEditBodyMetrics: () => _open(
+                      OnboardingPage(
+                        apiClient: widget.apiClient,
+                        initial: _onboarding,
+                        steps: const ['height', 'weight', 'targetWeight'],
+                      ),
+                    ),
+                    onOpenAiHistory: () =>
+                        _open(AiHistoryPage(apiClient: widget.apiClient)),
+                    onOpenHistory: () =>
+                        _open(HistoryPage(apiClient: widget.apiClient)),
+                    onOpenNutrition: () =>
+                        _open(NutritionPage(apiClient: widget.apiClient)),
+                    onOpenNotifications: () =>
+                        _open(NotificationsPage(apiClient: widget.apiClient)),
+                    onOpenPassword: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChangePasswordPage(
+                          apiClient: widget.apiClient,
+                          onPasswordChanged: widget.onLogout,
+                        ),
+                      ),
+                    ),
+                    onLogout: widget.onLogout,
+                    gym: _gym,
+                    settings: _settings,
+                    savingReminder: _savingReminder,
+                    onToggleReminder: (on) {
+                      final current = _settings;
+                      if (current != null) {
+                        _saveReminderSettings(current.copyWith(reminderOn: on));
+                      }
+                    },
+                    onPickReminderTime: _pickReminderTime,
+                    onRefresh: () async {
+                      _loadAccountDetails();
+                      await _load();
+                      if (_error != null && mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(_error!)));
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topUtilityBar(MemberDashboardData data) {
+    final unread = _noticeCount ?? 0;
+    final initials = _initials(data.profile.fullName);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: const BoxDecoration(
+        color: FitColors.bg,
+        border: Border(bottom: BorderSide(color: FitColors.line)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              widget.organizationName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: FitText.section15.copyWith(
+                color: FitColors.t1,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: unread > 0 ? 'Thông báo, $unread chưa đọc' : 'Thông báo',
+            child: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              backgroundColor: FitColors.volt,
+              textColor: FitColors.onVolt,
+              offset: const Offset(-4, 4),
+              child: IconButton(
+                key: const ValueKey('member-notice-button'),
+                tooltip: 'Thông báo',
+                style: IconButton.styleFrom(
+                  backgroundColor: FitColors.card,
+                  side: const BorderSide(color: FitColors.line),
+                  minimumSize: const Size(44, 44),
+                  fixedSize: const Size(44, 44),
+                ),
+                onPressed: _openNotices,
+                icon: const Icon(
+                  LucideIcons300.bell,
+                  size: 20,
+                  color: FitColors.t1,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            label: 'Tài khoản cá nhân',
+            child: InkWell(
+              key: const ValueKey('member-avatar-button'),
+              customBorder: const CircleBorder(),
+              onTap: _openAccount,
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: FitColors.darkBg,
+                  border: Border.all(color: FitColors.volt, width: 2),
+                ),
+                child: Text(
+                  initials,
+                  style: FitText.number(15, color: FitColors.volt),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: _buildBody()),
+    body: SafeArea(
+      child: Column(
+        children: [
+          if (_data != null) _topUtilityBar(_data!),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    ),
     bottomNavigationBar: _FitTabBar(
       selected: _tab,
       onSelected: (index) => setState(() => _tab = index),
@@ -1102,7 +1298,6 @@ class _MemberHomePageState extends State<MemberHomePage> {
         ),
       );
     }
-    final data = _data!;
     switch (_tab) {
       case 0:
         return HomeTab(
@@ -1126,72 +1321,9 @@ class _MemberHomePageState extends State<MemberHomePage> {
           onOpenSchedule: () => setState(() => _tab = 1),
         );
       case 3:
-        return ExercisesPage(apiClient: widget.apiClient);
+        return NutritionPage(apiClient: widget.apiClient);
       default:
-        return _AccountTab(
-          data: data,
-          trainingProfile: _trainingProfile,
-          onboarding: _onboarding,
-          noticeCount: _noticeCount,
-          freezes: _freezes,
-          onOpenFreeze: _openFreezeSheet,
-          onOpenPackage: () =>
-              _open(SubscriptionsPage(apiClient: widget.apiClient)),
-          onOpenRenewal: () => _open(RenewalPage(apiClient: widget.apiClient)),
-          onOpenFace: () =>
-              _open(FaceSettingsPage(apiClient: widget.apiClient)),
-          onOpenGoals: () =>
-              _open(TrainingProfilePage(apiClient: widget.apiClient)),
-          onEditGoals: () => _open(
-            OnboardingPage(
-              apiClient: widget.apiClient,
-              initial: _onboarding,
-              steps: const ['goal', 'schedule'],
-            ),
-          ),
-          onEditBodyMetrics: () => _open(
-            OnboardingPage(
-              apiClient: widget.apiClient,
-              initial: _onboarding,
-              steps: const ['height', 'weight', 'targetWeight'],
-            ),
-          ),
-          onOpenAiHistory: () =>
-              _open(AiHistoryPage(apiClient: widget.apiClient)),
-          onOpenHistory: () => _open(HistoryPage(apiClient: widget.apiClient)),
-          onOpenNutrition: () =>
-              _open(NutritionPage(apiClient: widget.apiClient)),
-          onOpenNotifications: () =>
-              _open(NotificationsPage(apiClient: widget.apiClient)),
-          onOpenPassword: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ChangePasswordPage(
-                apiClient: widget.apiClient,
-                onPasswordChanged: widget.onLogout,
-              ),
-            ),
-          ),
-          onLogout: widget.onLogout,
-          gym: _gym,
-          settings: _settings,
-          savingReminder: _savingReminder,
-          onToggleReminder: (on) {
-            final current = _settings;
-            if (current != null) {
-              _saveReminderSettings(current.copyWith(reminderOn: on));
-            }
-          },
-          onPickReminderTime: _pickReminderTime,
-          onRefresh: () async {
-            // The badge and profile summary are optional, so the spinner waits only for the main data.
-            _loadAccountDetails();
-            await _load();
-            if (_error != null && mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(_error!)));
-            }
-          },
-        );
+        return ExercisesPage(apiClient: widget.apiClient);
     }
   }
 }
@@ -1206,8 +1338,8 @@ class _FitTabBar extends StatelessWidget {
     (LucideIcons300.house, 'Hôm nay'),
     (LucideIcons300.calendarDays, 'Tập luyện'),
     (LucideIcons300.activity, 'Tiến bộ'),
+    (LucideIcons300.utensils, 'Dinh dưỡng'),
     (LucideIcons300.dumbbell, 'Thư viện'),
-    (LucideIcons300.userRound, 'Tôi'),
   ];
 
   @override
@@ -1219,11 +1351,11 @@ class _FitTabBar extends StatelessWidget {
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: FitColors.t1,
+          color: FitColors.darkBg,
           borderRadius: BorderRadius.circular(999),
           boxShadow: [
             BoxShadow(
-              color: FitColors.t1.withValues(alpha: 0.22),
+              color: FitColors.darkBg.withValues(alpha: 0.24),
               blurRadius: 24,
               offset: const Offset(0, 10),
             ),
@@ -1247,7 +1379,7 @@ class _FitTabBar extends StatelessWidget {
                           _items[i].$1,
                           size: 22,
                           color: i == selected
-                              ? FitColors.onAccent
+                              ? FitColors.volt
                               : FitColors.onDarkMuted,
                         ),
                         const SizedBox(height: 4),
@@ -1258,7 +1390,7 @@ class _FitTabBar extends StatelessWidget {
                           style: FitText.label12.copyWith(
                             fontSize: 11,
                             color: i == selected
-                                ? FitColors.onAccent
+                                ? FitColors.volt
                                 : FitColors.onDarkMuted,
                             fontWeight: i == selected
                                 ? FontWeight.w500

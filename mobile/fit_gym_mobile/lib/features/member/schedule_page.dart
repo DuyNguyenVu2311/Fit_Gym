@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
-import '../../core/ui/body_figure.dart';
+import '../../core/ui/body_figure.dart' hide BodyFigure;
+import '../../core/ui/body_map_image.dart';
 import '../../core/ui/exercise_infographic.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
@@ -617,17 +618,14 @@ class _SchedulePageState extends State<SchedulePage> {
                   width: 44,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: FitColors.t1,
+                    color: FitColors.raised,
                     borderRadius: BorderRadius.circular(FitRadius.control),
                   ),
                   alignment: Alignment.center,
-                  // Same dark tile as the home "Buổi hôm nay" card, so the figure reads at thumbnail size.
-                  child: BodyFigure(
+                  child: BodyMapImage(
                     fills: highlight(groups, musclePrimary),
                     side: preferredSide(groups),
                     height: 50,
-                    base: FitColors.t2,
-                    empty: FitColors.fieldLine,
                   ),
                 ),
               ),

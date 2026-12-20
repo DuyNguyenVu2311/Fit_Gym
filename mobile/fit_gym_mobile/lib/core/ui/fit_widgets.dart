@@ -31,14 +31,14 @@ class FitButton extends StatelessWidget {
     final duration = reduceMotion ? Duration.zero : FitMotion.press;
     final (bg, pressedBg, fg) = switch (kind) {
       FitButtonKind.primary => (
-        FitColors.accent,
-        FitColors.accentPressed,
-        FitColors.onAccent,
+        FitColors.volt,
+        FitColors.voltPressed,
+        FitColors.onVolt,
       ),
       FitButtonKind.dark => (
-        FitColors.t1,
-        Color.lerp(FitColors.t1, Colors.white, 0.14)!,
-        Colors.white,
+        FitColors.darkBg,
+        FitColors.darkCard,
+        FitColors.onDark,
       ),
       // For dark surfaces, where the dark primary would vanish.
       FitButtonKind.light => (Colors.white, FitColors.raised, FitColors.t1),

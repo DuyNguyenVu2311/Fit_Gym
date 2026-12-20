@@ -17,10 +17,11 @@ import '../../features/workout/workout_models.dart';
 import 'token_store.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.code});
 
   final String message;
   final int? statusCode;
+  final String? code;
 
   @override
   String toString() => message;
@@ -46,6 +47,7 @@ class ApiClient {
   String? _refreshToken;
   Future<bool>? _refreshing;
   void Function()? onSessionExpired;
+  void Function()? onPasswordChangeRequired;
 
   Future<OrganizationBrand> loadBrand() async {
     final response = await _client
@@ -187,7 +189,51 @@ class ApiClient {
     }
   }
 
-  void logout() => unawaited(clearSession().catchError((Object _) {}));
+  void logout() {
+    final token = _accessToken;
+    if (token != null) {
+      unawaited(
+        _client
+            .post(
+              Uri.parse('$baseUrl/api/auth/logout'),
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Accept': 'application/json',
+              },
+            )
+            .timeout(const Duration(seconds: 6))
+            .catchError((Object _) => http.Response('', 204)),
+      );
+    }
+    unawaited(clearSession().catchError((Object _) {}));
+  }
+
+  Future<String> forgotPassword(String phoneNumber, {String? note}) async {
+    final response = await _client
+        .post(
+          Uri.parse('$baseUrl/api/auth/forgot-password'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: jsonEncode({
+            'phoneNumber': phoneNumber.trim(),
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        _message(response) ?? 'Không gửi được yêu cầu đặt lại mật khẩu.',
+        statusCode: response.statusCode,
+        code: _code(response),
+      );
+    }
+    final json =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    return (json['message'] as String?) ??
+        'Nếu số điện thoại đã đăng ký tài khoản hội viên, yêu cầu đặt lại mật khẩu đã được gửi tới nhân viên phòng tập.';
+  }
 
   Future<void> _enqueueStorage(Future<void> Function() action) {
     final task = _storageTask.then((_) => action());
@@ -365,14 +411,31 @@ class ApiClient {
   Future<RecoveryAdvice> saveRecovery(
     double sleepHours,
     int energy,
-    int soreness,
-  ) async => RecoveryAdvice.fromJson(
+    int soreness, {
+    String? health,
+    int? mood,
+    double? weightKg,
+    List<MuscleSorenessEntry>? muscleSoreness,
+  }) async => RecoveryAdvice.fromJson(
     await _post('/api/member/recovery-checkins', {
       'sleepHours': sleepHours,
       'energy': energy,
       'soreness': soreness,
+      'health': ?health,
+      'mood': ?mood,
+      'weightKg': ?weightKg,
+      if (muscleSoreness != null && muscleSoreness.isNotEmpty)
+        'muscleSoreness': [for (final x in muscleSoreness) x.toJson()],
     }) as Map<String, dynamic>,
   );
+
+  Future<DailyCheckInToday> loadDailyCheckInToday() async =>
+      DailyCheckInToday.fromJson(
+        await _get('/api/member/daily-checkin/today') as Map<String, dynamic>,
+      );
+
+  Future<void> deferDailyCheckIn() =>
+      _post('/api/member/daily-checkin/defer', {}, allowNoContent: true);
 
   Future<MemberSettings> settings() async => MemberSettings.fromJson(
     await _get('/api/member/settings') as Map<String, dynamic>,
@@ -735,11 +798,33 @@ class ApiClient {
       _expireSession();
       throw const ApiException('Phiên đăng nhập đã hết hạn.', statusCode: 401);
     }
+    if (response.statusCode == 403) {
+      final code = _code(response);
+      if (code == 'PASSWORD_CHANGE_REQUIRED') {
+        onPasswordChangeRequired?.call();
+      }
+      throw ApiException(
+        _message(response) ?? 'Không có quyền thực hiện thao tác này.',
+        statusCode: 403,
+        code: code,
+      );
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         _message(response) ?? 'Không thể xử lý yêu cầu.',
         statusCode: response.statusCode,
+        code: _code(response),
       );
+    }
+  }
+
+  String? _code(http.Response response) {
+    try {
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return body['code'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 

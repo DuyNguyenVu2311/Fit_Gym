@@ -183,3 +183,66 @@ DEMO ĐÃ DUYỆT, kèm 2 điều kiện khi áp vào Flutter:
 - NutritionTests PASS, TrainingFunctionalTests PASS, ApiFunctionalTests PASS.
 - Chưa kiểm: test S19 có FAIL trước khi có code hay không (W2 viết test và code cùng lượt, không quan sát được RED).
 - Lưu ý cho mọi người chạy SQL script: thêm cờ `-I` cho sqlcmd.
+
+### W1 REPORT
+- **File đã sửa:**
+  - `mobile/fit_gym_mobile/pubspec.yaml` (đăng ký `assets/branding/` cho `login_hero.jpg`).
+  - `mobile/fit_gym_mobile/lib/core/ui/fit_tokens.dart` (áp dụng bảng màu Volt Track: nền tối `#0B0D10`/`#14181F`, nền sáng `#F4F5F2`, mực `#111418`, volt `#C6F432`, chữ trên volt `#0B0D10`, nhấn trên nền sáng `#365314`).
+  - `mobile/fit_gym_mobile/lib/core/ui/fit_widgets.dart` (`FitButtonKind.primary` dùng `FitColors.volt`/`FitColors.onVolt`, `FitButtonKind.dark` dùng `FitColors.darkBg`/`FitColors.onDark`).
+  - `mobile/fit_gym_mobile/lib/features/auth/login_page.dart` (màn đăng nhập nền tối `#0B0D10`, ảnh `assets/branding/login_hero.jpg`, tên `Fit_Gym`, nhãn `Số điện thoại`, nút `Quên mật khẩu?` điều hướng `/forgot-password` có fallback SnackBar).
+  - `mobile/fit_gym_mobile/lib/features/home/member_home_page.dart` (thanh dưới 5 tab `Hôm nay`, `Tập luyện`, `Tiến bộ`, `Dinh dưỡng`, `Thư viện` với màu nhấn `FitColors.volt`; chuyển `Tôi` thành nút avatar `member-avatar-button` cạnh chuông thông báo `member-notice-button` ở thanh trên).
+  - 4 file test W1 giữ và chạy xanh: `test/account_screens_test.dart`, `test/member_navigation_test.dart`, `test/ui/fit_widgets_test.dart`, `test/widget_test.dart`.
+- **Test FAIL trước khi sửa (TDD RED):**
+  - `flutter test --no-pub test/ui/fit_widgets_test.dart test/widget_test.dart test/member_navigation_test.dart test/account_screens_test.dart`: `fit_widgets_test.dart` lỗi biên dịch thiếu `FitColors.darkBg`/`volt`/`onVolt`; `widget_test.dart` thiếu `login-hero-image`, `login-forgot-button`, nhãn `Số điện thoại`; `member_navigation_test.dart` và `account_screens_test.dart` thiếu `member-avatar-button`, `member-notice-button` và tab `Dinh dưỡng`.
+- **Kết quả VERIFY (sau sửa):**
+  - `flutter analyze`: `No issues found! (ran in 69.2s)`.
+  - `flutter test --no-pub`: `00:20 +227: All tests passed!`.
+- **Rủi ro / chưa kiểm:**
+  - Chưa chạy bản web thật bằng `playwright-cli` (để W4 kiểm sau khi W3 hoàn tất toàn bộ màn tính năng).
+
+### W3 REPORT
+- **File đã sửa / tạo:**
+  - `mobile/fit_gym_mobile/lib/features/member/progress_models.dart` (bổ sung model `MuscleSorenessEntry`, `DailyCheckInSummary`, `DailyCheckInToday`, `ComparisonMetric`, `SevenDayComparison`, `PlanAdherenceWeek`, `PlanAdherence`, `MuscleRecoveryItem`, mở rộng `RecoveryCheckIn`, `RecoveryAdvice`, `ProgressInsights`, `MemberSettings` tương thích ngược).
+  - `mobile/fit_gym_mobile/lib/core/network/api_client.dart` (thêm `ApiException.code`, `onPasswordChangeRequired` khi nhận 403 `PASSWORD_CHANGE_REQUIRED`, `forgotPassword`, `logout()` gọi `POST /api/auth/logout`, `loadDailyCheckInToday`, `deferDailyCheckIn`, mở rộng `saveRecovery` gửi `health`/`mood`/`weightKg`/`muscleSoreness`).
+  - `mobile/fit_gym_mobile/lib/features/auth/forgot_password_page.dart` (mới: kiểm SĐT 10 số bắt đầu bằng `0`, hiển thị thông báo trung tính).
+  - `mobile/fit_gym_mobile/lib/features/auth/first_password_page.dart` (mới: bắt buộc đổi mật khẩu lần đầu khi 403 `PASSWORD_CHANGE_REQUIRED`, chặn mật khẩu yếu và không hiển thị mật khẩu mặc định).
+  - `mobile/fit_gym_mobile/lib/app.dart` (đăng ký route `/forgot-password`, nối `onPasswordChangeRequired` sang `FirstPasswordPage`).
+  - `mobile/fit_gym_mobile/lib/features/member/recovery_sheet.dart` (check-in hằng ngày: cân nặng, giờ ngủ `0–16`, sức khỏe `Khỏe`/`Mệt`/`Ốm`, năng lượng `1–5`, tâm trạng `1–5`, đau cơ tổng + 10 nhóm `MuscleGroup`, nút `Để sau` gọi `deferDailyCheckIn`).
+  - `mobile/fit_gym_mobile/lib/features/home/home_tab.dart` (tự mở sheet check-in 1 lần/ngày khi `shouldPrompt == true`, luôn giữ thẻ nhắc check-in và lời khuyên nghỉ/giảm tải, thay `BodyFigure` bằng `BodyMapImage`).
+  - `mobile/fit_gym_mobile/lib/features/member/progress_page.dart` (hiển thị đủ 4 khối: `7 ngày gần nhất so với 7 ngày trước`, `Bám kế hoạch` bỏ tuần bảo lưu + gợi ý `Lập kế hoạch mới` khi dưới 50% 2 tuần liền, `Hồi phục nhóm cơ` giữ nguyên 3 nhãn `Cần nghỉ ngơi (vừa chịu tải)`/`Đang hồi phục`/`Sẵn sàng tập` với `BodyMapImage`, `Kỷ lục và lỗi động tác AI`).
+  - `mobile/fit_gym_mobile/lib/features/member/exercises_page.dart`, `schedule_page.dart`, `onboarding_page.dart` (thay toàn bộ `BodyFigure` bằng `BodyMapImage`, kể cả màn `Nhóm cơ ưu tiên`).
+  - Test mới: `mobile/fit_gym_mobile/test/swarm19_auth_test.dart`, `mobile/fit_gym_mobile/test/swarm19_checkin_progress_test.dart`.
+- **Test FAIL trước khi có code W3 (TDD RED):**
+  - `test/swarm19_auth_test.dart`: lỗi biên dịch thiếu `ForgotPasswordPage`, `FirstPasswordPage`, `ApiClient.onPasswordChangeRequired`, `ApiException.code`.
+  - `test/swarm19_checkin_progress_test.dart`: FAIL tìm `Khỏe`, `recovery-defer`, `7 ngày gần nhất so với 7 ngày trước`.
+- **Kết quả VERIFY (sau sửa):**
+  - `flutter analyze`: `No issues found! (ran in 1.7s)`.
+  - `flutter test --no-pub`: `00:23 +233: All tests passed!`.
+- **Rủi ro / chưa kiểm:**
+  - Chưa chạy end-to-end với SQL Server và API cổng 5202 trên bản web thật (W4 thực hiện ngay sau đây).
+
+### W4 REPORT
+- **Rà logic và biên nghiệp vụ:**
+  - 0 tuần đã kết thúc (`adherence.weeks` rỗng): hiển thị `"Chưa có tuần đã kết thúc để tính tỷ lệ bám kế hoạch."`, không chia 0 hay hiện 0%.
+  - Tuần có bảo lưu (`skippedDueToFreeze == true`): bỏ khỏi phép tính, gắn nhãn `"Bảo lưu · bỏ qua"`.
+  - Đổi ngày / nút `"Để sau"`: dựa vào `GET /api/member/daily-checkin/today` (`shouldPrompt`) từ SQL `NgayHoanCheckIn`, không lưu trong bộ nhớ app; xác nhận sheet tự bật khi mở app với `0909000369`, bấm `Để sau` xong thẻ nhắc `Check-in mỗi ngày` vẫn hiện trên tab `Hôm nay`.
+  - SĐT sai định dạng ở `Quên mật khẩu`: bị chặn trước khi gọi API với lỗi `"Số điện thoại gồm 10 chữ số, bắt đầu bằng 0"`.
+  - Kiểm tra toàn bộ `mobile/fit_gym_mobile/lib`: không hiển thị mật khẩu mặc định ở bất kỳ màn hình nào, không còn `BodyFigure(` trong `lib/features/`.
+- **Kiểm thử trình duyệt bản web thật (`http://localhost:8090` + API `http://localhost:5202`, tài khoản `0909000369` / `FitGym@123`):**
+  - `flutter build web`: thành công (`Built build\web`, 46.2s).
+  - `playwright-cli` (viewport 390×844): **0 lỗi console** (`errors: []`), **0 request lỗi** (`badReqs: []`), `login_hero.jpg` và các font/API trả HTTP 200.
+  - Ảnh chụp lưu tại `BaoCao/MinhChung_Tuan9/lo9/`: `01_login.png`, `02_forgot_password.png`, `03_home.png`, `04_daily_checkin.png`, `05_workout.png`, `06_progress.png`, `07_nutrition.png`, `08_library.png`, `09_account.png`.
+  - Đã tắt cả hai server nền (`FitGym.Api` cổng 5202 và `http.server` cổng 8090) và đóng trình duyệt `playwright-cli`.
+- **Điểm nhỏ ghi nhận khi rà ảnh chụp:**
+  - `03_home.png`: `HomeTab` vẫn giữ tiêu đề + nút chuông riêng phía dưới thanh trên dùng chung của `MemberHomePage` (hiện 2 chuông trên tab Hôm nay).
+  - `02_forgot_password.png`: dòng lỗi SĐT bị cắt ngắn ở 1 dòng và bộ đếm `0/300` tối màu trên nền tối.
+
+## TRẠNG THÁI
+- **Việc đã xong:**
+  - Hoàn thành W1 (Volt Track token, màn đăng nhập `login_hero.jpg` + `Fit_Gym` + `Quên mật khẩu?`, thanh dưới 5 tab, avatar cạnh chuông thông báo).
+  - Hoàn thành W3 (`ApiClient` xử lý 403 `PASSWORD_CHANGE_REQUIRED`, `forgot_password_page.dart`, `first_password_page.dart`, check-in hằng ngày 10 nhóm cơ + `Để sau`, tab Tiến bộ 4 khối, thay toàn bộ `BodyFigure` sang `BodyMapImage`).
+  - Hoàn thành W4 (`flutter analyze` 0 issues, `flutter test --no-pub` 233/233 pass, `flutter build web`, kiểm `playwright-cli` 0 lỗi console và lưu 9 ảnh vào `BaoCao/MinhChung_Tuan9/lo9/`).
+- **Việc đang dở:**
+  - Không còn việc dở; 2 điểm UI nhỏ (`HomeTab` có 2 chuông ở `lib/features/home/home_tab.dart`, `errorMaxLines`/`counterStyle` ở `lib/features/auth/forgot_password_page.dart`) để lượt polish sau nếu cần.
+- **Bước kế tiếp:**
+  - Chạy `graphify update .` và cập nhật `context.md` mục 7–8 (do người điều phối/Claude thực hiện theo `AGY_SWARM_19.md`), sau đó rà diff và commit.

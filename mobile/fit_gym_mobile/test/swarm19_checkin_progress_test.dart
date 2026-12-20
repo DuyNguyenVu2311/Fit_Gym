@@ -1,0 +1,283 @@
+import 'dart:convert';
+
+import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/body_figure.dart';
+import 'package:fit_gym_mobile/core/ui/body_map_image.dart';
+import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
+import 'package:fit_gym_mobile/features/home/home_tab.dart';
+import 'package:fit_gym_mobile/features/member/progress_page.dart';
+import 'package:fit_gym_mobile/features/member/recovery_sheet.dart';
+import 'package:fit_gym_mobile/features/onboarding/onboarding_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+void main() {
+  testWidgets('Daily check-in sheet has health, mood, 10 muscle groups and defer button', (
+    tester,
+  ) async {
+    var deferred = 0;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          return _json({'accessToken': 't'});
+        }
+        if (request.url.path == '/api/member/daily-checkin/defer') {
+          deferred++;
+          return http.Response('', 204);
+        }
+        return _json({});
+      }),
+    );
+    await api.login('0909000369', 'secret');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showRecoverySheet(context, api),
+              child: const Text('Mở'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Mở'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Khỏe'), findsOneWidget);
+    expect(find.text('Mệt'), findsOneWidget);
+    expect(find.text('Ốm'), findsOneWidget);
+    expect(find.text('Tâm trạng'), findsOneWidget);
+    expect(find.byKey(const ValueKey('recovery-weight')), findsOneWidget);
+    expect(find.text('Ngực'), findsOneWidget);
+    expect(find.text('Bắp chân'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('recovery-defer')));
+    await tester.tap(find.byKey(const ValueKey('recovery-defer')));
+    await tester.pumpAndSettle();
+    expect(deferred, 1);
+  });
+
+  testWidgets('HomeTab auto-prompts daily check-in once and shows reminder card', (
+    tester,
+  ) async {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final api = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return _json({'accessToken': 't'});
+          case '/api/member/me':
+            return _json({
+              'memberId': 1,
+              'fullName': 'Nguyễn Văn A',
+              'phoneNumber': '0909000369',
+              'joinedDate': '${today}T00:00:00',
+              'status': 'HoatDong',
+              'hasActiveBiometricConsent': false,
+              'hasActiveFaceData': false,
+            });
+          case '/api/member/subscriptions/current':
+            return http.Response('', 204);
+          case '/api/member/payments':
+          case '/api/member/check-ins':
+          case '/api/member/subscriptions':
+          case '/api/member/training-sessions':
+          case '/api/member/packages':
+            return _json([]);
+          case '/api/member/training-plans/current':
+          case '/api/member/progress/insights':
+            return http.Response('', 204);
+          case '/api/member/daily-checkin/today':
+            return _json({
+              'date': today,
+              'checkedIn': false,
+              'deferredToday': false,
+              'shouldPrompt': true,
+              'checkIn': null,
+              'advice': null,
+            });
+          case '/api/member/daily-checkin/defer':
+            return http.Response('', 204);
+        }
+        return http.Response('', 204);
+      }),
+    );
+    await api.login('0909000369', 'secret');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: Scaffold(
+          body: HomeTab(apiClient: api, onOpenSchedule: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('recovery-defer')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('recovery-defer')));
+    await tester.tap(find.byKey(const ValueKey('recovery-defer')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-daily-checkin-card')), findsOneWidget);
+  });
+
+  testWidgets('ProgressPage renders 4 blocks and OnboardingPage uses BodyMapImage', (
+    tester,
+  ) async {
+    final api = ApiClient(
+      client: MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/auth/login':
+            return _json({'accessToken': 't'});
+          case '/api/member/progress':
+            return _json({
+              'period': 'week',
+              'completed': 1,
+              'target': 4,
+              'weeks': [],
+            });
+          case '/api/member/progress/summary':
+            return _json({'weeks': [], 'records': []});
+          case '/api/member/progress/insights':
+            return _json({
+              'muscleSets': [],
+              'aiFaults': [],
+              'weight': [],
+              'recovery': null,
+              'comparison': {
+                'currentFrom': '2026-12-14',
+                'currentTo': '2026-12-20',
+                'previousFrom': '2026-12-07',
+                'previousTo': '2026-12-13',
+                'sessions': {
+                  'current': 2,
+                  'previous': 0,
+                  'delta': 2,
+                  'percentChange': null,
+                  'hasEnoughData': false,
+                  'label': 'Chưa đủ dữ liệu',
+                },
+                'volumeKg': {
+                  'current': 1200,
+                  'previous': 1000,
+                  'delta': 200,
+                  'percentChange': 20.0,
+                  'hasEnoughData': true,
+                  'label': '+20.0%',
+                },
+                'weightKg': {
+                  'current': null,
+                  'previous': null,
+                  'delta': null,
+                  'percentChange': null,
+                  'hasEnoughData': false,
+                  'label': 'Chưa đủ dữ liệu',
+                },
+              },
+              'adherence': {
+                'hasActivePlan': true,
+                'planName': 'Kế hoạch Tăng cơ',
+                'overallPercent': 25.0,
+                'completedSessions': 2,
+                'plannedSessions': 8,
+                'canLapKeHoachMoi': true,
+                'weeks': [
+                  {
+                    'weekStart': '2026-11-30',
+                    'planned': 4,
+                    'completed': 1,
+                    'percent': 25.0,
+                    'skippedDueToFreeze': false,
+                  },
+                  {
+                    'weekStart': '2026-12-07',
+                    'planned': 4,
+                    'completed': 1,
+                    'percent': 25.0,
+                    'skippedDueToFreeze': false,
+                  },
+                ],
+              },
+              'advice': {
+                'reduceLoad': true,
+                'shouldRest': true,
+                'message': 'Hôm nay nên nghỉ ngơi.',
+                'affectedGroups': ['Đùi trước'],
+              },
+              'muscleRecovery': [
+                {
+                  'group': 'Đùi trước',
+                  'sets': 6,
+                  'state': 'VuaTap',
+                  'secondaryOnly': false,
+                  'sorenessLevel': 4,
+                  'shouldRest': true,
+                },
+              ],
+            });
+          case '/api/member/muscle-activity':
+            return _json([]);
+          case '/api/member/body-metrics':
+            return _json([]);
+          case '/api/member/onboarding':
+            return _json({
+              'hasProfile': true,
+              'focusGroups': ['Ngực'],
+              'missing': [],
+            });
+        }
+        return http.Response('', 204);
+      }),
+    );
+    await api.login('0909000369', 'secret');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: Scaffold(body: ProgressPage(apiClient: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('7 ngày gần nhất so với 7 ngày trước'), findsOneWidget);
+    expect(find.text('Chưa đủ dữ liệu'), findsWidgets);
+    expect(find.text('Bám kế hoạch'), findsOneWidget);
+    expect(find.text('Lập kế hoạch mới'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Kỷ lục và lỗi động tác AI'), 200);
+    expect(find.text('Kỷ lục và lỗi động tác AI'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Hồi phục nhóm cơ'), 200);
+    expect(find.text('Hồi phục nhóm cơ'), findsOneWidget);
+    expect(find.text('Cần nghỉ ngơi (vừa chịu tải)'), findsOneWidget);
+    expect(find.text('Đang hồi phục'), findsOneWidget);
+    expect(find.text('Sẵn sàng tập'), findsOneWidget);
+    expect(find.byType(BodyMapImage), findsWidgets);
+    expect(find.byType(BodyFigure), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: OnboardingPage(
+          apiClient: api,
+          steps: const ['focusGroups'],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BodyMapImage), findsNWidgets(2));
+    expect(find.byType(BodyFigure), findsNothing);
+  });
+}
