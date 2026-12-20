@@ -190,6 +190,7 @@ Future<void> _pumpHome(
   WidgetTester tester,
   _Fixture f, {
   Size size = const Size(393, 852),
+  Future<void> Function()? onOpenNotices,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -203,7 +204,11 @@ Future<void> _pumpHome(
     MaterialApp(
       theme: buildFitTheme(),
       home: Scaffold(
-        body: HomeTab(apiClient: api, onOpenSchedule: () {}),
+        body: HomeTab(
+          apiClient: api,
+          onOpenSchedule: () {},
+          onOpenNotices: onOpenNotices,
+        ),
       ),
     ),
   );
@@ -277,6 +282,15 @@ void main() {
       expect(find.text('Mã vào cửa'), findsOneWidget);
     },
   );
+
+  testWidgets('inside the member shell the hero leaves name and bell to the top bar', (
+    tester,
+  ) async {
+    await _pumpHome(tester, _Fixture(), onOpenNotices: () async {});
+    expect(find.text('Fit_Gym Q9'), findsNothing);
+    expect(find.byTooltip('Thông báo'), findsNothing);
+    expect(find.text('Chào 7'), findsOneWidget);
+  });
 
   testWidgets('hero shows the gym, the member and the package card', (
     tester,

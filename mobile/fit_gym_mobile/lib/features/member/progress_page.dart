@@ -263,9 +263,7 @@ class _ProgressPageState extends State<ProgressPage> {
         children: [
           Text('Tiến bộ', style: FitText.title28),
           const SizedBox(height: 16),
-          FitEntrance(child: _weeklyHeroCard(weeks)),
           if (_insights?.comparison != null) ...[
-            const SizedBox(height: 20),
             const FitSectionTitle('7 ngày gần nhất so với 7 ngày trước'),
             _sevenDayComparisonCard(_insights!.comparison!),
           ],
@@ -330,57 +328,6 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
           ),
           FitCard(child: _chart(weeks, metrics, metric)),
-          if (_insights != null) ...[
-            FitSectionTitle(
-              'Check-in nghỉ ngơi',
-              trailing: _infoButton(
-                'Check-in nghỉ ngơi',
-                'Hội viên tự khai giờ ngủ, mức năng lượng và độ đau cơ trước buổi tập để gợi ý giảm tải khi cần.',
-              ),
-            ),
-            _recoveryCheckInCard(_insights!.recovery),
-            const SizedBox(height: 20),
-          ] else if (_insightsError != null) ...[
-            FitCard(
-              child: FitEmptyState(
-                icon: LucideIcons300.cloudOff,
-                message: _insightsError!,
-                onAction: _loadInsights,
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
-          if (_insights != null) ...[
-            FitSectionTitle(
-              'Sets theo nhóm cơ',
-              trailing: _infoButton(
-                'Sets theo nhóm cơ',
-                'So sánh số Sets tuần này với tuần trước theo từng nhóm cơ. Nhóm cơ phụ tính 0,5 Sets theo preprint Pelland 2025.',
-              ),
-            ),
-            _muscleSetsCard(_insights!.muscleSets),
-            const SizedBox(height: 20),
-          ],
-          FitSectionTitle(
-            'Tập đều',
-            trailing: _infoButton(
-              'Tập đều',
-              _week!.target > 0
-                  ? 'Ô đậm là tuần đạt mục tiêu ${_week!.target} buổi. Viền xanh là tuần này. Tuần ít buổi không tính là thất bại.'
-                  : 'Đặt số buổi mục tiêu mỗi tuần để theo dõi nhịp tập ổn định.',
-            ),
-          ),
-          _consistency(weeks),
-          const SizedBox(height: 20),
-          FitSectionTitle(
-            '8 tuần gần nhất',
-            trailing: _infoButton(
-              '8 tuần gần nhất',
-              'Cột xanh là tuần này. Chạm vào từng cột để xem số buổi và tổng khối lượng hoặc số lần không tạ của tuần đó.',
-            ),
-          ),
-          FitCard(child: _chart(weeks, metrics, metric)),
-          const SizedBox(height: 20),
           const SizedBox(height: 20),
           const FitSectionTitle('Kỷ lục và lỗi động tác AI'),
           FitSectionTitle(
@@ -462,22 +409,38 @@ class _ProgressPageState extends State<ProgressPage> {
   Widget _sevenDayComparisonCard(SevenDayComparison c) {
     Widget metricRow(String title, ComparisonMetric m, String unit) {
       final valueText = m.current == null
-          ? 'Chưa đủ dữ liệu'
+          ? '—'
           : '${fmtNumber(m.current!)} $unit';
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Expanded(child: Text(title, style: FitText.body14)),
-            Text(valueText, style: FitText.section15),
-            const SizedBox(width: 8),
-            FitStatusChip(
-              m.hasEnoughData ? m.label : 'Chưa đủ dữ liệu',
-              tone: m.hasEnoughData
-                  ? ((m.delta ?? 0) >= 0 ? FitTone.ok : FitTone.warn)
-                  : FitTone.off,
-            ),
-          ],
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text(title, style: FitText.body14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(valueText, style: FitText.section15),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: FitStatusChip(
+                      m.hasEnoughData ? m.label : 'Chưa đủ dữ liệu',
+                      tone: m.hasEnoughData
+                          ? ((m.delta ?? 0) >= 0 ? FitTone.ok : FitTone.warn)
+                          : FitTone.off,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -662,59 +625,6 @@ class _ProgressPageState extends State<ProgressPage> {
       ),
     ),
   );
-
-  Widget _nextStepBanner(String text) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: FitColors.bg,
-      borderRadius: BorderRadius.circular(FitRadius.control),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 2),
-          child: Icon(
-            Icons.arrow_forward_rounded,
-            size: 15,
-            color: FitColors.accent,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: FitText.caption13.copyWith(color: FitColors.t1),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  String _primaryNextStep(List<WeekVolume> weeks) {
-    final target = _week!.target;
-    final done = _week!.completed;
-    final recovery = _insights?.recovery;
-    if (_insights != null && recovery == null) {
-      return 'Check-in nghỉ ngơi hôm nay để điều chỉnh mức tập vừa sức';
-    }
-    if (recovery != null &&
-        (recovery.sleepHours < 6 || recovery.soreness >= 4)) {
-      return 'Giờ ngủ ít hoặc đau cơ cao, ưu tiên giảm tải buổi hôm nay';
-    }
-    if (target > 0 && done < target) {
-      return 'Còn ${target - done} buổi để đạt mục tiêu $target buổi tuần này';
-    }
-    if (_insights != null &&
-        _insights!.muscleSets.any((s) => s.thisWeek < s.lastWeek)) {
-      return setsNextStep(_insights!.muscleSets);
-    }
-    if (_insights != null && _insights!.aiFaults.isNotEmpty) {
-      return aiNextStep(_insights!.aiFaults);
-    }
-    return 'Nhịp tập tuần này ổn định, tiếp tục giữ đều sang tuần tới';
-  }
 
   Widget _planProgressCard(PlanProgress? plan) {
     if (plan == null) {
@@ -944,235 +854,6 @@ class _ProgressPageState extends State<ProgressPage> {
               );
             },
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _weeklyHeroCard(List<WeekVolume> weeks) {
-    final target = _week!.target;
-    final done = _week!.completed;
-    final now = weeks.isNotEmpty ? weeks.last : null;
-    final before = weeks.length >= 2 ? weeks[weeks.length - 2] : null;
-    final setsList = _insights?.muscleSets;
-    final totalThisSets = setsList?.fold<double>(0, (s, x) => s + x.thisWeek);
-    final totalLastSets = setsList?.fold<double>(0, (s, x) => s + x.lastWeek);
-
-    String sessionDelta() {
-      if (before == null) return 'Tuần đầu theo dõi';
-      final diff = done - before.sessions;
-      if (diff == 0) return 'Bằng tuần trước';
-      return diff > 0
-          ? '+$diff buổi so với tuần trước'
-          : 'Tuần trước ${before.sessions} buổi';
-    }
-
-    String metricChange(_Metric m) {
-      if (now == null) return 'Chưa có dữ liệu';
-      final b = before == null ? 0.0 : m.of(before);
-      if (b == 0) return 'tuần trước chưa có';
-      final pct = ((m.of(now) - b) / b * 100).round();
-      final sign = pct > 0
-          ? '+'
-          : pct < 0
-          ? '−'
-          : '';
-      return '$sign${pct.abs()}% so với tuần trước';
-    }
-
-    String setsDelta() {
-      if (totalThisSets == null || totalLastSets == null) {
-        return 'Đang cập nhật';
-      }
-      if (totalLastSets == 0) {
-        return totalThisSets > 0 ? 'tuần trước chưa có' : 'Chưa ghi hiệp';
-      }
-      final diff = totalThisSets - totalLastSets;
-      if (diff.abs() < 0.05) return 'Bằng tuần trước';
-      final sign = diff > 0 ? '+' : '−';
-      return '$sign${fmtNumber(diff.abs())} so với tuần trước';
-    }
-
-    final hasKg =
-        now != null &&
-        (_Metric.kg.of(now) > 0 ||
-            (before != null && _Metric.kg.of(before) > 0));
-    final hasReps =
-        now != null &&
-        (_Metric.reps.of(now) > 0 ||
-            (before != null && _Metric.reps.of(before) > 0));
-
-    final volumeValue = hasKg
-        ? _Metric.kg.format(_Metric.kg.of(now))
-        : hasReps
-        ? _Metric.reps.format(_Metric.reps.of(now))
-        : '0 kg';
-    final volumeLabel = hasKg
-        ? 'Khối lượng'
-        : hasReps
-        ? 'Số lần không tạ'
-        : 'Khối lượng';
-    final volumeDelta = hasKg
-        ? metricChange(_Metric.kg)
-        : hasReps
-        ? metricChange(_Metric.reps)
-        : 'Chưa ghi hiệp';
-
-    final tiles = <(String, String, String, Color?)>[
-      (
-        'Buổi tập',
-        target > 0 ? '$done/$target' : '$done',
-        sessionDelta(),
-        FitColors.accent,
-      ),
-      (volumeLabel, volumeValue, volumeDelta, null),
-      (
-        'Tổng Sets',
-        totalThisSets == null ? '—' : '${fmtNumber(totalThisSets)} Sets',
-        setsDelta(),
-        null,
-      ),
-    ];
-
-    return FitCard(
-      key: const ValueKey('this-week'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Tuần này so với tuần trước',
-                  style: FitText.section15,
-                ),
-              ),
-              if (now != null)
-                Text(fitShortDate(now.weekStart), style: FitText.label12),
-            ],
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final scaled = MediaQuery.textScalerOf(context).scale(1) > 1.2;
-              final cols = scaled || constraints.maxWidth < 300 ? 1 : 3;
-              if (cols == 1) {
-                return Column(
-                  children: [
-                    for (final (i, item) in tiles.indexed) ...[
-                      if (i > 0) const Divider(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Text(item.$1, style: FitText.body14),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  item.$2,
-                                  style: FitText.number(24, color: item.$4),
-                                ),
-                                Text(
-                                  item.$3,
-                                  style: FitText.label12,
-                                  textAlign: TextAlign.end,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                );
-              }
-              final width = ((constraints.maxWidth - 16) / 3).floorToDouble();
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final item in tiles)
-                    SizedBox(
-                      width: width,
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: FitColors.bg,
-                          borderRadius: BorderRadius.circular(
-                            FitRadius.control,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.$1,
-                              style: FitText.label12,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 6),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                item.$2,
-                                style: FitText.number(24, color: item.$4),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              item.$3,
-                              style: FitText.label12,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          if (hasKg && hasReps) ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text('Số lần không tạ', style: FitText.label12),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 2,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      Text(
-                        _Metric.reps.format(_Metric.reps.of(now)),
-                        style: FitText.caption13.copyWith(
-                          color: FitColors.t1,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      Text(
-                        metricChange(_Metric.reps),
-                        style: FitText.label12,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          _nextStepBanner(_primaryNextStep(weeks)),
         ],
       ),
     );

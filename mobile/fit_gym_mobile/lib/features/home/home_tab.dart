@@ -454,6 +454,7 @@ class _HomeTabState extends State<HomeTab> {
   Widget _hero(DateTime today) {
     final name = _data!.profile.fullName.trim().split(' ').last;
     final count = widget.noticeCount ?? 0;
+    final showTopRow = widget.onOpenNotices == null;
     return Stack(
       children: [
         const Positioned(
@@ -468,70 +469,72 @@ class _HomeTabState extends State<HomeTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: FitColors.onAccent, // sits on the dark band, like the web rail mark
-                      borderRadius: BorderRadius.circular(FitRadius.control),
-                    ),
-                    child: Text(
-                      _brand.displayName.characters.first.toUpperCase(),
-                      style: FitText.number(20, color: FitColors.t1),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _brand.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: FitText.section15.copyWith(
-                        color: FitColors.onAccent,
+              if (showTopRow) ...[
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: FitColors.onAccent, // sits on the dark band, like the web rail mark
+                        borderRadius: BorderRadius.circular(FitRadius.control),
+                      ),
+                      child: Text(
+                        _brand.displayName.characters.first.toUpperCase(),
+                        style: FitText.number(20, color: FitColors.t1),
                       ),
                     ),
-                  ),
-                  Semantics(
-                    button: true,
-                    label: count > 0
-                        ? 'Thông báo, $count chưa đọc'
-                        : 'Thông báo',
-                    child: Badge(
-                      isLabelVisible: count > 0,
-                      label: Text('$count'),
-                      backgroundColor: FitColors.onAccent,
-                      textColor: FitColors.t1,
-                      offset: const Offset(-6, 6),
-                      child: IconButton(
-                        tooltip: 'Thông báo',
-                        style: IconButton.styleFrom(
-                          backgroundColor: FitColors.onAccent.withValues(
-                            alpha: 0.08,
-                          ),
-                          minimumSize: const Size(48, 48),
-                          fixedSize: const Size(48, 48),
-                        ),
-                        onPressed: () {
-                          _haptic();
-                          (widget.onOpenNotices?.call() ??
-                              _push(
-                                NotificationsPage(apiClient: widget.apiClient),
-                              ));
-                        },
-                        icon: const Icon(
-                          LucideIcons300.bell,
-                          size: 20,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _brand.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FitText.section15.copyWith(
                           color: FitColors.onAccent,
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
+                    Semantics(
+                      button: true,
+                      label: count > 0
+                          ? 'Thông báo, $count chưa đọc'
+                          : 'Thông báo',
+                      child: Badge(
+                        isLabelVisible: count > 0,
+                        label: Text('$count'),
+                        backgroundColor: FitColors.onAccent,
+                        textColor: FitColors.t1,
+                        offset: const Offset(-6, 6),
+                        child: IconButton(
+                          tooltip: 'Thông báo',
+                          style: IconButton.styleFrom(
+                            backgroundColor: FitColors.onAccent.withValues(
+                              alpha: 0.08,
+                            ),
+                            minimumSize: const Size(48, 48),
+                            fixedSize: const Size(48, 48),
+                          ),
+                          onPressed: () {
+                            _haptic();
+                            (widget.onOpenNotices?.call() ??
+                                _push(
+                                  NotificationsPage(apiClient: widget.apiClient),
+                                ));
+                          },
+                          icon: const Icon(
+                            LucideIcons300.bell,
+                            size: 20,
+                            color: FitColors.onAccent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+              ],
               Text(
                 'Chào $name',
                 style: FitText.title22.copyWith(color: FitColors.onAccent),

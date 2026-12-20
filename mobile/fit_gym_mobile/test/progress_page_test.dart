@@ -84,6 +84,36 @@ Future<ApiClient> _api({
           return planProgressResponse ?? http.Response('', 204);
         case '/api/member/progress/insights':
           return _json({
+            'comparison': {
+              'currentFrom': '2026-11-23',
+              'currentTo': '2026-11-29',
+              'previousFrom': '2026-11-16',
+              'previousTo': '2026-11-22',
+              'sessions': {
+                'current': 2,
+                'previous': 3,
+                'delta': -1,
+                'percentChange': -33.3,
+                'hasEnoughData': true,
+                'label': '−1 buổi',
+              },
+              'volumeKg': {
+                'current': 920,
+                'previous': 400,
+                'delta': 520,
+                'percentChange': 130,
+                'hasEnoughData': true,
+                'label': '+130%',
+              },
+              'weightKg': {
+                'current': null,
+                'previous': null,
+                'delta': null,
+                'percentChange': null,
+                'hasEnoughData': false,
+                'label': 'Chưa đủ dữ liệu',
+              },
+            },
             'muscleSets': [
               {'group': 'Đùi trước', 'thisWeek': 5, 'lastWeek': 5},
               {'group': 'Lưng', 'thisWeek': 2, 'lastWeek': 3},
@@ -198,20 +228,33 @@ Future<void> _pump(WidgetTester tester, Widget child, {double width = 393}) {
 }
 
 void main() {
+  testWidgets('progress shows each section once', (tester) async {
+    await _pump(tester, ProgressPage(apiClient: await _api()));
+    tester.view.physicalSize = const Size(393, 12000); // tall enough to build every section
+    await tester.pumpAndSettle();
+    for (final t in ['Sets theo nhóm cơ', 'Tập đều', '8 tuần gần nhất']) {
+      expect(find.text(t, skipOffstage: false), findsOneWidget, reason: t);
+    }
+  });
+
+  testWidgets('progress keeps four blocks without the old week card', (
+    tester,
+  ) async {
+    await _pump(tester, ProgressPage(apiClient: await _api()));
+    await tester.pumpAndSettle();
+    expect(find.text('Tuần này so với tuần trước'), findsNothing);
+    expect(find.byKey(const ValueKey('this-week')), findsNothing);
+  });
+
   testWidgets('progress shows consistency, week change, records and recovery', (
     tester,
   ) async {
     await _pump(tester, ProgressPage(apiClient: await _api()));
     await tester.pumpAndSettle();
-    final week = find.byKey(const ValueKey('this-week'));
-    for (final text in [
-      '2/3',
-      '920 kg',
-      '+130% so với tuần trước',
-      '−100% so với tuần trước',
-    ]) {
+    final comparison = find.byKey(const ValueKey('progress-7day-comparison'));
+    for (final text in ['2 buổi', '−1 buổi', '920 kg', '+130%']) {
       expect(
-        find.descendant(of: week, matching: find.text(text)),
+        find.descendant(of: comparison, matching: find.text(text)),
         findsOneWidget,
         reason: text,
       );
@@ -316,7 +359,6 @@ void main() {
       ProgressPage(apiClient: await _api(bodyweightOnly: true)),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Kỷ lục cá nhân'), 200);
     await tester.scrollUntilVisible(find.text('Push-up'), 200);
     expect(find.text('12 Reps'), findsOneWidget);
     await tester.tap(find.text('Push-up'));
@@ -412,7 +454,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('2 buổi'), findsOneWidget);
     expect(find.text('Hồi phục nhóm cơ'), findsNothing);
     await tester.scrollUntilVisible(find.text('Squat'), 200);
     expect(find.text('Squat'), findsOneWidget);
@@ -596,8 +638,8 @@ void main() {
     expect(find.byKey(const ValueKey('plan-progress')), findsNothing);
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('this-week')),
-        matching: find.text('2/3'),
+        of: find.byKey(const ValueKey('progress-7day-comparison')),
+        matching: find.text('2 buổi'),
       ),
       findsOneWidget,
     );

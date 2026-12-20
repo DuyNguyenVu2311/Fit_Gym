@@ -94,7 +94,6 @@ class _FitGymAppState extends State<FitGymApp> {
             )
           : _authenticated
           ? MemberHomePage(
-              organizationName: _brand.displayName,
               apiClient: _apiClient,
               onLogout: _signOut,
             )

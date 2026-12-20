@@ -246,3 +246,27 @@ DEMO ĐÃ DUYỆT, kèm 2 điều kiện khi áp vào Flutter:
   - Không còn việc dở; 2 điểm UI nhỏ (`HomeTab` có 2 chuông ở `lib/features/home/home_tab.dart`, `errorMaxLines`/`counterStyle` ở `lib/features/auth/forgot_password_page.dart`) để lượt polish sau nếu cần.
 - **Bước kế tiếp:**
   - Chạy `graphify update .` và cập nhật `context.md` mục 7–8 (do người điều phối/Claude thực hiện theo `AGY_SWARM_19.md`), sau đó rà diff và commit.
+
+### Sửa sau QA REPORT
+- Skill đã dùng: `ponytail:ponytail` (lite), `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `unslop:unslop`, `superpowers:verification-before-completion`, `playwright-cli`.
+- File đã sửa:
+  - `mobile/fit_gym_mobile/lib/app.dart` (+0/-1)
+  - `mobile/fit_gym_mobile/lib/features/home/home_tab.dart` (+60/-57)
+  - `mobile/fit_gym_mobile/lib/features/member/progress_page.dart` (+29/-297)
+  - `mobile/fit_gym_mobile/test/progress_page_test.dart` (+45/-12)
+  - (`mobile/fit_gym_mobile/test/home_tab_test.dart`: không sửa thêm ngoài test Claude đã viết sẵn)
+- RED:
+  - `test/home_tab_test.dart`: `"inside the member shell the hero leaves name and bell to the top bar"` — FAIL tại dòng 290: `Expected: no matching candidates`, `Actual: Found 1 widget with text "Fit_Gym Q9"`.
+  - `test/progress_page_test.dart`: `"progress keeps four blocks without the old week card"` — FAIL tại dòng 206: `Expected: no matching candidates`, `Actual: Found 1 widget with text "Tuần này so với tuần trước"`.
+- GREEN: `flutter analyze: No issues found! (ran in 1.9s)` | `flutter test --no-pub: 235/235 All tests passed!`
+- Ảnh: `BaoCao/MinhChung_Tuan9/lo9/03_home.png`, `BaoCao/MinhChung_Tuan9/lo9/06_progress.png`, lỗi console: `0` (`Errors: 0, Warnings: 0`, toàn bộ HTTP 200).
+- unslop nhận xét:
+  1. `progress_page.dart` (dòng 283–382) vẫn bị lặp 2 lần liên tiếp 4 mục (`Check-in nghỉ ngơi`, `Sets theo nhóm cơ`, `Tập đều`, `8 tuần gần nhất`).
+  2. Tab Tiến bộ (`06_progress.png`) hiển thị `Bám kế hoạch` và `Theo kế hoạch` cạnh nhau cùng lặp tên kế hoạch; số `10880,3 kg` chưa có dấu phân cách hàng nghìn.
+  3. Tab Hôm nay (`03_home.png`) phần mô tả thẻ `Check-in mỗi ngày` xuống 3 dòng cạnh nút `Check-in ngay` tạo khoảng trống dọc hơi lớn.
+- Rủi ro / chưa kiểm: API cổng `5202` (PID 21560) đã chạy sẵn trước phiên làm việc nên không tự tắt; chưa kiểm tra các tab khác ngoài `Hôm nay` và `Tiến bộ` sau lần build web này.
+
+## TRẠNG THÁI
+- Đã xong: Sửa thanh trên `Fit_Gym`, ẩn hàng tên + chuông trùng trong `HomeTab` khi ở member shell, gỡ `_weeklyHeroCard` (`'this-week'`) và hàm thừa trong `progress_page.dart`, sửa lỗi tràn RenderFlex ở `_sevenDayComparisonCard`, cập nhật 2 test cũ dùng `'this-week'` sang `'progress-7day-comparison'`, chạy `flutter analyze` + `flutter test --no-pub` (235/235), chụp lại `03_home.png` và `06_progress.png` trên web thật (0 lỗi console), tắt `http.server` cổng `8090`.
+- Đang dở: Không còn.
+- Bước kế tiếp: Claude kiểm diff 5 file, xử lý nốt đoạn lặp 4 mục ở `progress_page.dart:283–382` nếu cần, chạy `graphify update .`, cập nhật `context.md` mục 7–8 và commit.
