@@ -6,6 +6,8 @@ import '../../core/network/api_client.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
+import 'nutrition_food_catalog.dart';
+import 'nutrition_meal_section.dart';
 import 'nutrition_models.dart';
 
 class NutritionPage extends StatefulWidget {
@@ -114,6 +116,7 @@ class _NutritionPageState extends State<NutritionPage> {
   String? _createWeekError;
   int? _updatingMealId;
   DateTime? _selectedDay;
+  int _activeTab = 0;
 
   String _selectedGoal = 'Duy trì';
   double _selectedActivity = 1.55;
@@ -137,6 +140,24 @@ class _NutritionPageState extends State<NutritionPage> {
   bool get _hasSavedProfile {
     final p = _profile;
     return p != null && p.enabled && p.goal != null;
+  }
+
+  List<String> _activeSafetyFlags(NutritionProfileModel? profile) {
+    if (profile == null) return const [];
+    return [
+      if (profile.kidneyDisease) 'Bệnh thận',
+      if (profile.pregnant) 'Đang mang thai',
+      if (profile.breastfeeding) 'Đang cho con bú',
+      if (profile.otherCondition) 'Bệnh nền khác',
+    ];
+  }
+
+  void _toggleProfileEditor() {
+    setState(() {
+      _syncFormFromProfile(_profile);
+      _editingProfile = !_editingProfile;
+      _saveError = null;
+    });
   }
 
   DateTime _currentWeekStart() {
@@ -318,7 +339,7 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   Future<void> _createWeek() async {
-    if (_creatingWeek) return;
+    if (_creatingWeek || _activeSafetyFlags(_profile).isNotEmpty) return;
     setState(() {
       _creatingWeek = true;
       _createWeekError = null;
@@ -333,6 +354,14 @@ class _NutritionPageState extends State<NutritionPage> {
         _selectedDay = null;
       });
       await _loadWarnings();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Đã tạo thực đơn tuần mới'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
     } on ApiException catch (error) {
       if (mounted) setState(() => _createWeekError = error.message);
     } catch (_) {
@@ -448,19 +477,7 @@ class _NutritionPageState extends State<NutritionPage> {
     excludeSemantics: true,
     child: FitHapticPress(
       enabled: !_savingProfile,
-      onTap: () {
-        setState(() {
-          if (_editingProfile) {
-            _syncFormFromProfile(_profile);
-            _editingProfile = false;
-            _saveError = null;
-          } else {
-            _syncFormFromProfile(_profile);
-            _editingProfile = true;
-            _saveError = null;
-          }
-        });
-      },
+      onTap: _toggleProfileEditor,
       builder: (context, pressed) => Container(
         constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -835,644 +852,81 @@ class _NutritionPageState extends State<NutritionPage> {
 
   Widget _buildDashboardView() {
     final profile = _profile!;
-    final targets = profile.targets;
-    final recommendation = profile.recommendation;
-    final targetNotes = targets?.notes ?? const <String>[];
-
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          if (recommendation != null && recommendation.trim().isNotEmpty) ...[
-            FitStaggerEntrance(
-              index: 0,
-              child: _messageBanner(recommendation, critical: true),
-            ),
-            const SizedBox(height: 14),
-          ],
-          if (targetNotes.isNotEmpty) ...[
-            for (final note in targetNotes) ...[
-              _messageBanner(note, critical: targets?.status != 'BinhThuong'),
-              const SizedBox(height: 10),
-            ],
-            const SizedBox(height: 4),
-          ],
-          FitStaggerEntrance(index: 1, child: _targetsScoreboardCard(profile)),
-          const SizedBox(height: 14),
-          FitStaggerEntrance(index: 2, child: _budgetCard(profile)),
-          if (_warningsError != null || _warnings.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            FitStaggerEntrance(index: 3, child: _warningsSection()),
-          ],
-          const SizedBox(height: 20),
-          FitStaggerEntrance(index: 4, child: _weeklyMenuSection()),
-          const SizedBox(height: 20),
-          FitStaggerEntrance(index: 5, child: _pricesSection()),
-        ],
-      ),
-    );
-  }
-
-  Widget _targetsScoreboardCard(NutritionProfileModel profile) {
-    final targets = profile.targets;
-    final meals = _week?.meals ?? const <NutritionMealModel>[];
-    final today = DateUtils.dateOnly(DateTime.now());
-    final todayMeals = meals
-        .where((m) => DateUtils.isSameDay(m.date, today))
-        .toList();
-    final progressPool = todayMeals.isNotEmpty ? todayMeals : meals;
-    final eatenCount = progressPool.where((m) => m.status == 'DaAn').length;
-    final progress = progressPool.isEmpty
-        ? 0.0
-        : eatenCount / progressPool.length;
-    final percent = (progress * 100).round();
-
-    return FitCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Mục tiêu ngày', style: FitText.section15),
-                    const SizedBox(height: 2),
-                    Text(
-                      profile.goal ?? 'Chưa chọn mục tiêu',
-                      style: FitText.caption13,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              FitProgressRing(
-                progress: progress,
-                size: 56,
-                strokeWidth: 5,
-                semanticsLabel:
-                    'Đã ăn $eatenCount trên ${progressPool.length} bữa, $percent phần trăm',
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$percent%',
-                    style: FitText.number(15, color: FitColors.accent),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (targets == null)
-            Text(
-              profile.recommendation ??
-                  'Chưa có chỉ tiêu năng lượng từ máy chủ',
-              style: FitText.body14,
-            )
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _scoreCell(
-                    value: fitNumber(targets.kcal),
-                    unit: 'kcal',
-                    label: 'Năng lượng ngày',
-                    accent: true,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _scoreCell(
-                    value: fitKg(targets.proteinG),
-                    unit: 'g',
-                    label: 'Đạm ngày',
-                    accent: true,
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 22),
-            Row(
-              children: [
-                Expanded(
-                  child: _scoreCell(
-                    value: fitKg(targets.carbG),
-                    unit: 'g',
-                    label: 'Tinh bột',
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _scoreCell(
-                    value: fitKg(targets.fatG),
-                    unit: 'g',
-                    label: 'Chất béo',
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _scoreCell({
-    required String value,
-    required String unit,
-    required String label,
-    bool accent = false,
-  }) => Semantics(
-    label: '$label: $value $unit',
-    excludeSemantics: true,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  value,
-                  style: FitText.number(
-                    accent ? 32 : 24,
-                    color: accent ? FitColors.accent : FitColors.t1,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 3),
-              child: Text(unit, style: FitText.caption13),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(label, style: FitText.label12),
-      ],
-    ),
-  );
-
-  Widget _budgetCard(NutritionProfileModel profile) {
-    final daily = profile.dailyBudgetVnd;
-    final weekly = daily == null ? null : daily * 7;
-    final minBudget = _week?.minBudgetPerDayVnd ?? 0;
-    final belowMin = daily != null && minBudget > 0 && daily < minBudget;
-    final weekNotes = _week?.notes ?? const <String>[];
-
-    NutritionBudgetTierModel? matchedTier;
-    if (daily != null) {
-      for (final tier in profile.budgetTiers) {
-        final withinMax = tier.dailyMaxVnd <= 0 || daily <= tier.dailyMaxVnd;
-        if (daily >= tier.dailyMinVnd && withinMax) {
-          matchedTier = tier;
-          break;
-        }
-      }
-    }
-
-    return FitCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                LucideIcons300.banknote,
-                size: 18,
-                color: FitColors.accent,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text('Ngân sách ăn uống', style: FitText.section15),
-              ),
-              if (matchedTier != null)
-                FitStatusChip(matchedTier.name, tone: FitTone.ok),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (daily != null && weekly != null)
-            Row(
-              children: [
-                Expanded(child: _moneyCell('Mỗi ngày', fitMoney(daily))),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _moneyCell('Mỗi tuần (7 ngày)', fitMoney(weekly)),
-                ),
-              ],
+          _subTabBar(),
+          const SizedBox(height: 16),
+          if (_activeTab == 0)
+            NutritionMealSection(
+              profile: profile,
+              week: _week,
+              weekError: _weekError,
+              createWeekError: _createWeekError,
+              creatingWeek: _creatingWeek,
+              updatingMealId: _updatingMealId,
+              selectedDay: _selectedDay,
+              warnings: _warnings,
+              warningsError: _warningsError,
+              safetyFlags: _activeSafetyFlags(profile),
+              onSelectDay: (day) => setState(() => _selectedDay = day),
+              onCreateWeek: _createWeek,
+              onRetryWeek: _loadWeek,
+              onRetryWarnings: _loadWarnings,
+              onEditProfile: _toggleProfileEditor,
+              onUpdateMealStatus: _updateMealStatus,
             )
           else
-            Text('Chưa thiết lập ngân sách', style: FitText.body14),
-          if (minBudget > 0) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Mức tối thiểu đủ đạm theo thực phẩm hiện có: ${fitMoney(minBudget)}/ngày',
-              style: FitText.caption13.copyWith(
-                color: belowMin ? FitColors.warn : FitColors.t2,
-              ),
+            NutritionFoodCatalog(
+              prices: _prices,
+              error: _pricesError,
+              onRetry: _loadPrices,
+              onEditPrice: _openPriceEditor,
             ),
-          ],
-          if (weekNotes.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            for (final note in weekNotes)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  note,
-                  style: FitText.caption13.copyWith(color: FitColors.warn),
-                ),
-              ),
-          ],
         ],
       ),
     );
   }
 
-  Widget _moneyCell(String label, String amount) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(amount, style: FitText.number(24)),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 4),
-      Text(label, style: FitText.label12),
-    ],
-  );
-
-  Widget _warningsSection() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const FitSectionTitle('Cảnh báo an toàn'),
-      if (_warningsError != null)
-        _inlineErrorCard(_warningsError!, onRetry: _loadWarnings)
-      else
-        for (final alert in _warnings) ...[
-          _warningCard(alert),
-          const SizedBox(height: 8),
-        ],
-    ],
-  );
-
-  Widget _warningCard(NutritionSafetyAlertModel alert) {
-    final isRed = alert.level.toLowerCase() == 'red';
-    final bg = isRed ? FitColors.negativeSoft : FitColors.warnSoft;
-    final fg = isRed ? FitColors.negative : FitColors.warn;
-    final levelText = isRed ? 'Cảnh báo cao' : 'Lưu ý';
-    return Semantics(
-      label: '$levelText: ${alert.message}. Nguồn ngưỡng: ${alert.source}',
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(FitRadius.card),
-          border: Border.all(color: fg.withValues(alpha: 0.35)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  isRed
-                      ? Icons.warning_amber_rounded
-                      : Icons.info_outline_rounded,
-                  size: 18,
-                  color: fg,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    alert.date == null
-                        ? levelText
-                        : '$levelText · ${fitDate(alert.date!)}',
-                    style: FitText.caption13.copyWith(
-                      color: fg,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              alert.message,
-              style: FitText.body14.copyWith(color: FitColors.t1),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Nguồn ngưỡng: ${alert.source}',
-              style: FitText.label12.copyWith(color: fg),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _weeklyMenuSection() {
-    final week = _week;
-    final meals = week?.meals ?? const <NutritionMealModel>[];
-    final startLabel = week == null
-        ? null
-        : '${fitShortDate(week.start)} – ${fitShortDate(week.start.add(const Duration(days: 6)))}';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _subTabBar() => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: FitColors.raised,
+      borderRadius: BorderRadius.circular(FitRadius.button),
+      border: Border.all(color: FitColors.line),
+    ),
+    child: Row(
       children: [
-        FitSectionTitle(
-          'Thực đơn tuần',
-          trailing: startLabel == null
-              ? null
-              : Text(startLabel, style: FitText.label12),
-        ),
-        if (_createWeekError != null) ...[
-          _messageBanner(_createWeekError!, critical: true),
-          const SizedBox(height: 10),
-        ],
-        if (_weekError != null)
-          _inlineErrorCard(_weekError!, onRetry: _loadWeek)
-        else if (meals.isEmpty)
-          FitCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Chưa có thực đơn cho tuần này',
-                  style: FitText.body15.copyWith(fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tạo thực đơn 7 ngày theo mục tiêu dinh dưỡng và mức ngân sách đã lưu',
-                  style: FitText.body14,
-                ),
-                const SizedBox(height: 14),
-                FitButton(
-                  key: const Key('nutrition-create-week'),
-                  label: 'Tạo thực đơn tuần',
-                  busy: _creatingWeek,
-                  onPressed: _createWeek,
-                ),
-              ],
-            ),
-          )
-        else
-          _buildWeekMealsList(meals),
-      ],
-    );
-  }
-
-  Widget _buildWeekMealsList(List<NutritionMealModel> meals) {
-    final days = <DateTime>[];
-    for (final meal in meals) {
-      final d = DateUtils.dateOnly(meal.date);
-      if (!days.any((x) => DateUtils.isSameDay(x, d))) {
-        days.add(d);
-      }
-    }
-    days.sort();
-
-    final visibleDays = _selectedDay == null
-        ? days
-        : days.where((d) => DateUtils.isSameDay(d, _selectedDay)).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _dayFilterChip(
-                label: 'Tất cả',
-                selected: _selectedDay == null,
-                onTap: () => setState(() => _selectedDay = null),
-              ),
-              const SizedBox(width: 8),
-              for (final day in days) ...[
-                _dayFilterChip(
-                  label: '${fitWeekdayShort(day.weekday)} ${day.day}',
-                  selected:
-                      _selectedDay != null &&
-                      DateUtils.isSameDay(_selectedDay, day),
-                  onTap: () => setState(() => _selectedDay = day),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
+        Expanded(
+          child: _subTabPill(
+            key: const Key('nutrition-tab-menu'),
+            label: 'Thực đơn',
+            icon: LucideIcons300.utensils,
+            selected: _activeTab == 0,
+            onTap: () => setState(() => _activeTab = 0),
           ),
         ),
-        const SizedBox(height: 12),
-        for (final day in visibleDays) ...[
-          _dayMealsBlock(
-            day,
-            meals.where((m) => DateUtils.isSameDay(m.date, day)).toList(),
+        const SizedBox(width: 4),
+        Expanded(
+          child: _subTabPill(
+            key: const Key('nutrition-tab-catalog'),
+            label: 'Thực phẩm & Giá',
+            icon: LucideIcons300.shoppingBasket,
+            selected: _activeTab == 1,
+            onTap: () => setState(() => _activeTab = 1),
           ),
-          const SizedBox(height: 12),
-        ],
-        FitButton(
-          key: const Key('nutrition-create-week'),
-          label: 'Tạo lại thực đơn tuần',
-          kind: FitButtonKind.ghost,
-          busy: _creatingWeek,
-          onPressed: _createWeek,
         ),
       ],
-    );
-  }
-
-  Widget _dayFilterChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) => Semantics(
-    button: true,
-    selected: selected,
-    label: label,
-    excludeSemantics: true,
-    child: FitHapticPress(
-      enabled: true,
-      onTap: onTap,
-      builder: (context, pressed) => Container(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected
-              ? FitColors.accent
-              : pressed
-              ? FitColors.raised
-              : FitColors.card,
-          borderRadius: BorderRadius.circular(FitRadius.pill),
-          border: Border.all(
-            color: selected ? FitColors.accent : FitColors.line,
-          ),
-        ),
-        child: Text(
-          label,
-          style: FitText.caption13.copyWith(
-            color: selected ? FitColors.onAccent : FitColors.t1,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
     ),
   );
 
-  Widget _dayMealsBlock(DateTime day, List<NutritionMealModel> dayMeals) {
-    final totalKcal = dayMeals.fold<double>(0, (s, m) => s + m.kcal);
-    final totalProtein = dayMeals.fold<double>(0, (s, m) => s + m.proteinG);
-    final totalCost = dayMeals.fold<double>(0, (s, m) => s + m.costVnd);
-
-    return FitCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${fitWeekdayLong(day.weekday)} · ${fitShortDate(day)}',
-                  style: FitText.section15,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                flex: 0,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${fitNumber(totalKcal)} kcal',
-                    style: FitText.number(18, color: FitColors.accent),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${fitKg((totalProtein * 10).round() / 10)} g đạm · ${fitMoney(totalCost)}',
-            style: FitText.label12,
-          ),
-          const Divider(height: 20),
-          for (final (index, meal) in dayMeals.indexed) ...[
-            if (index > 0) const Divider(height: 20),
-            _mealRow(meal),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _mealRow(NutritionMealModel meal) {
-    final busy = _updatingMealId == meal.id;
-    final isEaten = meal.status == 'DaAn';
-    final isOther = meal.status == 'AnKhac';
-    final (statusLabel, statusTone) = switch (meal.status) {
-      'DaAn' => ('Đã ăn', FitTone.ok),
-      'AnKhac' => ('Ăn khác', FitTone.warn),
-      _ => ('Gợi ý', FitTone.off),
-    };
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                _mealTypeLabel(meal.meal),
-                style: FitText.label12.copyWith(
-                  color: FitColors.accent,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            FitStatusChip(statusLabel, tone: statusTone),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: meal.dish.trim().isEmpty ? 'Chưa có tên món' : meal.dish,
-              ),
-              TextSpan(
-                text: ' · ${fitKg(meal.portion)} phần',
-                style: FitText.caption13.copyWith(color: FitColors.t2),
-              ),
-            ],
-          ),
-          style: FitText.body15.copyWith(fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 10,
-          runSpacing: 4,
-          children: [
-            Text('${fitNumber(meal.kcal)} kcal', style: FitText.caption13),
-            Text(
-              '${fitKg((meal.proteinG * 10).round() / 10)} g đạm',
-              style: FitText.caption13,
-            ),
-            Text(fitMoney(meal.costVnd), style: FitText.caption13),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _mealActionButton(
-                key: Key('meal-eaten-${meal.id}'),
-                label: 'Đã ăn',
-                selected: isEaten,
-                busy: busy,
-                selectedBg: FitColors.positiveSoft,
-                selectedFg: FitColors.positive,
-                onTap: () => _updateMealStatus(meal, 'DaAn'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _mealActionButton(
-                key: Key('meal-other-${meal.id}'),
-                label: 'Ăn khác',
-                selected: isOther,
-                busy: busy,
-                selectedBg: FitColors.warnSoft,
-                selectedFg: FitColors.warn,
-                onTap: () => _updateMealStatus(meal, 'AnKhac'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _mealActionButton({
+  Widget _subTabPill({
     required Key key,
     required String label,
+    required IconData icon,
     required bool selected,
-    required bool busy,
-    required Color selectedBg,
-    required Color selectedFg,
     required VoidCallback onTap,
   }) => Semantics(
     button: true,
@@ -1481,180 +935,46 @@ class _NutritionPageState extends State<NutritionPage> {
     excludeSemantics: true,
     child: FitHapticPress(
       key: key,
-      enabled: !busy,
+      enabled: true,
       onTap: onTap,
       builder: (context, pressed) => Container(
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 42),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected
-              ? selectedBg
+              ? FitColors.card
               : pressed
-              ? FitColors.raised
-              : FitColors.bg,
-          borderRadius: BorderRadius.circular(FitRadius.button),
-          border: Border.all(color: selected ? selectedFg : FitColors.line),
+              ? FitColors.card.withValues(alpha: 0.6)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(FitRadius.control),
+          border: selected ? Border.all(color: FitColors.line) : null,
         ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: FitText.caption13.copyWith(
-            color: selected ? selectedFg : FitColors.t1,
-            fontWeight: FontWeight.w500,
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? FitColors.accent : FitColors.t2,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FitText.caption13.copyWith(
+                  color: selected ? FitColors.accent : FitColors.t2,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     ),
   );
-
-  String _mealTypeLabel(String raw) => switch (raw) {
-    'Sang' => 'Bữa sáng',
-    'Trua' => 'Bữa trưa',
-    'Toi' => 'Bữa tối',
-    'Phu' => 'Bữa phụ',
-    _ => raw,
-  };
-
-  Widget _pricesSection() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const FitSectionTitle('Giá thực phẩm'),
-      if (_pricesError != null)
-        _inlineErrorCard(_pricesError!, onRetry: _loadPrices)
-      else if (_prices.isEmpty)
-        const FitCard(
-          child: FitEmptyState(
-            icon: Icons.shopping_basket_outlined,
-            message: 'Chưa có dữ liệu thực phẩm',
-          ),
-        )
-      else
-        FitCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Builder(
-            builder: (_) {
-              final seenFoodIds = <int>{};
-              return Column(
-                children: [
-                  for (final (index, item) in _prices.indexed) ...[
-                    if (index > 0) const Divider(height: 1),
-                    _priceRow(
-                      item,
-                      includeEditKey: seenFoodIds.add(item.foodId),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
-        ),
-    ],
-  );
-
-  Widget _priceRow(NutritionPriceModel item, {required bool includeEditKey}) {
-    final priceVnd = item.priceVnd;
-    final packageWeightGram = item.packageWeightGram;
-    final sellerLabel = item.seller != null && item.seller!.trim().isNotEmpty
-        ? item.seller!.trim()
-        : item.memberOverride
-        ? 'Giá riêng của bạn'
-        : 'Chưa ghi nơi bán';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.foodName,
-                  style: FitText.body15.copyWith(fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          priceVnd == null ? 'Chưa có giá' : fitMoney(priceVnd),
-                          style: FitText.number(20, color: FitColors.accent),
-                        ),
-                      ),
-                    ),
-                    if (packageWeightGram != null) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '/ ${fitNumber(packageWeightGram)} g',
-                        style: FitText.caption13,
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  priceVnd == null
-                      ? 'Thêm giá riêng để tính món'
-                      : item.recordedAt == null
-                      ? sellerLabel
-                      : '$sellerLabel · ${fitDate(item.recordedAt!)}',
-                  style: FitText.label12,
-                ),
-                if (item.sampleData || item.memberOverride) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      if (item.sampleData)
-                        const FitStatusChip('Dữ liệu mẫu', tone: FitTone.off),
-                      if (item.memberOverride)
-                        const FitStatusChip('Giá riêng', tone: FitTone.ok),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Semantics(
-            button: true,
-            label: 'Sửa giá ${item.foodName}',
-            excludeSemantics: true,
-            child: FitHapticPress(
-              key: includeEditKey ? Key('price-edit-${item.foodId}') : null,
-              enabled: true,
-              onTap: () => _openPriceEditor(item),
-              builder: (context, pressed) => Container(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: pressed ? FitColors.raised : FitColors.bg,
-                  borderRadius: BorderRadius.circular(FitRadius.control),
-                  border: Border.all(color: FitColors.line),
-                ),
-                child: Text(
-                  'Sửa giá',
-                  style: FitText.caption13.copyWith(
-                    color: FitColors.accent,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _messageBanner(String message, {required bool critical}) {
     final bg = critical ? FitColors.negativeSoft : FitColors.warnSoft;
     final fg = critical ? FitColors.negative : FitColors.warn;
@@ -1685,25 +1005,6 @@ class _NutritionPageState extends State<NutritionPage> {
       ),
     );
   }
-
-  Widget _inlineErrorCard(String message, {required VoidCallback onRetry}) =>
-      FitCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              message,
-              style: FitText.body14.copyWith(color: FitColors.negative),
-            ),
-            const SizedBox(height: 10),
-            FitButton(
-              label: 'Thử lại',
-              kind: FitButtonKind.ghost,
-              onPressed: onRetry,
-            ),
-          ],
-        ),
-      );
 }
 
 class _PriceEditSheet extends StatefulWidget {
@@ -1786,9 +1087,25 @@ class _PriceEditSheetState extends State<_PriceEditSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Sửa giá riêng', style: FitText.title22),
+            Text('Chi tiết & Sửa giá riêng', style: FitText.title22),
             const SizedBox(height: 4),
-            Text(widget.item.foodName, style: FitText.caption13),
+            Text(
+              widget.item.foodName,
+              style: FitText.body15.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '100g sống: ${fitNumber(widget.item.kcalPer100g)} kcal · Đạm ${fitKg((widget.item.proteinPer100g * 10).round() / 10)}g · Tinh bột ${fitKg((widget.item.carbPer100g * 10).round() / 10)}g · Béo ${fitKg((widget.item.fatPer100g * 10).round() / 10)}g · Xơ ${fitKg((widget.item.fiberPer100g * 10).round() / 10)}g · Kali ${fitNumber(widget.item.potassiumPer100g)} mg',
+              style: FitText.label12,
+            ),
+            if (widget.item.seller != null &&
+                widget.item.seller!.trim().isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Nguồn tham khảo: ${widget.item.seller}',
+                style: FitText.label12,
+              ),
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _priceController,

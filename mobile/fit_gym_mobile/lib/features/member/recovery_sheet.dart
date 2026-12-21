@@ -18,11 +18,8 @@ Future<RecoveryAdvice?> showRecoverySheet(
 }) => showModalBottomSheet<RecoveryAdvice>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => _RecoverySheet(
-    api: api,
-    initial: initial,
-    onDeferred: onDeferred,
-  ),
+  builder: (_) =>
+      _RecoverySheet(api: api, initial: initial, onDeferred: onDeferred),
 );
 
 /// Displays the server's recovery advice in a SnackBar; uses [FitColors.warn] when [RecoveryAdvice.reduceLoad] is true.
@@ -61,7 +58,7 @@ class _RecoverySheetState extends State<_RecoverySheet> {
   late int _soreness;
   late String _health;
   late int _mood;
-  final Map<MuscleGroup, int> _muscleSoreness = {};
+  final Set<MuscleGroup> _soreGroups = {};
   bool _saving = false;
   bool _deferring = false;
   String? _error;
@@ -83,9 +80,7 @@ class _RecoverySheetState extends State<_RecoverySheet> {
     if (init != null) {
       for (final entry in init.muscleSoreness) {
         final match = MuscleGroup.values.where((g) => g.label == entry.group);
-        if (match.isNotEmpty) {
-          _muscleSoreness[match.first] = entry.level.clamp(1, 5);
-        }
+        if (match.isNotEmpty && entry.level > 1) _soreGroups.add(match.first);
       }
     }
   }
@@ -149,10 +144,12 @@ class _RecoverySheetState extends State<_RecoverySheet> {
       _error = null;
     });
     try {
+      // Nhóm cơ được chọn nhận đúng mức của thanh Đau cơ; không đau thì không gửi nhóm nào.
       final groups = [
-        for (final entry in _muscleSoreness.entries)
-          if (entry.value > 1)
-            MuscleSorenessEntry(group: entry.key.label, level: entry.value),
+        if (_soreness > 1)
+          for (final g in MuscleGroup.values)
+            if (_soreGroups.contains(g))
+              MuscleSorenessEntry(group: g.label, level: _soreness),
       ];
       final advice = await widget.api.saveRecovery(
         _sleepHours,
@@ -255,6 +252,8 @@ class _RecoverySheetState extends State<_RecoverySheet> {
                             divisions: 32,
                             activeColor: FitColors.accent,
                             label: '${fmtNumber(_sleepHours)} giờ',
+                            semanticFormatterCallback: (v) =>
+                                'Giờ ngủ: ${fmtNumber((v * 2).round() / 2)} giờ',
                             onChanged: _saving
                                 ? null
                                 : (v) {
@@ -288,7 +287,8 @@ class _RecoverySheetState extends State<_RecoverySheet> {
                                   selected: _health == item.$1,
                                   onSelected: _saving
                                       ? null
-                                      : (_) => setState(() => _health = item.$1),
+                                      : (_) =>
+                                            setState(() => _health = item.$1),
                                 ),
                               ),
                             ],
@@ -317,9 +317,15 @@ class _RecoverySheetState extends State<_RecoverySheet> {
                       padding: const EdgeInsets.all(14),
                       child: _scaleSelector(
                         title: 'Năng lượng',
-                        hint: '1 rất mệt · 5 sung sức',
+                        labels: const [
+                          'Rất mệt',
+                          'Mệt',
+                          'Bình thường',
+                          'Khỏe',
+                          'Sung sức',
+                        ],
                         value: _energy,
-                        keyPrefix: 'recovery-energy',
+                        sliderKey: 'recovery-energy',
                         onSelect: (v) => setState(() => _energy = v),
                       ),
                     ),
@@ -329,9 +335,15 @@ class _RecoverySheetState extends State<_RecoverySheet> {
                     padding: const EdgeInsets.all(14),
                     child: _scaleSelector(
                       title: 'Tâm trạng',
-                      hint: '1 căng thẳng · 5 thoải mái',
+                      labels: const [
+                        'Căng thẳng',
+                        'Hơi căng',
+                        'Bình thường',
+                        'Vui',
+                        'Thoải mái',
+                      ],
                       value: _mood,
-                      keyPrefix: 'recovery-mood',
+                      sliderKey: 'recovery-mood',
                       onSelect: (v) => setState(() => _mood = v),
                     ),
                   ),
@@ -345,54 +357,50 @@ class _RecoverySheetState extends State<_RecoverySheet> {
                         children: [
                           _scaleSelector(
                             title: 'Đau cơ',
-                            hint: '1 không đau · 5 rất đau',
+                            labels: const [
+                              'Không đau',
+                              'Hơi đau',
+                              'Đau vừa',
+                              'Đau nhiều',
+                              'Rất đau',
+                            ],
                             value: _soreness,
-                            keyPrefix: 'recovery-soreness',
+                            sliderKey: 'recovery-soreness',
                             onSelect: (v) => setState(() => _soreness = v),
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Đau theo nhóm cơ (chạm để tăng mức 1–5)',
-                            style: FitText.caption13,
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final group in MuscleGroup.values)
-                                ActionChip(
-                                  key: ValueKey('recovery-muscle-${group.name}'),
-                                  backgroundColor:
-                                      (_muscleSoreness[group] ?? 1) >= 4
-                                      ? FitColors.warnSoft
-                                      : (_muscleSoreness[group] ?? 1) > 1
-                                      ? FitColors.accentSoft
-                                      : FitColors.raised,
-                                  label: Text(
-                                    (_muscleSoreness[group] ?? 1) > 1
-                                        ? '${group.label} · ${_muscleSoreness[group]}'
-                                        : group.label,
+                          if (_soreness > 1) ...[
+                            const SizedBox(height: 14),
+                            Text('Đau ở đâu?', style: FitText.section15),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Chọn các nhóm cơ đang đau',
+                              style: FitText.caption13,
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final group in MuscleGroup.values)
+                                  FilterChip(
+                                    key: ValueKey(
+                                      'recovery-muscle-${group.name}',
+                                    ),
+                                    label: Text(group.label),
+                                    // Dấu ✓ làm chip rộng ra, đẩy chip sau xuống dòng.
+                                    showCheckmark: false,
+                                    selected: _soreGroups.contains(group),
+                                    onSelected: _saving
+                                        ? null
+                                        : (on) => setState(
+                                            () => on
+                                                ? _soreGroups.add(group)
+                                                : _soreGroups.remove(group),
+                                          ),
                                   ),
-                                  onPressed: _saving
-                                      ? null
-                                      : () {
-                                          final current =
-                                              _muscleSoreness[group] ?? 1;
-                                          final next = current >= 5
-                                              ? 1
-                                              : current + 1;
-                                          setState(() {
-                                            if (next == 1) {
-                                              _muscleSoreness.remove(group);
-                                            } else {
-                                              _muscleSoreness[group] = next;
-                                            }
-                                          });
-                                        },
-                                ),
-                            ],
-                          ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -451,85 +459,53 @@ class _RecoverySheetState extends State<_RecoverySheet> {
 
   Widget _scaleSelector({
     required String title,
-    required String hint,
+    required List<String> labels,
     required int value,
-    required String keyPrefix,
+    required String sliderKey,
     required ValueChanged<int> onSelect,
-  }) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: Text(title, style: FitText.section15)),
+          Text('$value', style: FitText.number(28, color: FitColors.accent)),
+          const SizedBox(width: 6),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(labels[value - 1], style: FitText.label12),
+          ),
+        ],
+      ),
+      Slider(
+        key: Key(sliderKey),
+        value: value.toDouble(),
+        min: 1,
+        max: 5,
+        divisions: 4,
+        activeColor: FitColors.accent,
+        semanticFormatterCallback: (v) => '$title: ${labels[v.round() - 1]}',
+        onChanged: _saving
+            ? null
+            : (v) {
+                final next = v.round();
+                if (next != value) {
+                  _haptic();
+                  onSelect(next);
+                }
+              },
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(child: Text(title, style: FitText.section15)),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                hint,
-                style: FitText.label12,
-                textAlign: TextAlign.end,
-              ),
-            ),
+            Text(labels.first, style: FitText.caption13),
+            Text(labels.last, style: FitText.caption13),
           ],
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            for (var i = 1; i <= 5; i++) ...[
-              if (i > 1) const SizedBox(width: 8),
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: value == i,
-                  label: '$title mức $i',
-                  excludeSemantics: true,
-                  child: FitHapticPress(
-                    key: Key('$keyPrefix-$i'),
-                    enabled: !_saving,
-                    scale: 0.94,
-                    onTap: () => onSelect(i),
-                    builder: (context, pressed) {
-                      final selected = value == i;
-                      return AnimatedContainer(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : FitMotion.press,
-                        curve: FitMotion.curve,
-                        height: 48,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? FitColors.accent
-                              : pressed
-                              ? FitColors.accentSoft
-                              : FitColors.raised,
-                          borderRadius: BorderRadius.circular(
-                            FitRadius.control,
-                          ),
-                          border: Border.all(
-                            color: selected || pressed
-                                ? FitColors.accent
-                                : FitColors.line,
-                          ),
-                        ),
-                        child: Text(
-                          '$i',
-                          style: FitText.number(
-                            22,
-                            color: selected ? FitColors.onAccent : FitColors.t1,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }

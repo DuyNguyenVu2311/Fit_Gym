@@ -139,6 +139,46 @@ class NutritionProfileUpdateModel {
   };
 }
 
+class NutritionIngredientModel {
+  const NutritionIngredientModel({
+    required this.foodId,
+    required this.foodName,
+    required this.grams,
+    required this.kcal,
+    required this.proteinG,
+    required this.carbG,
+    required this.fatG,
+    required this.fiberG,
+    required this.potassiumMg,
+    required this.costVnd,
+  });
+
+  factory NutritionIngredientModel.fromJson(Map<String, dynamic> json) =>
+      NutritionIngredientModel(
+        foodId: json['foodId'] as int,
+        foodName: json['foodName'] as String,
+        grams: _number(json['grams']),
+        kcal: _number(json['kcal']),
+        proteinG: _number(json['proteinG']),
+        carbG: _number(json['carbG']),
+        fatG: _number(json['fatG']),
+        fiberG: _number(json['fiberG']),
+        potassiumMg: _number(json['potassiumMg']),
+        costVnd: _number(json['costVnd']),
+      );
+
+  final int foodId;
+  final String foodName;
+  final double grams;
+  final double kcal;
+  final double proteinG;
+  final double carbG;
+  final double fatG;
+  final double fiberG;
+  final double potassiumMg;
+  final double costVnd;
+}
+
 class NutritionMealModel {
   const NutritionMealModel({
     required this.id,
@@ -150,6 +190,11 @@ class NutritionMealModel {
     required this.costVnd,
     required this.portion,
     required this.status,
+    this.carbG = 0,
+    this.fatG = 0,
+    this.fiberG = 0,
+    this.potassiumMg = 0,
+    this.ingredients = const [],
   });
 
   factory NutritionMealModel.fromJson(Map<String, dynamic> json) =>
@@ -163,6 +208,16 @@ class NutritionMealModel {
         costVnd: _number(json['costVnd']),
         portion: json['portion'] == null ? 1 : _number(json['portion']),
         status: json['status'] as String,
+        carbG: json['carbG'] == null ? 0 : _number(json['carbG']),
+        fatG: json['fatG'] == null ? 0 : _number(json['fatG']),
+        fiberG: json['fiberG'] == null ? 0 : _number(json['fiberG']),
+        potassiumMg: json['potassiumMg'] == null
+            ? 0
+            : _number(json['potassiumMg']),
+        ingredients: [
+          for (final item in (json['ingredients'] as List? ?? const []))
+            NutritionIngredientModel.fromJson(item as Map<String, dynamic>),
+        ],
       );
 
   final int id;
@@ -174,6 +229,63 @@ class NutritionMealModel {
   final double costVnd;
   final double portion;
   final String status;
+  final double carbG;
+  final double fatG;
+  final double fiberG;
+  final double potassiumMg;
+  final List<NutritionIngredientModel> ingredients;
+}
+
+class NutritionDaySummaryModel {
+  const NutritionDaySummaryModel({
+    required this.date,
+    required this.totalKcal,
+    required this.totalProteinG,
+    required this.totalCarbG,
+    required this.totalFatG,
+    required this.totalFiberG,
+    required this.totalPotassiumMg,
+    required this.totalCostVnd,
+    required this.dailyBudgetVnd,
+    required this.budgetOverrunVnd,
+    required this.budgetOverrunPercent,
+    required this.budgetOverrunReason,
+    required this.ingredients,
+  });
+
+  factory NutritionDaySummaryModel.fromJson(Map<String, dynamic> json) =>
+      NutritionDaySummaryModel(
+        date: _dateOnly(json['date'] as String),
+        totalKcal: _number(json['totalKcal']),
+        totalProteinG: _number(json['totalProteinG']),
+        totalCarbG: _number(json['totalCarbG']),
+        totalFatG: _number(json['totalFatG']),
+        totalFiberG: _number(json['totalFiberG']),
+        totalPotassiumMg: _number(json['totalPotassiumMg']),
+        totalCostVnd: _number(json['totalCostVnd']),
+        dailyBudgetVnd: _number(json['dailyBudgetVnd']),
+        budgetOverrunVnd: _number(json['budgetOverrunVnd']),
+        budgetOverrunPercent: _number(json['budgetOverrunPercent']),
+        budgetOverrunReason: json['budgetOverrunReason'] as String?,
+        ingredients: [
+          for (final item in (json['ingredients'] as List? ?? const []))
+            NutritionIngredientModel.fromJson(item as Map<String, dynamic>),
+        ],
+      );
+
+  final DateTime date;
+  final double totalKcal;
+  final double totalProteinG;
+  final double totalCarbG;
+  final double totalFatG;
+  final double totalFiberG;
+  final double totalPotassiumMg;
+  final double totalCostVnd;
+  final double dailyBudgetVnd;
+  final double budgetOverrunVnd;
+  final double budgetOverrunPercent;
+  final String? budgetOverrunReason;
+  final List<NutritionIngredientModel> ingredients;
 }
 
 class NutritionWeekModel {
@@ -182,6 +294,7 @@ class NutritionWeekModel {
     required this.meals,
     required this.minBudgetPerDayVnd,
     required this.notes,
+    this.dailySummaries = const [],
   });
 
   factory NutritionWeekModel.fromJson(Map<String, dynamic> json) =>
@@ -193,12 +306,17 @@ class NutritionWeekModel {
         ],
         minBudgetPerDayVnd: _number(json['minBudgetPerDayVnd']),
         notes: (json['notes'] as List).cast<String>(),
+        dailySummaries: [
+          for (final summary in (json['dailySummaries'] as List? ?? const []))
+            NutritionDaySummaryModel.fromJson(summary as Map<String, dynamic>),
+        ],
       );
 
   final DateTime start;
   final List<NutritionMealModel> meals;
   final double minBudgetPerDayVnd;
   final List<String> notes;
+  final List<NutritionDaySummaryModel> dailySummaries;
 }
 
 class NutritionMealStatusUpdateModel {
@@ -220,6 +338,13 @@ class NutritionPriceModel {
     required this.memberOverride,
     required this.sampleData,
     required this.sourceUrl,
+    this.category = 'ThitCa',
+    this.kcalPer100g = 0,
+    this.proteinPer100g = 0,
+    this.carbPer100g = 0,
+    this.fatPer100g = 0,
+    this.fiberPer100g = 0,
+    this.potassiumPer100g = 0,
   });
 
   factory NutritionPriceModel.fromJson(Map<String, dynamic> json) =>
@@ -237,6 +362,29 @@ class NutritionPriceModel {
         memberOverride: json['memberOverride'] as bool,
         sampleData: json['sampleData'] as bool,
         sourceUrl: json['sourceUrl'] as String?,
+        category: (json['category'] as String?) ?? 'ThitCa',
+        kcalPer100g: json['kcalPer100G'] == null
+            ? (json['kcalPer100g'] == null ? 0 : _number(json['kcalPer100g']))
+            : _number(json['kcalPer100G']),
+        proteinPer100g: json['proteinPer100G'] == null
+            ? (json['proteinPer100g'] == null
+                  ? 0
+                  : _number(json['proteinPer100g']))
+            : _number(json['proteinPer100G']),
+        carbPer100g: json['carbPer100G'] == null
+            ? (json['carbPer100g'] == null ? 0 : _number(json['carbPer100g']))
+            : _number(json['carbPer100G']),
+        fatPer100g: json['fatPer100G'] == null
+            ? (json['fatPer100g'] == null ? 0 : _number(json['fatPer100g']))
+            : _number(json['fatPer100G']),
+        fiberPer100g: json['fiberPer100G'] == null
+            ? (json['fiberPer100g'] == null ? 0 : _number(json['fiberPer100g']))
+            : _number(json['fiberPer100G']),
+        potassiumPer100g: json['potassiumPer100G'] == null
+            ? (json['potassiumPer100g'] == null
+                  ? 0
+                  : _number(json['potassiumPer100g']))
+            : _number(json['potassiumPer100G']),
       );
 
   final int foodId;
@@ -248,6 +396,48 @@ class NutritionPriceModel {
   final bool memberOverride;
   final bool sampleData;
   final String? sourceUrl;
+  final String category;
+  final double kcalPer100g;
+  final double proteinPer100g;
+  final double carbPer100g;
+  final double fatPer100g;
+  final double fiberPer100g;
+  final double potassiumPer100g;
+
+  double? get pricePer100g {
+    if (priceVnd == null ||
+        packageWeightGram == null ||
+        packageWeightGram! <= 0) {
+      return null;
+    }
+    return priceVnd! * 100 / packageWeightGram!;
+  }
+}
+
+/// Normalizes Vietnamese text to lowercase ASCII for fast diacritic-insensitive search.
+String normalizeVietnameseSearch(String input) {
+  const map = <String, String>{
+    'à': 'a', 'á': 'a', 'ả': 'a', 'ã': 'a', 'ạ': 'a',
+    'ă': 'a', 'ằ': 'a', 'ắ': 'a', 'ẳ': 'a', 'ẵ': 'a', 'ặ': 'a',
+    'â': 'a', 'ầ': 'a', 'ấ': 'a', 'ẩ': 'a', 'ẫ': 'a', 'ậ': 'a',
+    'è': 'e', 'é': 'e', 'ẻ': 'e', 'ẽ': 'e', 'ẹ': 'e',
+    'ê': 'e', 'ề': 'e', 'ế': 'e', 'ể': 'e', 'ễ': 'e', 'ệ': 'e',
+    'ì': 'i', 'í': 'i', 'ỉ': 'i', 'ĩ': 'i', 'ị': 'i',
+    'ò': 'o', 'ó': 'o', 'ỏ': 'o', 'õ': 'o', 'ọ': 'o',
+    'ô': 'o', 'ồ': 'o', 'ố': 'o', 'ổ': 'o', 'ỗ': 'o', 'ộ': 'o',
+    'ơ': 'o', 'ờ': 'o', 'ớ': 'o', 'ở': 'o', 'ỡ': 'o', 'ợ': 'o',
+    'ù': 'u', 'ú': 'u', 'ủ': 'u', 'ũ': 'u', 'ụ': 'u',
+    'ư': 'u', 'ừ': 'u', 'ứ': 'u', 'ử': 'u', 'ữ': 'u', 'ự': 'u',
+    'ỳ': 'y', 'ý': 'y', 'ỷ': 'y', 'ỹ': 'y', 'ỵ': 'y',
+    'đ': 'd',
+  };
+  final lower = input.trim().toLowerCase();
+  final buffer = StringBuffer();
+  for (var i = 0; i < lower.length; i++) {
+    final ch = lower[i];
+    buffer.write(map[ch] ?? ch);
+  }
+  return buffer.toString();
 }
 
 class NutritionPriceUpdateModel {

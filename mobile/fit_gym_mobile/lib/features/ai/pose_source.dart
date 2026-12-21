@@ -18,6 +18,9 @@ abstract interface class PoseSource {
   Future<void> start();
   Future<void> stop();
   Widget? preview();
+
+  /// Returns the in-memory downsampled camera frames captured during this set.
+  List<RecordedVideoFrame> takeRecordedFrames() => const [];
 }
 
 /// Webcam + MediaPipe Pose Landmarker Lite on the CPU (Windows).
@@ -29,7 +32,14 @@ class WebcamPoseSource implements PoseSource {
   PoseLandmarker? _landmarker;
   StreamSubscription<PoseLandmarkerResult>? _results;
   int _lastTimestamp = -1;
+  int _lastCaptureMs = -9999;
   double _aspect = 4 / 3;
+  bool _stopping = false;
+  final List<RecordedVideoFrame> _clips = [];
+  static const int _maxClipFrames = 200;
+  static const int _captureIntervalMs = 140;
+  static const int _clipWidth = 240;
+  static const int _clipHeight = 180;
 
   @override
   Stream<PoseFrame> get frames => _out.stream;
@@ -56,6 +66,9 @@ class WebcamPoseSource implements PoseSource {
         delegate: Delegate.cpu,
       ),
     );
+    _stopping = false;
+    _clips.clear();
+    _lastCaptureMs = -9999;
     final camera = CameraController(
       cameras.first,
       ResolutionPreset.medium,
@@ -81,9 +94,13 @@ class WebcamPoseSource implements PoseSource {
 
   void _onFrame(CameraImage frame) {
     final task = _landmarker;
-    if (task == null) return;
+    if (task == null || _stopping) return;
     final now = _clock.elapsedMilliseconds;
     _lastTimestamp = now > _lastTimestamp ? now : _lastTimestamp + 1;
+    if (now - _lastCaptureMs >= _captureIntervalMs && frame.planes.isNotEmpty) {
+      _lastCaptureMs = now;
+      _captureDownsampled(frame, _lastTimestamp);
+    }
     try {
       task.detectAsync(
         VisionImage.deferred(() {
@@ -129,8 +146,52 @@ class WebcamPoseSource implements PoseSource {
     );
   }
 
+  void _captureDownsampled(CameraImage frame, int ms) {
+    final srcW = frame.width;
+    final srcH = frame.height;
+    if (srcW <= 0 || srcH <= 0) return;
+    final plane = frame.planes.single;
+    final src = plane.bytes;
+    final stride = plane.bytesPerRow;
+    if (src.length < srcH * stride) return;
+
+    final dstW = _clipWidth;
+    final dstH = _clipHeight;
+    final out = Uint8List(dstW * dstH * 4);
+    for (var y = 0; y < dstH; y++) {
+      final sy = (y * srcH) ~/ dstH;
+      final srcRow = sy * stride;
+      final dstRow = y * dstW * 4;
+      for (var x = 0; x < dstW; x++) {
+        final sx = (x * srcW) ~/ dstW;
+        final si = srcRow + sx * 4;
+        final di = dstRow + x * 4;
+        if (si + 3 < src.length) {
+          out[di] = src[si];
+          out[di + 1] = src[si + 1];
+          out[di + 2] = src[si + 2];
+          out[di + 3] = 255;
+        }
+      }
+    }
+    if (_clips.length >= _maxClipFrames) {
+      _clips.removeAt(0);
+    }
+    _clips.add(
+      RecordedVideoFrame(ms: ms, width: dstW, height: dstH, bgra: out),
+    );
+  }
+
+  @override
+  List<RecordedVideoFrame> takeRecordedFrames() {
+    final copy = List<RecordedVideoFrame>.unmodifiable(_clips);
+    _clips.clear();
+    return copy;
+  }
+
   @override
   Future<void> stop() async {
+    _stopping = true;
     final camera = _camera, task = _landmarker, results = _results;
     _camera = null;
     _landmarker = null;
@@ -146,6 +207,7 @@ class WebcamPoseSource implements PoseSource {
 
   @override
   Widget? preview() {
+    if (_stopping) return null;
     final camera = _camera;
     return camera != null && camera.value.isInitialized
         ? CameraPreview(camera)

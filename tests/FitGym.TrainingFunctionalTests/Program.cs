@@ -314,11 +314,11 @@ try
     var squatId = await db.BaiTap.Where(x => x.TenBaiTap == "Squat").Select(x => x.MaBaiTap).FirstAsync();
     var pushupId = await db.BaiTap.Where(x => x.TenBaiTap == "Push-up").Select(x => x.MaBaiTap).FirstAsync();
     var squatRules = await log.AiRulesAsync(squatId);
-    Ensure(squatRules is { Version: "luat-1.0", StandAboveDeg: 160, DownBelowDeg: 110, SmoothWindow: 3, MinVisibility: 0.5m, MinFaultReps: 2 }
-           && squatRules.Rules.Select(r => r.Code).SequenceEqual(["SQ-DEPTH", "SQ-TORSO", "SQ-HEEL", "SQ-TEMPO", "SQ-FATIGUE"])
+    Ensure(squatRules is { Version: "luat-1.1", StandAboveDeg: 160, DownBelowDeg: 110, SmoothWindow: 3, MinVisibility: 0.5m, MinFaultReps: 2 }
+           && squatRules.Rules.Select(r => r.Code).SequenceEqual(["SQ-DEPTH", "SQ-TORSO", "SQ-HEEL", "SQ-TEMPO", "SQ-FATIGUE", "SQ-KNEE-FORWARD", "SQ-STANCE", "SQ-VALGUS"])
            && squatRules.Rules[0] is { Metric: "minKneeDeg", Max: 100, Min: null, Severity: 2 }
-           && squatRules.Rules[2].Max == 0.015m && squatRules.Rules[3] is { Min: 0.8m, Max: null },
-        "Squat rules must come from SQL in order with the thresholds of luat-1.0.");
+           && squatRules.Rules[2].Max == 0.045m && squatRules.Rules[3] is { Min: 0.8m, Max: null },
+        "Squat rules must come from SQL in order with the thresholds of luat-1.1.");
     Ensure(squatRules!.Rules.Single(r => r.Code == "SQ-HEEL").Fixes.Any(f => f.Name == "Standing Calf Raise" && f.Sets > 0 && f.Reps > 0),
         "A fault must list its corrective exercises from BAI_SUA_LOI.");
     var pushupRules = await log.AiRulesAsync(pushupId);

@@ -1,136 +1,214 @@
 # Fit_Gym
 
-Gym management system for a single small or medium gym: a staff web app for the front desk and the manager, a member app built with Flutter, and a door check-in flow that accepts an app QR code or the member's face.
+Gym management system for a single small or medium gym: a staff web app for the front desk and manager, a Flutter member app, and a door check-in flow supporting a one-minute app QR code or face recognition.
 
-Capstone project (Information Systems), HUTECH, 2026. The interface and the data are in Vietnamese; all data in screenshots and tests is sample data.
+Capstone project (Information Systems), HUTECH, HK1 2026–2027. The interface and data are in Vietnamese; all figures in screenshots, scripts, and tests are sample data.
 
 ## 1. Project overview
-- **Staff web** (ASP.NET Core MVC): register members at the counter, sell 1- and 3-month packages and day passes, take cash or QR payments, check members in, run a small shop and stock, track equipment maintenance, close shifts, and see revenue and attendance reports.
-- **Member app** (Flutter, Windows desktop and Android): package status and online renewal by QR transfer, a one-minute check-in QR code, a first-run questionnaire that suggests a 4-week training plan, set-by-set workout logging with rest timers, progress charts, an experimental AI squat form check, and face check-in enrolment.
-- **Door check-in**: staff scan the app QR code, or a device in "door scanner" mode recognises the member's face and records the entry.
+- **Staff web** (`src/FitGym.Web`, ASP.NET Core MVC): role-based 6-digit PIN sign-in, shift roster, counter registration and renewals (1-, 3-, 12-month packages and day passes), cash and manual-confirmation QR payments, desk and QR check-in, counter sales and stock control, equipment maintenance, shift closing with cash-difference tracing, membership freezes, promotions, audit log, and manager reports with CSV export.
+- **Member app** (`mobile/fit_gym_mobile`, Flutter for Android, Windows desktop, and Web): phone-number sign-in, package status, online renewal by QR transfer, freeze requests, one-minute signed check-in QR code, face check-in enrolment, 12-question onboarding and rule-based 4-week training plan, set-by-set workout logger with rest timers, daily recovery check-in, progress and muscle recovery map, 27-exercise library with 2-phase muscle visuals, budget-aware weekly nutrition planner, and experimental AI form check (Squat and Push-up).
+- **Door check-in** (`src/FitGym.Api`, `/api/gate/*`): staff scan the app QR code, or a device in "door scanner" mode recognises the member's face and records entry.
 
 ## 2. Problem statement
-Small gyms in Vietnam often run on paper cards, spreadsheets and chat messages. Staff cannot see at a glance whether a package is paid and still valid, renewals are typed in by hand, and members get no help planning or tracking their training. Commercial gym software is priced and sized for chains. Fit_Gym covers the daily work of one site (registration, payment, check-in, reporting) and gives members a training companion, without hardware the gym does not already own.
+Small and medium gyms in Vietnam often manage memberships, payments, stock, and equipment with paper cards, spreadsheets, and chat messages. Staff cannot verify package validity or reconcile shifts quickly, and new members without a personal trainer lack structured workout plans, nutrition guidance, and form feedback. Fit_Gym covers single-site gym operations and member training in one SQL Server database without requiring proprietary door hardware.
 
 ## 3. Key features
 | Area | What it does |
 |---|---|
-| Registration and payment | One-page counter registration with a signed price quote; cash or QR; renewals continue from the current end date; duplicate submissions are ignored |
-| Check-in | One-minute signed QR code from the app, single use; desk search by name or phone; face check-in with a server-side recogniser |
-| Training | 12-question onboarding (goal, level, equipment, schedule, health notes), rule-based 4-week plan, workout logger with previous-session values, session summary and personal records |
-| Progress | Weekly volume, personal records, weight over time, muscle-group recovery map |
-| AI squat check | Counts reps from pose landmarks and flags five form rules (depth, torso lean, heel lift, tempo, fatigue); replay as a 3D skeleton, no video stored |
-| Operations | Promotions, membership freezes, shop sales, stock, equipment maintenance, shift closing, audit log, manager reports with CSV export |
-| Roles | Staff, manager, member; the manager-only pages are enforced on the server |
+| Staff auth & roster | Role selection (Manager / Staff) with 6-digit HMAC-SHA256 PINs, 5-attempt lockout, login audit (`NHAT_KY_DANG_NHAP`), shift roster (`/StaffRoster`), and shift-close enforcement before logout |
+| Registration & payment | One-page counter registration with signed price quote; 1-, 3-, 12-month packages and day passes; cash or manual QR confirmation; renewals extend from current end date; idempotency via `MaYeuCau` |
+| Check-in | One-minute single-use signed QR code from app; desk search by name or phone; face check-in with server-side YuNet + SFace matching |
+| Training & recovery | 12-question onboarding, 3 goals (Muscle gain, Fat loss, Health maintenance), 6 schedule templates in SQL, set-by-set workout logging (reps and kg), 7-day backfill window, daily recovery check-in, 27 exercises with 2-phase muscle visuals |
+| Nutrition | BMR/TDEE targets, daily and weekly budget tiers, 50-food catalog (NIN 2007 and USDA FDC SR Legacy), 28 dishes, 95 recipe lines, real retail prices (Bach Hoa Xanh, Co.op Online, WinMart), weekly menu generator (`MenuPlanner`), and medical safety flags (blocks auto-generation when kidney disease, pregnancy, breastfeeding, or other conditions are marked) |
+| AI form check (experimental) | On-device MediaPipe Pose Landmarker (33 keypoints) for Squat and Push-up: rep counting, 5 form rules per exercise, summary and fault details stored in SQL (`KET_QUA_PHAN_TICH_AI`, `CHI_TIET_LOI_AI`), no video uploaded |
+| Operations & reports | Promotions, membership freezes (desk or member-requested, manager-approved), counter sales with `sp_getapplock` stock protection, equipment maintenance, shift closing, audit log, and manager reports (`/Reports`) with CSV export |
 
 ## 4. Technology stack
 | Layer | Technology |
 |---|---|
-| Web and API | .NET 9, ASP.NET Core MVC, Minimal API, ASP.NET Core Identity |
-| Data | SQL Server (Express in development), Entity Framework Core 9 migrations |
-| Member app | Flutter 3, `camera`, `mediapipe_vision` (pose and face landmarks), `qr_flutter` |
-| Face recognition | OpenCvSharp 4.14 with YuNet (MIT) and SFace (Apache 2.0) from opencv/opencv_zoo |
-| Tests | Console test projects against a real database, Flutter widget tests, Node tests for the registration wizard, Playwright for manual end-to-end runs |
+| Web & API | .NET 9, ASP.NET Core MVC (Razor, Bootstrap 5), Minimal API, ASP.NET Core Identity |
+| Database | SQL Server Express (`.\SQLEXPRESS`), Entity Framework Core 9 migrations |
+| Member app | Flutter 3 (Dart), `http`, `flutter_secure_storage`, `camera`, `mediapipe_vision` (0.5.0), `qr_flutter` |
+| Face recognition | OpenCvSharp 4.14 with YuNet (MIT) and SFace (Apache 2.0) from `opencv/opencv_zoo` |
+| Tests & QA | 11 .NET console test projects, Flutter widget/unit tests (`243` tests), Node tests (`.cjs`), SQL constraint test suite (`353` checks), Python `unittest` (`tools/ai_eval`, `tools/visuals`), and `playwright-cli` browser checks |
 
 ## 5. System architecture
 ```mermaid
 flowchart LR
-    App[Flutter member app] -- HTTP/JSON --> Api[FitGym.Api]
-    Door[Door scanner device] -- HTTP/JSON + device key --> Api
+    App[Flutter member app] -- HTTP/JSON + Bearer --> Api[FitGym.Api]
+    Door[Door scanner device] -- HTTP/JSON + Device Key --> Api
     Web[FitGym.Web MVC] --> Application
-    Api --> Application[FitGym.Application<br/>entities and service contracts]
+    Api --> Application[FitGym.Application<br/>entities, rules, interfaces]
     Infrastructure[FitGym.Infrastructure<br/>EF Core, Identity, services] -- implements --> Application
     Web --> Infrastructure
     Api --> Infrastructure
     Infrastructure -- EF Core --> Db[(SQL Server)]
 ```
-- `src/FitGym.Application`: entities, statuses and service interfaces.
-- `src/FitGym.Infrastructure`: EF Core `DbContext`, migrations, Identity and the service implementations.
-- `src/FitGym.Web`: staff and manager web app.
-- `src/FitGym.Api`: member API (bearer token) and door API (device key).
+- `src/FitGym.Application`: domain entities, business rules (`RegistrationTerms`, `PlanSuggestionRules`, `NutritionRules`), and service contracts.
+- `src/FitGym.Infrastructure`: `FitGymDbContext`, EF Core migrations, Identity, and service implementations.
+- `src/FitGym.Web`: staff and manager web portal (default `http://localhost:5057`).
+- `src/FitGym.Api`: member API and door gate API (default `http://localhost:5202`).
 - `mobile/fit_gym_mobile`: Flutter member app.
+- `database/`: SQL schema, catalog, nutrition, views, least-privilege roles, backup, and constraint test scripts.
 
 ## 6. Database design
-SQL Server, 27 business tables plus 7 ASP.NET Core Identity tables, built from 17 EF Core migrations (30 CHECK constraints, 41 foreign keys, 16 unique indexes). Core tables:
-| Table | Purpose |
-|---|---|
-| `HOI_VIEN` | Members |
-| `GOI_TAP` | Packages (1 month, 3 months, day pass) |
-| `DANG_KY_GOI_TAP` | Registrations and renewals with start and end dates |
-| `THANH_TOAN` | Cash and QR payments, one request key per payment |
-| `LICH_SU_CHECKIN` | Entries by QR, desk or face, including failed face attempts |
-| `HO_SO_TAP_LUYEN`, `KE_HOACH_TAP_LUYEN`, `CHI_TIET_KE_HOACH`, `BUOI_TAP` | Training profile, plan, plan details, sessions |
-| `CHI_TIET_BUOI_TAP` | Logged sets (exactly one of reps or seconds) |
-| `CHI_SO_CO_THE` | Height and weight by day |
-| `DONG_Y_SINH_TRAC_HOC`, `DU_LIEU_KHUON_MAT` | Biometric consent and the 128-number face vector (no photos) |
-| `KET_QUA_PHAN_TICH_AI` | AI squat summaries |
+SQL Server (`FitGymDev` in development), 56 tables including ASP.NET Core Identity tables, built from EF Core migrations and verified by `database/kiem_thu_rang_buoc.sql` (353/353 checks). Core table groups:
+- **Membership & billing**: `HOI_VIEN`, `GOI_TAP`, `DANG_KY_GOI_TAP`, `THANH_TOAN`, `KHUYEN_MAI`, `BAO_LUU`.
+- **Access & biometrics**: `LICH_SU_CHECKIN`, `DONG_Y_SINH_TRAC_HOC`, `DU_LIEU_KHUON_MAT`.
+- **Staff & operations**: `NHAN_VIEN`, `NHAN_SU`, `LICH_PHAN_CA`, `CA_LAM`, `NHAT_KY_DANG_NHAP`, `NHAT_KY_THAO_TAC`, `HANG_HOA`, `PHIEU_NHAP_XUAT_KHO`, `CHI_TIET_PHIEU_KHO`, `THIET_BI`, `LICH_SU_BAO_TRI`.
+- **Training & AI**: `HO_SO_TAP_LUYEN`, `MUC_TIEU_TAP`, `MAU_LICH_TAP`, `MAU_BUOI_TAP`, `MAU_BAI_TAP`, `BAI_TAP`, `KE_HOACH_TAP_LUYEN`, `CHI_TIET_KE_HOACH`, `BUOI_TAP`, `CHI_TIET_BUOI_TAP`, `CHI_SO_CO_THE`, `CHECKIN_NGHI_NGOI`, `CHECKIN_DAU_CO`, `KET_QUA_PHAN_TICH_AI`, `CHI_TIET_LOI_AI`, `THONG_BAO_DA_DOC`.
+- **Nutrition**: `HO_SO_DINH_DUONG`, `THUC_PHAM`, `NOI_BAN`, `GIA_THUC_PHAM`, `GIA_RIENG_HOI_VIEN`, `MON_AN`, `CONG_THUC_MON`, `BUA_AN_GOI_Y`, `NGUONG_AN_TOAN`.
 
-**SQL scripts** in `database/` (run with `sqlcmd -S .\SQLEXPRESS -E -C -d <database> -b -f 65001 -i <file>`):
+**SQL scripts** in `database/` (always pass `-I` for `QUOTED_IDENTIFIER ON` and `-f 65001` for UTF-8 Vietnamese):
+```powershell
+sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -b -f 65001 -i database\<script>.sql
+```
 
 | File | Purpose |
 |---|---|
-| `FitGym_schema.sql` | Whole schema, generated from the migrations; safe to run again |
-| `FitGym_danh_muc.sql` | Minimum catalog: 1- and 3-month packages (sample prices) and 10 basic exercises with guides |
-| `du_lieu_mau_hoi_vien.sql` | Sample data for testing the member app (account in `@TenDangNhap`, default `Duy`): weekly body metrics, past sessions with sets, check-ins, AI results for Squat and Push-up; runs once per member |
-| `FitGym_views.sql` | Report views `vw_DoanhThuTheoNgay`, `vw_TonKho`, `vw_TinhTrangDangKy` |
-| `phan_quyen.sql` | Least-privilege roles: `fitgym_ungdung` (read/write data, no schema changes) and `fitgym_baocao` (the 3 views only, no face data or accounts) |
-| `kiem_thu_phan_quyen.sql`, `kiem_thu_rang_buoc.sql` | Tests for the roles and for every CHECK, UNIQUE and foreign key; print PASS/FAIL |
-| `truy_van_kiem_chung.sql` | Queries that recompute the `/Reports` figures for cross-checking |
-| `tranh_chap_ban_hang.sql` | Two-session demo of the stock lock during a counter sale |
-| `sao_luu_phuc_hoi.sql` | Backup, verify and (commented) restore |
-| `metadata.sql`, `sinh_tu_dien_du_lieu.py`, `sinh_erd.py` | Generate the data dictionary and a Mermaid ERD from the live schema |
+| `FitGym_schema.sql` | Full schema for an empty database (generated from migrations) |
+| `FitGym_danh_muc.sql` | Minimum catalog: sample packages, 27 exercises with guides, and 6 schedule templates |
+| `FitGym_dinh_duong.sql` | Safety thresholds (`NGUONG_AN_TOAN`) and stores (`NOI_BAN`) |
+| `FitGym_thuc_pham.sql` | Base 30 foods, 16 dishes, 52 recipe rows, and retail prices |
+| `FitGym_thuc_pham_bo_sung.sql` | Additional 20 foods (meat, fish, dairy, fruit), 12 dishes, 43 recipe rows, and retail prices (brings total to 50 foods, 28 dishes, 95 recipe lines; idempotent) |
+| `FitGym_views.sql` | Views `vw_DoanhThuTheoNgay`, `vw_TonKho`, `vw_TinhTrangDangKy`, `vw_LichMau`, `vw_DanhGiaAI`, `vw_TruyVetCa`, `vw_ChenhLechCa` |
+| `FitGym_vong20_du_lieu.sql`, `FitGym_sdt_hoi_vien.sql` | Sample staff roster (`NHAN_SU`, `LICH_PHAN_CA`) and sample member phone numbers |
+| `du_lieu_mau_hoi_vien.sql` | Sample workout, body-metric, check-in, and AI history for testing the member app |
+| `phan_quyen.sql` | Least-privilege roles: `fitgym_ungdung` and `fitgym_baocao` |
+| `kiem_thu_rang_buoc.sql`, `kiem_thu_phan_quyen.sql`, `kiem_tra_truy_vet_ca.sql` | Automated SQL verification suites (constraints 353/353, roles, shift tracing) |
+| `sao_luu_phuc_hoi.sql` | `COPY_ONLY` backup with `CHECKSUM` and `RESTORE VERIFYONLY` |
 
-**Backup and restore.** The target folder must exist and be writable by the SQL Server service account:
+## 7. Installation guide (from scratch on a new Windows machine)
+
+### 7.1. Prerequisites
+- Windows 10/11 (64-bit) with PowerShell 5.1+
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [SQL Server Express](https://www.microsoft.com/en-us/sql-server/sql-server-downloads) (named instance `.\SQLEXPRESS`, Windows Authentication enabled) and `sqlcmd`
+- [Flutter 3 SDK](https://docs.flutter.dev/get-started/install/windows) (with Windows desktop and/or Android toolchain)
+- Optional: Node.js 18+ (for `.cjs` tests) and Python 3.11+ (for `tools/ai_eval` and `tools/visuals`)
+
+Verify tools before starting:
 ```powershell
-sqlcmd -S .\SQLEXPRESS -E -C -v TenCSDL="FitGymDev" TepBak="D:\SaoLuu\FitGymDev.bak" -i database/sao_luu_phuc_hoi.sql
+dotnet --version
+sqlcmd -S .\SQLEXPRESS -E -C -I -Q "SELECT @@VERSION"
+flutter --version
 ```
-The script makes a `COPY_ONLY` backup with `CHECKSUM` and runs `RESTORE VERIFYONLY`. To restore, uncomment step 3 in the script; it replaces the database of the same name. The backup contains face vectors and password hashes, so keep `.bak` files in a folder only administrators can read.
 
-Schema and constraint scripts: `database/` (constraint tests: `database/kiem_thu_rang_buoc.sql`). Face check-in details: `docs/FACE_CHECK_IN.md`. AI squat check: `docs/AI_FORM_CHECK.md`.
-
-## 7. Installation guide
-Requirements: Windows 10/11, .NET 9 SDK, SQL Server Express (instance `.\SQLEXPRESS`), Flutter 3 with Windows desktop support, PowerShell.
-
-1. **Database.** The development connection string is in `appsettings.Development.json` of the Web and API projects (`FitGymDev`, Windows authentication). Other environments set `ConnectionStrings__FitGym`. Create the schema with EF Core:
-   ```powershell
-   dotnet tool restore
-   dotnet tool run dotnet-ef database update --project src/FitGym.Infrastructure/FitGym.Infrastructure.csproj --startup-project src/FitGym.Api/FitGym.Api.csproj --context FitGymDbContext
-   ```
-   Or, without the .NET tools, create an empty database and run `database/FitGym_schema.sql`, then `database/FitGym_danh_muc.sql` and `database/FitGym_views.sql` (commands in section 6). The apps never migrate the database on start, so the account they connect with only needs the `fitgym_ungdung` role from `database/phan_quyen.sql`.
-2. **First manager account.** Set `FITGYM_BOOTSTRAP_ADMIN_USER` and `FITGYM_BOOTSTRAP_ADMIN_PASSWORD` before the first start of the Web app; it creates the manager account once.
-3. **Face models** (about 39 MB, not in Git): `powershell -File scripts/get-face-models.ps1`.
-4. **Run the staff web** at `http://localhost:5057/Account/Login`:
-   ```powershell
-   dotnet run --project src/FitGym.Web --launch-profile http
-   ```
-5. **Run the API** at `http://localhost:5202` (`/api/health` reports the database connection). The door device needs a key of at least 32 characters:
-   ```powershell
-   $env:Gate__ApiKey = "<random key, 32+ characters>"
-   dotnet run --project src/FitGym.Api --launch-profile http
-   ```
-6. **Run the member app** from `mobile/fit_gym_mobile`:
-   ```powershell
-   flutter pub get
-   flutter run -d windows --dart-define=FITGYM_API_URL=http://localhost:5202 --dart-define=FITGYM_GATE_KEY=<same key>
-   ```
-7. **Set up the gym.** Sign in as manager, fill in **Thông tin đơn vị** (gym name and site), create packages, then register members at the counter and give each one an app account from the member page (**Cấp tài khoản app**).
-
-**Sample data.** The repository ships no member data. The packages and exercises in `FitGym_danh_muc.sql` are sample values. `tests/FitGym.DataImporter` loads a `sample_data.json` that is not in Git, so a fresh clone starts with an empty gym. Figures and screenshots in the reports come from the author's local `FitGymDev` and are labelled as sample data.
-
-**Demo accounts.** No accounts or passwords are stored in the repository. For a demo:
-- Manager: the bootstrap account from step 2.
-- Staff: the manager creates it under **Tài khoản & nhân viên** with a temporary password; the employee must change it at the first sign-in.
-- Member: register a member at the counter, then **Cấp tài khoản app** on the member page; sign in to the app with that user name.
-
-**Android.** The app has the `INTERNET` permission and allows plain HTTP (`usesCleartextTraffic`) for local testing. Without `FITGYM_API_URL`, an Android build calls `http://10.0.2.2:5202`, the host PC seen from the Android emulator (`lib/core/network/api_client.dart`):
+### 7.2. Clone and restore
 ```powershell
-flutter emulators --launch <emulator id>
-flutter run -d emulator-5554
+git clone https://github.com/DuyNguyenVu2311/Fit_Gym.git
+cd Fit_Gym
+dotnet restore FitGym.sln
+dotnet tool restore
 ```
-On a physical phone on the same Wi-Fi, start the API on all interfaces (`dotnet run --project src/FitGym.Api --no-launch-profile --urls http://0.0.0.0:5202`), allow port 5202 in Windows Firewall, and run `flutter run -d <device id> --dart-define=FITGYM_API_URL=http://<PC IP>:5202`. The AI squat check needs a real camera, so it does not work on the emulator. These Android steps were not re-run in week 9 (no emulator on the build machine).
+
+### 7.3. Create and seed the database (`FitGymDev`)
+The development connection string in `src/FitGym.Web/appsettings.Development.json` and `src/FitGym.Api/appsettings.Development.json` points to `Server=.\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True`. For another SQL Server instance, set the environment variable `ConnectionStrings__FitGym`.
+
+1. Create the database and apply all EF Core migrations:
+   ```powershell
+   dotnet tool run dotnet-ef database update `
+     --project src/FitGym.Infrastructure/FitGym.Infrastructure.csproj `
+     --startup-project src/FitGym.Api/FitGym.Api.csproj `
+     --context FitGymDbContext
+   ```
+   *(Alternative without EF CLI: create an empty database `FitGymDev` in SSMS/sqlcmd and run `database/FitGym_schema.sql`.)*
+2. Seed the minimum catalog, nutrition data, and views (run in this exact order):
+   ```powershell
+   foreach ($file in @(
+     "database\FitGym_danh_muc.sql",
+     "database\FitGym_dinh_duong.sql",
+     "database\FitGym_thuc_pham.sql",
+     "database\FitGym_thuc_pham_bo_sung.sql",
+     "database\FitGym_views.sql"
+   )) {
+     sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -b -f 65001 -i $file
+     if ($LASTEXITCODE -ne 0) { throw "Failed on $file" }
+   }
+   ```
+3. Verify all database constraints (expected: 353/353 PASS, 0 failed):
+   ```powershell
+   sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -f 65001 -i database\kiem_thu_rang_buoc.sql
+   ```
+
+### 7.4. Configure local secrets (not stored in Git)
+Staff PINs, the HMAC pepper, and any demo member password are stored in .NET User Secrets for `src/FitGym.Web` (never committed to Git). Replace the placeholders below with your own values:
+```powershell
+dotnet user-secrets --project src/FitGym.Web set "StaffPin:Pepper" "<random-32+-char-secret>"
+dotnet user-secrets --project src/FitGym.Web set "StaffPin:Seed:admin" "<6-digit-manager-pin>"
+dotnet user-secrets --project src/FitGym.Web set "StaffPin:Seed:Fit_Gym1" "<6-digit-morning-staff-pin>"
+dotnet user-secrets --project src/FitGym.Web set "StaffPin:Seed:Fit_Gym2" "<6-digit-afternoon-staff-pin>"
+dotnet user-secrets --project src/FitGym.Web set "SampleData:MemberPassword" "<demo-member-password>"
+```
+Apply the same `StaffPin:Pepper` to `src/FitGym.Api` if running API tests that touch staff accounts, and initialize the staff PIN hashes:
+```powershell
+dotnet run --project tools/FitGym.SampleData -- set-staff-pins
+```
+*(If no staff accounts exist yet on a brand-new database, start `FitGym.Web` once with `$env:FITGYM_BOOTSTRAP_ADMIN_USER="admin"` and `$env:FITGYM_BOOTSTRAP_ADMIN_PASSWORD="<temp-password>"` so `FitGymIdentityInitializer` creates the initial manager account, then run `set-staff-pins`.)*
+
+### 7.5. Download face recognition models (optional, ~39 MB, not in Git)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/get-face-models.ps1
+```
+
+### 7.6. Run Web, API, and Member App
+Open three PowerShell terminals from the repository root:
+
+**Terminal 1 — Staff Web (`http://localhost:5057/Account/Login`):**
+```powershell
+dotnet run --project src/FitGym.Web --launch-profile http
+```
+
+**Terminal 2 — Member & Door API (`http://localhost:5202`):**
+```powershell
+$env:Gate__ApiKey = "<random-key-32-chars-or-more>"
+dotnet run --project src/FitGym.Api --launch-profile http
+```
+Confirm the API and database connection:
+```powershell
+Invoke-RestMethod http://localhost:5202/api/health
+```
+
+**Terminal 3 — Flutter Member App:**
+```powershell
+cd mobile/fit_gym_mobile
+flutter pub get
+
+# Windows desktop
+flutter run -d windows --dart-define=FITGYM_API_URL=http://localhost:5202 --dart-define=FITGYM_GATE_KEY=<same-gate-key>
+
+# Or Web (Chrome)
+flutter run -d chrome --dart-define=FITGYM_API_URL=http://localhost:5202
+```
+
+**Android (emulator or physical phone):**
+- The app includes the `INTERNET` permission and `usesCleartextTraffic` for local development. Without `FITGYM_API_URL`, Android builds default to `http://10.0.2.2:5202` (the host PC from an Android emulator).
+- Emulator:
+  ```powershell
+  flutter emulators --launch <emulator-id>
+  flutter run -d emulator-5554
+  ```
+- Physical phone on the same Wi-Fi: start `FitGym.Api` on all interfaces (`dotnet run --project src/FitGym.Api --no-launch-profile --urls http://0.0.0.0:5202`), allow TCP port `5202` in Windows Firewall, and run:
+  ```powershell
+  flutter run -d <device-id> --dart-define=FITGYM_API_URL=http://<PC-LAN-IP>:5202
+  ```
+  AI Squat/Push-up checks require a real camera and cannot be verified on an emulator without camera passthrough.
+
+### 7.7. First-time gym setup
+1. Sign in to the staff web (`http://localhost:5057/Account/Login`) as **Quản lý** using the 6-digit manager PIN from step 7.4.
+2. Fill in **Thông tin đơn vị** (gym name and address).
+3. Review or create packages under **Gói tập** (1, 3, 12 months, day pass).
+4. Register a member at **Đăng ký gói** and issue an app account (**Cấp tài khoản app**) on the member detail page.
+5. Sign in to the Flutter app using the member's phone number and temporary password.
+
+**Backup and restore:**
+```powershell
+sqlcmd -S .\SQLEXPRESS -E -C -I -v TenCSDL="FitGymDev" TepBak="C:\Users\Public\FitGymDev.bak" -i database/sao_luu_phuc_hoi.sql
+```
+Keep `.bak` files in a restricted folder because they contain password hashes, PIN hashes, and face vectors.
 
 ## 8. Screenshots & demo
-Member app, v3 layout (sample data, captured from the Flutter web build at 393×659 on 03/12/2026):
+Member app (sample data, captured from Flutter web at 393 px):
 
 | Today | Training | Progress |
 |---|---|---|
@@ -140,7 +218,7 @@ Member app, v3 layout (sample data, captured from the Flutter web build at 393×
 | **Packages & contracts** | **History** | **Face check-in** |
 | ![Packages and contracts](docs/design/v3/07_subscriptions.png) | ![History](docs/design/v3/08_history.png) | ![Face check-in](docs/design/v3/09_face.png) |
 
-Staff web (dark theme by default, sample data). Design source: `docs/design/web/Web nhân viên và quản lý/FitGym Web.dc.html`.
+Staff web (dark theme by default, sample data):
 
 | Sign-in | Check-in | Members |
 |---|---|---|
@@ -148,25 +226,46 @@ Staff web (dark theme by default, sample data). Design source: `docs/design/web/
 | **Sales** | **Shift close** | **Reports** |
 | ![Sales](docs/design/web/screens/04_sales.png) | ![Shift close](docs/design/web/screens/05_shifts.png) | ![Reports](docs/design/web/screens/06_reports.png) |
 
-A 3–5 minute demo video will be added in week 9 (December 2026). App mockups are in `docs/design/` (v3: `docs/design/v3-mockups.html`).
+A 3–5 minute demo video link will be added after final recording.
 
 ## 9. Testing
-- Test cases with real results (16 end-to-end and error cases, plus the automated suites): `docs/testing/TEST_CASES.md`.
-- Backend tests are console projects; run one with `dotnet run --project tests/FitGym.ApiFunctionalTests` (likewise `TrainingFunctionalTests`, `FaceTests`, `WebWorkflowTests`, `RegistrationRulesTests`, `ReportsFunctionalTests`, `WarehouseFunctionalTests`). They use the development database and clean up their own marked rows.
-- Flutter: `flutter analyze` and `flutter test` in `mobile/fit_gym_mobile`.
-- JavaScript: `node tests/registration-flow.test.cjs`.
+- **Build & backend suites** (stop any running `FitGym.Api`/`FitGym.Web` first):
+  ```powershell
+  dotnet build FitGym.sln
+  dotnet run --project tests/FitGym.NutritionTests
+  dotnet run --project tests/FitGym.RegistrationRulesTests
+  dotnet run --project tests/FitGym.TrainingFunctionalTests
+  dotnet run --project tests/FitGym.ApiFunctionalTests
+  dotnet run --project tests/FitGym.WebWorkflowTests
+  dotnet run --project tests/FitGym.ReportsFunctionalTests
+  dotnet run --project tests/FitGym.WarehouseFunctionalTests
+  dotnet run --project tests/FitGym.FaceTests
+  ```
+- **Database constraints**: `sqlcmd -S .\SQLEXPRESS -E -C -I -d FitGymDev -f 65001 -i database\kiem_thu_rang_buoc.sql` (353/353 PASS).
+- **Flutter**:
+  ```powershell
+  cd mobile/fit_gym_mobile
+  flutter analyze
+  flutter test --no-pub
+  ```
+- **JavaScript**: `node tests/registration-flow.test.cjs`.
+- **Python tools**:
+  ```powershell
+  .venv-ai-eval\Scripts\python.exe -m unittest discover -s tools/ai_eval
+  .venv-ai-eval\Scripts\python.exe -m unittest discover -s tools/visuals
+  ```
 
 ## 10. Team members & contributions
 | Member | Contribution |
 |---|---|
-| Nguyễn Vũ Duy | Sole developer: requirements, data model, staff web, API, Flutter app, AI squat check, face check-in, tests and documentation |
+| Nguyễn Vũ Duy (MSSV 2380600369, 23DTHC6) | Sole developer: requirements, data model, staff web, API, Flutter app, nutrition module, AI form check, face check-in, tests, and documentation |
 
 Supervisor: ThS. Phan Đức Trí, HUTECH.
 
 ## 11. Limitations & future improvements
-- One site per installation; multiple branches are not supported yet.
-- QR payments are confirmed by staff by hand; there is no payment gateway webhook.
-- Face check-in runs on a laptop webcam in "door scanner" mode; liveness is a blink check only, the match threshold has not been tuned on gym data, and no physical door lock is driven. A dedicated scanner with infrared liveness would replace the device.
-- AI squat thresholds are starting values that a coach has not confirmed; accuracy has not been measured yet.
-- The face recogniser package targets Windows; a Linux deployment needs another OpenCV runtime.
-- No refresh token in the mobile app; members sign in again when the token expires.
+- Single gym site per installation; multi-branch management is out of scope.
+- QR payments are confirmed manually by staff; automatic payment gateway webhooks (VietQR/PayOS) are not integrated.
+- Face check-in uses a laptop/phone camera in "door scanner" mode with blink liveness only and does not trigger a physical turnstile or door lock.
+- AI Squat and Push-up form checks are experimental; real-video evaluation metrics are pending (`tools/ai_eval/KICH_BAN.md`).
+- In the nutrition catalog, 3 foods (`Đậu nành (hạt)`, `Giá đậu tương`, `Rau đay`) currently lack retail price entries (members can enter custom prices), and `DuongTuDoGMoi100G`/`MuoiGMoi100G` remain `0` because the source tables do not separate free sugars or salt.
+- Android physical-device run and iOS support are pending; OpenCvSharp face recognition targets Windows.

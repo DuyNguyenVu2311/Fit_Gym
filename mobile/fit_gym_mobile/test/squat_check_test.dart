@@ -38,6 +38,8 @@ class _FakeSource implements PoseSource {
   double get aspectRatio => 1;
   @override
   Widget? preview() => null;
+  @override
+  List<RecordedVideoFrame> takeRecordedFrames() => const [];
 
   @override
   Future<void> start() async {
@@ -171,7 +173,7 @@ void main() {
     );
     await api.login('m', 'p');
     final config = await loadFormConfig(api, 144);
-    expect(config.version, 'luat-1.0');
+    expect(config.version, 'luat-1.1');
     expect(config.minFaultReps, 2);
     expect(config.rules.first.fixes.first.name, 'Leg Press');
     expect(await api.addCorrective('SQ-HEEL', 237), 77);
@@ -268,7 +270,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(posts.single['exerciseId'], 1);
     expect(posts.single['reps'], 3);
-    expect(posts.single['modelVersion'], 'mediapipe-pose-lite + luat-1.0');
+    expect(posts.single['modelVersion'], 'mediapipe-pose-lite + luat-1.1');
     expect(posts.single['confidence'], closeTo(0.9, 0.01));
     // The accuracy data goes to SQL with the analysis, not to a CSV on the phone.
     expect(posts.single['_path'], '/api/member/training-sessions/3/analyses');
@@ -361,6 +363,79 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  test('replay mannequin sorts body parts back-to-front and tracks rotation', () {
+    final frame = squatFrame(1000, 95, 28, 0);
+    final frontRight = replayMannequinParts(frame, yaw: 0.6, pitch: 0.15);
+    expect(frontRight.length, greaterThanOrEqualTo(12));
+    // Parts must be sorted by depth ascending (farther drawn first, nearer on top).
+    for (var i = 1; i < frontRight.length; i++) {
+      expect(frontRight[i].depth, greaterThanOrEqualTo(frontRight[i - 1].depth));
+    }
+    final ids = frontRight.map((p) => p.id).toSet();
+    expect(ids, containsAll(['torso', 'head', 'thighL', 'thighR', 'calfL', 'calfR']));
+
+    final flipped = replayMannequinParts(frame, yaw: 0.6 + 3.1415926535, pitch: 0.15);
+    final depthL0 = frontRight.firstWhere((p) => p.id == 'thighL').depth;
+    final depthR0 = frontRight.firstWhere((p) => p.id == 'thighR').depth;
+    final depthL1 = flipped.firstWhere((p) => p.id == 'thighL').depth;
+    final depthR1 = flipped.firstWhere((p) => p.id == 'thighR').depth;
+    // Rotating 180 degrees flips which thigh is nearer to the camera.
+    expect((depthL0 - depthR0) * (depthL1 - depthR1), lessThanOrEqualTo(0));
+  });
+
+  test('rep 1 descentSeconds ignores long standing wait before squatting down', () {
+    final analyzer = SquatAnalyzer(_config);
+    // 10 seconds of standing with slight knee bend (155 deg, below standAboveDeg=160)
+    // before actually descending into rep 1.
+    final frames = <PoseFrame>[
+      squatFrame(0, 170, 5, 0),
+      for (var t = 1000; t <= 10000; t += 1000) squatFrame(t, 155, 8, 0),
+      for (final f in squatFrames([const RepSpec()]))
+        PoseFrame(f.ms + 10500, f.joints, f.world),
+    ];
+    for (final f in frames) {
+      analyzer.add(f);
+    }
+    final result = analyzer.finish();
+    expect(result.reps, hasLength(1));
+    expect(result.reps.single.descentSeconds, lessThan(4.0));
+  });
+
+  test('SQ-HEEL ignores single-frame jitter and requires sustained rise', () {
+    final analyzer = SquatAnalyzer(_config);
+    // 2 reps with small heel jitter (0.025 < 0.045): must NOT flag SQ-HEEL.
+    squatFrames([
+      const RepSpec(heelRise: 0.025),
+      const RepSpec(heelRise: 0.025),
+    ]).forEach(analyzer.add);
+    final clean = analyzer.finish();
+    expect(clean.allFaults.where((f) => f.code == 'SQ-HEEL'), isEmpty);
+
+    // 2 reps with sustained heel rise (0.06 >= 0.045): MUST flag SQ-HEEL.
+    final analyzer2 = SquatAnalyzer(_config);
+    squatFrames([
+      const RepSpec(heelRise: 0.06),
+      const RepSpec(heelRise: 0.06),
+    ]).forEach(analyzer2.add);
+    final flagged = analyzer2.finish();
+    expect(flagged.allFaults.where((f) => f.code == 'SQ-HEEL'), hasLength(1));
+  });
+
+  test('detectPoseViewAngle classifies side, diagonal45, and front stances', () {
+    PoseFrame stanceFrame(double shoulderDx) {
+      final joints = List<Joint>.filled(33, const Joint(0.5, 0.5, 0, 0.9));
+      joints[11] = Joint(0.5 - shoulderDx / 2, 0.25, 0, 0.95);
+      joints[12] = Joint(0.5 + shoulderDx / 2, 0.25, 0, 0.95);
+      joints[23] = Joint(0.5 - shoulderDx / 2, 0.60, 0, 0.95);
+      joints[24] = Joint(0.5 + shoulderDx / 2, 0.60, 0, 0.95);
+      return PoseFrame(100, joints);
+    }
+
+    expect(detectPoseViewAngle(stanceFrame(0.04)), PoseViewAngle.side);
+    expect(detectPoseViewAngle(stanceFrame(0.16)), PoseViewAngle.diagonal45);
+    expect(detectPoseViewAngle(stanceFrame(0.32)), PoseViewAngle.front);
   });
 
   test('telemetry follows the latest frame and resets when the body is lost', () {
@@ -473,7 +548,8 @@ void main() {
       expect(find.text(head), findsOneWidget);
     }
     expect(find.text('Đạt'), findsOneWidget);
-    expect(find.text('SQ-DEPTH'), findsNWidgets(2));
+    expect(find.text('Chưa đủ sâu'), findsNWidgets(2));
+    expect(find.text('SQ-DEPTH'), findsNothing);
     final pace = analysis.reps.first.descentSeconds
         .toStringAsFixed(1)
         .replaceAll('.', ',');

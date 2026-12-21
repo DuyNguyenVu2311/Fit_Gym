@@ -153,8 +153,8 @@ class EvalVideoRulesTest(unittest.TestCase):
         self.assertEqual(res["SQ-DEPTH"], 0)
         self.assertEqual(res["SQ-TEMPO"], 0)
 
-        # Thử nhón gót 0.02 (> pass.max=0.015 trong squat_rules.json, nhưng < mức cũ 0.035)
-        bot_heel = dict(bot, heel=(0.05, 0.90))
+        # Thử nhón gót 0.06 (> pass.max=0.045 trong squat_rules.json luat-1.1)
+        bot_heel = dict(bot, heel=(0.05, 0.86))
         res_heel = analyze_squat_frames([up, mid, bot_heel, end], rules)
         self.assertEqual(res_heel["SQ-HEEL"], 1)
 

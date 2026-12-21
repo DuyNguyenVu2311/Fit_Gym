@@ -469,15 +469,19 @@ class _ExerciseMuscleVisualState extends State<ExerciseMuscleVisual> {
   );
 }
 
-/// The guide as scannable cards: summary badges, muscle render, numbered phases, mistakes,
-/// breathing, tips, safety and a set/rep table.
-class ExerciseInfographicSection extends StatelessWidget {
+/// The guide as 3 clean sub-tabs under the untouched 2-phase muscle render:
+/// 0: Hướng dẫn (Cách thực hiện, Hít thở, Sets & Reps)
+/// 1: Lỗi & Mẹo (Lỗi thường gặp, Mẹo & Bài thay thế, Lưu ý an toàn)
+/// 2: Giải phẫu (Cơ tham gia + Nguồn tham khảo, provided by parent via [anatomySection])
+class ExerciseInfographicSection extends StatefulWidget {
   const ExerciseInfographicSection({
     super.key,
     required this.guide,
     required this.muscleGroup,
     required this.equipmentLabel,
     this.goalRules = const [],
+    this.aiAction,
+    this.anatomySection,
   });
 
   final ExerciseGuide guide;
@@ -486,41 +490,53 @@ class ExerciseInfographicSection extends StatelessWidget {
   final List<GoalRule> goalRules;
   final String muscleGroup;
 
-  /// Short catalog label for the equipment badge ("Cáp kéo"); the guide's long text sits under the title.
+  /// Short catalog label for the equipment badge ("Tạ đòn").
   final String equipmentLabel;
 
+  /// Optional compact AI form-check button placed right below the muscle render.
+  final Widget? aiAction;
 
-  static Widget _badge(IconData icon, String label, String value) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: FitColors.card,
-        borderRadius: BorderRadius.circular(FitRadius.control),
-        border: Border.all(color: FitColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 16, color: FitColors.t2),
-          const SizedBox(height: 6),
-          Text(label, style: FitText.label12),
-          Text(value, style: FitText.body14, softWrap: true),
-        ],
+  /// Anatomy muscles + references shown in the "Giải phẫu" sub-tab.
+  final Widget? anatomySection;
+
+  @override
+  State<ExerciseInfographicSection> createState() =>
+      _ExerciseInfographicSectionState();
+}
+
+class _ExerciseInfographicSectionState
+    extends State<ExerciseInfographicSection> {
+  int _tab = 0;
+
+  static Widget _metaPill(String text, {bool accent = false}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: accent ? FitColors.accentSoft : FitColors.raised,
+      borderRadius: BorderRadius.circular(FitRadius.pill),
+    ),
+    child: Text(
+      text,
+      style: FitText.label12.copyWith(
+        color: accent ? FitColors.accent : FitColors.t2,
+        fontWeight: FontWeight.w600,
       ),
     ),
   );
 
   static Widget _number(int n) => Container(
-    width: 24,
-    height: 24,
+    width: 22,
+    height: 22,
     alignment: Alignment.center,
     decoration: const BoxDecoration(
-      color: FitColors.t1,
+      color: FitColors.accent,
       shape: BoxShape.circle,
     ),
     child: Text(
       '$n',
-      style: FitText.label12.copyWith(color: FitColors.onAccent),
+      style: FitText.label12.copyWith(
+        color: FitColors.onAccent,
+        fontWeight: FontWeight.w600,
+      ),
     ),
   );
 
@@ -530,51 +546,64 @@ class ExerciseInfographicSection extends StatelessWidget {
     String label,
     String text,
   ) => Padding(
-    padding: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.only(top: 6),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 18, color: color, semanticLabel: label),
+          child: Icon(icon, size: 16, color: color, semanticLabel: label),
         ),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: FitText.body15)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: FitText.body14.copyWith(color: FitColors.t1),
+          ),
+        ),
       ],
     ),
   );
 
-  static List<Widget> _phaseCard(String title, List<GuideItem> items) => [
-    if (items.isNotEmpty)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: FitCard(
-          child: Column(
+  static Widget _phaseBlock(String title, List<GuideItem> items) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: FitText.caption13.copyWith(
+          color: FitColors.accent,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      for (final (i, x) in items.indexed)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: FitText.section15),
-              for (final (i, x) in items.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _number(i + 1),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(x.text, style: FitText.body15)),
-                    ],
-                  ),
+              _number(i + 1),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  x.text,
+                  style: FitText.body14.copyWith(color: FitColors.t1),
                 ),
+              ),
             ],
           ),
         ),
-      ),
-  ];
+    ],
+  );
 
   static Widget _repTable(List<GoalRule> rules) {
     Widget cell(String t, {bool head = false}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-      child: Text(t, style: head ? FitText.label12 : FitText.body14),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+      child: Text(
+        t,
+        style: head
+            ? FitText.label12.copyWith(fontWeight: FontWeight.w600)
+            : FitText.caption13.copyWith(color: FitColors.t1),
+      ),
     );
     TableRow row(List<String> c, {bool head = false}) => TableRow(
       decoration: head ? const BoxDecoration(color: FitColors.raised) : null,
@@ -605,30 +634,85 @@ class ExerciseInfographicSection extends StatelessWidget {
     );
   }
 
+  Widget _tabBar() => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: FitColors.raised,
+      borderRadius: BorderRadius.circular(FitRadius.button),
+      border: Border.all(color: FitColors.line),
+    ),
+    child: Row(
+      children: [
+        _tabPill(0, 'Hướng dẫn', const ValueKey('guide-tab-steps')),
+        const SizedBox(width: 4),
+        _tabPill(1, 'Lỗi & Mẹo', const ValueKey('guide-tab-tips')),
+        const SizedBox(width: 4),
+        _tabPill(2, 'Giải phẫu', const ValueKey('guide-tab-anatomy')),
+      ],
+    ),
+  );
+
+  Widget _tabPill(int index, String label, Key key) {
+    final selected = _tab == index;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(FitRadius.control),
+          onTap: () => setState(() => _tab = index),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? FitColors.card : Colors.transparent,
+              borderRadius: BorderRadius.circular(FitRadius.control),
+              border: selected ? Border.all(color: FitColors.line) : null,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: FitText.caption13.copyWith(
+                color: selected ? FitColors.accent : FitColors.t2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final guide = widget.guide;
     final names = {for (final m in guide.muscles) m.key: m.name};
     List<String> named(List<String> keys) => [
       for (final k in keys) names[k] ?? k,
     ];
     final tips = [?guide.force, ...guide.notes];
     final alternatives = exerciseAlternativesByMotion[guide.motion];
+    final phaseGroups = <(String, List<GuideItem>)>[
+      if (guide.setup.isNotEmpty) ('Chuẩn bị', guide.setup),
+      if (guide.steps.isNotEmpty) ('Các bước', guide.steps),
+      if (guide.posture.isNotEmpty) ('Tư thế cần giữ', guide.posture),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: [
-            _badge(LucideIcons300.target, 'Nhóm cơ chính', muscleGroup),
-            const SizedBox(width: 8),
-            _badge(
-              LucideIcons300.layers,
-              'Loại bài',
-              exerciseKind(guide.motion),
-            ),
-            const SizedBox(width: 8),
-            _badge(LucideIcons300.dumbbell, 'Dụng cụ', equipmentLabel),
+            _metaPill(widget.muscleGroup, accent: true),
+            _metaPill(exerciseKind(guide.motion)),
+            _metaPill(widget.equipmentLabel),
           ],
         ),
         ExerciseMuscleVisual(
@@ -636,25 +720,89 @@ class ExerciseInfographicSection extends StatelessWidget {
           primary: named(guide.primary),
           secondary: named(guide.secondary),
         ),
-        if (guide.setup.isNotEmpty ||
-            guide.steps.isNotEmpty ||
-            guide.posture.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          const FitSectionTitle('Các giai đoạn thực hiện'),
-          ..._phaseCard('Chuẩn bị', guide.setup),
-          ..._phaseCard('Các bước', guide.steps),
-          ..._phaseCard('Tư thế cần giữ', guide.posture),
+        if (widget.aiAction != null) ...[
+          const SizedBox(height: 12),
+          widget.aiAction!,
         ],
-        if (guide.mistakes.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          const FitSectionTitle('Lỗi thường gặp'),
-          for (final m in guide.mistakes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: FitCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+        const SizedBox(height: 16),
+        _tabBar(),
+        const SizedBox(height: 14),
+        if (_tab == 0) ...[
+          if (phaseGroups.isNotEmpty)
+            FitCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (idx, group) in phaseGroups.indexed) ...[
+                    if (idx > 0) const Divider(height: 22),
+                    _phaseBlock(group.$1, group.$2),
+                  ],
+                ],
+              ),
+            ),
+          if (guide.breathing != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('breathing-card'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: FitColors.accentSoft,
+                borderRadius: BorderRadius.circular(FitRadius.control),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Icon(
+                      LucideIcons300.wind,
+                      size: 16,
+                      color: FitColors.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Hít thở: ',
+                            style: FitText.caption13.copyWith(
+                              color: FitColors.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          TextSpan(
+                            text: guide.breathing!.text,
+                            style: FitText.caption13.copyWith(
+                              color: FitColors.t1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (widget.goalRules.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const FitSectionTitle('Gợi ý Sets & Reps'),
+            _repTable(widget.goalRules),
+          ],
+        ] else if (_tab == 1) ...[
+          if (guide.mistakes.isNotEmpty) ...[
+            const FitSectionTitle('Lỗi thường gặp'),
+            FitCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (idx, m) in guide.mistakes.indexed) ...[
+                    if (idx > 0) const Divider(height: 18),
                     _iconLine(
                       LucideIcons300.x,
                       FitColors.negative,
@@ -668,106 +816,90 @@ class ExerciseInfographicSection extends StatelessWidget {
                       m.fix,
                     ),
                   ],
-                ),
+                ],
               ),
             ),
-        ],
-        if (guide.breathing != null) ...[
-          const SizedBox(height: 14),
-          FitCard(
-            key: const ValueKey('breathing-card'),
-            color: FitColors.accentSoft,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      LucideIcons300.wind,
-                      size: 18,
-                      color: FitColors.t1,
-                    ),
-                    const SizedBox(width: 8),
-                    Text('Hít thở', style: FitText.section15),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(guide.breathing!.text, style: FitText.body15),
-                if (guide.generalBreathing) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Bài này không có nhịp thở riêng; đây là nguyên tắc thở chung khi tập sức mạnh.',
-                    style: FitText.caption13,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-        if (tips.isNotEmpty || alternatives != null) ...[
-          const SizedBox(height: 24),
-          const FitSectionTitle('Mẹo kỹ thuật'),
-          for (final x in tips)
-            _iconLine(
-              LucideIcons300.circleCheck,
-              FitColors.positive,
-              'Mẹo',
-              x.text,
-            ),
-          if (alternatives != null)
-            Padding(
-              key: const ValueKey('alternatives'),
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
+            const SizedBox(height: 14),
+          ],
+          if (tips.isNotEmpty || alternatives != null) ...[
+            const FitSectionTitle('Mẹo kỹ thuật'),
+            FitCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(
-                      LucideIcons300.repeat,
-                      size: 18,
-                      color: FitColors.t2,
-                      semanticLabel: 'Bài thay thế',
+                  for (final x in tips)
+                    _iconLine(
+                      LucideIcons300.circleCheck,
+                      FitColors.positive,
+                      'Mẹo',
+                      x.text,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
+                  if (alternatives != null)
+                    Padding(
+                      key: const ValueKey('alternatives'),
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextSpan(
-                            text: 'Bài thay thế: ',
-                            style: FitText.label12,
+                          const Padding(
+                            padding: EdgeInsets.only(top: 2),
+                            child: Icon(
+                              LucideIcons300.repeat,
+                              size: 16,
+                              color: FitColors.t2,
+                              semanticLabel: 'Bài thay thế',
+                            ),
                           ),
-                          TextSpan(text: alternatives, style: FitText.body15),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: 'Bài thay thế: ',
+                                    style: FitText.label12.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: alternatives,
+                                    style: FitText.body14.copyWith(
+                                      color: FitColors.t1,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
-        ],
-        if (guide.safety.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          const FitSectionTitle('Lưu ý an toàn'),
-          for (final x in guide.safety)
-            _iconLine(
-              LucideIcons300.circleAlert,
-              FitColors.warn,
-              'Lưu ý',
-              x.text,
+            const SizedBox(height: 14),
+          ],
+          if (guide.safety.isNotEmpty) ...[
+            const FitSectionTitle('Lưu ý an toàn'),
+            FitCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final x in guide.safety)
+                    _iconLine(
+                      LucideIcons300.circleAlert,
+                      FitColors.warn,
+                      'Lưu ý',
+                      x.text,
+                    ),
+                ],
+              ),
             ),
-        ],
-        if (goalRules.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          const FitSectionTitle('Gợi ý Sets và Reps'),
-          _repTable(goalRules),
-          const SizedBox(height: 6),
-          Text(
-            'Số liệu kế hoạch gợi ý dùng cho từng mục tiêu; buổi thiếu giờ giảm còn 2 hiệp',
-            style: FitText.caption13,
-          ),
+          ],
+        ] else ...[
+          if (widget.anatomySection != null) widget.anatomySection!,
         ],
       ],
     );

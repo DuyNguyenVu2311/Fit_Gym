@@ -616,11 +616,10 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ...header,
+            Text(exercise.name, style: FitText.title28),
+            const SizedBox(height: 10),
             ..._guideSections(exercise, guide),
             ..._video(exercise),
-            // Sources go last, like a reference list.
-            ..._references(guide),
           ],
         ),
       );
@@ -663,18 +662,19 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  List<Widget> _video(ExerciseDetail exercise) => [
-    const SizedBox(height: 20),
-    if (exerciseVideoUrl(exercise) case final url?)
+  List<Widget> _video(ExerciseDetail exercise) {
+    final url = exerciseVideoUrl(exercise);
+    if (url == null) return const [];
+    return [
+      const SizedBox(height: 16),
       FitButton(
         label: 'Xem video hướng dẫn',
         icon: LucideIcons300.play,
         kind: FitButtonKind.dark,
         onPressed: () => _openVideo(url),
-      )
-    else
-      Text('Chưa có video hướng dẫn', style: FitText.body14),
-  ];
+      ),
+    ];
+  }
 
   // Only web links open; anything else, or a device without a browser, falls back to copying.
   Future<void> _openVideo(String url) async {
@@ -747,6 +747,40 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
 
   List<Widget> _guideSections(ExerciseDetail exercise, ExerciseGuide guide) {
     final primary = guide.primary.toSet();
+    final aiAction = exercise.supportsAi
+        ? FitButton(
+            label: 'Kiểm tra tư thế (tập thử)',
+            icon: LucideIcons300.scanLine,
+            kind: FitButtonKind.primary,
+            onPressed: () {
+              if (!MediaQuery.disableAnimationsOf(context)) {
+                HapticFeedback.lightImpact();
+              }
+              _practiceCheck(exercise);
+            },
+          )
+        : null;
+    final anatomySection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (guide.muscles.isNotEmpty) ...[
+          const FitSectionTitle('Cơ tham gia'),
+          FitCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (idx, m) in guide.muscles.indexed) ...[
+                  if (idx > 0) const Divider(height: 20),
+                  _muscleBlock(m, primary.contains(m.key)),
+                ],
+              ],
+            ),
+          ),
+        ],
+        ..._references(guide),
+      ],
+    );
     return [
       // The AI render card below already shows the worked muscles; the 2D map is only a fallback.
       FutureBuilder<Set<String>>(
@@ -760,24 +794,14 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
                 child: _worked(guide),
               ),
       ),
-      FitStaggerEntrance(
-        index: 2,
-        child: ExerciseInfographicSection(
-          guide: guide,
-          muscleGroup: exercise.muscleGroup,
-          equipmentLabel: equipmentLabelOf(exercise.equipment),
-          goalRules: exercise.goalRules,
-        ),
+      ExerciseInfographicSection(
+        guide: guide,
+        muscleGroup: exercise.muscleGroup,
+        equipmentLabel: equipmentLabelOf(exercise.equipment),
+        goalRules: exercise.goalRules,
+        aiAction: aiAction,
+        anatomySection: anatomySection,
       ),
-      if (guide.muscles.isNotEmpty) ...[
-        const SizedBox(height: 24),
-        const FitSectionTitle('Cơ tham gia'),
-        for (final (idx, m) in guide.muscles.indexed)
-          FitStaggerEntrance(
-            index: 3 + idx,
-            child: _muscleCard(m, primary.contains(m.key)),
-          ),
-      ],
     ];
   }
 
@@ -842,46 +866,55 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  Widget _muscleCard(GuideMuscle m, bool isPrimary) {
+  Widget _muscleBlock(GuideMuscle m, bool isPrimary) {
     Widget row(String label, String value) => Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 4),
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: '$label: ', style: FitText.label12),
-            TextSpan(text: value, style: FitText.body14),
+            TextSpan(
+              text: '$label: ',
+              style: FitText.label12.copyWith(fontWeight: FontWeight.w600),
+            ),
+            TextSpan(
+              text: value,
+              style: FitText.caption13.copyWith(color: FitColors.t1),
+            ),
           ],
         ),
       ),
     );
-    return Padding(
+    return Column(
       key: ValueKey('muscle-${m.key}'),
-      padding: const EdgeInsets.only(bottom: 10),
-      child: FitCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(child: Text(m.name, style: FitText.section15)),
-                const SizedBox(width: 8),
-                FitStatusChip(
-                  isPrimary ? 'Cơ chính' : 'Cơ phụ',
-                  tone: isPrimary ? FitTone.ok : FitTone.off,
+            Expanded(
+              child: Text(
+                m.name,
+                style: FitText.body14.copyWith(
+                  color: FitColors.t1,
+                  fontWeight: FontWeight.w600,
                 ),
-              ],
-            ),
-            if (m.latin.isNotEmpty)
-              Text(
-                m.latin,
-                style: FitText.caption13.copyWith(fontStyle: FontStyle.italic),
               ),
-            row('Nguyên ủy', m.origin),
-            row('Bám tận', m.insertion),
-            row('Chức năng', m.action),
+            ),
+            const SizedBox(width: 8),
+            FitStatusChip(
+              isPrimary ? 'Cơ chính' : 'Cơ phụ',
+              tone: isPrimary ? FitTone.ok : FitTone.off,
+            ),
           ],
         ),
-      ),
+        if (m.latin.isNotEmpty)
+          Text(
+            m.latin,
+            style: FitText.label12.copyWith(fontStyle: FontStyle.italic),
+          ),
+        row('Nguyên ủy', m.origin),
+        row('Bám tận', m.insertion),
+        row('Chức năng', m.action),
+      ],
     );
   }
 

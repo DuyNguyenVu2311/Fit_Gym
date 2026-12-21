@@ -65,9 +65,54 @@ var kcalPriorityMenu = MenuPlanner.PlanWeek(kcalPriorityDishes, 200_000, 1800, 6
 Ensure(kcalPriorityMenu.Days.Count == 7 &&
        kcalPriorityMenu.Days.All(day => day.Meals.Sum(meal => meal.Kcal * meal.Portion) is >= 1620m and <= 1980m),
     "Calorie target within 10 percent must take priority over dish rotation when budget allows.");
+var largeCatalog = Enumerable.Range(0, 8).SelectMany(i => new[]
+{
+    new DishOption($"s{i}", "Sang", 500, 25, 10, 2, 1, 0.5m, 0, 0, false, false, i == 1 ? 60_000 : 15_000),
+    new DishOption($"l{i}", "Trua", 700, 35, 15, 3, 1, 0.5m, 0, 0, false, false, i == 1 ? 60_000 : 25_000),
+    new DishOption($"d{i}", "Toi", 700, 35, 15, 3, 1, 0.5m, 0, 0, false, false, i == 1 ? 60_000 : 25_000),
+}).ToArray();
+var largeMenu = MenuPlanner.PlanWeek(largeCatalog, 80_000, 1900, 90);
+Ensure(largeMenu.Days.All(day => day.Meals.Sum(meal => meal.CostVnd * meal.Portion) <= 80_000m),
+    "With 7+ dishes per meal type, every day must still stay within daily budget when affordable options exist.");
+Ensure(largeMenu.Days.All(day => day.Meals.Sum(meal => meal.Kcal * meal.Portion) is >= 1710m and <= 2090m),
+    "With 7+ dishes per meal type, every day must still hit calorie target within 10 percent when budget allows.");
 Ensure(SafetyCheck.Evaluate(new NutritionTotals(3, 0, 0, 0, 0, 1000, 0, 0, 0), 70m, new SafetyFlags(), SafetyThreshold.Defaults).Any(x => x.Code == "EGGS_RED"), "Safety thresholds produce coded alerts.");
+var mercuryAlert = SafetyCheck.Evaluate(new NutritionTotals(0, 0, 0, 0, 0, 1000, 0, 0, 1m), 70m, new SafetyFlags(), SafetyThreshold.Defaults).Single(x => x.Code == "MERCURY_FISH");
+Ensure(mercuryAlert.Message.Contains("Cá nhiều thủy ngân") && mercuryAlert.Message.Contains("phần") && !mercuryAlert.Message.Contains("servings"),
+    "Safety alert messages must name the item and display Vietnamese units instead of English 'servings'.");
+var redMeatAlert = SafetyCheck.Evaluate(new NutritionTotals(0, 0, 0, 0, 0, 1000, 620m, 0, 0), 70m, new SafetyFlags(), SafetyThreshold.Defaults).Single(x => x.Code == "RED_MEAT_RED");
+Ensure(redMeatAlert.Message.Contains("Thịt đỏ") && redMeatAlert.Message.Contains("620") && redMeatAlert.Message.Contains("500 g/tuần"),
+    "Red meat alert must clearly state 'Thịt đỏ', actual grams, and 500 g/tuần limit.");
+var bufferDishes = new[]
+{
+    new DishOption("bs", "Sang", 700, 38, 12, 3, 0, 0, 0, 0, false, false, 26_000),
+    new DishOption("bl", "Trua", 750, 42, 15, 3, 0, 0, 0, 0, false, false, 27_000),
+    new DishOption("bd", "Toi", 750, 40, 15, 3, 0, 0, 0, 0, false, false, 27_000),
+};
+// Total at 1.0 portion = 2200 kcal, 120g protein, 80,000 VND (+14.3% over 70,000 VND budget, within +20% buffer).
+// At 0.5 portion = 1100 kcal, 60g protein, 40,000 VND (far below kcal/protein target).
+var bufferedMenu = MenuPlanner.PlanWeek(bufferDishes, 70_000, 2200, 110);
+Ensure(bufferedMenu.Days.All(d => d.Meals.Sum(m => m.CostVnd * m.Portion) == 80_000m),
+    "When <=100% budget cannot meet kcal and protein targets, MenuPlanner must allow up to +20% budget buffer.");
+Ensure(bufferedMenu.Notes.Any(n => n.Contains("20%") || n.Contains("vượt")),
+    "Using the +20% budget buffer must include an explanation note.");
+var safetyAwareDishes = new[]
+{
+    new DishOption("s_safe", "Sang", 600, 35, 10, 2, 0, 1m, 0, 0, false, false, 20_000),
+    new DishOption("l_red", "Trua", 700, 40, 12, 3, 0, 1m, 0, 200, false, false, 25_000),
+    new DishOption("l_chicken", "Trua", 700, 40, 12, 3, 0, 1m, 0, 0, false, false, 25_000),
+    new DishOption("d_red", "Toi", 700, 40, 12, 3, 0, 1m, 0, 200, false, false, 25_000),
+    new DishOption("d_fish", "Toi", 700, 40, 12, 3, 0, 1m, 0, 0, false, false, 25_000),
+};
+var safeWeek = MenuPlanner.PlanWeek(safetyAwareDishes, 80_000, 2000, 110);
+var totalRedMeat = safeWeek.Days.SelectMany(d => d.Meals).Sum(m => m.RedMeatG * m.Portion);
+Ensure(totalRedMeat <= 500m, $"MenuPlanner must cap weekly red meat at 500g when safe alternatives exist (got {totalRedMeat}g).");
 Ensure(BudgetMath.WeeklySavings(new[] { new WeeklyPriceItem(100m, 600m), new WeeklyPriceItem(100m, 800m) }) == 100m, "A weekly pack dearer than 7 daily buys adds 0, not a negative saving (100 + 0).");
 Ensure(BudgetMath.WeeklySavings(new[] { new WeeklyPriceItem(100m, 600m) }) == 100m, "Weekly savings compare seven daily purchases with the weekly price.");
+var priceSample = new NutritionPriceDto(46, "Ức gà phi lê không da, sống", 42000m, 500m, DateTime.Today,
+    "Bách Hóa Xanh", false, false, null, "ThitCa", 120m, 22.5m, 0m, 2.62m, 0m, 256m);
+Ensure(priceSample.Category == "ThitCa" && priceSample.ProteinPer100G == 22.5m && priceSample.PotassiumPer100G == 256m,
+    "NutritionPriceDto must expose food category and per-100g macro/micronutrient values.");
 Console.WriteLine("nutrition rules: PASS");
 
 // Print and exit 1 instead of an unhandled exception, which pops a Windows "Application Error" dialog.

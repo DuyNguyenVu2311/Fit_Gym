@@ -87,10 +87,7 @@ class _LoginPageState extends State<LoginPage> {
     ),
   );
 
-  InputDecoration _darkInputDecoration({
-    String? hintText,
-    Widget? suffixIcon,
-  }) {
+  InputDecoration _darkInputDecoration({String? hintText, Widget? suffixIcon}) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(FitRadius.control),
@@ -205,9 +202,8 @@ class _LoginPageState extends State<LoginPage> {
                                 'assets/branding/login_hero.jpg',
                                 key: const ValueKey('login-hero-image'),
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => const ColoredBox(
-                                  color: FitColors.darkCard,
-                                ),
+                                errorBuilder: (_, _, _) =>
+                                    const ColoredBox(color: FitColors.darkCard),
                               ),
                               const DecoratedBox(
                                 decoration: BoxDecoration(
@@ -243,29 +239,6 @@ class _LoginPageState extends State<LoginPage> {
                                                   const SizedBox.shrink(),
                                             ),
                                           ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: FitColors.darkCard
-                                                .withValues(alpha: 0.85),
-                                            borderRadius: BorderRadius.circular(
-                                              FitRadius.pill,
-                                            ),
-                                            border: Border.all(
-                                              color: FitColors.darkLine,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            'Ứng dụng hội viên',
-                                            style: FitText.label12.copyWith(
-                                              color: FitColors.volt,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ),
                                       ],
                                     ),
                                     Column(
@@ -281,13 +254,6 @@ class _LoginPageState extends State<LoginPage> {
                                               40,
                                               color: FitColors.onDark,
                                             ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Dùng số điện thoại đã đăng ký tại phòng tập',
-                                          style: FitText.caption13.copyWith(
-                                            color: FitColors.onDarkMuted,
                                           ),
                                         ),
                                       ],
@@ -444,7 +410,7 @@ class _LoginPageState extends State<LoginPage> {
                           border: Border.all(color: FitColors.darkLine),
                         ),
                         child: Text(
-                          'Chưa có tài khoản? Nhân viên tại quầy sẽ cấp cho bạn',
+                          'Liên hệ nhân viên tại quầy để cấp tài khoản',
                           textAlign: TextAlign.center,
                           style: FitText.caption13.copyWith(
                             color: FitColors.onDarkMuted,

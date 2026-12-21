@@ -182,6 +182,7 @@ class SquatAnalysis {
     required this.frames,
     required this.version,
     this.verdict = FormVerdict.unknown,
+    this.recordedFrames = const [],
   });
 
   final FormVerdict verdict;
@@ -191,6 +192,27 @@ class SquatAnalysis {
   final double confidence;
   final List<PoseFrame> frames;
 
+  /// In-memory downsampled frames captured during the set for real-clip rep replay.
+  final List<RecordedVideoFrame> recordedFrames;
+
+  SquatAnalysis withRecordedFrames(List<RecordedVideoFrame> clips) =>
+      SquatAnalysis(
+        reps: reps,
+        allFaults: allFaults,
+        goodNote: goodNote,
+        confidence: confidence,
+        frames: frames,
+        version: version,
+        verdict: verdict,
+        recordedFrames: clips,
+      );
+
+  /// Faults affecting a specific 1-based [repIndex].
+  List<SquatFault> faultsForRep(int repIndex) => [
+    for (final f in allFaults)
+      if (f.reps.contains(repIndex)) f,
+  ];
+
   /// At most two faults, ranked by reps affected × severity.
   List<SquatFault> get faults => allFaults.take(2).toList();
 
@@ -198,6 +220,45 @@ class SquatAnalysis {
   String get note =>
       faults.isEmpty ? goodNote : faults.map((f) => f.sentence).join(' ');
 }
+
+/// Camera viewing angle inferred automatically from shoulder width vs torso height.
+enum PoseViewAngle { side, diagonal45, front }
+
+/// Classifies whether the athlete is standing side-on, ~45 degrees, or facing the camera.
+PoseViewAngle detectPoseViewAngle(PoseFrame frame) {
+  if (frame.joints.length < 25) return PoseViewAngle.side;
+  final sL = frame.joints[11];
+  final sR = frame.joints[12];
+  final hL = frame.joints[23];
+  final hR = frame.joints[24];
+  final torsoH = max(
+    1e-4,
+    ((hL.y + hR.y) / 2 - (sL.y + sR.y) / 2).abs(),
+  );
+  final shoulderDx = (sL.x - sR.x).abs();
+  final ratio = shoulderDx / torsoH;
+  if (ratio < 0.30) return PoseViewAngle.side;
+  if (ratio < 0.62) return PoseViewAngle.diagonal45;
+  return PoseViewAngle.front;
+}
+
+/// Short Vietnamese label for UI tables so raw codes like SQ-HEEL are never shown.
+String shortFaultLabel(SquatRule rule) => switch (rule.code) {
+  'SQ-DEPTH' => 'Chưa đủ sâu',
+  'SQ-TORSO' => 'Đổ thân trước',
+  'SQ-HEEL' => 'Nhón gót',
+  'SQ-TEMPO' => 'Xuống nhanh',
+  'SQ-FATIGUE' => 'Mỏi cuối hiệp',
+  'SQ-KNEE-FORWARD' => 'Gối quá mũi',
+  'SQ-STANCE' => 'Chân hẹp',
+  'SQ-VALGUS' => 'Gối chụm trong',
+  'PU-DEPTH' => 'Xuống nông',
+  'PU-SAG' => 'Võng lưng',
+  'PU-PIKE' => 'Đẩy mông cao',
+  'PU-TEMPO' => 'Hạ nhanh',
+  'PU-FATIGUE' => 'Mỏi cuối hiệp',
+  _ => rule.name,
+};
 
 enum SquatStatus { waiting, tracking, notVisible }
 
@@ -252,11 +313,16 @@ SquatAnalysis analyzeReps(
           : faults.add(SquatFault(rule, [reps.last.index], loss));
       continue;
     }
-    final failed = reps
+    final measured = [
+      for (final r in reps)
+        if (r.metric(rule.metric) != null) r,
+    ];
+    if (measured.isEmpty) continue;
+    final failed = measured
         .where((r) => !rule.passes(r.metric(rule.metric)!))
         .toList();
     if (failed.isEmpty) {
-      if (reps.isNotEmpty) good.add(rule.good);
+      good.add(rule.good);
       continue;
     }
     // One stray rep is noise, not a habit: neither reported nor praised.
@@ -305,10 +371,13 @@ class SquatAnalyzer implements FormAnalyzer {
 
   // Rep state.
   bool _down = false;
-  int _leftStandMs = 0;
-  double _minKnee = 999, _torsoAtBottom = 0, _minHeelY = 999;
+  int? _descentStartMs;
+  double _minKnee = 999, _torsoAtBottom = 0, _maxSustainedHeelRise = 0;
+  double _prevHeelRise = 0;
+  double? _maxKneeOverToe, _stanceAtBottom, _valgusAtBottom;
   int _bottomMs = 0;
   double _standHeelY = 0, _bodyHeight = 1;
+  bool _calibrated = false;
 
   @override
   int get repCount => _reps.length;
@@ -350,36 +419,86 @@ class SquatAnalyzer implements FormAnalyzer {
       depthTargetDeg: _depthTarget,
     );
 
+    final view = detectPoseViewAngle(frame);
+    final descentTrigger = config.standAboveDeg - 10;
+
     if (knee >= config.standAboveDeg) {
       if (_down) {
+        final values = <String, double>{
+          'minKneeDeg': _minKnee,
+          if (view != PoseViewAngle.front) 'torsoAtBottomDeg': _torsoAtBottom,
+          if (view != PoseViewAngle.front) 'heelRiseRatio': _maxSustainedHeelRise,
+          'kneeOverToeRatio': ?_maxKneeOverToe,
+          'stanceWidthRatio': ?_stanceAtBottom,
+          'kneeValgusRatio': ?_valgusAtBottom,
+        };
         _reps.add(
           SquatRep(
             index: _reps.length + 1,
-            startMs: _leftStandMs,
+            startMs: _descentStartMs ?? _bottomMs,
             bottomMs: _bottomMs,
             endMs: frame.ms,
-            values: {
-              'minKneeDeg': _minKnee,
-              'torsoAtBottomDeg': _torsoAtBottom,
-              'heelRiseRatio': max(0, (_standHeelY - _minHeelY) / _bodyHeight),
-            },
+            values: values,
           ),
         );
         _down = false;
       }
-      _leftStandMs = frame.ms;
+      _descentStartMs = null;
       _standHeelY = side.heel.y;
       _bodyHeight = max(1e-6, side.heel.y - side.shoulder.y);
+      _calibrated = true;
       _minKnee = 999;
-      _minHeelY = 999;
+      _maxSustainedHeelRise = 0;
+      _prevHeelRise = 0;
+      _maxKneeOverToe = null;
+      _stanceAtBottom = null;
+      _valgusAtBottom = null;
       return;
     }
+
+    if (!_calibrated) {
+      _standHeelY = side.heel.y;
+      _bodyHeight = max(1e-6, side.heel.y - side.shoulder.y);
+      _calibrated = true;
+    }
+
+    // Start timing descent only once knee actually breaks below (standAboveDeg - 10),
+    // preventing long standing preparation from inflating Rep 1 descentSeconds.
+    if (knee < descentTrigger && _descentStartMs == null) {
+      _descentStartMs = frame.ms;
+    }
+
+    // Require 2 consecutive frames of heel rise to reject 1-frame MediaPipe jitter.
+    final currentHeelRise = max(0.0, (_standHeelY - side.heel.y) / _bodyHeight);
+    final sustainedHeelRise = min(_prevHeelRise, currentHeelRise);
+    _prevHeelRise = currentHeelRise;
+    if (sustainedHeelRise > _maxSustainedHeelRise) {
+      _maxSustainedHeelRise = sustainedHeelRise;
+    }
+
     if (knee < _minKnee) {
       _minKnee = knee;
       _torsoAtBottom = torso;
       _bottomMs = frame.ms;
+
+      if (view != PoseViewAngle.front && frame.joints.length >= 33) {
+        final toe = side.footIndex;
+        if (toe != null && toe.visibility >= config.minVisibility) {
+          final facingSign = toe.x >= side.heel.x ? 1.0 : -1.0;
+          final overToe = ((side.knee.x - toe.x) * facingSign) / _bodyHeight;
+          _maxKneeOverToe = max(0.0, overToe);
+        }
+      }
+      if (view != PoseViewAngle.side && frame.joints.length >= 29) {
+        final shW = (frame.joints[11].x - frame.joints[12].x).abs();
+        final ankW = (frame.joints[27].x - frame.joints[28].x).abs();
+        final kneeW = (frame.joints[25].x - frame.joints[26].x).abs();
+        if (shW > 1e-4) _stanceAtBottom = ankW / shW;
+        if (view == PoseViewAngle.front && ankW > 1e-4) {
+          _valgusAtBottom = kneeW / ankW;
+        }
+      }
     }
-    _minHeelY = min(_minHeelY, side.heel.y);
     if (knee < config.downBelowDeg) _down = true;
   }
 
@@ -399,6 +518,7 @@ class SquatAnalyzer implements FormAnalyzer {
       f.joints[at(PoseIds.knee)],
       f.joints[at(PoseIds.ankle)],
       f.joints[at(PoseIds.heel)],
+      f.joints.length >= 33 ? f.joints[at(PoseIds.footIndex)] : null,
     );
     if (f.joints.length < 33) return null;
     final left = pick((p) => p.$1), right = pick((p) => p.$2);
@@ -408,9 +528,17 @@ class SquatAnalyzer implements FormAnalyzer {
 }
 
 class _Side {
-  _Side(this.shoulder, this.hip, this.knee, this.ankle, this.heel);
+  _Side(
+    this.shoulder,
+    this.hip,
+    this.knee,
+    this.ankle,
+    this.heel, [
+    this.footIndex,
+  ]);
 
   final Joint shoulder, hip, knee, ankle, heel;
+  final Joint? footIndex;
   List<Joint> get all => [shoulder, hip, knee, ankle, heel];
   double get visibility =>
       all.map((j) => j.visibility).reduce((a, b) => a + b) / all.length;

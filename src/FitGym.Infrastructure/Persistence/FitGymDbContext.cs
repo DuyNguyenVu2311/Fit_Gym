@@ -582,10 +582,12 @@ public sealed class FitGymDbContext(DbContextOptions<FitGymDbContext> options)
             e.ToTable("THUC_PHAM", t =>
             {
                 t.HasCheckConstraint("CK_THUC_PHAM_NhomNOVA", "[NhomNOVA] BETWEEN 1 AND 4");
+                t.HasCheckConstraint("CK_THUC_PHAM_Nhom", "[NhomThucPham] IN ('ThitCa','TrungSuaDau','TinhBot','RauCu','TraiCay','ChatBeoHat')");
                 t.HasCheckConstraint("CK_THUC_PHAM_DinhDuong", "[KcalMoi100G] >= 0 AND [ProteinGMoi100G] >= 0 AND [ChatBeoGMoi100G] >= 0 AND [ChatBeoBaoHoaGMoi100G] >= 0 AND [DuongTuDoGMoi100G] >= 0 AND [MuoiGMoi100G] >= 0");
             });
             e.HasKey(x => x.MaThucPham);
             e.Property(x => x.TenThucPham).HasMaxLength(200);
+            e.Property(x => x.NhomThucPham).HasMaxLength(30).IsUnicode(false).HasDefaultValue("ThitCa");
             e.Property(x => x.Nguon).HasMaxLength(300);
             e.HasIndex(x => x.TenThucPham).IsUnique();
         });

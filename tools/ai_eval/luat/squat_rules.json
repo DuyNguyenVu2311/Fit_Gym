@@ -1,9 +1,9 @@
 {
-  "version": "luat-1.0",
+  "version": "luat-1.1",
   "note": "Bản chép phản hồi GET /api/member/exercises/{id}/ai-rules của Squat. Nguồn thật là SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI); TrainingFunctionalTests báo lỗi khi file này lệch SQL. Dùng cho tools/ai_eval và test Flutter.",
   "minFaultReps": 2,
-  "setupHint": "Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.",
-  "retryHint": "Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân từ đầu đến bàn chân rồi thử lại.",
+  "setupHint": "Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng hoặc chéo 45° so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.",
+  "retryHint": "Chưa đếm được lần nào. Đứng nghiêng hoặc chéo 45°, thấy toàn thân từ đầu đến bàn chân rồi thử lại.",
   "minVisibility": 0.5,
   "smoothWindow": 3,
   "missingSeconds": 1.0,
@@ -72,7 +72,7 @@
       "metric": "heelRiseRatio",
       "unit": "",
       "pass": {
-        "max": 0.015
+        "max": 0.045
       },
       "severity": 1,
       "advice": "Dồn lực qua gót chân, giữ cả bàn chân chạm sàn.",
@@ -111,6 +111,45 @@
       "severity": 1,
       "advice": "Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.",
       "good": "Độ sâu đều trong cả hiệp.",
+      "fixes": []
+    },
+    {
+      "code": "SQ-KNEE-FORWARD",
+      "name": "Đầu gối đẩy quá mũi chân",
+      "metric": "kneeOverToeRatio",
+      "unit": "",
+      "pass": {
+        "max": 0.12
+      },
+      "severity": 1,
+      "advice": "Đẩy hông ra sau trước khi gập gối, giữ trọng tâm ở giữa bàn chân.",
+      "good": "Đầu gối giữ ổn định theo trục bàn chân.",
+      "fixes": []
+    },
+    {
+      "code": "SQ-STANCE",
+      "name": "Chân chưa rộng bằng vai",
+      "metric": "stanceWidthRatio",
+      "unit": "",
+      "pass": {
+        "min": 0.85
+      },
+      "severity": 1,
+      "advice": "Mở hai bàn chân rộng bằng hoặc nhỉnh hơn vai một chút, mũi chân hơi chếch ra ngoài.",
+      "good": "Khoảng cách hai bàn chân ổn định.",
+      "fixes": []
+    },
+    {
+      "code": "SQ-VALGUS",
+      "name": "Đầu gối chụm vào trong",
+      "metric": "kneeValgusRatio",
+      "unit": "",
+      "pass": {
+        "min": 0.82
+      },
+      "severity": 2,
+      "advice": "Chủ động mở gối theo hướng mũi chân khi xuống và đẩy lên.",
+      "good": "Đầu gối giữ thẳng trục, không chụm vào trong.",
       "fixes": []
     }
   ]

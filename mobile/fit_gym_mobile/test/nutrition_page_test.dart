@@ -24,15 +24,19 @@ Map<String, dynamic> _profile({
   num dailyBudgetVnd = 180000,
   int kcal = 2347,
   num proteinG = 123.5,
+  bool kidneyDisease = false,
+  bool pregnant = false,
+  bool breastfeeding = false,
+  bool otherCondition = false,
 }) => {
   'enabled': true,
   'goal': goal,
   'activityFactor': 1.55,
   'dailyBudgetVnd': dailyBudgetVnd,
-  'kidneyDisease': false,
-  'pregnant': false,
-  'breastfeeding': false,
-  'otherCondition': false,
+  'kidneyDisease': kidneyDisease,
+  'pregnant': pregnant,
+  'breastfeeding': breastfeeding,
+  'otherCondition': otherCondition,
   'targets': {
     'kcal': kcal,
     'proteinG': proteinG,
@@ -196,14 +200,21 @@ Future<void> _expectDashboardFits(
 
   final list = find.byType(Scrollable).first;
   for (final target in [
-    find.text('Cảnh báo an toàn'),
+    find.textContaining('Cảnh báo an toàn'),
     find.byKey(const Key('meal-eaten-41')),
-    find.text('Giá thực phẩm'),
   ]) {
     await tester.scrollUntilVisible(target, 220, scrollable: list);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }
+  await tester.scrollUntilVisible(
+    find.byKey(const Key('nutrition-tab-catalog')),
+    -220,
+    scrollable: list,
+  );
+  await tester.tap(find.byKey(const Key('nutrition-tab-catalog')));
+  await tester.pumpAndSettle();
+  expect(tester.takeException(), isNull);
 }
 
 Future<Map<String, dynamic>> _saveProfileWithGoal(
@@ -298,6 +309,7 @@ void main() {
       220,
       scrollable: find.byType(Scrollable).first,
     );
+    expect(find.text('Tạo thực đơn tuần'), findsOneWidget);
     await tester.tap(create);
     await tester.pumpAndSettle();
 
@@ -311,6 +323,68 @@ void main() {
     expect(DateTime.tryParse(body['start'] as String), isNotNull);
   });
 
+  testWidgets(
+    'safety flag hides create week button, shows reason and edit profile button',
+    (tester) async {
+      final server = _NutritionServer(
+        initialProfile: _profile(otherCondition: true),
+        initialWeek: _week(),
+      );
+      await _pump(tester, await server.client());
+
+      final emptyTitle = find.text('Chưa có thực đơn cho tuần này');
+      await tester.scrollUntilVisible(
+        emptyTitle,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(find.text('Tạo thực đơn tuần'), findsNothing);
+      expect(find.byKey(const Key('nutrition-create-week')), findsNothing);
+      expect(find.textContaining('Bệnh nền khác'), findsOneWidget);
+      final editButton = find.byKey(
+        const Key('nutrition-edit-profile-blocked'),
+      );
+      expect(editButton, findsOneWidget);
+      expect(
+        find.descendant(of: editButton, matching: find.text('Sửa hồ sơ')),
+        findsOneWidget,
+      );
+      expect(
+        server.requestsTo('POST', '/api/member/nutrition/week'),
+        isEmpty,
+      );
+
+      await tester.scrollUntilVisible(
+        editButton,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(editButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Thiết lập dinh dưỡng'), findsOneWidget);
+    },
+  );
+
+  testWidgets('multiple safety flags are joined with commas in empty week card', (
+    tester,
+  ) async {
+    final server = _NutritionServer(
+      initialProfile: _profile(kidneyDisease: true, otherCondition: true),
+      initialWeek: _week(),
+    );
+    await _pump(tester, await server.client());
+
+    final reason = find.textContaining('Bệnh thận, Bệnh nền khác');
+    await tester.scrollUntilVisible(
+      reason,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(reason, findsOneWidget);
+    expect(find.text('Tạo thực đơn tuần'), findsNothing);
+  });
+
   testWidgets('marking a meal eaten sends its ID and status', (tester) async {
     final server = _NutritionServer(initialWeek: _week(meals: [_meal()]));
     await _pump(tester, await server.client());
@@ -321,6 +395,8 @@ void main() {
       220,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(eaten);
+    await tester.pumpAndSettle();
     await tester.tap(eaten);
     await tester.pumpAndSettle();
 
@@ -378,6 +454,9 @@ void main() {
     );
     await _pump(tester, await server.client());
 
+    await tester.tap(find.byKey(const Key('nutrition-tab-catalog')));
+    await tester.pumpAndSettle();
+
     final edit = find.byKey(const Key('price-edit-99'));
     await tester.scrollUntilVisible(
       edit,
@@ -388,8 +467,14 @@ void main() {
     await tester.tap(edit);
     await tester.pumpAndSettle();
 
-    expect(find.text('Sửa giá riêng'), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.textContaining('Sửa giá riêng'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(TextField),
+      ),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets('server error messages are displayed without rewriting', (
@@ -403,6 +488,231 @@ void main() {
     await _pump(tester, await server.client());
 
     expect(find.text(message), findsOneWidget);
+  });
+
+  testWidgets('meal ingredients, daily summary and +20% overrun reason render', (
+    tester,
+  ) async {
+    final day = DateTime(2026, 12, 21);
+    final server = _NutritionServer(
+      initialWeek: {
+        'start': '2026-12-21',
+        'minBudgetPerDayVnd': 70000,
+        'notes': <String>[],
+        'meals': [
+          {
+            'id': 10,
+            'date': '2026-12-21',
+            'meal': 'Trua',
+            'dish': 'Cơm gạo tẻ, cá nục hấp cà chua và rau muống',
+            'kcal': 650,
+            'proteinG': 38.5,
+            'carbG': 68.0,
+            'fatG': 6.2,
+            'fiberG': 3.5,
+            'potassiumMg': 890,
+            'costVnd': 24500,
+            'portion': 1.0,
+            'status': 'GoiY',
+            'ingredients': [
+              {
+                'foodId': 101,
+                'foodName': 'Cá nục, sống',
+                'grams': 130.0,
+                'kcal': 144.3,
+                'proteinG': 26.3,
+                'carbG': 0.0,
+                'fatG': 4.3,
+                'fiberG': 0.0,
+                'potassiumMg': 468,
+                'costVnd': 14300,
+              },
+            ],
+          },
+        ],
+        'dailySummaries': [
+          {
+            'date': '2026-12-21',
+            'totalKcal': 2450,
+            'totalProteinG': 115.0,
+            'totalCarbG': 310.0,
+            'totalFatG': 58.0,
+            'totalFiberG': 24.0,
+            'totalPotassiumMg': 2850,
+            'totalCostVnd': 92000,
+            'dailyBudgetVnd': 80000,
+            'budgetOverrunVnd': 12000,
+            'budgetOverrunPercent': 15.0,
+            'budgetOverrunReason':
+                'Vượt ngân sách 15% (+12.000 đ) trong mức đệm tối đa 20% để đảm bảo đủ đạm.',
+            'ingredients': [
+              {
+                'foodId': 101,
+                'foodName': 'Cá nục, sống',
+                'grams': 130.0,
+                'kcal': 144.3,
+                'proteinG': 26.3,
+                'carbG': 0.0,
+                'fatG': 4.3,
+                'fiberG': 0.0,
+                'potassiumMg': 468,
+                'costVnd': 14300,
+              },
+            ],
+          },
+        ],
+      },
+    );
+    await _pump(tester, await server.client());
+
+    final expand = find.byKey(const Key('meal-expand-10'));
+    await tester.scrollUntilVisible(
+      expand,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(expand);
+    await tester.pumpAndSettle();
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kali 468 mg'), findsOneWidget);
+
+    final summaryTitle = find.text('Tổng kết thực đơn ngày');
+    await tester.scrollUntilVisible(
+      summaryTitle,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(summaryTitle, findsOneWidget);
+    expect(find.textContaining('Cá nục, sống'), findsWidgets);
+    expect(find.text('Thành tiền 1 ngày'), findsOneWidget);
+    expect(find.textContaining('Vượt ngân sách 15%'), findsOneWidget);
+    expect(day.day, 21);
+  });
+
+  testWidgets(
+    'food catalog deduplicates foodId, filters 6 categories, searches without diacritics and sorts',
+    (tester) async {
+      final server = _NutritionServer(
+        initialPrices: [
+          {
+            'foodId': 46,
+            'foodName': 'Ức gà phi lê không da, sống',
+            'priceVnd': 42000,
+            'packageWeightGram': 500,
+            'recordedAt': '2026-12-21',
+            'seller': 'Bách Hóa Xanh',
+            'memberOverride': false,
+            'sampleData': false,
+            'sourceUrl': null,
+            'category': 'ThitCa',
+            'kcalPer100G': 120,
+            'proteinPer100G': 22.5,
+            'carbPer100G': 0,
+            'fatPer100G': 2.6,
+            'fiberPer100G': 0,
+            'potassiumPer100G': 256,
+          },
+          // Duplicate seller for foodId 46 (dearer) must be deduplicated.
+          {
+            'foodId': 46,
+            'foodName': 'Ức gà phi lê không da, sống',
+            'priceVnd': 50000,
+            'packageWeightGram': 500,
+            'recordedAt': '2026-12-21',
+            'seller': 'WinMart',
+            'memberOverride': false,
+            'sampleData': false,
+            'sourceUrl': null,
+            'category': 'ThitCa',
+            'kcalPer100G': 120,
+            'proteinPer100G': 22.5,
+            'carbPer100G': 0,
+            'fatPer100G': 2.6,
+            'fiberPer100G': 0,
+            'potassiumPer100G': 256,
+          },
+          {
+            'foodId': 17,
+            'foodName': 'Gạo tẻ máy',
+            'priceVnd': 22000,
+            'packageWeightGram': 1000,
+            'recordedAt': '2026-12-21',
+            'seller': 'Bách Hóa Xanh',
+            'memberOverride': false,
+            'sampleData': false,
+            'sourceUrl': null,
+            'category': 'TinhBot',
+            'kcalPer100G': 344,
+            'proteinPer100G': 7.9,
+            'carbPer100G': 75.9,
+            'fatPer100G': 1.0,
+            'fiberPer100G': 0.4,
+            'potassiumPer100G': 86,
+          },
+        ],
+      );
+      await _pump(tester, await server.client());
+      await tester.tap(find.byKey(const Key('nutrition-tab-catalog')));
+      await tester.pumpAndSettle();
+
+      // 2 unique foods (not 3).
+      expect(find.textContaining('2 thực phẩm'), findsOneWidget);
+      expect(find.text('22,5g đạm / 100g ức gà phi lê'), findsOneWidget);
+      expect(find.text('75,9g tinh bột / 100g gạo tẻ máy'), findsOneWidget);
+
+      // Filter by category ThitCa.
+      await tester.tap(find.byKey(const Key('food-cat-ThitCa')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 thực phẩm'), findsOneWidget);
+      expect(find.text('Ức gà phi lê không da, sống'), findsOneWidget);
+      expect(find.text('Gạo tẻ máy'), findsNothing);
+
+      // Reset to ALL and search without Vietnamese diacritics ("uc ga").
+      await tester.tap(find.byKey(const Key('food-cat-ALL')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('food-search-input')),
+        'uc ga',
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 thực phẩm'), findsOneWidget);
+      expect(find.text('Ức gà phi lê không da, sống'), findsOneWidget);
+    },
+  );
+
+  testWidgets('safety-blocked member can still browse food catalog tab', (
+    tester,
+  ) async {
+    final server = _NutritionServer(
+      initialProfile: _profile(otherCondition: true),
+      initialPrices: [
+        {
+          'foodId': 46,
+          'foodName': 'Ức gà phi lê không da, sống',
+          'priceVnd': 42000,
+          'packageWeightGram': 500,
+          'recordedAt': '2026-12-21',
+          'seller': 'Bách Hóa Xanh',
+          'memberOverride': false,
+          'sampleData': false,
+          'sourceUrl': null,
+          'category': 'ThitCa',
+          'kcalPer100G': 120,
+          'proteinPer100G': 22.5,
+          'carbPer100G': 0,
+          'fatPer100G': 2.6,
+          'fiberPer100G': 0,
+          'potassiumPer100G': 256,
+        },
+      ],
+    );
+    await _pump(tester, await server.client());
+    await tester.tap(find.byKey(const Key('nutrition-tab-catalog')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ức gà phi lê không da, sống'), findsOneWidget);
+    expect(find.text('22,5g đạm / 100g ức gà phi lê'), findsOneWidget);
   });
 
   testWidgets('dashboard fits a 360 px window', (tester) async {

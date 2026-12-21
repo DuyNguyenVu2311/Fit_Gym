@@ -89,7 +89,7 @@ void main() {
         _analyze(squatFrames([spec, spec])).faults.single.code;
     expect(only(const RepSpec(descent: 0.5)), 'SQ-TEMPO');
     expect(only(const RepSpec(torso: 60)), 'SQ-TORSO');
-    expect(only(const RepSpec(heelRise: 0.04)), 'SQ-HEEL');
+    expect(only(const RepSpec(heelRise: 0.06)), 'SQ-HEEL');
   });
 
   test('depth loss over a set is fatigue and only two faults are shown', () {

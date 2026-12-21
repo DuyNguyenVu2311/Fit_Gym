@@ -167,16 +167,50 @@ void main() {
       expect(find.byKey(const ValueKey('worked-muscles')), findsNothing);
       expect(find.byKey(const ValueKey('muscle-visual')), findsOneWidget);
       expect(find.text('Lịch sử của bạn'), findsNothing);
-      // Summary badges: group, single- or multi-joint, equipment.
-      expect(find.text('Nhóm cơ chính'), findsOneWidget);
+      // Summary pills: group, single- or multi-joint, equipment.
+      expect(find.text('Chân'), findsOneWidget);
       expect(find.text('Compound'), findsOneWidget);
-      // The equipment badge uses the short catalog label; the long text stays under the title.
       expect(find.text('Tạ đòn'), findsOneWidget);
+      // Tab 0 (Hướng dẫn): steps, breathing, rep table.
       expect(find.text('Tư thế cần giữ'), findsOneWidget);
       expect(find.text('Lưng phẳng, ngực mở suốt động tác'), findsOneWidget);
-      // The guide replaces the plain description.
       expect(find.text('Hạ người rồi đứng lên'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('rep-table')),
+        300,
+      );
+      expect(find.text('Tăng cơ'), findsOneWidget);
+      expect(find.text('Duy trì sức khỏe'), findsOneWidget);
+      expect(find.text('6–8'), findsOneWidget);
+      expect(find.text('120 giây'), findsOneWidget);
+      expect(find.text('Tăng sức mạnh'), findsNothing);
 
+      // Tab 1 (Lỗi & Mẹo): mistakes, tips, alternatives, safety.
+      final tipsTab = find.byKey(const ValueKey('guide-tab-tips'));
+      await tester.scrollUntilVisible(tipsTab, -300);
+      await tester.ensureVisible(tipsTab);
+      await tester.tap(tipsTab);
+      await tester.pumpAndSettle();
+      final alt = find.byKey(const ValueKey('alternatives'));
+      await tester.scrollUntilVisible(alt, 300);
+      expect(
+        find.descendant(
+          of: alt,
+          matching: find.text(
+            'Bài thay thế: Bodyweight Squat, Dumbbell Goblet Squat, Leg Press',
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(find.text('Lưu ý an toàn'), 300);
+
+      // Tab 2 (Giải phẫu): muscles and collapsed sources.
+      final anatomyTab = find.byKey(const ValueKey('guide-tab-anatomy'));
+      await tester.scrollUntilVisible(anatomyTab, -300);
+      await tester.ensureVisible(anatomyTab);
+      await tester.tap(anatomyTab);
+      await tester.pumpAndSettle();
       final quads = find.byKey(const ValueKey('muscle-quadriceps'));
       await tester.scrollUntilVisible(quads, 300);
       expect(
@@ -193,38 +227,11 @@ void main() {
           reason: label,
         );
       }
-      // The cards are plain text now: no hint about a model to tap.
       expect(find.textContaining('trên mô hình'), findsNothing);
       expect(
         find.descendant(of: quads, matching: find.byType(InkWell)),
         findsNothing,
       );
-
-      // One alternatives line inside the tips section, no extra card.
-      final alt = find.byKey(const ValueKey('alternatives'));
-      await tester.scrollUntilVisible(alt, 300);
-      expect(
-        find.descendant(
-          of: alt,
-          matching: find.text(
-            'Bài thay thế: Bodyweight Squat, Dumbbell Goblet Squat, Leg Press',
-            findRichText: true,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await tester.scrollUntilVisible(find.text('Lưu ý an toàn'), 300);
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('rep-table')),
-        300,
-      );
-      // Rows come from the API (MUC_TIEU_TAP), the same rules plan suggestion uses.
-      expect(find.text('Tăng cơ'), findsOneWidget);
-      expect(find.text('Duy trì sức khỏe'), findsOneWidget);
-      expect(find.text('6–8'), findsOneWidget);
-      expect(find.text('120 giây'), findsOneWidget);
-      expect(find.text('Tăng sức mạnh'), findsNothing);
-      // Sources sit last, collapsed; opening lists them numbered as in the steps' citations.
       final refs = find.textContaining('Nguồn tham khảo (');
       await tester.scrollUntilVisible(refs, 300);
       expect(find.byKey(const ValueKey('ref-2')), findsNothing);

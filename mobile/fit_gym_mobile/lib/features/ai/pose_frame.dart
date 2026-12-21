@@ -1,3 +1,21 @@
+import 'dart:typed_data';
+
+/// Downsampled in-memory camera frame kept only during the current replay session.
+/// Never written to disk and never uploaded to the server.
+class RecordedVideoFrame {
+  const RecordedVideoFrame({
+    required this.ms,
+    required this.width,
+    required this.height,
+    required this.bgra,
+  });
+
+  final int ms;
+  final int width;
+  final int height;
+  final Uint8List bgra;
+}
+
 /// One pose landmark. x and y share one scale (multiply MediaPipe's
 /// normalised x by width / height before building a frame), y points down.
 class Joint {
@@ -53,6 +71,7 @@ abstract final class PoseIds {
   static const knee = (25, 26);
   static const ankle = (27, 28);
   static const heel = (29, 30);
+  static const footIndex = (31, 32);
 }
 
 /// Body bones (no face) as landmark index pairs.

@@ -81,10 +81,7 @@ class FitButton extends StatelessWidget {
                 ? SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: fg,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: fg),
                   )
                 : Row(
                     mainAxisSize: MainAxisSize.min,
@@ -317,7 +314,11 @@ class FitBackHeader extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
     child: Row(
       children: [
-        const BackButton(color: FitColors.t1),
+        // Tab gốc (Dinh dưỡng) không có màn trước: mũi tên sẽ là nút chết.
+        if (Navigator.canPop(context))
+          const BackButton(color: FitColors.t1)
+        else
+          const SizedBox(width: 12),
         Expanded(
           child: Text(title, style: FitText.section15.copyWith(fontSize: 17)),
         ),

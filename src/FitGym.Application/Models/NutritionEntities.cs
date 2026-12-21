@@ -4,11 +4,15 @@ public sealed class ThucPham
 {
     public int MaThucPham { get; set; }
     public string TenThucPham { get; set; } = string.Empty;
+    public string NhomThucPham { get; set; } = "ThitCa";
     public int NhomNOVA { get; set; }
     public decimal KcalMoi100G { get; set; }
     public decimal ProteinGMoi100G { get; set; }
+    public decimal CarbGMoi100G { get; set; }
     public decimal ChatBeoGMoi100G { get; set; }
     public decimal ChatBeoBaoHoaGMoi100G { get; set; }
+    public decimal ChatXoGMoi100G { get; set; }
+    public decimal KaliMgMoi100G { get; set; }
     public decimal DuongTuDoGMoi100G { get; set; }
     public decimal MuoiGMoi100G { get; set; }
     public bool LaThitDo { get; set; }

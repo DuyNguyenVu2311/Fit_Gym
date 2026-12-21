@@ -2184,13 +2184,22 @@ namespace FitGym.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MaThucPham"));
 
+                    b.Property<decimal>("CarbGMoi100G")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("ChatBeoBaoHoaGMoi100G")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("ChatBeoGMoi100G")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal>("ChatXoGMoi100G")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("DuongTuDoGMoi100G")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("KaliMgMoi100G")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("KcalMoi100G")
@@ -2216,6 +2225,14 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.Property<int>("NhomNOVA")
                         .HasColumnType("int");
 
+                    b.Property<string>("NhomThucPham")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("ThitCa");
+
                     b.Property<decimal>("ProteinGMoi100G")
                         .HasColumnType("decimal(18,2)");
 
@@ -2232,6 +2249,8 @@ namespace FitGym.Infrastructure.Persistence.Migrations
                     b.ToTable("THUC_PHAM", null, t =>
                         {
                             t.HasCheckConstraint("CK_THUC_PHAM_DinhDuong", "[KcalMoi100G] >= 0 AND [ProteinGMoi100G] >= 0 AND [ChatBeoGMoi100G] >= 0 AND [ChatBeoBaoHoaGMoi100G] >= 0 AND [DuongTuDoGMoi100G] >= 0 AND [MuoiGMoi100G] >= 0");
+
+                            t.HasCheckConstraint("CK_THUC_PHAM_Nhom", "[NhomThucPham] IN ('ThitCa','TrungSuaDau','TinhBot','RauCu','TraiCay','ChatBeoHat')");
 
                             t.HasCheckConstraint("CK_THUC_PHAM_NhomNOVA", "[NhomNOVA] BETWEEN 1 AND 4");
                         });

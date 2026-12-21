@@ -268,11 +268,20 @@ class _SquatLivePageState extends State<SquatLivePage> {
   }
 
   Future<void> _finish() async {
+    if (_done) return;
     _done = true;
     final fps = widget.source.fps;
+    final clips = widget.source.takeRecordedFrames();
+    // Unmount CameraPreview before disposing CameraController to prevent Disposed CameraController exception.
+    if (mounted) setState(() => _running = false);
     unawaited(_sub?.cancel());
     await widget.source.stop();
-    if (mounted) Navigator.pop(context, LiveRun(_analyzer.finish(), fps));
+    if (mounted) {
+      Navigator.pop(
+        context,
+        LiveRun(_analyzer.finish().withRecordedFrames(clips), fps),
+      );
+    }
   }
 
   @override
@@ -294,7 +303,7 @@ class _SquatLivePageState extends State<SquatLivePage> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = widget.source.preview();
+    final preview = _done ? null : widget.source.preview();
     final result = _analyzer.finish();
     return Scaffold(
       body: SafeArea(
@@ -715,7 +724,22 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       a.reps.first.values.containsKey('minKneeDeg')) ...[
                     const SizedBox(height: 8),
                     const FitSectionTitle('Chi tiết từng lần'),
-                    FitCard(child: _RepTable(a)),
+                    FitCard(
+                      child: _RepTable(
+                        a,
+                        onTapRep: a.frames.isEmpty
+                            ? null
+                            : (repIndex) => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => SquatReplayPage(
+                                    analysis: a,
+                                    initialRepIndex: repIndex,
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 20),
                   TextField(
@@ -731,8 +755,10 @@ class _SquatResultPageState extends State<SquatResultPage> {
                   const SizedBox(height: 20),
                   if (a.frames.isNotEmpty)
                     FitButton(
-                      label: 'Xem lại bằng mô hình 3D',
-                      icon: LucideIcons300.rotate3d,
+                      label: a.recordedFrames.isNotEmpty
+                          ? 'Xem lại clip & lỗi từng lần'
+                          : 'Xem lại động tác từng lần',
+                      icon: LucideIcons300.play,
                       kind: FitButtonKind.dark,
                       onPressed: () => Navigator.push(
                         context,
@@ -784,55 +810,99 @@ class _SquatResultPageState extends State<SquatResultPage> {
   );
 }
 
-/// One row per counted squat rep; the result lists the fault codes that name it.
+/// One row per counted squat rep; shows plain Vietnamese fault names and opens that rep's clip on tap.
 class _RepTable extends StatelessWidget {
-  const _RepTable(this.analysis);
+  const _RepTable(this.analysis, {this.onTapRep});
   final SquatAnalysis analysis;
+  final ValueChanged<int>? onTapRep;
 
   @override
   Widget build(BuildContext context) {
     String deg(double? v) => v == null ? '--' : '${v.round()}°';
-    Widget cell(String text, {TextStyle? style}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(text, style: style ?? FitText.body14),
-    );
-    return Table(
-      columnWidths: const {0: IntrinsicColumnWidth(), 4: FlexColumnWidth(1.6)},
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    Widget cell(String text, {TextStyle? style, VoidCallback? onTap}) {
+      final child = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Text(text, style: style ?? FitText.body14),
+      );
+      if (onTap == null) return child;
+      return InkWell(onTap: onTap, child: child);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TableRow(
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: FitColors.line)),
+        if (onTapRep != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Chạm vào từng lần để xem lại đoạn clip và điểm sai.',
+              style: FitText.caption13,
+            ),
           ),
+        Table(
+          columnWidths: const {
+            0: FixedColumnWidth(38),
+            1: FixedColumnWidth(62),
+            2: FixedColumnWidth(52),
+            3: FixedColumnWidth(52),
+            4: FlexColumnWidth(1.8),
+          },
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
           children: [
-            for (final head in ['Lần', 'Góc gối', 'Thân', 'Nhịp', 'Kết quả'])
-              cell(head, style: FitText.label12.copyWith(color: FitColors.t2)),
+            TableRow(
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: FitColors.line)),
+              ),
+              children: [
+                for (final head in ['Lần', 'Góc gối', 'Thân', 'Nhịp', 'Kết quả'])
+                  cell(
+                    head,
+                    style: FitText.label12.copyWith(color: FitColors.t2),
+                  ),
+              ],
+            ),
+            for (final rep in analysis.reps)
+              TableRow(
+                children: [
+                  cell(
+                    '${rep.index}',
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  cell(
+                    deg(rep.values['minKneeDeg']),
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  cell(
+                    deg(rep.values['torsoAtBottomDeg']),
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  cell(
+                    '${rep.descentSeconds.toStringAsFixed(1).replaceAll('.', ',')}s',
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  switch ([
+                    for (final f in analysis.faultsForRep(rep.index))
+                      shortFaultLabel(f.rule),
+                  ]) {
+                    [] => cell(
+                      'Đạt',
+                      style: FitText.body14.copyWith(color: FitColors.positive),
+                      onTap: onTapRep == null
+                          ? null
+                          : () => onTapRep!(rep.index),
+                    ),
+                    final labels => cell(
+                      labels.join(', '),
+                      style: FitText.body14.copyWith(color: FitColors.negative),
+                      onTap: onTapRep == null
+                          ? null
+                          : () => onTapRep!(rep.index),
+                    ),
+                  },
+                ],
+              ),
           ],
         ),
-        for (final rep in analysis.reps)
-          TableRow(
-            children: [
-              cell('${rep.index}  '),
-              cell(deg(rep.values['minKneeDeg'])),
-              cell(deg(rep.values['torsoAtBottomDeg'])),
-              cell(
-                '${rep.descentSeconds.toStringAsFixed(1).replaceAll('.', ',')}s',
-              ),
-              switch ([
-                for (final f in analysis.allFaults)
-                  if (f.reps.contains(rep.index)) f.code,
-              ]) {
-                [] => cell(
-                  'Đạt',
-                  style: FitText.body14.copyWith(color: FitColors.positive),
-                ),
-                final codes => cell(
-                  codes.join(', '),
-                  style: FitText.body14.copyWith(color: FitColors.negative),
-                ),
-              },
-            ],
-          ),
       ],
     );
   }
