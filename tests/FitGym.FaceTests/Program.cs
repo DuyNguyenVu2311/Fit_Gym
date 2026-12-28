@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 const string marker = "__FITGYM_FACE_TEST__";
 var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
-    ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+    ?? throw new InvalidOperationException("FITGYM_TEST_CONNECTION is required: point it at a restored copy, never at FitGymDev.");
 var options = new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connectionString).Options;
 await using var db = new FitGymDbContext(options);
 await CleanupAsync();
@@ -47,6 +47,12 @@ try
         "Failed enrolments must store nothing.");
 
     Ensure((await faces.EnrollAsync(anna.MaHoiVien, [Face(1, 1), Face(1, 2), Face(1, 3)], FaceSettings.ConsentVersion)).Succeeded, "Three samples of one person enrol.");
+    var duplicateFace = await faces.EnrollAsync(binh.MaHoiVien, [Face(1, 4), Face(1, 5), Face(1, 6)], FaceSettings.ConsentVersion);
+    Ensure(!duplicateFace.Succeeded
+        && duplicateFace.Error == "Khuôn mặt này đã được đăng ký cho một tài khoản hội viên khác. Vui lòng liên hệ quầy nếu cần hỗ trợ."
+        && !await db.DuLieuKhuonMat.AnyAsync(x => x.MaHoiVien == binh.MaHoiVien)
+        && !await db.DongYSinhTracHoc.AnyAsync(x => x.MaHoiVien == binh.MaHoiVien),
+        "Enrolling a face already owned by another active member must be rejected without saving anything.");
     Ensure((await faces.EnrollAsync(binh.MaHoiVien, [Face(2, 1), Face(2, 2), Face(2, 3)], FaceSettings.ConsentVersion)).Succeeded, "A second member enrols.");
     var enrolled = await faces.GetStatusAsync(anna.MaHoiVien);
     Ensure(enrolled is { Enrolled: true, ConsentActive: true } && enrolled.EnrolledAt is not null, "Status shows the enrolment and the consent.");
@@ -73,6 +79,9 @@ try
     Ensure(!(await faces.IdentifyAsync(Face(1, 9))).Succeeded, "A withdrawn member is no longer recognised.");
     Ensure((await faces.GetStatusAsync(anna.MaHoiVien)) is { Enrolled: false, ConsentActive: false }, "Status reflects the withdrawal.");
     Ensure((await faces.IdentifyAsync(Face(2, 9))).Value?.MemberId == binh.MaHoiVien, "Other members still match after one withdraws.");
+    var reuseAfterWithdraw = await faces.EnrollAsync(binh.MaHoiVien, [Face(1, 7), Face(1, 8), Face(1, 9)], FaceSettings.ConsentVersion);
+    Ensure(reuseAfterWithdraw.Succeeded, "Once the previous owner withdraws consent, another member is not blocked from enrolling that face.");
+    Ensure((await faces.EnrollAsync(binh.MaHoiVien, [Face(2, 1), Face(2, 2), Face(2, 3)], FaceSettings.ConsentVersion)).Succeeded, "Restore binh face for inactive test.");
 
     binh.TrangThai = "NgungHoatDong";
     await db.SaveChangesAsync();

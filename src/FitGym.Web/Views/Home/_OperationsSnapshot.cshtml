@@ -13,7 +13,7 @@
     // A change always says what it is compared with; the previous period is cut to the same number of elapsed days.
     string Change(decimal current, decimal previous) => previous == 0
         ? (current == 0 ? $"bằng {unit} trước" : $"{unit} trước chưa có")
-        : $"{(current >= previous ? "+" : "−")}{Math.Abs((current - previous) * 100 / previous).ToString("0.#", inv)}% so với {unit} trước";
+        : $"{(current >= previous ? "+" : "−")}{Math.Abs((current - previous) * 100 / previous).ToString("0.#", new System.Globalization.CultureInfo("vi-VN"))}% so với {unit} trước";
     string Tone(decimal current, decimal previous) => current > previous ? "tone-up" : current < previous ? "tone-down" : "";
     var maxEntries = Math.Max(1, Model.Days.Max(x => Math.Max(x.Entries, x.PreviousEntries)));
     var maxRevenue = Math.Max(1m, Model.Days.Max(x => Math.Max(x.Revenue, x.PreviousRevenue)));

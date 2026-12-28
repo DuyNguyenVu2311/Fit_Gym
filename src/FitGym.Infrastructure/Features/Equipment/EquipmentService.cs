@@ -119,8 +119,12 @@ public sealed class EquipmentService(FitGymDbContext dbContext) : IEquipmentServ
             return OperationResult<int>.Failure("Vui lòng nhập nội dung bảo trì.");
         if (request.ChiPhi < 0)
             return OperationResult<int>.Failure("Chi phí bảo trì không thể âm.");
-        if (!await dbContext.ThietBi.AsNoTracking().AnyAsync(x => x.MaThietBi == request.MaThietBi, cancellationToken))
+        var purchased = await dbContext.ThietBi.AsNoTracking().Where(x => x.MaThietBi == request.MaThietBi)
+            .Select(x => (DateTime?)x.NgayMua).SingleOrDefaultAsync(cancellationToken);
+        if (purchased is null)
             return OperationResult<int>.Failure("Không tìm thấy thiết bị.");
+        if (request.NgayBaoTri.Date < purchased.Value.Date)
+            return OperationResult<int>.Failure($"Ngày bảo trì không thể trước ngày mua ({purchased:dd/MM/yyyy}).");
         if (!await dbContext.NhanVien.AsNoTracking().AnyAsync(
                 x => x.MaNhanVien == request.MaNhanVien && x.TrangThai == MemberStatuses.Active,
                 cancellationToken))
@@ -142,8 +146,8 @@ public sealed class EquipmentService(FitGymDbContext dbContext) : IEquipmentServ
     {
         if (string.IsNullOrWhiteSpace(name)) return "Vui lòng nhập tên thiết bị.";
         if (string.IsNullOrWhiteSpace(category)) return "Vui lòng nhập phân loại.";
-        if (purchaseDate == default || purchaseDate.Date > DateTime.Today)
-            return "Ngày mua không hợp lệ.";
+        if (purchaseDate.Year < 1990 || purchaseDate.Date > DateTime.Today)
+            return "Ngày mua phải từ năm 1990 đến hôm nay.";
         return null;
     }
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -157,6 +159,8 @@ class _TrainingProfilePageState extends State<TrainingProfilePage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
+          const FitArt(formScene, seconds: 1.3),
+          const SizedBox(height: 16),
           FitStaggerEntrance(
             index: 0,
             child: _scoreboard(p, heightVal, weightVal, targetVal),
@@ -169,8 +173,7 @@ class _TrainingProfilePageState extends State<TrainingProfilePage> {
               child: Column(
                 children: [
                   for (final (i, step) in allSteps.indexed) ...[
-                    if (i > 0)
-                      const Divider(height: 1, color: FitColors.line),
+                    if (i > 0) const Divider(height: 1, color: FitColors.line),
                     _row(step, answerText(step, p.answers)),
                   ],
                 ],
@@ -313,6 +316,7 @@ class _TrainingProfilePageState extends State<TrainingProfilePage> {
       button: true,
       label: '$label $value $unit'.trim(),
       excludeSemantics: true,
+      onTap: onTap,
       child: FitHapticPress(
         enabled: true,
         scale: 0.97,
@@ -352,11 +356,10 @@ class _TrainingProfilePageState extends State<TrainingProfilePage> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: FitText.label12,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(label, style: FitText.label12),
               ),
             ],
           ),

@@ -11,8 +11,8 @@ Ensure(RegistrationTerms.Calculate(new DateTime(2027, 1, 29), 1, 1m).EndDate == 
 Ensure(RegistrationTerms.Calculate(new DateTime(2027, 3, 31), 1, 1m).EndDate == new DateTime(2027, 4, 30), "31 March plus one month keeps 30 April.");
 var plain = RegistrationTerms.Calculate(new DateTime(2026, 12, 1), 1, 1m);
 Ensure(plain.EndDate == new DateTime(2026, 12, 31), "A one-month package bought on 1 December is usable through 31 December, not 1 January.");
-var year = RegistrationTerms.Calculate(new DateTime(2026, 12, 1), 12, 1m);
-Ensure(year.EndDate == new DateTime(2027, 11, 30), "A one-year package ends the day before the same date next year.");
+var quarter = RegistrationTerms.Calculate(new DateTime(2026, 12, 1), 3, 1m);
+Ensure(quarter.EndDate == new DateTime(2027, 2, 28), "A three-month package ends the day before the same date three months later.");
 var dayPass = RegistrationTerms.CalculateDays(new DateTime(2026, 12, 1, 18, 0, 0), 1, 30000m);
 Ensure(dayPass.StartDate == new DateTime(2026, 12, 1) && dayPass.EndDate == new DateTime(2026, 12, 1) && dayPass.Total == 30000m, "A day pass is usable on the day it is sold only.");
 Ensure(RegistrationValidity.Evaluate(RegistrationStatuses.Active, dayPass.StartDate, dayPass.EndDate, true, new DateTime(2026, 12, 2)) == RegistrationValidity.Expired, "A day pass has expired the next day.");

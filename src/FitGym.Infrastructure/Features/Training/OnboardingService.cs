@@ -8,9 +8,6 @@ namespace FitGym.Infrastructure.Features.Training;
 
 public sealed class OnboardingService(FitGymDbContext db, ITrainingFoundationService foundation) : IOnboardingService
 {
-    private static List<string> Split(string? value) =>
-        (value ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
-
     private Task<ChiSoCoThe?> LatestMetricAsync(int memberId, CancellationToken cancellationToken) =>
         db.ChiSoCoThe.Where(x => x.MaHoiVien == memberId).OrderByDescending(x => x.NgayDo).FirstOrDefaultAsync(cancellationToken);
 
@@ -20,7 +17,9 @@ public sealed class OnboardingService(FitGymDbContext db, ITrainingFoundationSer
         var profile = await db.HoSoTapLuyen.AsNoTracking().FirstOrDefaultAsync(x => x.MaHoiVien == memberId, cancellationToken);
         var metric = await LatestMetricAsync(memberId, cancellationToken);
         var birthYear = member.NgaySinh?.Year;
-        List<string>? equipment = profile?.DungCu is null ? null : Split(profile.DungCu);
+        // The rows carry no order, so both lists follow the fixed option order.
+        var equipment = profile?.DaKhaiBaoDungCu == true ? EquipmentCodes.All.Where(x => profile.DungCu.Any(d => d.MaDungCu == x)).ToList() : null;
+        var focus = MuscleGroups.All.Where(x => profile?.NhomCoUuTien.Any(g => g.NhomCo == x) == true).ToList();
         var missing = new List<string>();
         void Need(bool answered, string key) { if (!answered) missing.Add(key); }
         Need(member.GioiTinh is not null, "gender");
@@ -33,7 +32,7 @@ public sealed class OnboardingService(FitGymDbContext db, ITrainingFoundationSer
         Need(profile is not null, "goal");
         Need(profile is not null, "schedule");
         return new OnboardingProfile(profile is not null, member.GioiTinh, birthYear, metric?.ChieuCaoCm, metric?.CanNangKg,
-            profile?.TrinhDo, profile?.NoiTap, equipment, profile?.MucTieu, Split(profile?.NhomCoUuTien), profile?.SoNgayTuan,
+            profile?.TrinhDo, profile?.NoiTap, equipment, profile?.MucTieu, focus, profile?.SoNgayTuan,
             profile?.SoPhutBuoi, profile?.DieuKienTap, profile?.CanNangMucTieuKg,
             Tdee.Estimate(member.GioiTinh, today.Year - birthYear, metric?.ChieuCaoCm, metric?.CanNangKg, profile?.SoNgayTuan), missing);
     }
@@ -82,8 +81,18 @@ public sealed class OnboardingService(FitGymDbContext db, ITrainingFoundationSer
 
         var row = await db.HoSoTapLuyen.FirstAsync(x => x.MaHoiVien == memberId, cancellationToken);
         if (u.Place is not null) row.NoiTap = u.Place;
-        if (u.Equipment is not null) row.DungCu = string.Join(',', u.Equipment.Distinct());
-        if (u.FocusGroups is not null) row.NhomCoUuTien = u.FocusGroups.Count == 0 ? null : string.Join(',', u.FocusGroups.Distinct());
+        if (u.Equipment is not null)
+        {
+            row.DaKhaiBaoDungCu = true;
+            row.DungCu.RemoveAll(x => !u.Equipment.Contains(x.MaDungCu));
+            row.DungCu.AddRange(u.Equipment.Distinct().Except(row.DungCu.Select(x => x.MaDungCu)).Select(x => new HoSoDungCu { MaDungCu = x }).ToList());
+        }
+        if (u.FocusGroups is not null)
+        {
+            var groups = u.FocusGroups.Select(x => x.Trim()).Distinct().ToList();
+            row.NhomCoUuTien.RemoveAll(x => !groups.Contains(x.NhomCo));
+            row.NhomCoUuTien.AddRange(groups.Except(row.NhomCoUuTien.Select(x => x.NhomCo)).Select(x => new HoSoNhomCoUuTien { NhomCo = x }).ToList());
+        }
         if (u.TargetWeightKg is not null) row.CanNangMucTieuKg = u.TargetWeightKg;
         if (u.Gender is not null) member.GioiTinh = u.Gender;
         // Keep a full birth date already on file when only the year is asked.

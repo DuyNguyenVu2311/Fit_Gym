@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -91,6 +93,14 @@ class _FaceSettingsPageState extends State<FaceSettingsPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không xóa được khuôn mặt, hãy thử lại'),
+          ),
+        );
+      }
     }
   }
 
@@ -132,6 +142,8 @@ class _FaceSettingsPageState extends State<FaceSettingsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
               children: [
+                const FitArt(faceScene, seconds: 1.8, stripe: false),
+                const SizedBox(height: 16),
                 FitStaggerEntrance(
                   index: 0,
                   child: FitCard(

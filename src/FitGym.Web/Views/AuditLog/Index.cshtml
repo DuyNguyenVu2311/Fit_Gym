@@ -14,6 +14,7 @@
             <button class="btn btn-outline-dark work-filter-button" type="submit">Xem</button>
         </form>
         <partial name="_FilterChips" model="@(new FilterChips("kind", (string?)ViewData["Kind"], "Loại thao tác", [("", "Tất cả"), .. actions.Select(a => (a, a))]))" />
+        @if (ViewData["Cut"] is true) { <p class="text-secondary px-3 mb-2">Đang hiển thị 100 thao tác mới nhất trong ngày. Chọn loại thao tác hoặc tài khoản để xem các dòng cũ hơn.</p> }
         <div class="table-responsive"><table class="table work-table align-middle mb-0">
             <thead><tr><th>Giờ</th><th>Tài khoản</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
             <tbody>

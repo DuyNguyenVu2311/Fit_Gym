@@ -1,20 +1,27 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'ai_store.dart';
+import 'clip_store.dart';
+import 'form_questions.dart';
 import 'pose_frame.dart';
 import 'pose_source.dart';
 import 'pushup_analyzer.dart';
 import 'squat_analyzer.dart';
 import 'squat_replay_page.dart';
+import 'video_analysis.dart';
+import 'video_check_page.dart';
 
 const _trialNote = 'Kết quả thử nghiệm, chỉ để tham khảo.';
 
@@ -29,12 +36,21 @@ FormAnalyzer analyzerFor(String exerciseName, SquatConfig config) =>
 
 /// A finished live run and the inference rate it ran at.
 class LiveRun {
-  const LiveRun(this.analysis, this.fps);
+  const LiveRun(this.analysis, this.fps, {this.clipPath});
   final SquatAnalysis analysis;
-  final double fps;
+
+  /// Null for an uploaded video: no camera ran.
+  final double? fps;
+
+  /// The recorded MP4 in the temp folder, until it is saved or thrown away.
+  final String? clipPath;
 }
 
-/// Consent → live count → result. Returns the counted reps once saved.
+/// The member's own video, picked from the device; null when they back out.
+Future<String?> pickOwnVideo() async =>
+    (await ImagePicker().pickVideo(source: ImageSource.gallery))?.path;
+
+/// Consent → live count, or an own video with [upload] → result. Returns the counted reps once saved.
 Future<int?> openSquatCheck(
   BuildContext context, {
   required ApiClient api,
@@ -45,57 +61,171 @@ Future<int?> openSquatCheck(
   PoseSource? source,
   AiLocalStore store = const DeviceAiStore(),
   SquatConfig? config,
+  ClipStore clips = const ClipStore(),
+  // Test override: the real one needs the platform's video decoder.
+  VideoAnalyzer analyze = analyzeVideo,
+  bool upload = false,
+  Future<String?> Function() pickVideo = pickOwnVideo,
 }) async {
   final nav = Navigator.of(context);
+  if (upload &&
+      (kIsWeb ||
+          defaultTargetPlatform != TargetPlatform.windows &&
+              defaultTargetPlatform != TargetPlatform.android)) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Phân tích video hiện chỉ chạy trên Windows và Android'),
+      ),
+    );
+    return null;
+  }
   final rules = config ?? await loadFormConfig(api, exerciseId);
   if (!await store.hasConsent()) {
     final ok = await nav.push<bool>(
       MaterialPageRoute(
-        builder: (_) => AiConsentPage(setupHint: rules.setupHint),
+        builder: (_) => AiConsentPage(
+          setupHint: rules.setupHint,
+          showSquat: !_isPushup(exerciseName),
+        ),
       ),
     );
     if (ok != true) return null;
     await store.saveConsent();
   }
-  final run = await nav.push<LiveRun>(
-    MaterialPageRoute(
-      builder: (_) => SquatLivePage(
-        source: source ?? WebcamPoseSource(),
-        config: rules,
-        exerciseName: exerciseName,
+  // A failed clean-up must not stop the check; the next one tries again.
+  unawaited(clips.clean().catchError((_) {}));
+  final ownVideo = upload ? await pickVideo() : null;
+  if (upload && ownVideo == null) return null;
+  final live = upload
+      ? null
+      : await nav.push<LiveRun>(
+          MaterialPageRoute(
+            builder: (_) => SquatLivePage(
+              source: source ?? WebcamPoseSource(),
+              config: rules,
+              exerciseName: exerciseName,
+            ),
+          ),
+        );
+  if (live == null && !upload) return null;
+  final clipPath = ownVideo ?? live?.clipPath;
+  try {
+    final checked = await nav.push<(SquatAnalysis, CheckAnswers)>(
+      MaterialPageRoute(
+        builder: (_) => VideoCheckPage(
+          analyze: (onProgress, cancelled) async {
+            if (clipPath == null) return live!.analysis;
+            try {
+              return await analyze(
+                clipPath,
+                analyzerFor(exerciseName, rules),
+                onProgress: onProgress,
+                cancelled: cancelled,
+              );
+            } catch (_) {
+              if (live == null) rethrow;
+              // The recording cannot be read back: the live result still stands.
+              return live.analysis;
+            }
+          },
+        ),
       ),
-    ),
-  );
-  if (run == null) return null;
-  return nav.push<int>(
-    MaterialPageRoute(
-      builder: (_) => SquatResultPage(
-        run: run,
-        exerciseName: exerciseName,
-        retryHint: rules.retryHint,
-        saveLabel: sessionId == null ? 'Lưu kết quả' : 'Lưu vào buổi tập',
-        onClear: store.clear,
-        onAddFix: (code, id) => api.addCorrective(code, id),
-        onSave: (manual) async {
-          final a = run.analysis;
-          // The accuracy data (hand count, fault counts, FPS, device) goes to SQL with the analysis.
-          await api.saveAnalysis(
-            sessionId,
-            exerciseId: exerciseId,
-            reps: a.reps.length,
-            confidence: a.confidence,
-            note: a.note,
-            modelVersion: 'mediapipe-pose-lite + ${rules.version}',
-            manualReps: manual,
-            fps: run.fps,
-            device: kIsWeb ? 'web' : Platform.localHostname,
-            faults: faultCounts(a, rules),
-          );
-          await store.saveRun(a);
+    );
+    if (checked == null) return null;
+    final (analysis, answers) = checked;
+    final run = LiveRun(analysis, live?.fps, clipPath: clipPath);
+    return await nav.push<int>(
+      MaterialPageRoute(
+        builder: (_) => SquatResultPage(
+          run: run,
+          exerciseName: exerciseName,
+          retryHint: rules.retryHint,
+          pain: answers.pain,
+          saveLabel: sessionId == null ? 'Lưu kết quả' : 'Lưu vào buổi tập',
+          onClear: store.clear,
+          onAddFix: (code, id) => api.addCorrective(code, id),
+          onSave: (manual) async {
+            final a = run.analysis;
+            // The accuracy data (hand count, fault counts, FPS, device) goes to SQL with the analysis.
+            final id = await api.saveAnalysis(
+              sessionId,
+              exerciseId: exerciseId,
+              reps: a.reps.length,
+              confidence: a.confidence,
+              note: a.note,
+              modelVersion: 'mediapipe-pose-lite + ${rules.version}',
+              manualReps: manual,
+              fps: run.fps,
+              device: upload
+                  ? 'Video tải lên'
+                  : kIsWeb
+                  ? 'web'
+                  : Platform.operatingSystem,
+              faults: faultCounts(a, rules),
+              repDetails: repDetails(a),
+              painArea: answers.pain,
+              tiredArea: answers.tired,
+            );
+            if (clipPath == null || id == null) return true;
+            try {
+              await clips.save(clipPath, id);
+              return true;
+            } catch (_) {
+              return false;
+            }
+          },
+        ),
+      ),
+    );
+  } finally {
+    // Saved clips were copied into the store, so the recording goes. The member's own video never does.
+    if (live?.clipPath case final recording?) await deleteQuietly(recording);
+  }
+}
+
+typedef VideoAnalyzer = Future<SquatAnalysis> Function(
+  String path,
+  FormAnalyzer analyzer, {
+  void Function(double progress)? onProgress,
+  bool Function()? cancelled,
+});
+
+/// The counted reps as CHI_TIET_LAN_TAP_AI rows; empty for a check without knee angles.
+List<Map<String, Object?>> repDetails(SquatAnalysis a) {
+  double round(double v, int digits) => double.parse(v.toStringAsFixed(digits));
+  return [
+    for (final r in a.reps)
+      if (r.values['minKneeDeg'] case final knee?)
+        {
+          'index': r.index,
+          'kneeDeg': round(knee, 1),
+          'torsoDeg': switch (r.values['torsoAtBottomDeg']) {
+            final v? => round(v, 1),
+            null => null,
+          },
+          'heelRise': switch (r.values['heelRiseRatio']) {
+            final v? => round(v, 4),
+            null => null,
+          },
+          'shinDeg': switch (r.values['shinLeanDeg']) {
+            final v? => round(v, 1),
+            null => null,
+          },
+          'descentSeconds': switch (r.metric('descentSeconds')) {
+            final v? => round(v, 2),
+            null => null,
+          },
+          'passed': a.repPassed(r.index),
+          // Losing depth over the set belongs to the set, not to its last rep.
+          'faults': [
+            for (final f in [
+              ...a.faultsForRep(r.index),
+              ...a.hintsForRep(r.index),
+            ])
+              if (f.rule.perRep) f.code,
+          ],
         },
-      ),
-    ),
-  );
+  ];
 }
 
 /// Reps each rule of [config] flagged in [a], in rule order; 0 when the rule never fired.
@@ -118,10 +248,17 @@ List<({String code, int count})> faultCounts(
 ];
 
 class AiConsentPage extends StatelessWidget {
-  const AiConsentPage({super.key, this.setupHint = defaultSetupHint});
+  const AiConsentPage({
+    super.key,
+    this.setupHint = defaultSetupHint,
+    this.showSquat = true,
+  });
 
   /// Where to put the phone for the exercise being checked.
   final String setupHint;
+
+  /// The drawing is a Squat, so other exercises go without it.
+  final bool showSquat;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -136,7 +273,11 @@ class AiConsentPage extends StatelessWidget {
                 Text('Cho phép dùng camera', style: FitText.title28),
                 const SizedBox(height: 8),
                 Text(_trialNote, style: FitText.body14),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+                if (showSquat) ...[
+                  const FitArt(poseScene, seconds: 1.9),
+                  const SizedBox(height: 16),
+                ],
                 for (final (icon, text) in const [
                   (
                     LucideIcons300.camera,
@@ -144,11 +285,15 @@ class AiConsentPage extends StatelessWidget {
                   ),
                   (
                     LucideIcons300.scanLine,
-                    'Không lưu hình hay video. App chỉ giữ tọa độ các khớp trên máy này.',
+                    'Clip chỉ xử lý trên máy này, không gửi lên máy chủ. Số lần, góc đo, lỗi và câu trả lời của bạn được lưu vào tài khoản.',
+                  ),
+                  (
+                    LucideIcons300.clock,
+                    'Lưu kết quả thì clip được giữ trong app 14 ngày rồi tự xóa, không lưu thì xóa ngay. Video gốc bạn tải lên không bị xóa.',
                   ),
                   (
                     LucideIcons300.trash2,
-                    'Bạn xóa được dữ liệu khớp và thu hồi đồng ý ở màn kết quả.',
+                    'Bạn thu hồi đồng ý ở màn kết quả; đăng xuất cũng xóa đồng ý này. Clip đã lưu chỉ hiện khi bạn đăng nhập lại.',
                   ),
                 ])
                   Padding(
@@ -165,7 +310,14 @@ class AiConsentPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 const FitSectionTitle('Cách đặt máy'),
                 FitCard(child: Text(setupHint, style: FitText.body14)),
-                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+          // Pinned, so it is on screen without scrolling.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: Column(
+              children: [
                 FitButton(
                   label: 'Cho phép và bắt đầu',
                   onPressed: () => Navigator.pop(context, true),
@@ -228,11 +380,16 @@ class _SquatLivePageState extends State<SquatLivePage> {
     _countdown = MediaQuery.disableAnimationsOf(context)
         ? 0
         : widget.countdownSeconds;
-    if (_countdown <= 0) return;
+    if (_countdown <= 0) {
+      unawaited(widget.source.startRecording());
+      return;
+    }
     _tick = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return t.cancel();
       setState(() => _countdown--);
-      if (_countdown <= 0) t.cancel();
+      if (_countdown > 0) return;
+      t.cancel();
+      unawaited(widget.source.startRecording());
     });
   }
 
@@ -268,11 +425,27 @@ class _SquatLivePageState extends State<SquatLivePage> {
   }
 
   Future<void> _finish() async {
+    if (_done) return;
     _done = true;
     final fps = widget.source.fps;
+    final clipPath = await widget.source.stopRecording();
+    final clips = widget.source.takeRecordedFrames();
+    // Unmount CameraPreview before disposing CameraController to prevent Disposed CameraController exception.
+    if (mounted) setState(() => _running = false);
     unawaited(_sub?.cancel());
     await widget.source.stop();
-    if (mounted) Navigator.pop(context, LiveRun(_analyzer.finish(), fps));
+    if (mounted) {
+      Navigator.pop(
+        context,
+        LiveRun(
+          _analyzer.finish().withRecordedFrames(clips),
+          fps,
+          clipPath: clipPath,
+        ),
+      );
+    } else if (clipPath != null) {
+      await deleteQuietly(clipPath);
+    }
   }
 
   @override
@@ -294,7 +467,7 @@ class _SquatLivePageState extends State<SquatLivePage> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = widget.source.preview();
+    final preview = _done ? null : widget.source.preview();
     final result = _analyzer.finish();
     return Scaffold(
       body: SafeArea(
@@ -542,10 +715,14 @@ class SquatResultPage extends StatefulWidget {
     required this.onClear,
     this.saveLabel = 'Lưu vào buổi tập',
     this.retryHint = defaultRetryHint,
+    this.pain,
     this.onAddFix,
   });
 
   final String saveLabel;
+
+  /// The member's answer about pain; a painful area hides the extra exercises.
+  final String? pain;
 
   /// Adds a corrective to the member's next session; null hides the button.
   final Future<void> Function(String faultCode, int exerciseId)? onAddFix;
@@ -555,7 +732,9 @@ class SquatResultPage extends StatefulWidget {
 
   final LiveRun run;
   final String exerciseName;
-  final Future<void> Function(int? manualReps) onSave;
+
+  /// False when the result was saved but its clip could not be kept.
+  final Future<bool> Function(int? manualReps) onSave;
   final Future<void> Function() onClear;
 
   @override
@@ -588,7 +767,8 @@ class _SquatResultPageState extends State<SquatResultPage> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await widget.onSave(int.tryParse(_manual.text.trim()));
+      final kept = await widget.onSave(int.tryParse(_manual.text.trim()));
+      if (!kept) _snack('Đã lưu kết quả nhưng không giữ được clip');
       if (mounted) Navigator.pop(context, widget.run.analysis.reps.length);
     } on ApiException catch (e) {
       _snack(e.message);
@@ -601,7 +781,7 @@ class _SquatResultPageState extends State<SquatResultPage> {
 
   Future<void> _clear() async {
     await widget.onClear();
-    _snack('Đã xóa dữ liệu khớp và đồng ý dùng camera trên máy này');
+    _snack('Đã thu hồi đồng ý dùng camera trên máy này');
   }
 
   void _snack(String message) {
@@ -615,6 +795,7 @@ class _SquatResultPageState extends State<SquatResultPage> {
   Widget build(BuildContext context) {
     final a = widget.run.analysis;
     final counted = a.reps.length;
+    final painNote = painHint(widget.pain);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -633,7 +814,8 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Độ tin cậy ${a.confidence.toStringAsFixed(2).replaceAll('.', ',')}',
+                          '${a.verdict == FormVerdict.unknown ? '' : 'Đạt ${a.passedReps}/$counted · '}'
+                          'Camera nhìn rõ ${(a.confidence * 100).round()}%',
                           textAlign: TextAlign.end,
                           style: FitText.caption13,
                         ),
@@ -651,20 +833,92 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       },
                     ),
                   ),
+                  if (a.reason.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(a.reason, style: FitText.body15),
+                  ],
                   const SizedBox(height: 16),
+                  if (painNote != null) ...[
+                    FitCard(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            LucideIcons300.triangleAlert,
+                            size: 18,
+                            color: FitColors.warn,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Bạn báo đau: ${widget.pain!.toLowerCase()}',
+                                  style: FitText.section15,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '$painNote Lần này ứng dụng không gợi ý thêm bài tập.',
+                                  style: FitText.body14,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (counted == 0)
                     Text(widget.retryHint, style: FitText.body15),
                   if (a.faults.isNotEmpty) ...[
-                    const FitSectionTitle('Cần sửa'),
-                    for (final f in a.faults) ...[
+                    FitSectionTitle(
+                      a.verdict == FormVerdict.needsWork
+                          ? 'Cần sửa'
+                          : 'Lỗi gặp ở một lần',
+                    ),
+                    // Two cards are enough to work on; the others are only named.
+                    for (final f in a.faults.take(2)) ...[
                       _faultCard(f),
                       const SizedBox(height: 10),
                     ],
+                    if (a.faults.length > 2) ...[
+                      Text(
+                        'Còn gặp: ${a.faults.skip(2).map((f) => f.sentence).join(' ')}',
+                        style: FitText.body14,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                   ],
-                  if (a.faults.any((f) => f.rule.fixes.isNotEmpty)) ...[
+                  if (a.hints.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    const FitSectionTitle('Gợi ý'),
+                    FitCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Gợi ý không tính là lỗi, chỉnh thêm thì tốt hơn.',
+                            style: FitText.caption13,
+                          ),
+                          for (final h in a.hints) ...[
+                            const SizedBox(height: 10),
+                            Text(h.sentence, style: FitText.section15),
+                            const SizedBox(height: 2),
+                            Text(h.rule.advice, style: FitText.body14),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (painNote == null &&
+                      a.verdict == FormVerdict.needsWork &&
+                      a.faults.any((f) => f.rule.fixes.isNotEmpty)) ...[
                     const SizedBox(height: 6),
                     const FitSectionTitle('Kế hoạch cải thiện'),
-                    for (final f in a.faults)
+                    for (final f in a.faults.take(2))
                       for (final fix in f.rule.fixes) ...[
                         // Stacked, not side by side: the button label does not fit beside a long name at 360 px.
                         FitCard(
@@ -710,12 +964,31 @@ class _SquatResultPageState extends State<SquatResultPage> {
                       ],
                     ),
                   ],
+                  if (counted > 0 && a.view != null) ...[
+                    const SizedBox(height: 10),
+                    Text(viewLimit(a.view!), style: FitText.caption13),
+                  ],
                   // Push-up reps carry elbow angles, not knee angles: no table there.
                   if (a.reps.isNotEmpty &&
                       a.reps.first.values.containsKey('minKneeDeg')) ...[
                     const SizedBox(height: 8),
                     const FitSectionTitle('Chi tiết từng lần'),
-                    FitCard(child: _RepTable(a)),
+                    FitCard(
+                      child: _RepTable(
+                        a,
+                        onTapRep: a.frames.isEmpty
+                            ? null
+                            : (repIndex) => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => SquatReplayPage(
+                                    analysis: a,
+                                    initialRepIndex: repIndex,
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 20),
                   TextField(
@@ -724,15 +997,17 @@ class _SquatResultPageState extends State<SquatResultPage> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
-                      labelText:
-                          'Số lần bạn tự đếm (để đánh giá, không bắt buộc)',
+                      labelText: 'Số lần bạn tự đếm',
+                      helperText: 'Để đánh giá, không bắt buộc',
                     ),
                   ),
                   const SizedBox(height: 20),
                   if (a.frames.isNotEmpty)
                     FitButton(
-                      label: 'Xem lại bằng mô hình 3D',
-                      icon: LucideIcons300.rotate3d,
+                      label: a.recordedFrames.isNotEmpty
+                          ? 'Xem lại clip & lỗi từng lần'
+                          : 'Xem lại động tác từng lần',
+                      icon: LucideIcons300.play,
                       kind: FitButtonKind.dark,
                       onPressed: () => Navigator.push(
                         context,
@@ -749,7 +1024,7 @@ class _SquatResultPageState extends State<SquatResultPage> {
                   ),
                   const SizedBox(height: 8),
                   FitButton(
-                    label: 'Xóa dữ liệu khớp trên máy',
+                    label: 'Thu hồi đồng ý dùng camera',
                     kind: FitButtonKind.ghost,
                     onPressed: _clear,
                   ),
@@ -784,54 +1059,121 @@ class _SquatResultPageState extends State<SquatResultPage> {
   );
 }
 
-/// One row per counted squat rep; the result lists the fault codes that name it.
+/// One row per counted squat rep; shows plain Vietnamese fault names and opens that rep's clip on tap.
 class _RepTable extends StatelessWidget {
-  const _RepTable(this.analysis);
+  const _RepTable(this.analysis, {this.onTapRep});
   final SquatAnalysis analysis;
+  final ValueChanged<int>? onTapRep;
+
+  /// The faults; without any "Đạt", with what could be better.
+  String _result(SquatRep rep) {
+    String names(List<SquatFault> found) =>
+        found.map((f) => shortFaultLabel(f.rule)).join(', ');
+    final faults = analysis.faultsForRep(rep.index);
+    if (faults.isNotEmpty) return names(faults);
+    final hints = names(analysis.hintsForRep(rep.index)).toLowerCase();
+    return hints.isNotEmpty
+        ? 'Đạt, $hints'
+        : analysis.repNearLimit(rep)
+        ? 'Sát ngưỡng'
+        : 'Đạt';
+  }
 
   @override
   Widget build(BuildContext context) {
     String deg(double? v) => v == null ? '--' : '${v.round()}°';
-    Widget cell(String text, {TextStyle? style}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(text, style: style ?? FitText.body14),
-    );
-    return Table(
-      columnWidths: const {0: IntrinsicColumnWidth(), 4: FlexColumnWidth(1.6)},
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    Widget cell(String text, {TextStyle? style, VoidCallback? onTap}) {
+      final child = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Text(text, style: style ?? FitText.body14),
+      );
+      if (onTap == null) return child;
+      return Semantics(
+        button: true,
+        child: InkWell(onTap: onTap, child: child),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TableRow(
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: FitColors.line)),
+        if (onTapRep != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Chạm vào từng lần để xem lại đoạn clip và điểm sai.',
+              style: FitText.caption13,
+            ),
           ),
+        Table(
+          columnWidths: const {
+            0: FixedColumnWidth(38),
+            1: FixedColumnWidth(62),
+            2: FixedColumnWidth(52),
+            3: FixedColumnWidth(52),
+            4: FlexColumnWidth(1.8),
+          },
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
           children: [
-            for (final head in ['Lần', 'Góc gối', 'Thân', 'Nhịp', 'Kết quả'])
-              cell(head, style: FitText.label12.copyWith(color: FitColors.t2)),
+            TableRow(
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: FitColors.line)),
+              ),
+              children: [
+                for (final head in [
+                  'Lần',
+                  'Góc gối',
+                  'Thân',
+                  'Nhịp',
+                  'Kết quả',
+                ])
+                  cell(
+                    head,
+                    style: FitText.label12.copyWith(color: FitColors.t2),
+                  ),
+              ],
+            ),
+            for (final rep in analysis.reps)
+              TableRow(
+                children: [
+                  cell(
+                    '${rep.index}',
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  cell(
+                    deg(rep.values['minKneeDeg']),
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  cell(
+                    deg(rep.values['torsoAtBottomDeg']),
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  cell(
+                    rep.pace,
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                  cell(
+                    _result(rep),
+                    style: FitText.body14.copyWith(
+                      color: analysis.faultsForRep(rep.index).isNotEmpty
+                          ? FitColors.negative
+                          : _result(rep) == 'Đạt'
+                          ? FitColors.positive
+                          : FitColors.warn,
+                    ),
+                    onTap: onTapRep == null ? null : () => onTapRep!(rep.index),
+                  ),
+                ],
+              ),
           ],
         ),
-        for (final rep in analysis.reps)
-          TableRow(
-            children: [
-              cell('${rep.index}  '),
-              cell(deg(rep.values['minKneeDeg'])),
-              cell(deg(rep.values['torsoAtBottomDeg'])),
-              cell(
-                '${rep.descentSeconds.toStringAsFixed(1).replaceAll('.', ',')}s',
-              ),
-              switch ([
-                for (final f in analysis.allFaults)
-                  if (f.reps.contains(rep.index)) f.code,
-              ]) {
-                [] => cell(
-                  'Đạt',
-                  style: FitText.body14.copyWith(color: FitColors.positive),
-                ),
-                final codes => cell(
-                  codes.join(', '),
-                  style: FitText.body14.copyWith(color: FitColors.negative),
-                ),
-              },
-            ],
+        if (analysis.reps.any((r) => !r.descentSeen))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '-- : lúc bắt đầu xuống máy không thấy rõ người nên không chấm nhịp.',
+              style: FitText.caption13,
+            ),
           ),
       ],
     );

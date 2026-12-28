@@ -14,8 +14,8 @@ public sealed record FreezeSummary(int MaBaoLuu, int MaDangKy, int MaHoiVien, st
 
 public interface IFreezeService
 {
-    /// <summary>Most days a package of this length may be frozen: 1 year 30, 3 months 7, shorter 0.</summary>
-    static int MaxDays(int months) => months >= 12 ? 30 : months >= 3 ? 7 : 0;
+    /// <summary>Most days a package of this length may be frozen: 3 months 7, shorter 0.</summary>
+    static int MaxDays(int months) => months >= 3 ? 7 : 0;
 
     Task<OperationResult<int>> RequestAsync(int registrationId, DateTime start, int days, string? reason, int employeeId, CancellationToken cancellationToken = default);
     Task<OperationResult<int>> RequestMemberAsync(int registrationId, int memberId, DateTime start, int days, string? reason, CancellationToken cancellationToken = default);

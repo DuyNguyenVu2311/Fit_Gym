@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/exercise_infographic.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/features/member/exercises_page.dart';
 import 'package:flutter/material.dart';
@@ -169,6 +170,54 @@ void main() {
     expect(find.text('Đẩy ngực với tạ đơn trên ghế phẳng'), findsNothing);
   });
 
+  testWidgets('a row that no longer matches folds away, the next glides up', (
+    tester,
+  ) async {
+    await pumpList(tester, const Size(393, 852));
+    final top = tester.getTopLeft(find.text('Squat')).dy;
+    final before = tester.getTopLeft(find.text('Push-up')).dy;
+    final chip = find.descendant(
+      of: find.byKey(const ValueKey('group-chips')),
+      matching: find.widgetWithText(ChoiceChip, 'Ngực'),
+    );
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('Squat'), findsOneWidget);
+    final midway = tester.getTopLeft(find.text('Push-up')).dy;
+    await tester.pumpAndSettle();
+    expect(find.text('Squat'), findsNothing);
+    final after = tester.getTopLeft(find.text('Push-up')).dy;
+    expect(after, lessThan(midway));
+    expect(midway, lessThan(before + 60)); // "Bỏ lọc" opens a line above
+    expect(top, lessThan(before));
+  });
+
+  testWidgets('a row opens on its own picture, never on a spinner', (
+    tester,
+  ) async {
+    debugExerciseVisualAssets = {'assets/exercise_visuals/squat_contract.png'};
+    addTearDown(() => debugExerciseVisualAssets = null);
+    await pumpList(tester, const Size(393, 852));
+    await tester.tap(find.text('Squat'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final page = find.byType(ExerciseDetailPage);
+    expect(
+      find.descendant(of: page, matching: find.text('Squat')),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    // The answer is a 404 here: the picture must not stay once it is known.
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: page, matching: find.text('Squat')),
+      findsNothing,
+    );
+  });
+
   testWidgets('equipment chip filters the list', (tester) async {
     await pumpList(tester, const Size(393, 852));
     expect(find.widgetWithText(ChoiceChip, 'Máy tập'), findsNothing);
@@ -286,7 +335,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, 1);
       expect(
-        find.textContaining('Đếm được 4 lần, đã lưu trên máy'),
+        find.textContaining('Đếm được 4 lần, đã lưu vào Lịch sử'),
         findsOneWidget,
       );
       ScaffoldMessenger.of(tester.element(find.byType(ExerciseDetailPage)))

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -5,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -24,6 +27,9 @@ class _RenewalPageState extends State<RenewalPage> {
   MemberRegistration? _source;
   MemberPackage? _selected;
   RenewalQuote? _quote;
+
+  /// End date on the calendar while the next quote loads, so it does not flip back.
+  DateTime? _shownEnd;
   RenewalResult? _result;
   String? _requestKey;
   String? _error;
@@ -37,7 +43,7 @@ class _RenewalPageState extends State<RenewalPage> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({int? keepPackageId}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -54,10 +60,18 @@ class _RenewalPageState extends State<RenewalPage> {
         _hasPending = registrations.any(
           (item) => item.paymentStatus == 'ChoThanhToan',
         );
+        _selected = null;
+        _quote = null;
+        _shownEnd = null;
+        _result = null;
       });
-      if (_source != null && packages.isNotEmpty) {
+      // The server quotes nothing while a request is waiting; the yellow card already says so.
+      if (_source != null && packages.isNotEmpty && !_hasPending) {
         await _selectPackage(
-          packages.where((x) => x.name == _source!.packageName).firstOrNull ??
+          packages.where((x) => x.packageId == keepPackageId).firstOrNull ??
+              packages
+                  .where((x) => x.name == _source!.packageName)
+                  .firstOrNull ??
               packages.first,
         );
       }
@@ -84,7 +98,10 @@ class _RenewalPageState extends State<RenewalPage> {
         package.packageId,
       );
       if (mounted && _selected?.packageId == package.packageId) {
-        setState(() => _quote = quote);
+        setState(() {
+          _quote = quote;
+          _shownEnd = quote.endDate;
+        });
       }
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -127,6 +144,8 @@ class _RenewalPageState extends State<RenewalPage> {
       setState(() => _result = result);
       await _openQr(result);
     } on ApiException catch (error) {
+      // Refused: the price or the package changed since the quote, so show the current ones with the reason.
+      if (mounted) await _load(keepPackageId: package.packageId);
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) setState(() => _error = 'Không thể gửi yêu cầu gia hạn.');
@@ -135,16 +154,22 @@ class _RenewalPageState extends State<RenewalPage> {
     }
   }
 
-  Future<void> _openQr(RenewalResult result) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => PaymentQrPage(
-        apiClient: widget.apiClient,
-        paymentId: result.paymentId,
-        requestCode: result.paymentRequestCode,
-        amount: _quote!.totalAmount,
+  Future<void> _openQr(RenewalResult result) async {
+    // Read once: the route rebuilds while it closes, when the quote may already be cleared.
+    final amount = _quote!.totalAmount;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentQrPage(
+          apiClient: widget.apiClient,
+          paymentId: result.paymentId,
+          requestCode: result.paymentRequestCode,
+          amount: amount,
+        ),
       ),
-    ),
-  );
+    );
+    // Every way out of the QR page: the request is now pending, paid or cancelled, and only the server knows which.
+    if (mounted) await _load();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -166,6 +191,13 @@ class _RenewalPageState extends State<RenewalPage> {
                         FitStaggerEntrance(index: 0, child: _currentCard()),
                         const SizedBox(height: 24),
                         const FitSectionTitle('Gia hạn'),
+                        if (_source case final source?) ...[
+                          _endCalendar(
+                            _shownEnd ?? source.endDate,
+                            source.endDate,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         if (_hasPending)
                           FitStaggerEntrance(
                             index: 1,
@@ -312,6 +344,19 @@ class _RenewalPageState extends State<RenewalPage> {
     ),
   );
 
+  /// Tear-off calendar that flips from the current end date to the one just quoted.
+  Widget _endCalendar(DateTime end, DateTime current) {
+    double month(DateTime d) => d.year * 12.0 + d.month - 1;
+    return FitArt(
+      calendarScene(end.day),
+      value: month(end),
+      from: month(current),
+      // One leaf per month, 0.4 s each.
+      valueSeconds: 0.4 * (month(end) - month(current)).abs().clamp(1, 4),
+      valueCurve: Curves.linear,
+    );
+  }
+
   Widget _currentCard() {
     final source = _source;
     if (source == null) {
@@ -442,10 +487,7 @@ class _RenewalPageState extends State<RenewalPage> {
   }) => Row(
     children: [
       Expanded(
-        child: Text(
-          label,
-          style: total ? FitText.section15 : FitText.body14,
-        ),
+        child: Text(label, style: total ? FitText.section15 : FitText.body14),
       ),
       const SizedBox(width: 8),
       Flexible(
@@ -465,7 +507,7 @@ class _RenewalPageState extends State<RenewalPage> {
   );
 }
 
-class PaymentQrPage extends StatelessWidget {
+class PaymentQrPage extends StatefulWidget {
   const PaymentQrPage({
     super.key,
     required this.apiClient,
@@ -481,6 +523,47 @@ class PaymentQrPage extends StatelessWidget {
   final bool fromHistory;
 
   @override
+  State<PaymentQrPage> createState() => _PaymentQrPageState();
+}
+
+class _PaymentQrPageState extends State<PaymentQrPage> {
+  Timer? _poll;
+  String _status = 'ChoThanhToan';
+
+  bool get _pending => _status == 'ChoThanhToan';
+
+  @override
+  void initState() {
+    super.initState();
+    // The desk confirms while the member is standing there with this page open.
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    try {
+      final payments = await widget.apiClient.loadPayments();
+      if (!mounted) return;
+      final status =
+          payments
+              .where((x) => x.paymentId == widget.paymentId)
+              .firstOrNull
+              ?.status ??
+          'ThatBai';
+      if (status == _status) return;
+      if (status != 'ChoThanhToan') _poll?.cancel();
+      setState(() => _status = status);
+    } catch (_) {
+      /* Offline: the next tick tries again. */
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       child: Column(
@@ -492,21 +575,25 @@ class PaymentQrPage extends StatelessWidget {
               children: [
                 FitStaggerEntrance(
                   index: 0,
-                  child: Text(
-                    'Quét mã bằng ứng dụng ngân hàng để chuyển khoản',
-                    style: FitText.body14,
-                  ),
+                  child: Text(switch (_status) {
+                    'ChoThanhToan' =>
+                      'Quét mã bằng ứng dụng ngân hàng để chuyển khoản',
+                    'ThanhCong' => 'Quầy đã xác nhận nhận tiền, gói tập của bạn đã được ghi nhận.',
+                    _ => 'Yêu cầu này đã bị hủy. Nếu bạn đã chuyển khoản, hãy liên hệ quầy.',
+                  }, style: FitText.body14),
                 ),
                 const SizedBox(height: 16),
-                FitStaggerEntrance(
-                  index: 1,
-                  child: PaymentQrCard(
-                    apiClient: apiClient,
-                    paymentId: paymentId,
-                    requestCode: requestCode,
+                if (_pending) ...[
+                  FitStaggerEntrance(
+                    index: 1,
+                    child: PaymentQrCard(
+                      apiClient: widget.apiClient,
+                      paymentId: widget.paymentId,
+                      requestCode: widget.requestCode,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                ],
                 FitStaggerEntrance(
                   index: 2,
                   child: FitCard(
@@ -523,7 +610,7 @@ class PaymentQrPage extends StatelessWidget {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  fitMoney(amount),
+                                  fitMoney(widget.amount),
                                   style: FitText.number(34),
                                 ),
                               ),
@@ -531,7 +618,14 @@ class PaymentQrPage extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const FitStatusChip('Chờ xác nhận', tone: FitTone.warn),
+                        switch (_status) {
+                          'ChoThanhToan' => const FitStatusChip(
+                            'Chờ xác nhận',
+                            tone: FitTone.warn,
+                          ),
+                          'ThanhCong' => const FitStatusChip('Đã xác nhận'),
+                          _ => const FitStatusChip('Đã hủy', tone: FitTone.off),
+                        },
                       ],
                     ),
                   ),
@@ -542,33 +636,38 @@ class PaymentQrPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_pending)
+                        FitButton(
+                          label: 'Tôi đã chuyển khoản',
+                          kind: FitButtonKind.dark,
+                          onPressed: () {
+                            if (widget.fromHistory) {
+                              Navigator.pop(context);
+                            } else {
+                              Navigator.of(context).pushReplacement(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      HistoryPage(apiClient: widget.apiClient),
+                                ),
+                              );
+                            }
+                          },
+                        ),
                       FitButton(
-                        label: 'Tôi đã chuyển khoản',
-                        kind: FitButtonKind.dark,
-                        onPressed: () {
-                          if (fromHistory) {
-                            Navigator.pop(context);
-                          } else {
-                            Navigator.of(context).pushReplacement(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    HistoryPage(apiClient: apiClient),
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                      FitButton(
-                        label: 'Huỷ',
-                        kind: FitButtonKind.ghost,
+                        label: 'Đóng',
+                        kind: _pending
+                            ? FitButtonKind.ghost
+                            : FitButtonKind.dark,
                         onPressed: () => Navigator.pop(context),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Nhân viên xác nhận thanh toán sau khi nhận tiền. Nút trên không xác nhận giao dịch.',
-                        textAlign: TextAlign.center,
-                        style: FitText.label12,
-                      ),
+                      if (_pending) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'Nhân viên xác nhận thanh toán sau khi nhận tiền. Nút trên không xác nhận giao dịch.',
+                          textAlign: TextAlign.center,
+                          style: FitText.label12,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -613,9 +712,9 @@ class _PaymentQrCardState extends State<PaymentQrCard> {
           builder: (context, snapshot) {
             final Widget content;
             if (snapshot.hasError) {
-              content = SizedBox(
+              content = ConstrainedBox(
                 key: const ValueKey('qr-error'),
-                height: 210,
+                constraints: const BoxConstraints(minHeight: 210),
                 child: FitEmptyState(
                   icon: Icons.broken_image_outlined,
                   message: 'Không thể tải mã QR',

@@ -9,7 +9,7 @@
     </div>
 </div>
 
-<form asp-action="SetPin" method="post" class="fit-card form-card">
+<form asp-action="SetPin" method="post" class="fit-card form-card" data-submit-once>
     <input asp-for="UserId" type="hidden" />
     <input asp-for="UserName" type="hidden" />
     <div asp-validation-summary="ModelOnly" class="text-danger validation-summary"></div>

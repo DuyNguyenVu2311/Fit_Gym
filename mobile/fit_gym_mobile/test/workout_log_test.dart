@@ -169,8 +169,12 @@ void main() {
     );
     // Only Push-up supports the check in this session (Squat here has hoTroAI off).
     final button = find.byTooltip('Kiểm tra tư thế bằng AI');
+    await tester.scrollUntilVisible(
+      button,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(button, findsOneWidget);
-    await tester.ensureVisible(button);
     await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pump();
@@ -208,6 +212,24 @@ void main() {
     expect(server.deletes.single, '/api/member/training-sessions/3/sets/1/1');
   });
 
+  testWidgets('an added set can be removed again and folds away', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.text('Thêm hiệp').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reps-1-3')), findsOneWidget);
+    await tester.tap(find.text('Bớt hiệp').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Half folded: the count is already down, the row still closing.
+    expect(find.text('0/3'), findsWidgets);
+    expect(find.byKey(const ValueKey('reps-1-3')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reps-1-3')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('finishing shows the session summary', (tester) async {
     final server = await _pump(tester);
     await tester.tap(find.byKey(const ValueKey('done-1-1')));
@@ -219,7 +241,8 @@ void main() {
     );
     await tester.tap(find.text('Kết thúc buổi tập'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    // The numbers run up while the bar is lifted.
+    await tester.pumpAndSettle();
     expect(server.finishes, 1);
     expect(find.text('720 kg'), findsOneWidget);
     expect(find.text('30 phút'), findsOneWidget);
@@ -340,6 +363,18 @@ void main() {
     );
     expect(find.text('Thêm hiệp'), findsNothing);
     expect(find.text('Kết thúc buổi tập'), findsNothing);
+  });
+
+  testWidgets('ticked and warm-up rows stay readable and easy to hit', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('done-1-1')));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
   });
 
   testWidgets('logger fits a 360 px window', (tester) async {

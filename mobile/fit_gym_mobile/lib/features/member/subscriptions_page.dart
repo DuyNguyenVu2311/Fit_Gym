@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -115,6 +117,8 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
+        const FitArt(contractScene, seconds: 1.6),
+        const SizedBox(height: 16),
         FitEntrance(
           child: Wrap(
             spacing: 8,
@@ -299,7 +303,11 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${payment.status == 'ThanhCong' ? 'Đã thanh toán' : 'Chờ xác nhận'} · ${_method(payment.method)}',
+                      '${switch (payment.status) {
+                        'ThanhCong' => 'Đã thanh toán',
+                        'ChoThanhToan' => 'Chờ xác nhận',
+                        _ => 'Đã hủy',
+                      }} · ${_method(payment.method)}',
                       style: FitText.label12.copyWith(
                         color: payFg,
                         fontWeight: FontWeight.w500,
@@ -353,15 +361,17 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: FitText.label12, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          label,
+          style: FitText.label12,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         const SizedBox(height: 3),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: FitText.number(17, color: FitColors.t1),
-          ),
+          child: Text(value, style: FitText.number(17, color: FitColors.t1)),
         ),
       ],
     ),

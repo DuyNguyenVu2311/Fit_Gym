@@ -7,12 +7,13 @@ document.querySelectorAll('[data-sidebar-toggle]').forEach(button => {
 // Desk forms record an entry per submit: a double click or a scanner's double Enter must not record twice.
 document.addEventListener('submit', event => {
     const form = event.target;
-    if (!form.matches('[data-submit-once]')) return;
+    // defaultPrevented: client validation stopped this submit, so nothing was sent yet.
+    if (!form.matches('[data-submit-once]') || event.defaultPrevented) return;
     if (form.dataset.submitting) { event.preventDefault(); return; }
     form.dataset.submitting = '1';
     // Disable on the next tick: a button disabled now is dropped from the form data, losing its name/value
     // (e.g. the day pass "Thu tiền mặt" button carries PhuongThuc). The flag above already blocks a second submit.
-    setTimeout(() => form.querySelectorAll('button[type=submit]').forEach(button => { button.disabled = true; }), 0);
+    setTimeout(() => form.querySelectorAll('button:not([type=button])').forEach(button => { button.disabled = true; }), 0);
 });
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
@@ -59,6 +60,6 @@ window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     document.querySelectorAll('form[data-submit-once]').forEach(form => {
         delete form.dataset.submitting;
-        form.querySelectorAll('button[type=submit]').forEach(button => { button.disabled = false; });
+        form.querySelectorAll('button:not([type=button])').forEach(button => { button.disabled = false; });
     });
 });

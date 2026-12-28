@@ -112,12 +112,20 @@ internal static class CheckInAccountScenarios
                && await db.CaiDatHoiVien.AnyAsync(x => x.MaHoiVien == memberId && x.NgayHoanCheckIn == localToday),
             "Defer must persist NgayHoanCheckIn in SQL and suppress auto-prompt for today.");
 
+        // Without a known height the weight cannot be stored: a made-up height would feed the calorie estimate.
+        var noHeight = await progress.SaveDailyCheckInAsync(memberId, localToday,
+            new DailyCheckInInput(6.5m, 3, 2, ProgressRules.HealthTired, 3, 72.5m, []));
+        Ensure(!noHeight.Succeeded && noHeight.Error!.Contains("chiều cao")
+               && !await db.ChiSoCoThe.AnyAsync(x => x.MaHoiVien == memberId) && !await db.CheckInNghiNgoi.AnyAsync(x => x.MaHoiVien == memberId),
+            "A weight without any recorded height must be refused instead of storing an invented height.");
+        db.ChiSoCoThe.Add(new ChiSoCoThe { MaHoiVien = memberId, NgayDo = localToday.AddDays(-1), ChieuCaoCm = 168m, CanNangKg = 73m });
+        await db.SaveChangesAsync();
         var firstSave = await progress.SaveDailyCheckInAsync(memberId, localToday,
             new DailyCheckInInput(6.5m, 3, 2, ProgressRules.HealthTired, 3, 72.5m,
                 [new MuscleSorenessItem("Đùi trước", 4), new MuscleSorenessItem("Vai", 2)]));
         Ensure(firstSave.Succeeded && firstSave.Value!.ReduceLoad && firstSave.Value.AffectedGroups.Contains("Đùi trước"),
             "Daily check-in with muscle soreness 4 must save and advise reducing load on Đùi trước.");
-        Ensure(await db.ChiSoCoThe.AnyAsync(x => x.MaHoiVien == memberId && x.NgayDo == localToday && x.CanNangKg == 72.5m),
+        Ensure(await db.ChiSoCoThe.AnyAsync(x => x.MaHoiVien == memberId && x.NgayDo == localToday && x.CanNangKg == 72.5m && x.ChieuCaoCm == 168m),
             "Weight entered in daily check-in must be stored in CHI_SO_CO_THE for today.");
         Ensure(await db.CheckInDauCo.CountAsync(x => db.CheckInNghiNgoi.Any(c => c.MaCheckIn == x.MaCheckIn && c.MaHoiVien == memberId)) == 2,
             "Per-muscle soreness rows must be saved in CHECKIN_DAU_CO.");

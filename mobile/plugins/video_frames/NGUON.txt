@@ -1,0 +1,3 @@
+Copied unchanged from github.com/google/flutter-mediapipe, gallery/packages/video_frames,
+commit d05081bcb251583e36106c863dc1038e888b7328 (26/12/2026). Apache License 2.0, see LICENSE.
+Not on pub.dev, so it is kept here to build without that repository.

@@ -1,16 +1,31 @@
 @model FitGym.Application.Features.Warehouse.SaleDetail
 @using FitGym.Application.Features.Registrations
 @using FitGym.Application.Features.Warehouse
+@inject FitGym.Application.Features.Organization.IOrganizationService OrganizationService
 @{
     ViewData["Title"] = $"Đơn BH-{Model.MaPhieu:D6}";
     var pending = Model.TrangThai == DocumentStatuses.PendingPayment;
+    var confirmed = Model.TrangThai == DocumentStatuses.Confirmed;
+    var org = await OrganizationService.GetAsync();
 }
 <div class="work-page">
+    <div class="print-only receipt-header">
+        <strong>@(org?.OrganizationName ?? "Fit_Gym")</strong>
+        @if (!string.IsNullOrWhiteSpace(org?.SiteAddress)) { <div>@org.SiteAddress</div> }
+        @if (!string.IsNullOrWhiteSpace(org?.Phone)) { <div>ĐT: @org.Phone</div> }
+        <div class="receipt-title">BIÊN LAI BÁN HÀNG</div>
+    </div>
     <div class="page-heading work-heading">
         <div>
             <h1>Đơn BH-@Model.MaPhieu.ToString("D6")</h1>
         </div>
-        <a class="btn btn-outline-dark" asp-action="Index"><svg class="icon"><use href="#i-plus" /></svg>Đơn mới</a>
+        <div class="d-flex gap-2 no-print">
+            @if (confirmed)
+            {
+                <button class="btn btn-outline-secondary" type="button" onclick="window.print()">In biên lai</button>
+            }
+            <a class="btn btn-outline-dark" asp-action="Index"><svg class="icon"><use href="#i-plus" /></svg>Đơn mới</a>
+        </div>
     </div>
 
     @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status"><svg class="icon"><use href="#i-success" /></svg><span>@success</span></div> }

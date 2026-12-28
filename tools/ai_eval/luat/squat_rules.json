@@ -1,5 +1,5 @@
 {
-  "version": "luat-1.0",
+  "version": "luat-1.4",
   "note": "Bản chép phản hồi GET /api/member/exercises/{id}/ai-rules của Squat. Nguồn thật là SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI); TrainingFunctionalTests báo lỗi khi file này lệch SQL. Dùng cho tools/ai_eval và test Flutter.",
   "minFaultReps": 2,
   "setupHint": "Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.",
@@ -7,8 +7,8 @@
   "minVisibility": 0.5,
   "smoothWindow": 3,
   "missingSeconds": 1.0,
-  "standAboveDeg": 160,
-  "downBelowDeg": 110,
+  "standAboveDeg": 150,
+  "downBelowDeg": 140,
   "rules": [
     {
       "code": "SQ-DEPTH",
@@ -16,9 +16,10 @@
       "metric": "minKneeDeg",
       "unit": "°",
       "pass": {
-        "max": 100
+        "max": 115
       },
       "severity": 2,
+      "hint": false,
       "advice": "Ngồi hông ra sau, xuống đến khi đùi gần song song với sàn.",
       "good": "Độ sâu đạt ở mọi lần.",
       "fixes": [
@@ -47,6 +48,7 @@
         "max": 50
       },
       "severity": 2,
+      "hint": false,
       "advice": "Ưỡn ngực, nhìn thẳng phía trước, siết bụng trước khi xuống.",
       "good": "Thân người giữ thẳng tốt.",
       "fixes": [
@@ -72,11 +74,13 @@
       "metric": "heelRiseRatio",
       "unit": "",
       "pass": {
-        "max": 0.015
+        "max": 0.12
       },
       "severity": 1,
+      "hint": false,
+      "withCode": "SQ-KNEE-FORWARD",
       "advice": "Dồn lực qua gót chân, giữ cả bàn chân chạm sàn.",
-      "good": "Gót chân giữ chạm sàn.",
+      "good": "Không thấy gót chân nhấc rõ.",
       "fixes": [
         {
           "exerciseId": 237,
@@ -96,6 +100,7 @@
         "min": 0.8
       },
       "severity": 1,
+      "hint": true,
       "advice": "Xuống chậm hơn, kiểm soát nhịp trong khoảng 2 giây.",
       "good": "Nhịp xuống có kiểm soát.",
       "fixes": []
@@ -109,8 +114,65 @@
         "max": 15
       },
       "severity": 1,
+      "hint": false,
       "advice": "Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.",
       "good": "Độ sâu đều trong cả hiệp.",
+      "fixes": []
+    },
+    {
+      "code": "SQ-KNEE-FORWARD",
+      "name": "Đầu gối đẩy tới trước nhiều",
+      "metric": "shinLeanDeg",
+      "unit": "°",
+      "pass": {
+        "max": 30
+      },
+      "severity": 1,
+      "hint": true,
+      "advice": "Đẩy hông ra sau trước khi gập gối, giữ trọng tâm ở giữa bàn chân.",
+      "good": "Đầu gối không đẩy tới trước quá nhiều.",
+      "fixes": []
+    },
+    {
+      "code": "SQ-STANCE",
+      "name": "Chân chưa rộng bằng vai",
+      "metric": "stanceWidthRatio",
+      "unit": "",
+      "pass": {
+        "min": 0.85
+      },
+      "severity": 1,
+      "hint": true,
+      "advice": "Mở hai bàn chân rộng bằng hoặc nhỉnh hơn vai một chút, mũi chân hơi chếch ra ngoài.",
+      "good": "Khoảng cách hai bàn chân ổn định.",
+      "fixes": []
+    },
+    {
+      "code": "SQ-VALGUS",
+      "name": "Đầu gối chụm vào trong",
+      "metric": "kneeValgusRatio",
+      "unit": "",
+      "pass": {
+        "min": 0.82
+      },
+      "severity": 2,
+      "hint": true,
+      "advice": "Chủ động mở gối theo hướng mũi chân khi xuống và đẩy lên.",
+      "good": "Đầu gối giữ thẳng trục, không chụm vào trong.",
+      "fixes": []
+    },
+    {
+      "code": "SQ-DEPTH-MORE",
+      "name": "Có thể xuống sâu hơn",
+      "metric": "minKneeDeg",
+      "unit": "°",
+      "pass": {
+        "max": 100
+      },
+      "severity": 1,
+      "hint": true,
+      "advice": "Nếu gót vẫn chạm sàn và không đau, xuống thêm đến khi đùi gần song song với sàn.",
+      "good": "Độ sâu đạt ở mọi lần.",
       "fixes": []
     }
   ]

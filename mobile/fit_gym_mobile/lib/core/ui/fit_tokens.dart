@@ -1,54 +1,54 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
-/// Shared Fit_Gym Volt Track tokens (docs/design/demo_1912/index.html).
-/// Warm-slate gym neutrals (#F4F5F2, #0B0D10) and volt lime (#C6F432) accent.
+/// Shared Fit_Gym Cobalt Athletic tokens (WCAG AA >= 4.5:1).
+/// Cool-slate gym neutrals (#F6F8FB, #0B1120) and Cobalt Blue (#1D4ED8 / #38BDF8) accent.
 /// Plate colors are for data (muscle maps, charts) only, never for chrome.
 class FitColors {
   const FitColors._();
 
-  static const bg = Color(0xFFF4F5F2);
+  static const bg = Color(0xFFF6F8FB);
   static const card = Color(0xFFFFFFFF);
-  static const raised = Color(0xFFEAECE7);
-  static const line = Color(0xFFDCDDDA);
+  static const raised = Color(0xFFEDF1F7);
+  static const line = Color(0xFFDCE3ED);
   // Input outlines need 3:1 against card and page (WCAG 1.4.11); `line` is for dividers only.
-  static const fieldLine = Color(0xFF5B636E);
-  static const t1 = Color(0xFF111418);
-  static const t2 = Color(0xFF4B525C);
-  static const t3 = Color(0xFF5B636E);
+  static const fieldLine = Color(0xFF526075);
+  static const t1 = Color(0xFF0F172A);
+  static const t2 = Color(0xFF475569);
+  static const t3 = Color(0xFF64748B);
 
-  // Dark surfaces (login, hero bands, tab bar, featured dark cards).
-  static const darkBg = Color(0xFF0B0D10);
-  static const darkCard = Color(0xFF14181F);
-  static const darkInput = Color(0xFF1B212B);
-  static const darkLine = Color(0xFF262E3B);
-  static const onDark = Color(0xFFF5F7F4);
-  static const onDarkMuted = Color(0xFFA1A9B3);
-  static const onDarkFaint = Color(0xFF8B949E);
+  // Dark surfaces (login, hero bands, featured dark cards).
+  static const darkBg = Color(0xFF0B1120);
+  static const darkCard = Color(0xFF111827);
+  static const darkInput = Color(0xFF1E293B);
+  static const darkLine = Color(0xFF263348);
+  static const onDark = Color(0xFFF8FAFC);
+  static const onDarkMuted = Color(0xFF94A3B8);
+  static const onDarkFaint = Color(0xFF64748B);
 
-  // Volt accent for primary CTAs and dark-surface highlights.
-  static const volt = Color(0xFFC6F432);
-  static const voltPressed = Color(0xFFB4E122);
-  static const onVolt = Color(0xFF0B0D10);
+  // Bright Cobalt-Sky accent for dark-surface CTAs & highlights (10.1:1 on darkBg).
+  static const volt = Color(0xFF38BDF8);
+  static const voltPressed = Color(0xFF0EA5E9);
+  static const onVolt = Color(0xFF0B1120);
 
-  // Light-surface accent (WCAG AA 8.73:1 on white) for text/icons on light cards.
-  static const accent = Color(0xFF365314);
-  static const accentPressed = Color(0xFF2A4110);
+  // Light-surface Cobalt accent (WCAG AA 6.7:1 on white) for primary buttons, active tabs & ink.
+  static const accent = Color(0xFF1D4ED8);
+  static const accentPressed = Color(0xFF1E40AF);
   static const onAccent = Color(0xFFFFFFFF);
-  static const accentSoft = Color(0xFFECF8BF);
+  static const accentSoft = Color(0xFFDBEAFE);
 
-  static const negative = Color(0xFFB91C1C);
+  static const negative = Color(0xFFDC2626);
   static const negativeSoft = Color(0xFFFEE2E2);
-  static const positive = Color(0xFF166534);
-  static const positiveSoft = Color(0xFFDCFCE7);
-  static const warn = Color(0xFF9A3412);
-  static const warnSoft = Color(0xFFFFEDD5);
+  static const positive = Color(0xFF059669);
+  static const positiveSoft = Color(0xFFD1FAE5);
+  static const warn = Color(0xFFB45309);
+  static const warnSoft = Color(0xFFFEF3C7);
 
   static const plateRed = Color(0xFFD63B12);
   static const plateBlue = Color(0xFF2563EB);
   static const plateYellow = Color(0xFFF2B200);
   static const plateGreen = Color(0xFF16A34A);
-  static const plateOff = Color(0xFFDCDDDA);
+  static const plateOff = Color(0xFFDCE3ED);
 }
 
 class FitText {

@@ -63,6 +63,7 @@ class _HomeTabState extends State<HomeTab> {
   ProgressInsights? _insights;
   DailyCheckInToday? _dailyCheckIn;
   bool _promptedDailyCheckIn = false;
+  late final AppLifecycleListener _lifecycle;
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
   DateTime get _weekStart =>
@@ -71,10 +72,23 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void initState() {
     super.initState();
+    // The desk may have confirmed a payment while the app was in the background.
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _load();
+        _loadExtras();
+      },
+    );
     _load();
     _loadOnboarding();
     _loadExtras();
     _loadInsights();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   // Optional: a failure only hides the rest check-in button on today's card.
@@ -116,7 +130,17 @@ class _HomeTabState extends State<HomeTab> {
         }
       },
     );
-    if (advice == null || !mounted) return;
+    if (advice == null) {
+      // Back or a tap outside counts as "Để sau", or the sheet reopens on every visit.
+      if (_dailyCheckIn?.shouldPrompt ?? false) {
+        try {
+          await widget.apiClient.deferDailyCheckIn();
+        } catch (_) {}
+        if (mounted) await _loadInsights();
+      }
+      return;
+    }
+    if (!mounted) return;
     showRecoveryAdviceSnackBar(context, advice);
     await _loadInsights();
   }
@@ -222,7 +246,7 @@ class _HomeTabState extends State<HomeTab> {
         .toList();
 
     return RefreshIndicator(
-      onRefresh: () => Future.wait([_load(), _loadInsights()]),
+      onRefresh: () => Future.wait([_load(), _loadInsights(), _loadExtras()]),
       child: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
@@ -334,7 +358,7 @@ class _HomeTabState extends State<HomeTab> {
                 Text(
                   checkedIn && checkIn != null
                       ? 'Ngủ ${fmtNumber(checkIn.sleepHours)} giờ · $healthLabel'
-                      : 'Cập nhật cân nặng, giấc ngủ, mỏi cơ',
+                      : 'Cân nặng, giấc ngủ, mỏi cơ',
                   style: FitText.caption13,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -529,7 +553,9 @@ class _HomeTabState extends State<HomeTab> {
                             _haptic();
                             (widget.onOpenNotices?.call() ??
                                 _push(
-                                  NotificationsPage(apiClient: widget.apiClient),
+                                  NotificationsPage(
+                                    apiClient: widget.apiClient,
+                                  ),
                                 ));
                           },
                           icon: const Icon(
@@ -544,14 +570,23 @@ class _HomeTabState extends State<HomeTab> {
                 ),
                 const SizedBox(height: 18),
               ],
-              Text(
-                'Chào $name',
-                style: FitText.title22.copyWith(color: FitColors.onAccent),
+              FitStaggerEntrance(
+                offsetY: 10,
+                child: Text(
+                  'Chào $name',
+                  style: FitText.title22.copyWith(color: FitColors.onAccent),
+                ),
               ),
               const SizedBox(height: 4),
-              Text(
-                '${fitWeekdayLong(today.weekday)}, ${fitShortDate(today)}',
-                style: FitText.caption13.copyWith(color: FitColors.onDarkMuted),
+              FitStaggerEntrance(
+                index: 2,
+                offsetY: 0,
+                child: Text(
+                  '${fitWeekdayLong(today.weekday)}, ${fitShortDate(today)}',
+                  style: FitText.caption13.copyWith(
+                    color: FitColors.onDarkMuted,
+                  ),
+                ),
               ),
               const SizedBox(height: 20),
               _membershipCard(),
@@ -566,16 +601,13 @@ class _HomeTabState extends State<HomeTab> {
     final data = _data!;
     final sub = data.subscription;
     if (sub != null) {
-      final left = fitDaysLeft(sub.endDate, _today);
-      final visits = data.checkIns
-          .where(
-            (x) =>
-                x.registrationId == sub.registrationId &&
-                x.status == 'ThanhCong',
-          )
-          .length;
+      final end = sub.effectiveEndDate ?? sub.endDate;
+      final left = fitDaysLeft(end, _today);
+      final visits = data.checkIns.where((x) => x.status == 'ThanhCong').length;
+      final next = data.nextPackageText;
       return FitStaggerEntrance(
-        index: 0,
+        index: 3,
+        offsetY: 48,
         child: FitCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -592,9 +624,7 @@ class _HomeTabState extends State<HomeTab> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  left <= 7
-                      ? const FitStatusChip('Sắp hết hạn', tone: FitTone.warn)
-                      : const FitStatusChip('Đang hiệu lực'),
+                  data.packageChip(left),
                 ],
               ),
               const SizedBox(height: 12),
@@ -604,21 +634,38 @@ class _HomeTabState extends State<HomeTab> {
                 child: Row(
                   children: [
                     _cardStat(
-                      '$visits',
-                      'Lượt vào',
-                      valueColor: visits > 0 ? FitColors.accent : null,
+                      FitCountUp(
+                        visits,
+                        style: FitText.number(
+                          30,
+                          color: visits > 0 ? FitColors.accent : null,
+                        ),
+                      ),
+                      'Lượt vào 30 ngày',
                     ),
                     const VerticalDivider(width: 24),
                     _cardStat(
-                      '$left',
+                      FitCountUp(
+                        left,
+                        style: FitText.number(
+                          30,
+                          color: data.nearExpiry(left) ? FitColors.warn : null,
+                        ),
+                      ),
                       'Ngày còn lại',
-                      valueColor: left <= 7 ? FitColors.warn : null,
                     ),
                     const VerticalDivider(width: 24),
-                    _cardStat(fitShortDate(sub.endDate), 'Ngày hết hạn'),
+                    _cardStat(
+                      Text(fitShortDate(end), style: FitText.number(30)),
+                      'Ngày hết hạn',
+                    ),
                   ],
                 ),
               ),
+              if (next != null) ...[
+                const SizedBox(height: 12),
+                Text(next, style: FitText.caption13),
+              ],
             ],
           ),
         ),
@@ -629,7 +676,7 @@ class _HomeTabState extends State<HomeTab> {
         ? 'Chờ nhân viên xác nhận thanh toán'
         : data.subscriptions.isEmpty
         ? 'Chưa có gói tập'
-        : 'Gói tập đã hết hạn';
+        : data.nextPackageText ?? 'Gói tập đã hết hạn';
     return FitStaggerEntrance(
       index: 0,
       child: FitCard(
@@ -656,14 +703,11 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _cardStat(String value, String label, {Color? valueColor}) => Expanded(
+  Widget _cardStat(Widget value, String label) => Expanded(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(value, style: FitText.number(30, color: valueColor)),
-        ),
+        FittedBox(fit: BoxFit.scaleDown, child: value),
         const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -697,17 +741,19 @@ class _HomeTabState extends State<HomeTab> {
       ),
     ];
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return FitStaggerEntrance(
-      index: 1,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final item in items)
-            Expanded(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, item) in items.indexed)
+          Expanded(
+            child: FitStaggerEntrance(
+              index: i + 3,
+              offsetY: 16,
               child: Semantics(
                 button: true,
                 label: item.label,
                 excludeSemantics: true,
+                onTap: item.onTap,
                 child: FitHapticPress(
                   enabled: true,
                   scale: 0.95,
@@ -755,8 +801,8 @@ class _HomeTabState extends State<HomeTab> {
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
@@ -975,13 +1021,15 @@ class _HomeTabState extends State<HomeTab> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                ExerciseVisualThumb(
-                  exerciseName: first?.name ?? '',
-                  size: 104,
-                  fallback: BodyMapImage(
-                    fills: highlight(groups, musclePrimary),
-                    side: preferredSide(groups),
-                    height: 140,
+                FitZoomIn(
+                  child: ExerciseVisualThumb(
+                    exerciseName: first?.name ?? '',
+                    size: 104,
+                    fallback: BodyMapImage(
+                      fills: highlight(groups, musclePrimary),
+                      side: preferredSide(groups),
+                      height: 140,
+                    ),
                   ),
                 ),
               ],
@@ -1104,8 +1152,9 @@ class _HomeTabState extends State<HomeTab> {
     final done = week.where((x) => x.completed).length;
     final total = week.length;
     final ratio = total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-    final ringColor =
-        total > 0 && done >= total ? FitColors.positive : FitColors.accent;
+    final ringColor = total > 0 && done >= total
+        ? FitColors.positive
+        : FitColors.accent;
     return FitStaggerEntrance(
       index: 3,
       child: Semantics(
@@ -1134,10 +1183,7 @@ class _HomeTabState extends State<HomeTab> {
                   children: [
                     Text('Tuần này', style: FitText.label12),
                     const SizedBox(height: 2),
-                    Text(
-                      '$done trên $total buổi',
-                      style: FitText.section15,
-                    ),
+                    Text('$done trên $total buổi', style: FitText.section15),
                     if (total > 0) ...[
                       const SizedBox(height: 8),
                       PlateRow(

@@ -137,7 +137,7 @@ public sealed class MemberAccountsController(IMemberService members, MemberAccou
         var member = await members.GetAsync(model.MemberId, cancellationToken);
         if (member is null) return NotFound();
         model.MemberName = member.HoTen;
-        if (string.IsNullOrWhiteSpace(model.UserName)) model.UserName = member.SoDienThoai;
+        model.UserName = member.SoDienThoai.Trim(); // the form shows it read-only, but a posted value must not win
 
         var useDefault = model.UseDefaultPassword || string.IsNullOrWhiteSpace(model.Password);
         if (!useDefault)

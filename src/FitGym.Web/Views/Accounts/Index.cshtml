@@ -8,7 +8,20 @@
     <div>
         <h1>Tài khoản & nhân viên</h1>
     </div>
-    <a class="btn btn-fitgym" asp-action="Create">Tạo tài khoản</a>
+    <div class="d-flex flex-wrap gap-2">
+        <form asp-action="UnlockStaffDesk" method="post" class="m-0">
+            @Html.AntiForgeryToken()
+            @if (Model.LockedStaffDeskCount > 0)
+            {
+                <button class="btn btn-warning" type="submit">Mở khóa quầy Nhân viên (@Model.LockedStaffDeskCount đang khóa)</button>
+            }
+            else
+            {
+                <button class="btn btn-outline-secondary" type="submit" title="Đặt lại bộ đếm sai mã của quầy Nhân viên">Mở khóa quầy Nhân viên (0 khóa)</button>
+            }
+        </form>
+        <a class="btn btn-fitgym" asp-action="Create">Tạo tài khoản</a>
+    </div>
 </div>
 
 

@@ -5,6 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart' hide BodyFigure;
 import '../../core/ui/body_map_image.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -112,6 +114,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _saving = false;
   OnboardingProfile? _ready;
 
+  /// Plays once a goal or a body metric is saved, just before the page closes.
+  Widget? _savedArt;
+
   String get _step => widget.steps[_i];
   bool get _last => _i == widget.steps.length - 1;
   bool get _multi => widget.steps.length > 1;
@@ -206,9 +211,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (!mounted) return;
       if (widget.firstRun) {
         setState(() => _ready = profile);
-      } else {
-        Navigator.pop(context, true);
+        return;
       }
+      final art = _artFor(profile);
+      if (art != null && !MediaQuery.disableAnimationsOf(context)) {
+        setState(() => _savedArt = art);
+        await artDone(context, 1.4);
+      }
+      _close();
     } on ApiException catch (e) {
       _snack(e.message);
     } catch (_) {
@@ -217,6 +227,58 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  /// Closes a saved edit; the drawing may be tapped away before it ends.
+  void _close() {
+    if (mounted && ModalRoute.of(context)!.isCurrent) {
+      Navigator.pop(context, true);
+    }
+  }
+
+  Widget? _artFor(OnboardingProfile profile) {
+    if (widget.steps.contains('goal')) {
+      return const FitArt(aimScene, seconds: 1.4);
+    }
+    if (!widget.steps.any(
+      const {'height', 'weight', 'targetWeight'}.contains,
+    )) {
+      return null;
+    }
+    return FitArt(
+      rulerScene((profile.answers['heightCm'] as num? ?? 0).toDouble()),
+      seconds: 1.4, // the height stays readable for a moment
+      stripe: false,
+      board: const Size(334, 212),
+      child: (context, _) => const Center(
+        child: BodyMapImage(fills: {}, side: BodySide.front, height: 196),
+      ),
+    );
+  }
+
+  Widget _savedView(Widget art) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: _close,
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          art,
+          const SizedBox(height: 20),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              widget.steps.contains('goal')
+                  ? 'Đã lưu mục tiêu tập'
+                  : 'Đã lưu chỉ số cơ thể',
+              style: FitText.title22,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 
   void _snack(String message) {
     if (!mounted) return;
@@ -238,7 +300,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !widget.firstRun || _ready != null,
+    canPop: _savedArt == null && (!widget.firstRun || _ready != null),
+    // Back while the saved picture plays still tells the opener to reload.
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped && _savedArt != null) _close();
+    },
     child: Scaffold(
       body: SafeArea(
         child: FitStateSwitcher(
@@ -246,6 +312,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ? KeyedSubtree(
                   key: const ValueKey('onboarding-ready'),
                   child: _readyView(_ready!),
+                )
+              : _savedArt != null
+              ? KeyedSubtree(
+                  key: const ValueKey('onboarding-saved'),
+                  child: _savedView(_savedArt!),
                 )
               : KeyedSubtree(
                   key: const ValueKey('onboarding-question'),
@@ -569,6 +640,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onPressed,
       child: Tooltip(
         message: label,
         child: FitHapticPress(
@@ -781,6 +853,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _schedule() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      FitArt(
+        targetScene,
+        seconds: 1.1,
+        value: ((_a['daysPerWeek'] as num?) ?? 0).toDouble(),
+        valueSeconds: 0.3,
+        replay: _a['daysPerWeek'],
+      ),
+      const SizedBox(height: 20),
       Text('Số buổi mỗi tuần', style: FitText.section15),
       const SizedBox(height: 10),
       Wrap(
@@ -905,7 +985,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 final nav = Navigator.of(context);
                 await nav.push(
                   MaterialPageRoute<bool>(
-                    builder: (_) => PlanPreviewPage(apiClient: widget.apiClient),
+                    builder: (_) =>
+                        PlanPreviewPage(apiClient: widget.apiClient),
                   ),
                 );
                 nav.pop(true);

@@ -39,10 +39,12 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
   _Step _step = _Step.consent;
   String? _error;
   bool _cameraOn = false;
+  bool _cameraReady = false;
 
   @override
   void dispose() {
     _sub?.cancel();
+    _cameraReady = false;
     if (_cameraOn) unawaited(_source.stop());
     super.dispose();
   }
@@ -52,6 +54,7 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
     setState(() {
       _step = _Step.scanning;
       _error = null;
+      _cameraReady = false;
     });
     _sub ??= _source.signals.listen((s) {
       if (!mounted || _step != _Step.scanning) return;
@@ -61,11 +64,17 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
     });
     try {
       await _source.start();
+      if (!mounted) {
+        await _source.stop();
+        return;
+      }
       _cameraOn = true;
+      setState(() => _cameraReady = true);
     } catch (e) {
       if (mounted) {
         setState(() {
           _step = _Step.failed;
+          _cameraReady = false;
           _error = e is StateError ? e.message : '$e';
         });
       }
@@ -81,6 +90,7 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
         await Future<void>.delayed(const Duration(milliseconds: 300));
         images.add(await _source.capture());
       }
+      if (mounted) setState(() => _cameraReady = false);
       await _source.stop();
       _cameraOn = false;
       await widget.apiClient.enrollFace(images);
@@ -93,14 +103,15 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
   }
 
   void _fail(String message) {
-    if (_cameraOn) unawaited(_source.stop());
-    _cameraOn = false;
     if (mounted) {
       setState(() {
         _step = _Step.failed;
+        _cameraReady = false;
         _error = message;
       });
     }
+    if (_cameraOn) unawaited(_source.stop());
+    _cameraOn = false;
   }
 
   @override
@@ -213,7 +224,7 @@ class _FaceEnrollPageState extends State<FaceEnrollPage> {
   ];
 
   List<Widget> _camera() {
-    final preview = _source.preview();
+    final preview = _cameraReady ? _source.preview() : null;
     final s = _last;
     final held = s != null && s.faces == 1;
     final hint = _step == _Step.saving

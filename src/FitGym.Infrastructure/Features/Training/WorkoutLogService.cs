@@ -177,6 +177,14 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
         var codes = faults.Select(f => f.Code.Trim()).ToList();
         if (await db.DanhMucLoiAI.CountAsync(x => codes.Contains(x.MaLoi), cancellationToken) != codes.Count)
             return OperationResult<int>.Failure("Mã lỗi tư thế không có trong danh mục.");
+        var reps = input.RepDetails ?? [];
+        if (reps.Count > 0 && (reps.Count != input.Reps || reps.Where((r, i) => r.Index != i + 1).Any()))
+            return OperationResult<int>.Failure("Chi tiết từng lần không khớp số lần đếm được.");
+        if (reps.Any(r => r.KneeDeg is < 0 or > 180 || r.TorsoDeg is < 0 or > 180 || r.HeelRise is < 0 or > 9 || r.ShinDeg is < 0 or > 90 || r.DescentSeconds is < 0 or > 900))
+            return OperationResult<int>.Failure("Số đo của một lần tập không hợp lệ.");
+        if (await RepFaultErrorAsync(reps, faults, cancellationToken) is { } mismatch) return OperationResult<int>.Failure(mismatch);
+        if (input.PainArea is not null && !FormFeedback.PainAreas.Contains(input.PainArea) || input.TiredArea is not null && !FormFeedback.TiredAreas.Contains(input.TiredArea))
+            return OperationResult<int>.Failure("Câu trả lời sau hiệp tập không hợp lệ.");
         var row = new KetQuaPhanTichAI
         {
             MaBuoiTap = sessionId,
@@ -190,11 +198,38 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             NhanXet = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim(),
             PhienBanMoHinh = input.ModelVersion.Trim(),
             NgayPhanTich = DateTime.UtcNow,
-            ChiTietLoi = faults.Select(f => new ChiTietLoiAI { MaLoi = f.Code.Trim(), SoLanLoi = f.Count }).ToList()
+            NoiDau = input.PainArea,
+            NoiMoi = input.TiredArea,
+            ChiTietLoi = faults.Select(f => new ChiTietLoiAI { MaLoi = f.Code.Trim(), SoLanLoi = f.Count }).ToList(),
+            ChiTietLanTap = reps.Select(r => new ChiTietLanTapAI
+            {
+                LanThu = r.Index,
+                GocGoi = Math.Round(r.KneeDeg, 1),
+                GocThan = r.TorsoDeg is null ? null : Math.Round(r.TorsoDeg.Value, 1),
+                TiLeNhacGot = r.HeelRise is null ? null : Math.Round(r.HeelRise.Value, 4),
+                GocOngChan = r.ShinDeg is null ? null : Math.Round(r.ShinDeg.Value, 1),
+                GiayXuong = r.DescentSeconds is null ? null : Math.Round(r.DescentSeconds.Value, 2),
+                Dat = r.Passed,
+                Loi = (r.Faults ?? []).Select(code => new LoiTungLanAI { MaLoi = code }).ToList()
+            }).ToList()
         };
         db.KetQuaPhanTichAI.Add(row);
         await db.SaveChangesAsync(cancellationToken);
         return OperationResult<int>.Success(row.MaPhanTich);
+    }
+
+    /// <summary>What was found in each rep must agree with its Passed flag and with the totals per rule; null when it does or when nothing was sent.</summary>
+    private async Task<string?> RepFaultErrorAsync(IReadOnlyList<AiRepMeasure> reps, IReadOnlyList<AiFaultCount> totals, CancellationToken cancellationToken)
+    {
+        if (reps.All(r => r.Faults is null)) return null;
+        var rules = await db.DanhMucLoiAI.AsNoTracking().ToDictionaryAsync(x => x.MaLoi, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        if (reps.Any(r => r.Faults is null || r.Faults.Any(c => c is null || !rules.ContainsKey(c)) || r.Faults.Distinct().Count() != r.Faults.Count))
+            return "Mã lỗi của một lần tập không hợp lệ hoặc bị lặp.";
+        if (reps.Any(r => r.Passed != r.Faults!.All(c => rules[c].LaGoiY))) return "Lần đạt hay không đạt không khớp lỗi của lần đó.";
+        var perRep = reps.SelectMany(r => r.Faults!).GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count());
+        // depthLossDeg compares the ends of the set, so no single rep carries it.
+        var perSet = totals.Where(t => rules[t.Code.Trim()].ChiSo != "depthLossDeg" && t.Count > 0).ToDictionary(t => t.Code.Trim(), t => t.Count);
+        return perRep.Count == perSet.Count && perRep.All(x => perSet.GetValueOrDefault(x.Key) == x.Value) ? null : "Số lần lỗi không khớp chi tiết từng lần.";
     }
 
     public async Task<AiRuleSet?> AiRulesAsync(int exerciseId, CancellationToken cancellationToken = default)
@@ -213,7 +248,7 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
             config.GiayMatKhung, config.GocDung, config.GocXuong, config.SoRepLoiToiThieu,
             rules.Select(r => new AiRule(r.MaLoi, r.TenLoi, r.ChiSo, r.DonVi, r.NguongMin, r.NguongMax, r.MucDo, r.LoiKhuyen, r.CauDat,
                 r.ChiSoGoc, r.SoRepGop, r.SoRepToiThieu, r.NguonThamKhao,
-                fixes.Where(f => f.MaLoi == r.MaLoi).Select(f => f.Fix).ToList())).ToList());
+                fixes.Where(f => f.MaLoi == r.MaLoi).Select(f => f.Fix).ToList(), r.LaGoiY, r.MaLoiKem)).ToList());
     }
 
     public async Task<OperationResult<int>> AddCorrectiveAsync(int memberId, string faultCode, int exerciseId, DateTime today, CancellationToken cancellationToken = default)
@@ -237,10 +272,14 @@ public sealed class WorkoutLogService(FitGymDbContext db) : IWorkoutLogService
 
     public async Task<IReadOnlyList<AnalysisRecord>> AnalysesAsync(int memberId, int take, CancellationToken cancellationToken = default) =>
         await (from a in db.KetQuaPhanTichAI.AsNoTracking()
-               join s in OwnedSessions(memberId) on a.MaBuoiTap equals s.MaBuoiTap
+               // Left join: a practice run has no session and belongs to the member directly.
+               join o in OwnedSessions(memberId) on a.MaBuoiTap equals (int?)o.MaBuoiTap into owned
+               from s in owned.DefaultIfEmpty()
                join e in db.BaiTap.AsNoTracking() on a.MaBaiTap equals e.MaBaiTap
+               where s != null || a.MaHoiVien == memberId
                orderby a.NgayPhanTich descending, a.MaPhanTich descending
-               select new AnalysisRecord(a.MaPhanTich, s.MaBuoiTap, s.NgayTap, a.NgayPhanTich, a.MaBaiTap, e.TenBaiTap, a.SoLanDemDuoc, a.DoTinCay, a.NhanXet))
+               select new AnalysisRecord(a.MaPhanTich, a.MaBuoiTap, s == null ? null : s.NgayTap, a.NgayPhanTich, a.MaBaiTap, e.TenBaiTap, a.SoLanDemDuoc, a.DoTinCay, a.NhanXet,
+                   a.ChiTietLanTap.Any() ? a.ChiTietLanTap.Count(r => r.Dat) : null, a.NoiDau, a.NoiMoi, a.PhienBanMoHinh))
             .Take(Math.Clamp(take, 1, 100)).ToListAsync(cancellationToken);
 
     private sealed record SetRow(int SessionId, DateTime Date, int ExerciseId, string Name, string Group, bool UsesWeight,

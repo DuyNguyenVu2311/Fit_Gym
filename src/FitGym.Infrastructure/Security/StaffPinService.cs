@@ -195,6 +195,66 @@ public sealed class StaffPinService(
         return !lastClose.HasValue || lastClose.Value < lastLogin.Value;
     }
 
+    public async Task<int> CountLockedDesksAsync(string role, CancellationToken cancellationToken = default)
+    {
+        if (!FitGymRoles.All.Contains(role, StringComparer.Ordinal))
+            return 0;
+
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var lookback = utcNow - StaffPinRules.Window - StaffPinRules.LockDuration - TimeSpan.FromMinutes(1);
+        var recentByIp = await db.NhatKyDangNhap.AsNoTracking()
+            .Where(x => x.VaiTro == role && x.ThoiDiem >= lookback
+                && (x.KetQua == StaffPinRules.ResultSuccess || x.KetQua == StaffPinRules.ResultWrongPin || x.KetQua == StaffPinRules.ResultLocked))
+            .OrderBy(x => x.ThoiDiem)
+            .Select(x => new { x.DiaChiIp, x.ThoiDiem, x.KetQua })
+            .ToListAsync(cancellationToken);
+
+        return recentByIp.GroupBy(x => x.DiaChiIp)
+            .Count(g => StaffPinRules.EvaluateLockout(
+                g.Select(x => new StaffLoginAttempt(x.ThoiDiem, x.KetQua)).ToList(),
+                utcNow).IsLocked);
+    }
+
+    public async Task<int> UnlockRoleAsync(string role, int managerUserId, CancellationToken cancellationToken = default)
+    {
+        if (!FitGymRoles.All.Contains(role, StringComparer.Ordinal))
+            return 0;
+
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var lookback = utcNow - StaffPinRules.Window - StaffPinRules.LockDuration - TimeSpan.FromMinutes(1);
+        var recentByIp = await db.NhatKyDangNhap.AsNoTracking()
+            .Where(x => x.VaiTro == role && x.ThoiDiem >= lookback
+                && (x.KetQua == StaffPinRules.ResultSuccess || x.KetQua == StaffPinRules.ResultWrongPin || x.KetQua == StaffPinRules.ResultLocked))
+            .OrderBy(x => x.ThoiDiem)
+            .Select(x => new { x.DiaChiIp, x.ThoiDiem, x.KetQua })
+            .ToListAsync(cancellationToken);
+
+        var unlockedIps = 0;
+        foreach (var group in recentByIp.GroupBy(x => x.DiaChiIp))
+        {
+            var attempts = group.Select(x => new StaffLoginAttempt(x.ThoiDiem, x.KetQua)).ToList();
+            var state = StaffPinRules.EvaluateLockout(attempts, utcNow);
+            if (!state.IsLocked && state.FailedAttemptsInWindow == 0)
+                continue;
+
+            db.NhatKyDangNhap.Add(new NhatKyDangNhap
+            {
+                ThoiDiem = utcNow,
+                DiaChiIp = group.Key,
+                VaiTro = role,
+                KetQua = StaffPinRules.ResultSuccess,
+                MaTaiKhoan = managerUserId,
+                NgoaiCa = false
+            });
+            unlockedIps++;
+        }
+
+        if (unlockedIps > 0)
+            await db.SaveChangesAsync(cancellationToken);
+
+        return unlockedIps;
+    }
+
     private async Task<List<StaffLoginAttempt>> LoadRecentAttemptsAsync(
         string role,
         string ip,

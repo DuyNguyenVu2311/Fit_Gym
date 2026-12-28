@@ -1,3 +1,35 @@
+import 'dart:typed_data';
+
+/// Downsampled in-memory camera frame kept only during the current replay session.
+/// Never written to disk and never uploaded to the server.
+class RecordedVideoFrame {
+  const RecordedVideoFrame({
+    required this.ms,
+    required this.width,
+    required this.height,
+    required this.rgb565,
+  });
+
+  final int ms;
+  final int width;
+  final int height;
+
+  /// 16-bit pixels: half the memory of BGRA, so a whole set fits.
+  final Uint16List rgb565;
+
+  Uint8List toBgra() {
+    final out = Uint8List(rgb565.length * 4);
+    for (var i = 0, o = 0; i < rgb565.length; i++, o += 4) {
+      final v = rgb565[i];
+      out[o] = (v & 0x1f) * 255 ~/ 31;
+      out[o + 1] = ((v >> 5) & 0x3f) * 255 ~/ 63;
+      out[o + 2] = (v >> 11) * 255 ~/ 31;
+      out[o + 3] = 255;
+    }
+    return out;
+  }
+}
+
 /// One pose landmark. x and y share one scale (multiply MediaPipe's
 /// normalised x by width / height before building a frame), y points down.
 class Joint {
@@ -53,6 +85,7 @@ abstract final class PoseIds {
   static const knee = (25, 26);
   static const ankle = (27, 28);
   static const heel = (29, 30);
+  static const footIndex = (31, 32);
 }
 
 /// Body bones (no face) as landmark index pairs.

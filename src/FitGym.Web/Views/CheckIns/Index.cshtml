@@ -73,7 +73,11 @@
                             <form asp-action="Counter" method="post" data-submit-once>
                                 <input type="hidden" name="registrationId" value="@c.RegistrationId" />
                                 <input type="hidden" name="q" value="@Model.Query" />
-                                <button class="btn btn-fitgym" type="submit">Check-in</button>
+                                @if (c.NeedsRepeatReason)
+                                {
+                                    <input class="form-control" name="repeatReason" data-repeat-reason maxlength="200" required aria-label="Lý do cho vào lại" placeholder="Lý do cho vào lại" />
+                                }
+                                <button class="btn btn-fitgym" type="submit">@(c.NeedsRepeatReason ? "Cho vào lại" : "Check-in")</button>
                             </form>
                         }
                         else if (c.BlockReason == CounterReasons.InactiveProfile)

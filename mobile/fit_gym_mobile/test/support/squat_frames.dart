@@ -10,8 +10,13 @@ class RepSpec {
     this.torso = 30,
     this.heelRise = 0,
     this.jitter = false,
+    this.top = 178,
+    this.shin = 0,
   });
-  final double bottom, descent, torso, heelRise;
+
+  /// [top] is the knee angle while standing; some people never lock their knees.
+  /// [shin] is how far the shin leans forward at the bottom, in degrees.
+  final double bottom, descent, torso, heelRise, top, shin;
   final bool jitter;
 }
 
@@ -23,11 +28,13 @@ PoseFrame squatFrame(
   double heelRise, {
   bool mirror = false,
   double visibility = 0.9,
+  double shin = 0,
 }) {
   const ankle = Point(0.5, 0.9);
-  const kneePos = Point(0.5, 0.7);
-  final k = knee * pi / 180;
+  final s = shin * pi / 180;
+  final kneePos = Point(ankle.x + 0.2 * sin(s), ankle.y - 0.2 * cos(s));
   // Hip sits behind the knee so that angle(hip, knee, ankle) == knee.
+  final k = knee * pi / 180 + s;
   final hip = Point(kneePos.x - 0.22 * sin(k), kneePos.y + 0.22 * cos(k));
   final t = torso * pi / 180;
   final shoulder = Point(hip.x + 0.3 * sin(t), hip.y - 0.3 * cos(t));
@@ -58,7 +65,7 @@ List<PoseFrame> squatFrames(
 }) {
   final frames = <PoseFrame>[];
   var ms = 0;
-  void add(double knee, RepSpec rep, double heel) {
+  void add(double knee, RepSpec rep, double heel, [double shin = 0]) {
     frames.add(
       squatFrame(
         ms,
@@ -67,6 +74,7 @@ List<PoseFrame> squatFrames(
         heel,
         mirror: mirror,
         visibility: visibility,
+        shin: shin,
       ),
     );
     ms += 33;
@@ -74,11 +82,16 @@ List<PoseFrame> squatFrames(
 
   for (final rep in reps) {
     for (var i = 0; i < 15; i++) {
-      add(178, rep, 0);
+      add(rep.top, rep, 0);
     }
     final down = (rep.descent * 30).round();
     for (var i = 1; i <= down; i++) {
-      add(178 - (178 - rep.bottom) * i / down, rep, rep.heelRise * i / down);
+      add(
+        rep.top - (rep.top - rep.bottom) * i / down,
+        rep,
+        rep.heelRise * i / down,
+        rep.shin * i / down,
+      );
     }
     if (rep.jitter) {
       for (final knee in [
@@ -87,15 +100,20 @@ List<PoseFrame> squatFrames(
         rep.bottom + 5,
         rep.bottom,
       ]) {
-        add(knee, rep, rep.heelRise);
+        add(knee, rep, rep.heelRise, rep.shin);
       }
     }
     for (var i = 1; i <= 30; i++) {
-      add(rep.bottom + (178 - rep.bottom) * i / 30, rep, 0);
+      add(
+        rep.bottom + (rep.top - rep.bottom) * i / 30,
+        rep,
+        0,
+        rep.shin * (1 - i / 30),
+      );
     }
   }
   for (var i = 0; i < 15; i++) {
-    add(178, const RepSpec(), 0);
+    add(reps.last.top, const RepSpec(), 0);
   }
   return frames;
 }

@@ -12,13 +12,42 @@ public sealed class AccountsController(
     AccountAdministrationService service,
     FitGymDbContext auditDb,
     UserManager<AppUser> userManager,
-    SignInManager<AppUser> signInManager) : Controller
+    SignInManager<AppUser> signInManager,
+    IStaffPinService staffPinService) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(string? search)
+    public async Task<IActionResult> Index(string? search, CancellationToken cancellationToken)
     {
         var accounts = await service.ListAsync(search);
-        return View(new AccountIndexViewModel { Search = search, Accounts = accounts });
+        var lockedDesks = await staffPinService.CountLockedDesksAsync(FitGymRoles.NhanVien, cancellationToken);
+        return View(new AccountIndexViewModel
+        {
+            Search = search,
+            LockedStaffDeskCount = lockedDesks,
+            Accounts = accounts
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnlockStaffDesk(CancellationToken cancellationToken)
+    {
+        var manager = await userManager.GetUserAsync(User);
+        if (manager is null) return Forbid();
+
+        var count = await staffPinService.UnlockRoleAsync(FitGymRoles.NhanVien, manager.Id, cancellationToken);
+        await AuditTrail.WriteAsync(
+            auditDb,
+            User,
+            "Mở khóa quầy",
+            "Tài khoản",
+            manager.Id,
+            count > 0 ? $"Đã mở khóa đăng nhập Nhân viên cho {count} thiết bị." : "Không có thiết bị Nhân viên nào đang bị khóa.");
+
+        TempData["Success"] = count > 0
+            ? $"Đã mở khóa đăng nhập quầy Nhân viên ({count} thiết bị)."
+            : "Quầy Nhân viên hiện không bị khóa.";
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]

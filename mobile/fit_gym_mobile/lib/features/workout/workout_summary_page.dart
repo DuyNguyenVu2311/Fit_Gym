@@ -2,15 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'workout_models.dart';
 
 class WorkoutSummaryPage extends StatelessWidget {
-  const WorkoutSummaryPage({super.key, required this.summary});
+  const WorkoutSummaryPage({
+    super.key,
+    required this.summary,
+    required this.plates,
+  });
 
   final SessionSummary summary;
+
+  /// Exercise index of each saved set, the plates on the bar.
+  final List<int> plates;
 
   @override
   Widget build(BuildContext context) {
@@ -18,9 +27,9 @@ class WorkoutSummaryPage extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(1) > 1.25 ||
         MediaQuery.sizeOf(context).width < 360;
     final statTiles = [
-      _stat('${summary.sets}', 'hiệp', accent: true),
-      _stat('${fitNumber(summary.volumeKg)} kg', 'tổng kg × lần'),
-      _stat('${summary.minutes} phút', 'thời gian'),
+      _stat(summary.sets, 'hiệp', accent: true),
+      _stat(summary.volumeKg, 'tổng kg × lần', unit: ' kg'),
+      _stat(summary.minutes, 'thời gian', unit: ' phút'),
     ];
     return Scaffold(
       body: SafeArea(
@@ -31,10 +40,11 @@ class WorkoutSummaryPage extends StatelessWidget {
               index: 0,
               child: Column(
                 children: [
-                  const FitCompletionBurst(
-                    size: 72,
-                    color: FitColors.positive,
-                    softColor: FitColors.positiveSoft,
+                  FitArt(
+                    liftScene(plates),
+                    seconds: 1.25,
+                    stripe: false,
+                    board: const Size(358, 160),
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -172,7 +182,12 @@ class WorkoutSummaryPage extends StatelessWidget {
     );
   }
 
-  Widget _stat(String value, String label, {bool accent = false}) => FitCard(
+  Widget _stat(
+    num value,
+    String label, {
+    String unit = '',
+    bool accent = false,
+  }) => FitCard(
     color: accent ? FitColors.accentSoft : FitColors.card,
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     child: Column(
@@ -181,9 +196,10 @@ class WorkoutSummaryPage extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
+          child: FitCountUp(
             value,
-            maxLines: 1,
+            seconds: 1,
+            format: (v) => '${fitNumber(v)}$unit',
             style: FitText.number(
               32,
               color: accent ? FitColors.accent : FitColors.t1,

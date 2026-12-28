@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FitGym.Web.Features.Shifts;
 
-// Shift close: what this employee took since the last close (or since 00:00 Vietnam time today),
+// Shift close: what this employee took since the last close (or since their first payment, if they never closed),
 // the cash actually counted in the drawer, and the difference. No "open shift" step.
 [Authorize(Roles = FitGymRoles.AllCsv)]
 public sealed class ShiftsController(
@@ -50,10 +50,15 @@ public sealed class ShiftsController(
             return RedirectToAction(nameof(Index));
         }
         var note = string.IsNullOrWhiteSpace(ghiChu) ? null : ghiChu.Trim();
+        if (note is null && tienMatThucDem != open.Cash)
+        {
+            TempData["Error"] = $"Tiền đếm được lệch {VndMoney.Format(tienMatThucDem - open.Cash)} so với hệ thống. Nhập lý do chênh lệch vào ô Ghi chú rồi chốt lại.";
+            return RedirectToAction(nameof(Index), new { logoutAfterClose });
+        }
         var shift = new CaLam
         {
             MaNhanVien = employeeId.Value, TuLuc = open.FromUtc, DenLuc = open.ToUtc,
-            TienMatHeThong = open.Cash, TienMatThucDem = tienMatThucDem, ChenhLech = tienMatThucDem - open.Cash,
+            TienMatHeThong = open.Cash, TienMatThucDem = tienMatThucDem,
             QrHeThong = open.Qr, GhiChu = note is { Length: > 500 } ? note[..500] : note
         };
         db.CaLam.Add(shift);
@@ -82,17 +87,24 @@ public sealed class ShiftsController(
         return RedirectToAction(nameof(Index));
     }
 
-    // Payments are stored in UTC; the period starts at the employee's last close or at 00:00 Vietnam time today.
+    // Payments are stored in UTC. The period starts at the last close, however long ago, so a forgotten close never hides money.
     private async Task<OpenShift> OpenShiftAsync(int employeeId, DateTime nowUtc, CancellationToken cancellationToken)
     {
         var vnMidnightUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).Date.AddHours(-7);
         var lastClose = await db.CaLam.AsNoTracking().Where(x => x.MaNhanVien == employeeId).MaxAsync(x => (DateTime?)x.DenLuc, cancellationToken);
-        var from = lastClose.HasValue && lastClose.Value > vnMidnightUtc ? lastClose.Value : vnMidnightUtc;
+        var from = vnMidnightUtc;
+        if (lastClose.HasValue) from = lastClose.Value;
+        else
+        {
+            var firstPaid = await db.ThanhToan.AsNoTracking().Where(x => x.MaNhanVien == employeeId && x.TrangThai == PaymentStatuses.Succeeded)
+                .MinAsync(x => (DateTime?)x.NgayThanhToan, cancellationToken);
+            if (firstPaid < from) from = firstPaid.Value;
+        }
         var paid = await db.ThanhToan.AsNoTracking()
             .Where(x => x.MaNhanVien == employeeId && x.TrangThai == PaymentStatuses.Succeeded && x.NgayThanhToan >= from && x.NgayThanhToan < nowUtc)
             .Select(x => new
             {
-                x.PhuongThuc, x.SoTien, Goods = x.MaPhieuKho != null,
+                x.PhuongThuc, x.SoTien, x.NgayThanhToan, Goods = x.MaPhieuKho != null,
                 DayPass = db.DangKyGoiTap.Any(r => r.MaDangKy == x.MaDangKy && db.GoiTap.Any(g => g.MaGoiTap == r.MaGoiTap && g.ThoiHanThang == 0 && g.ThoiHanNgay > 0)),
                 Renewal = db.DangKyGoiTap.Any(r => r.MaDangKy == x.MaDangKy && r.MaDangKyGoc != null)
             })
@@ -107,11 +119,12 @@ public sealed class ShiftsController(
                 Qr = rows.Where(x => x.PhuongThuc == PaymentMethods.Qr).Sum(x => x.SoTien)
             };
         }).ToList();
-        return new OpenShift(from, nowUtc, sources.Sum(x => x.Cash), sources.Sum(x => x.Qr), paid.Count, sources);
+        return new OpenShift(from, nowUtc, sources.Sum(x => x.Cash), sources.Sum(x => x.Qr), paid.Count, sources,
+            paid.Where(x => x.NgayThanhToan < vnMidnightUtc).Min(x => (DateTime?)x.NgayThanhToan));
     }
 }
 
-public sealed record OpenShift(DateTime FromUtc, DateTime ToUtc, decimal Cash, decimal Qr, int Count, IReadOnlyList<ShiftSource> Sources);
+public sealed record OpenShift(DateTime FromUtc, DateTime ToUtc, decimal Cash, decimal Qr, int Count, IReadOnlyList<ShiftSource> Sources, DateTime? CarriedFromUtc);
 
 // Where the shift's money came from: a goods sale, a walk-in day pass, a renewal, otherwise a new registration.
 public sealed record ShiftSource(string Key, string Name, int Count = 0, decimal Cash = 0, decimal Qr = 0)

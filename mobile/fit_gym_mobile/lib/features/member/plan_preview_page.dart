@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/exercise_infographic.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -80,6 +85,14 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không áp dụng được kế hoạch, hãy thử lại'),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => applying = false);
     }
@@ -149,6 +162,13 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 16),
+        FitArt(
+          weekScene,
+          key: ValueKey('plan-deal-${plan.id}'),
+          seconds: 0.8 + 0.16 * weekdays.length,
+          child: (context, t) => _dealtDays(plan, weekdays, t),
         ),
         const SizedBox(height: 16),
         FitStaggerEntrance(
@@ -291,6 +311,75 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
     );
   }
 
+  /// One card per training day, dealt from a deck above onto its weekday.
+  Widget _dealtDays(MemberPlan plan, List<int> weekdays, double t) => Stack(
+    children: [
+      for (final (i, weekday) in weekdays.indexed)
+        if (plan.exercises.where((x) => x.weekday == weekday).firstOrNull
+            case final first?)
+          Positioned(
+            left: 19.5 + (weekday - 1) * 42,
+            top: 28,
+            width: 39,
+            height: 76,
+            child: Builder(
+              builder: (context) {
+                final p = artStep(t, 0.3 + i * 0.16, 0.46);
+                final from = 212.0 - weekday * 42;
+                double via(double start, double past) =>
+                    artKeys(p, [(0, start), (0.8, past), (1, 0)]);
+                return Transform.translate(
+                  offset: Offset(via(from, 0), via(-150, 5)),
+                  child: Transform.rotate(
+                    angle: via(from * 0.3, -2) * math.pi / 180,
+                    child: _dayCard(first, i),
+                  ),
+                );
+              },
+            ),
+          ),
+    ],
+  );
+
+  Widget _dayCard(PlanExercise first, int i) => Container(
+    padding: const EdgeInsets.fromLTRB(2.5, 3, 2.5, 3),
+    decoration: BoxDecoration(
+      color: FitColors.onDark,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Column(
+      children: [
+        SizedBox(
+          width: 34,
+          height: 50,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: ExerciseVisualThumb(
+                exerciseName: first.name,
+                radius: 0,
+                fallback: const SizedBox.square(dimension: 56),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              first.dayName ?? 'Buổi ${i + 1}',
+              style: FitText.label12.copyWith(
+                color: FitColors.t1,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   static String _kg(num x) =>
       x % 1 == 0 ? '${x.toInt()}' : x.toString().replaceAll('.', ',');
 
@@ -393,7 +482,13 @@ class _PlanPreviewPageState extends State<PlanPreviewPage> {
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 72, child: Align(alignment: Alignment.centerLeft, child: dayBadge)),
+                  SizedBox(
+                    width: 72,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: dayBadge,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(child: details),
                   const SizedBox(width: 8),

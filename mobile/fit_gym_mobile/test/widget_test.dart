@@ -9,6 +9,27 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  testWidgets(
+    'back header hides the arrow when there is nothing to go back to',
+    (tester) async {
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: nav,
+          home: const Scaffold(body: FitBackHeader('Dinh dưỡng')),
+        ),
+      );
+      expect(find.byType(BackButton), findsNothing);
+
+      nav.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: FitBackHeader('Chi tiết')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsOneWidget);
+    },
+  );
   testWidgets('branding outage keeps the member login usable', (tester) async {
     await tester.pumpWidget(
       FitGymApp(
@@ -40,9 +61,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fit_Gym'), findsOneWidget);
-    expect(find.text('Ứng dụng hội viên'), findsOneWidget);
+    // Chỉ một dòng hướng dẫn, không còn ghi chú nhỏ (người dùng chốt 20/12/2026).
+    expect(find.text('Ứng dụng hội viên'), findsNothing);
     expect(
       find.text('Dùng số điện thoại đã đăng ký tại phòng tập'),
+      findsNothing,
+    );
+    expect(
+      find.text('Liên hệ nhân viên tại quầy để cấp tài khoản'),
       findsOneWidget,
     );
     expect(find.text('Số điện thoại'), findsOneWidget);
@@ -150,10 +176,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(
-        find.text('Liên hệ quầy để đặt lại mật khẩu'),
-        findsOneWidget,
-      );
+      expect(find.text('Liên hệ quầy để đặt lại mật khẩu'), findsOneWidget);
     },
   );
 

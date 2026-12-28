@@ -72,7 +72,7 @@ public sealed class ProgressService(FitGymDbContext db) : IProgressService
             from l in db.ChiTietLoiAI.AsNoTracking()
             join a in db.KetQuaPhanTichAI.AsNoTracking() on l.MaPhanTich equals a.MaPhanTich
             join c in db.DanhMucLoiAI.AsNoTracking() on l.MaLoi equals c.MaLoi
-            where l.SoLanLoi > 0 && (a.MaHoiVien == memberId || sessions.Contains(a.MaBuoiTap))
+            where l.SoLanLoi > 0 && !c.LaGoiY && (a.MaHoiVien == memberId || sessions.Contains(a.MaBuoiTap))
             select new { a.NgayPhanTich, l.MaLoi, c.TenLoi, l.SoLanLoi }).ToListAsync(cancellationToken);
         // NgayPhanTich is UTC; weeks follow the member's day in UTC+7.
         return rows.Select(r => new { Week = WeekStart(r.NgayPhanTich.AddHours(7)), r.MaLoi, r.TenLoi, r.SoLanLoi })
@@ -151,13 +151,20 @@ public sealed class ProgressService(FitGymDbContext db) : IProgressService
         if (input.Mood is < 1 or > 5) return OperationResult<RecoveryAdvice>.Failure("Tâm trạng chấm từ 1 đến 5.");
         if (input.WeightKg is < 20m or > 300m) return OperationResult<RecoveryAdvice>.Failure("Cân nặng phải từ 20 đến 300 kg.");
 
-        var muscleItems = (input.MuscleSoreness ?? []).Select(x => new MuscleSorenessItem(x.Group?.Trim() ?? string.Empty, x.Level)).ToList();
+        var muscleItems = (input.MuscleSoreness ?? []).Select(x => new MuscleSorenessItem(x?.Group?.Trim() ?? string.Empty, x?.Level ?? 0)).ToList();
         if (muscleItems.Any(x => !MuscleGroups.IsValid(x.Group) || x.Level is < 1 or > 5))
             return OperationResult<RecoveryAdvice>.Failure("Nhóm cơ hoặc mức đau (1 đến 5) không hợp lệ.");
         if (muscleItems.Select(x => x.Group).Distinct(StringComparer.Ordinal).Count() != muscleItems.Count)
             return OperationResult<RecoveryAdvice>.Failure("Không được gửi trùng nhóm cơ trong cùng một check-in.");
 
         var day = date.Date;
+        var latestHeight = input.WeightKg is null ? null : await db.ChiSoCoThe.AsNoTracking()
+            .Where(x => x.MaHoiVien == memberId)
+            .OrderByDescending(x => x.NgayDo)
+            .Select(x => (decimal?)x.ChieuCaoCm)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (input.WeightKg is not null && latestHeight is null)
+            return OperationResult<RecoveryAdvice>.Failure("Bạn chưa có chiều cao. Hãy nhập chiều cao trong hồ sơ tập luyện trước, hoặc bỏ trống cân nặng.");
         var row = await db.CheckInNghiNgoi
             .Include(x => x.DauCoTheoNhom)
             .FirstOrDefaultAsync(x => x.MaHoiVien == memberId && x.Ngay == day, cancellationToken);
@@ -183,16 +190,11 @@ public sealed class ProgressService(FitGymDbContext db) : IProgressService
             }
             else
             {
-                var latestHeight = await db.ChiSoCoThe.AsNoTracking()
-                    .Where(x => x.MaHoiVien == memberId)
-                    .OrderByDescending(x => x.NgayDo)
-                    .Select(x => (decimal?)x.ChieuCaoCm)
-                    .FirstOrDefaultAsync(cancellationToken) ?? 170m;
                 db.ChiSoCoThe.Add(new ChiSoCoThe
                 {
                     MaHoiVien = memberId,
                     NgayDo = day,
-                    ChieuCaoCm = latestHeight,
+                    ChieuCaoCm = latestHeight!.Value,
                     CanNangKg = Math.Round(kg, 1, MidpointRounding.AwayFromZero)
                 });
             }

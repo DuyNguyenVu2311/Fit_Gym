@@ -6,6 +6,8 @@ import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart' hide BodyFigure;
 import '../../core/ui/body_map_image.dart';
 import '../../core/ui/exercise_infographic.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -15,7 +17,6 @@ import 'member_models.dart';
 import 'plan_models.dart';
 import 'plan_preview_page.dart';
 import '../workout/workout_log_page.dart';
-
 
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key, required this.apiClient});
@@ -32,6 +33,10 @@ class _SchedulePageState extends State<SchedulePage> {
   DateTime selected = DateUtils.dateOnly(DateTime.now());
   String? error;
   bool loading = true;
+  int _loads = 0;
+
+  /// Day to select once its month has loaded.
+  DateTime? _opening;
   // Sets saved per exercise for the selected unfinished session, so its plates show real progress.
   int? _countsFor;
   Map<int, int> _counts = {};
@@ -43,24 +48,28 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   Future<void> load() async {
+    final ticket = ++_loads;
+    // The month being opened stays off screen until its sessions are here.
+    final day = _opening ?? selected;
     setState(() {
       loading = true;
       error = null;
     });
     try {
       // The shown month plus a week, so a rest day at month end can still jump ahead.
-      final first = DateTime(selected.year, selected.month);
+      final first = DateTime(day.year, day.month);
       final results = await Future.wait<dynamic>([
         widget.apiClient.loadCurrentPlan(),
         widget.apiClient.loadSessions(
           first,
-          DateTime(selected.year, selected.month + 1, 7),
+          DateTime(day.year, day.month + 1, 7),
         ),
         // Optional: without visits the calendar still shows sessions.
         widget.apiClient.loadCheckIns().catchError((_) => <MemberCheckIn>[]),
       ]);
-      if (mounted) {
+      if (mounted && ticket == _loads) {
         setState(() {
+          _showOpening();
           plan = results[0] as MemberPlan?;
           sessions = results[1] as List<MemberSession>;
           checkIns = (results[2] as List<MemberCheckIn>)
@@ -79,15 +88,26 @@ class _SchedulePageState extends State<SchedulePage> {
         });
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => error = e.message);
+      _failed(ticket, e.message);
     } catch (_) {
-      if (mounted) {
-        setState(() => error = 'Không tải được lịch tập, hãy thử lại');
-      }
+      _failed(ticket, 'Không tải được lịch tập, hãy thử lại');
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && ticket == _loads) setState(() => loading = false);
     }
-    if (mounted) _countsForSelected();
+    if (mounted && ticket == _loads) _countsForSelected();
+  }
+
+  void _showOpening() {
+    selected = _opening ?? selected;
+    _opening = null;
+  }
+
+  void _failed(int ticket, String message) {
+    if (!mounted || ticket != _loads) return;
+    setState(() {
+      _showOpening();
+      error = message;
+    });
   }
 
   Future<void> suggestPlan() async {
@@ -101,9 +121,10 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   Future<void> _shiftMonth(int months) async {
-    final first = DateTime(selected.year, selected.month + months);
+    final from = _opening ?? selected;
+    final first = DateTime(from.year, from.month + months);
     final today = DateUtils.dateOnly(DateTime.now());
-    selected = DateUtils.isSameMonth(first, today) ? today : first;
+    _opening = DateUtils.isSameMonth(first, today) ? today : first;
     await load();
   }
 
@@ -168,7 +189,10 @@ class _SchedulePageState extends State<SchedulePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
+    // Later loads keep the page, so the next month can turn over the old one.
+    if (loading && plan == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (error != null) {
       return FitEmptyState(
         icon: LucideIcons300.cloudOff,
@@ -242,8 +266,8 @@ class _SchedulePageState extends State<SchedulePage> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    '$activeDays',
+                  child: FitCountUp(
+                    activeDays,
                     style: FitText.number(36, color: FitColors.accent),
                   ),
                 ),
@@ -316,200 +340,224 @@ class _SchedulePageState extends State<SchedulePage> {
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          FitStaggerEntrance(
-            index: 0,
+          FitHero(title: 'Tập luyện', subtitle: plan!.title, scene: trainHero),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Tập luyện', style: FitText.title28),
-                const SizedBox(height: 4),
-                Text(plan!.title, style: FitText.caption13),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          FitStaggerEntrance(
-            index: 1,
-            child: FitCard(
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      _chevron(LucideIcons300.chevronLeft, 'Tháng trước', -1),
-                      Expanded(
-                        child: Text(
-                          'Tháng ${selected.month}, ${selected.year}',
-                          textAlign: TextAlign.center,
-                          style: FitText.section15,
-                        ),
-                      ),
-                      _chevron(LucideIcons300.chevronRight, 'Tháng sau', 1),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  FitMonthCalendar(
-                    month: selected,
-                    today: today,
-                    marks: marks,
-                    selected: selected,
-                    onSelect: (d) {
-                      _haptic();
-                      _select(d);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 6,
-                    children: [
-                      _legend(FitColors.accent, 'Hoàn thành buổi tập'),
-                      _legend(FitColors.accentSoft, 'Chỉ vào phòng'),
-                      _legend(null, 'Đang dở'),
-                      _legend(null, 'Hôm nay', border: FitColors.t1, width: 2),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          FitStaggerEntrance(
-            index: 2,
-            child: stackLayout
-                ? Column(
-                    children: [
-                      activeCard,
-                      const SizedBox(height: 10),
-                      missedCard,
-                    ],
-                  )
-                : Row(
-                    children: [
-                      Expanded(child: activeCard),
-                      const SizedBox(width: 10),
-                      Expanded(child: missedCard),
-                    ],
-                  ),
-          ),
-          const SizedBox(height: 20),
-          FitStaggerEntrance(
-            index: 3,
-            child: FitStateSwitcher(
-              child: Column(
-                key: ValueKey(
-                  'day-${selected.year}-${selected.month}-${selected.day}-${daySession?.id ?? 0}',
-                ),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (stackLayout) ...[
-                    Text(
-                      dayTitleText,
-                      style: FitText.section15.copyWith(fontSize: 17),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(alignment: Alignment.centerLeft, child: statusBadge),
-                  ] else
-                    Row(
+                FitStaggerEntrance(
+                  index: 1,
+                  child: FitCard(
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: Text(
+                        Row(
+                          children: [
+                            _chevron(
+                              LucideIcons300.chevronLeft,
+                              'Tháng trước',
+                              -1,
+                            ),
+                            Expanded(
+                              child: Text(
+                                'Tháng ${selected.month}, ${selected.year}',
+                                textAlign: TextAlign.center,
+                                style: FitText.section15,
+                              ),
+                            ),
+                            _chevron(
+                              LucideIcons300.chevronRight,
+                              'Tháng sau',
+                              1,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        FitFoldSwitcher(
+                          child: FitMonthCalendar(
+                            key: ValueKey(
+                              'month-${selected.year}-${selected.month}',
+                            ),
+                            month: selected,
+                            today: today,
+                            marks: marks,
+                            selected: selected,
+                            onSelect: (d) {
+                              _haptic();
+                              _select(d);
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 6,
+                          children: [
+                            _legend(FitColors.accent, 'Hoàn thành buổi tập'),
+                            _legend(FitColors.accentSoft, 'Chỉ vào phòng'),
+                            _legend(null, 'Đang dở'),
+                            _legend(
+                              null,
+                              'Hôm nay',
+                              border: FitColors.t1,
+                              width: 2,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FitStaggerEntrance(
+                  index: 2,
+                  child: stackLayout
+                      ? Column(
+                          children: [
+                            activeCard,
+                            const SizedBox(height: 10),
+                            missedCard,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: activeCard),
+                            const SizedBox(width: 10),
+                            Expanded(child: missedCard),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 20),
+                FitStaggerEntrance(
+                  index: 3,
+                  child: FitStateSwitcher(
+                    child: Column(
+                      key: ValueKey(
+                        'day-${selected.year}-${selected.month}-${selected.day}-${daySession?.id ?? 0}',
+                      ),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (stackLayout) ...[
+                          Text(
                             dayTitleText,
                             style: FitText.section15.copyWith(fontSize: 17),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(child: statusBadge),
-                      ],
-                    ),
-                  const SizedBox(height: 12),
-                  FitCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    child: daySession == null || exercises.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: Text(
-                              'Không có buổi tập ngày này',
-                              style: FitText.body14,
-                            ),
-                          )
-                        : Column(
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: statusBadge,
+                          ),
+                        ] else
+                          Row(
                             children: [
-                              for (final (i, x) in exercises.indexed) ...[
-                                if (i > 0) const Divider(height: 1),
-                                _exerciseRow(
-                                  x,
-                                  daySession.completed
-                                      ? x.sets
-                                      : daySession.inProgress
-                                      ? _counts[x.id] ?? 0
-                                      : 0,
-                                  stackLayout,
+                              Expanded(
+                                child: Text(
+                                  dayTitleText,
+                                  style: FitText.section15.copyWith(
+                                    fontSize: 17,
+                                  ),
                                 ),
-                              ],
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(child: statusBadge),
                             ],
                           ),
-                  ),
-                  if (visits.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    FitCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Column(
-                        children: [
-                          for (final (i, v) in visits.indexed) ...[
-                            if (i > 0) const Divider(height: 1),
-                            _visitRow(v),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (daySession != null && exercises.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    if (open || daySession.completed || daySession.inProgress)
-                      FitButton(
-                        label: daySession.completed || !open
-                            ? 'Xem lại buổi tập'
-                            : daySession.inProgress
-                            ? 'Tiếp tục buổi tập'
-                            : 'Bắt đầu buổi tập',
-                        icon: daySession.completed || !open
-                            ? null
-                            : LucideIcons300.play,
-                        kind: FitButtonKind.dark,
-                        onPressed: () {
-                          _haptic();
-                          _openLog(daySession);
-                        },
-                      ),
-                    if (!open)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          daySession.date.isAfter(gymToday())
-                              ? 'Buổi này mở vào ${fitShortDate(daySession.date)}. Chỉ ghi được buổi đã đến ngày.'
-                              : 'Đã quá 7 ngày nên không ghi bù được nữa, chỉ xem lại.',
-                          style: FitText.caption13,
-                          textAlign: TextAlign.center,
+                        const SizedBox(height: 12),
+                        FitCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          child: daySession == null || exercises.isEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  child: Text(
+                                    'Không có buổi tập ngày này',
+                                    style: FitText.body14,
+                                  ),
+                                )
+                              : Column(
+                                  children: [
+                                    for (final (i, x) in exercises.indexed) ...[
+                                      if (i > 0) const Divider(height: 1),
+                                      _exerciseRow(
+                                        x,
+                                        daySession.completed
+                                            ? x.sets
+                                            : daySession.inProgress
+                                            ? _counts[x.id] ?? 0
+                                            : 0,
+                                        stackLayout,
+                                      ),
+                                    ],
+                                  ],
+                                ),
                         ),
-                      ),
-                  ],
-                ],
-              ),
+                        if (visits.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          FitCard(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              children: [
+                                for (final (i, v) in visits.indexed) ...[
+                                  if (i > 0) const Divider(height: 1),
+                                  _visitRow(v),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (daySession != null && exercises.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          if (open ||
+                              daySession.completed ||
+                              daySession.inProgress)
+                            FitButton(
+                              label: daySession.completed || !open
+                                  ? 'Xem lại buổi tập'
+                                  : daySession.inProgress
+                                  ? 'Tiếp tục buổi tập'
+                                  : 'Bắt đầu buổi tập',
+                              icon: daySession.completed || !open
+                                  ? null
+                                  : LucideIcons300.play,
+                              kind: FitButtonKind.dark,
+                              onPressed: () {
+                                _haptic();
+                                _openLog(daySession);
+                              },
+                            ),
+                          if (!open)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                daySession.date.isAfter(gymToday())
+                                    ? 'Buổi này mở vào ${fitShortDate(daySession.date)}. Chỉ ghi được buổi đã đến ngày.'
+                                    : 'Đã quá 7 ngày nên không ghi bù được nữa, chỉ xem lại.',
+                                style: FitText.caption13,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FitButton(
+                  label: 'Đề xuất kế hoạch mới',
+                  kind: FitButtonKind.ghost,
+                  onPressed: () {
+                    _haptic();
+                    suggestPlan();
+                  },
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          FitButton(
-            label: 'Đề xuất kế hoạch mới',
-            kind: FitButtonKind.ghost,
-            onPressed: () {
-              _haptic();
-              suggestPlan();
-            },
           ),
         ],
       ),
@@ -640,17 +688,11 @@ class _SchedulePageState extends State<SchedulePage> {
                       '${x.sets} hiệp × ${x.perSet} · nghỉ ${x.restSeconds} giây',
                       style: FitText.label12,
                     ),
-                    if (stackLayout) ...[
-                      const SizedBox(height: 6),
-                      plates,
-                    ],
+                    if (stackLayout) ...[const SizedBox(height: 6), plates],
                   ],
                 ),
               ),
-              if (!stackLayout) ...[
-                const SizedBox(width: 8),
-                plates,
-              ],
+              if (!stackLayout) ...[const SizedBox(width: 8), plates],
             ],
           ),
         ),

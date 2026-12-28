@@ -111,13 +111,13 @@ void main() {
     expect(taps, 0);
   });
 
-  test('FitColors defines approved Volt Track palette tokens', () {
-    expect(FitColors.bg, const Color(0xFFF4F5F2));
-    expect(FitColors.t1, const Color(0xFF111418));
-    expect(FitColors.darkBg, const Color(0xFF0B0D10));
-    expect(FitColors.volt, const Color(0xFFC6F432));
-    expect(FitColors.onVolt, const Color(0xFF0B0D10));
-    expect(FitColors.accent, const Color(0xFF365314));
+  test('FitColors defines approved Cobalt Athletic palette tokens', () {
+    expect(FitColors.bg, const Color(0xFFF6F8FB));
+    expect(FitColors.t1, const Color(0xFF0F172A));
+    expect(FitColors.darkBg, const Color(0xFF0B1120));
+    expect(FitColors.volt, const Color(0xFF38BDF8));
+    expect(FitColors.onVolt, const Color(0xFF0B1120));
+    expect(FitColors.accent, const Color(0xFF1D4ED8));
   });
 
   testWidgets('FitButton primary uses volt background and dark text', (

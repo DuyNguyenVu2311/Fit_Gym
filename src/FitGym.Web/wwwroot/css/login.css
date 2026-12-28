@@ -244,42 +244,51 @@ body.login-page {
 }
 
 .pin-group {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
+  cursor: text;
+}
+
+.pin-single-input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  cursor: text;
+}
+
+.pin-single-input:disabled {
+  cursor: not-allowed;
 }
 
 .pin-slot {
   position: relative;
   height: 56px;
-}
-
-.pin-digit {
-  width: 100%;
-  height: 100%;
-  padding: 0;
   border: 1.5px solid var(--field-line);
   border-radius: var(--r-sm);
   background: var(--surface);
-  color: transparent;
-  caret-color: var(--text);
-  font-family: var(--mono);
-  font-size: 24px;
-  font-weight: 600;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+  pointer-events: none;
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
 
-.pin-digit:focus {
-  outline: none;
+.pin-slot.is-active {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
-.pin-digit:disabled {
+.login-card.is-locked .pin-slot {
   opacity: .55;
-  cursor: not-allowed;
   background: var(--surface-sunk);
 }
 
@@ -302,7 +311,7 @@ body.login-page {
   transform: translate(-50%, -50%) scale(1);
 }
 
-.pin-group.has-error .pin-digit {
+.pin-group.has-error .pin-slot {
   border-color: var(--bad);
   background: var(--bad-soft);
 }

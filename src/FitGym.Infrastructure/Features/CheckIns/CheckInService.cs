@@ -84,22 +84,31 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
     public async Task<OperationResult<int>> RecordManualAsync(
         int registrationId,
         string assistanceReason,
+        string? repeatReason = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(assistanceReason))
             return OperationResult<int>.Failure("Vui lòng chọn lý do nhân viên hỗ trợ check-in.");
+        var reason = string.IsNullOrWhiteSpace(repeatReason) ? null : repeatReason.Trim();
+        if (reason is { Length: > 200 }) return OperationResult<int>.Failure("Lý do cho vào lại tối đa 200 ký tự.");
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await LockRegistrationAsync(registrationId, cancellationToken);
         var eligibility = await ValidateEligibilityAsync(registrationId, cancellationToken);
         if (!eligibility.Succeeded) return OperationResult<int>.Failure(eligibility.Error!);
+        var repeat = await RecentEntryErrorAsync(registrationId, cancellationToken);
+        if (repeat is not null && reason is null) return OperationResult<int>.Failure(repeat + " Nhập lý do để cho vào lại.");
 
         var checkIn = new LichSuCheckIn
         {
             MaDangKy = registrationId,
             ThoiGianVao = DateTime.Now,
             PhuongThuc = CheckInMethods.Manual,
-            TrangThai = CheckInStatuses.Succeeded
+            TrangThai = CheckInStatuses.Succeeded,
+            LyDoVaoLai = repeat is null ? null : reason
         };
         dbContext.LichSuCheckIn.Add(checkIn);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return OperationResult<int>.Success(checkIn.MaCheckIn);
     }
 
@@ -204,6 +213,9 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
             return new CheckInResult(false, false, failedAttempts, failure.MaCheckIn, "Chưa nhận diện được. Vui lòng tháo kính, vén tóc và thử lại.");
         }
 
+        if (await RecentEntryErrorAsync(registrationId, cancellationToken) is { } repeat)
+            return new CheckInResult(false, true, 0, null, repeat + " Vui lòng gặp nhân viên nếu cần vào lại.");
+
         if (!recordOnMatch)
             return new CheckInResult(true, false, 0, null, "Đủ điều kiện vào phòng.");
 
@@ -228,6 +240,7 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
             return OperationResult<int>.Failure("Mã sự kiện mở cửa không hợp lệ.");
         var key = eventId.ToUpperInvariant();
         await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await LockRegistrationAsync(registrationId, cancellationToken);
         var existing = await dbContext.LichSuCheckIn.FromSqlInterpolated($"SELECT * FROM LICH_SU_CHECKIN WITH (UPDLOCK, HOLDLOCK) WHERE MaSuKien = {key}")
             .SingleOrDefaultAsync(cancellationToken);
         if (existing is not null)
@@ -262,6 +275,7 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
             return OperationResult<int>.Failure("Mã check-in không hợp lệ.");
         var key = codeId.ToUpperInvariant();
         await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await LockRegistrationAsync(registrationId, cancellationToken);
         var existing = await dbContext.LichSuCheckIn.FromSqlInterpolated($"SELECT * FROM LICH_SU_CHECKIN WITH (UPDLOCK, HOLDLOCK) WHERE MaSuKien = {key}")
             .SingleOrDefaultAsync(cancellationToken);
         if (existing is not null)
@@ -269,6 +283,8 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
 
         var eligibility = await ValidateEligibilityAsync(registrationId, cancellationToken);
         if (!eligibility.Succeeded) return OperationResult<int>.Failure(eligibility.Error!);
+        if (await RecentEntryErrorAsync(registrationId, cancellationToken) is { } repeat)
+            return OperationResult<int>.Failure(repeat + " Tìm tên hội viên và nhập lý do nếu cần cho vào lại.");
         var entry = new LichSuCheckIn
         {
             MaSuKien = key,
@@ -281,6 +297,19 @@ public sealed class CheckInService(FitGymDbContext dbContext) : ICheckInService
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return OperationResult<int>.Success(entry.MaCheckIn);
+    }
+
+    // Every way in takes this lock first, so two desks (or a desk and the door) cannot both pass the repeat check.
+    private Task LockRegistrationAsync(int registrationId, CancellationToken cancellationToken) =>
+        dbContext.Database.SqlQuery<int>($"SELECT MaDangKy AS Value FROM DANG_KY_GOI_TAP WITH (UPDLOCK, ROWLOCK) WHERE MaDangKy = {registrationId}").ToListAsync(cancellationToken);
+
+    private async Task<string?> RecentEntryErrorAsync(int registrationId, CancellationToken cancellationToken)
+    {
+        var since = DateTime.Now.AddMinutes(-CheckInRules.RepeatMinutes);
+        var last = await dbContext.LichSuCheckIn.AsNoTracking()
+            .Where(x => x.MaDangKy == registrationId && x.TrangThai == CheckInStatuses.Succeeded && x.ThoiGianVao >= since)
+            .MaxAsync(x => (DateTime?)x.ThoiGianVao, cancellationToken);
+        return last is null ? null : $"Hội viên vừa vào lúc {last:HH:mm}.";
     }
 
     private async Task<EligibilityResult> ValidateEligibilityAsync(

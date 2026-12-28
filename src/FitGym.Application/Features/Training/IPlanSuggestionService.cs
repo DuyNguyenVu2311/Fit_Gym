@@ -60,7 +60,7 @@ public static class PlanSuggestionRules
 
     /// Monday=1 ... Sunday=7. Pure and stable for the same inputs.
     /// block = plans the member already applied; every 4-week plan moves each slot to the next lift of the same group and kind.
-    /// Profile DungCu: comma-separated equipment codes, "" = bodyweight only, null = no filter.
+    /// Equipment not declared = no filter; declared with no rows = bodyweight only.
     public static PlanDraft Build(HoSoTapLuyen profile, MucTieuTap rule, IReadOnlyList<MauBaiTap> template, IReadOnlyList<BaiTap> library, int block)
     {
         if (profile.SoNgayTuan is < 1 or > 7 || profile.SoPhutBuoi < 15 || template.Count == 0) return new(0, []);
@@ -68,10 +68,9 @@ public static class PlanSuggestionRules
         // Cardio share of the session, at least the goal's minimum, never more than half of the time after warm-up nor 120 (CK_KE_HOACH_PhutCardio).
         var cardio = rule.TyLeCardio == 0 ? 0 : Math.Min(Math.Min(Math.Max(rule.PhutCardioToiThieu, (int)Math.Round(minutes * rule.TyLeCardio / 100.0)),
             (minutes - PlanRuleSettings.WarmUpMinutes) / 2), 120);
-        const StringSplitOptions split = StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries;
-        var owned = profile.DungCu?.Split(',', split).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var owned = profile.DaKhaiBaoDungCu ? profile.DungCu.Select(x => x.MaDungCu).ToHashSet(StringComparer.OrdinalIgnoreCase) : null;
         bool Allowed(BaiTap x) => owned is null || x.DungCu is null || owned.Contains(x.DungCu);
-        var preferred = (profile.NhomCoUuTien ?? string.Empty).Split(',', split).ToHashSet(StringComparer.Ordinal);
+        var preferred = profile.NhomCoUuTien.Select(x => x.NhomCo).ToHashSet(StringComparer.Ordinal);
         var byId = library.ToDictionary(x => x.MaBaiTap);
         var days = new List<(int Weekday, List<BaiTap> Lifts)>();
         foreach (var day in template.GroupBy(x => x.ThuTrongTuan).OrderBy(x => x.Key))

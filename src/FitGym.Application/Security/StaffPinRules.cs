@@ -95,7 +95,7 @@ public static class StaffPinRules
         }
 
         if (activeLockUntil.HasValue)
-            return new StaffLockoutState(true, activeLockUntil.Value, MaxFailedAttempts, 0);
+            return new StaffLockoutState(true, DateTime.SpecifyKind(activeLockUntil.Value, DateTimeKind.Utc), MaxFailedAttempts, 0);
 
         var windowStart = utcNow - Window;
         var recentFailures = failures.Count(x => x.ThoiDiemUtc > windowStart);

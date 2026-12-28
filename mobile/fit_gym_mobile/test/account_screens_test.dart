@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
+import 'package:fit_gym_mobile/core/ui/fit_art.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
 import 'package:fit_gym_mobile/features/home/member_home_page.dart';
@@ -15,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'support/cut_text.dart';
 
 String _day(DateTime x) =>
     '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
@@ -85,8 +88,9 @@ Future<void> _showAccount(
   WidgetTester tester,
   Map<String, Object> routes, {
   http.Response? Function(http.Request request)? intercept,
+  Size size = const Size(393, 852),
 }) async {
-  tester.view.physicalSize = const Size(393, 852);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(() {
     tester.view.resetPhysicalSize();
@@ -110,6 +114,7 @@ String _displayDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year.toString().padLeft(4, '0')}';
 
 void main() {
+  setUpAll(loadAppFonts);
   _accountTabTests();
   testWidgets('notifications group by day, split by topic and mark as read', (
     tester,
@@ -161,11 +166,53 @@ void main() {
     expect(find.text('Kế hoạch tập mới đã được áp dụng.'), findsOneWidget);
     expect(find.text('Thanh toán đã được xác nhận.'), findsNothing);
 
+    FitArt bell() => tester.widget<FitArt>(find.byType(FitArt));
+    expect(bell().value, 0);
     await tester.tap(find.text('Đánh dấu đã đọc'));
     await tester.pumpAndSettle();
+    expect(bell().value, 1); // the number has dropped off
     expect(find.text('Mới'), findsNothing);
     expect(store.ids, {'payment-1', 'plan-1', 'registration-1'});
     expect(find.text('Đánh dấu đã đọc'), findsNothing);
+  });
+
+  testWidgets('no label is cut on a 360 px phone', (tester) async {
+    await _showAccount(
+      tester,
+      _memberAccountRoutes(),
+      size: const Size(360, 2600),
+    );
+    expect(cutTexts(tester), isEmpty);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+    for (var tab = 0; tab < 5; tab++) {
+      await tester.tap(find.byKey(ValueKey('tab-$tab')));
+      await tester.pumpAndSettle();
+      expect(cutTexts(tester), isEmpty, reason: 'tab $tab');
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildFitTheme(),
+        home: NotificationsPage(
+          apiClient: await _api({
+            '/api/member/notifications': [
+              {
+                'id': 'payment-1',
+                'title': 'Thanh toán',
+                'message': 'Thanh toán đã được xác nhận.',
+                'type': 'payment',
+                'date': _day(DateTime.now()),
+              },
+            ],
+          }),
+          store: _MemoryNoticeStore(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Gói tập & thanh toán'), findsOneWidget);
+    expect(cutTexts(tester), isEmpty);
   });
 
   test('read ids are pruned to the notices that still exist', () {
@@ -189,6 +236,13 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'New@12345');
     await tester.pump();
     expect(find.byIcon(LucideIcons300.circleCheck), findsNWidgets(5));
+    // One step of the drawn lock per change of the rules, none for a mere letter.
+    FitArt lock() => tester.widget<FitArt>(find.byType(FitArt));
+    expect(lock().value, 2);
+    await tester.enterText(find.byType(TextFormField).at(1), 'New@123456');
+    await tester.pump();
+    expect(lock().value, 2);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('history summarises visits and paid total', (tester) async {
@@ -368,10 +422,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildFitTheme(),
-        home: MemberHomePage(
-          apiClient: api,
-          onLogout: () => loggedOut++,
-        ),
+        home: MemberHomePage(apiClient: api, onLogout: () => loggedOut++),
       ),
     );
     await tester.pumpAndSettle();
@@ -390,6 +441,8 @@ void main() {
     expect(find.text('HV-00012 · Chưa có gói'), findsOneWidget);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Đăng xuất'), 200);
+    await tester.ensureVisible(find.text('Đăng xuất'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Đăng xuất'));
     await tester.pumpAndSettle();
     expect(find.text('Đăng xuất khỏi tài khoản?'), findsOneWidget);
@@ -486,7 +539,7 @@ void _accountTabTests() {
       expect(find.text('Squat'), findsOneWidget);
       expect(find.text('8 lần'), findsOneWidget);
       expect(find.text('Buổi 05/12/2026'), findsOneWidget);
-      expect(find.text('Độ tin cậy 0,86'), findsOneWidget);
+      expect(find.text('Camera nhìn rõ 86%'), findsOneWidget);
     },
   );
 
@@ -559,7 +612,17 @@ void _accountTabTests() {
     await tester.pumpAndSettle();
     final daysField = find.byKey(const ValueKey('freeze-days'));
     await tester.ensureVisible(daysField);
-    await tester.enterText(daysField, '4');
+    FitArt ice() => tester.widget<FitArt>(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(FitArt),
+      ),
+    );
+    for (final (typed, days) in [('', 0), ('25', 10), ('4', 4)]) {
+      await tester.enterText(daysField, typed);
+      await tester.pump();
+      expect(ice().value, days, reason: 'gõ "$typed"');
+    }
     final reasonField = find.byKey(const ValueKey('freeze-reason'));
     await tester.ensureVisible(reasonField);
     await tester.enterText(reasonField, 'Đi công tác');

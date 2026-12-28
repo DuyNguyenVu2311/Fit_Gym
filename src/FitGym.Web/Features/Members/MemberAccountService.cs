@@ -105,6 +105,7 @@ public sealed class MemberAccountService(FitGymDbContext db, UserManager<AppUser
         if (user is null) return OperationResult.Failure("Không tìm thấy tài khoản hội viên phù hợp.");
         user.PasswordHash = users.PasswordHasher.HashPassword(user, DefaultMemberPassword);
         user.PhaiDoiMatKhau = true;
+        ClearLockout(user);
         var stamp = await users.UpdateSecurityStampAsync(user);
         if (!stamp.Succeeded) return OperationResult.Failure(string.Join(" ", stamp.Errors.Select(x => x.Description)));
         var updated = await users.UpdateAsync(user);
@@ -118,8 +119,16 @@ public sealed class MemberAccountService(FitGymDbContext db, UserManager<AppUser
         var result = await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), password);
         if (!result.Succeeded) return OperationResult.Failure(string.Join(" ", result.Errors.Select(x => x.Description)));
         user.PhaiDoiMatKhau = true;
+        ClearLockout(user);
         await users.UpdateAsync(user);
         return OperationResult.Success();
+    }
+
+    // The member is at the desk with a new password: the 15-minute wrong-password lockout must not outlive it.
+    private static void ClearLockout(AppUser user)
+    {
+        user.AccessFailedCount = 0;
+        user.LockoutEnd = null;
     }
 
     public async Task<IReadOnlyList<PasswordResetRequestRow>> ListResetRequestsAsync(string? status, CancellationToken cancellationToken)

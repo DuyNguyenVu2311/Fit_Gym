@@ -136,6 +136,14 @@ class ChamDiemPushupTest(unittest.TestCase):
 
 
 class EvalVideoRulesTest(unittest.TestCase):
+    def test_goc_khong_doi_theo_ti_le_khung_hinh(self):
+        from types import SimpleNamespace
+        from eval_video import _xy, torso_lean_deg
+
+        for w, h in ((640, 480), (640, 360), (480, 640)):
+            at = lambda x, y: _xy(SimpleNamespace(x=x / w, y=y / h), w / h)
+            self.assertAlmostEqual(torso_lean_deg(at(300, 100), at(200, 200)), 45, places=6)
+
     def test_doc_nguong_squat_rules_json(self):
         import json
         from pathlib import Path
@@ -144,19 +152,31 @@ class EvalVideoRulesTest(unittest.TestCase):
         rules = json.loads(Path(SQUAT_RULES_PATH).read_text(encoding="utf-8"))
         # 1 rep hợp lệ sâu ~90 độ (gối < 100), xuống chậm 1s, thân thẳng, gót chạm sàn.
         # Dùng tọa độ y hướng xuống dưới: hip=(0, 0.3), knee=(0.2, 0.6), ankle=(0.15, 0.9) -> góc gối ~79 độ.
-        up = {"ms": 0, "shoulder": (0.0, 0.1), "hip": (0.0, 0.4), "knee": (0.0, 0.65), "ankle": (0.0, 0.9), "heel": (0.0, 0.92)}
-        mid = {"ms": 200, "shoulder": (0.05, 0.15), "hip": (0.0, 0.45), "knee": (0.15, 0.65), "ankle": (0.05, 0.9), "heel": (0.05, 0.92)}
-        bot = {"ms": 1200, "shoulder": (0.05, 0.25), "hip": (0.0, 0.55), "knee": (0.25, 0.62), "ankle": (0.05, 0.9), "heel": (0.05, 0.92)}
-        end = {"ms": 2000, "shoulder": (0.0, 0.1), "hip": (0.0, 0.4), "knee": (0.0, 0.65), "ankle": (0.0, 0.9), "heel": (0.0, 0.92)}
+        up = {"ms": 0, "shoulder": (0.0, 0.1), "hip": (0.0, 0.4), "knee": (0.0, 0.65), "ankle": (0.0, 0.9), "heel": (0.0, 0.92), "toe": (0.15, 0.94)}
+        mid = {"ms": 200, "shoulder": (0.05, 0.15), "hip": (0.0, 0.45), "knee": (0.15, 0.65), "ankle": (0.05, 0.9), "heel": (0.05, 0.92), "toe": (0.15, 0.94)}
+        bot = {"ms": 1200, "shoulder": (0.05, 0.25), "hip": (0.0, 0.55), "knee": (0.25, 0.62), "ankle": (0.05, 0.9), "heel": (0.05, 0.92), "toe": (0.15, 0.94)}
+        end = {"ms": 2000, "shoulder": (0.0, 0.1), "hip": (0.0, 0.4), "knee": (0.0, 0.65), "ankle": (0.0, 0.9), "heel": (0.0, 0.92), "toe": (0.15, 0.94)}
         res = analyze_squat_frames([up, mid, bot, end], rules)
         self.assertEqual(res["soLanApp"], 1)
         self.assertEqual(res["SQ-DEPTH"], 0)
         self.assertEqual(res["SQ-TEMPO"], 0)
 
-        # Thử nhón gót 0.02 (> pass.max=0.015 trong squat_rules.json, nhưng < mức cũ 0.035)
-        bot_heel = dict(bot, heel=(0.05, 0.90))
-        res_heel = analyze_squat_frames([up, mid, bot_heel, end], rules)
+        # Nhón gót: gót cao hơn mũi chân thêm 0,1, chân dài khoảng 0,6 -> 0,16 (> 0,12 của luat-1.4), ống chân ngả 35°.
+        bots = [dict(bot, ms=1200 + 40 * i, heel=(0.05, 0.82)) for i in range(5)]
+        for i, b in enumerate(bots):
+            b["hip"] = (0.0, 0.55 + 0.001 * i)
+        res_heel = analyze_squat_frames([up, mid, *bots, end], rules)
         self.assertEqual(res_heel["SQ-HEEL"], 1)
+
+        # Ống chân gần thẳng đứng thì gót không thể nhấc: điểm khớp đặt sai chỗ, không phải lỗi.
+        upright = [dict(b, knee=(0.10, 0.62)) for b in bots]
+        self.assertEqual(analyze_squat_frames([up, mid, *upright, end], rules)["SQ-HEEL"], 0)
+
+        # Cả người dịch lên trong ảnh vì máy rung: gót không rời mũi chân nên không phải lỗi.
+        shifted = [{k: v if k == "ms" else (v[0], v[1] - 0.1) for k, v in b.items()} for b in bots]
+        for b in shifted:
+            b["heel"], b["toe"] = (0.05, 0.82), (0.15, 0.84)
+        self.assertEqual(analyze_squat_frames([up, mid, *shifted, end], rules)["SQ-HEEL"], 0)
 
 
 if __name__ == "__main__":

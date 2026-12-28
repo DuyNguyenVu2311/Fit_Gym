@@ -15,6 +15,12 @@ public static class CheckInStatuses
     public const string FaceFailed = "NhanDienThatBai";
 }
 
+public static class CheckInRules
+{
+    /// A second entry on the same registration within this window is refused unless staff give a reason.
+    public const int RepeatMinutes = 5;
+}
+
 public sealed record CheckInCandidate(
     int MaDangKy,
     int MaHoiVien,
@@ -43,7 +49,7 @@ public interface ICheckInService
 {
     Task<IReadOnlyList<CheckInCandidate>> GetEligibleCandidatesAsync(string? search, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CheckInHistoryItem>> GetHistoryAsync(DateTime date, string? search, CancellationToken cancellationToken = default);
-    Task<OperationResult<int>> RecordManualAsync(int registrationId, string assistanceReason, CancellationToken cancellationToken = default);
+    Task<OperationResult<int>> RecordManualAsync(int registrationId, string assistanceReason, string? repeatReason = null, CancellationToken cancellationToken = default);
     Task<CheckInResult> RecordFaceAttemptAsync(int registrationId, bool matched, CancellationToken cancellationToken = default);
     Task<CheckInResult> EvaluateGateAccessAsync(int registrationId, bool matched, CancellationToken cancellationToken = default);
     Task<CheckInResult> RecordGateFailureAsync(int registrationId, string eventId, CancellationToken cancellationToken = default);

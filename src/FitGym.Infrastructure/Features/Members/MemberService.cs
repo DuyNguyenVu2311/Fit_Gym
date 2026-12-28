@@ -84,6 +84,15 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
                 x => !x.LaHeThong && x.SoDienThoai == phone && x.MaHoiVien != request.MaHoiVien,
                 cancellationToken))
             return OperationResult.Failure("Số điện thoại đã có tài khoản.");
+        // The app user name is the phone number: keep both the same or the member can no longer sign in.
+        if (member.MaTaiKhoan is { } accountId && member.SoDienThoai.Trim() != phone)
+        {
+            if (await dbContext.Users.AnyAsync(x => x.NormalizedUserName == phone && x.Id != accountId, cancellationToken))
+                return OperationResult.Failure("Số điện thoại này đang là tên đăng nhập của tài khoản khác.");
+            var account = await dbContext.Users.SingleAsync(x => x.Id == accountId, cancellationToken);
+            account.UserName = phone;
+            account.NormalizedUserName = phone;
+        }
 
         member.HoTen = request.HoTen.Trim();
         member.NgaySinh = request.NgaySinh?.Date;
@@ -117,7 +126,9 @@ public sealed class MemberService(FitGymDbContext dbContext) : IMemberService
         if (string.IsNullOrWhiteSpace(phone)) return "Vui lòng nhập số điện thoại.";
         if (!Regex.IsMatch(phone.Trim(), "^0[0-9]{9}$")) return "Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.";
         if (birthDate?.Date > DateTime.Today) return "Ngày sinh không thể ở tương lai.";
-        if (joinedDate == default) return "Ngày tham gia không hợp lệ.";
+        if (birthDate?.Date < DateTime.Today.AddYears(-100)) return "Ngày sinh không hợp lệ (quá 100 tuổi).";
+        if (joinedDate.Year < 2000) return "Ngày tham gia không hợp lệ.";
+        if (joinedDate.Date > DateTime.Today) return "Ngày tham gia không thể ở tương lai.";
         return null;
     }
 

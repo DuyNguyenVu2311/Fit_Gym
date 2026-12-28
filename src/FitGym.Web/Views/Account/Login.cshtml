@@ -101,25 +101,25 @@
                 </fieldset>
 
                 <div class="pin-block">
-                    <label id="pin-label" class="pin-label" for="pin-digit-0">Mã 6 số</label>
+                    <label id="pin-label" class="pin-label" for="pin-input">Mã 6 số</label>
                     <div class="pin-group @(hasError ? "has-error is-shake" : string.Empty)" role="group" aria-labelledby="pin-label" aria-describedby="pin-hint" data-pin-group>
+                        <input id="pin-input"
+                               type="text"
+                               class="pin-single-input"
+                               inputmode="numeric"
+                               pattern="[0-9]*"
+                               maxlength="6"
+                               autocomplete="one-time-code"
+                               autocapitalize="off"
+                               autocorrect="off"
+                               spellcheck="false"
+                               aria-label="Nhập mã 6 chữ số"
+                               data-pin-input
+                               disabled="@(isLocked ? "disabled" : null)" />
                         @for (var i = 0; i < 6; i++)
                         {
-                            <span class="pin-slot" data-pin-slot="@i">
-                                <input id="pin-digit-@i"
-                                       type="text"
-                                       class="pin-digit"
-                                       inputmode="numeric"
-                                       pattern="[0-9]*"
-                                       maxlength="1"
-                                       autocomplete="@(i == 0 ? "one-time-code" : "off")"
-                                       autocapitalize="off"
-                                       autocorrect="off"
-                                       spellcheck="false"
-                                       aria-label="Chữ số @(i + 1) trong 6"
-                                       data-pin-digit="@i"
-                                       disabled="@(isLocked ? "disabled" : null)" />
-                                <span class="pin-dot" aria-hidden="true"></span>
+                            <span class="pin-slot" data-pin-slot="@i" aria-hidden="true">
+                                <span class="pin-dot"></span>
                             </span>
                         }
                     </div>

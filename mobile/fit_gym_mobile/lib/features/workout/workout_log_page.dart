@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -19,6 +21,7 @@ class _SetRow {
     String value = '',
     this.done = false,
     this.warmup = false,
+    this.added = false,
   }) : kg = TextEditingController(text: kg),
        value = TextEditingController(text: value);
 
@@ -26,10 +29,51 @@ class _SetRow {
   // Typed by the member but not saved with ✓ yet; leaving the page would lose it.
   bool done, warmup, saving = false, edited = false;
 
+  /// Added with "Thêm hiệp", so the row swings open.
+  final bool added;
+
   void dispose() {
     kg.dispose();
     value.dispose();
   }
+}
+
+String _clock(int seconds) =>
+    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// Time since [startedAt], ticking on its own.
+class _SessionClock extends StatefulWidget {
+  const _SessionClock(this.startedAt);
+
+  final DateTime startedAt;
+
+  @override
+  State<_SessionClock> createState() => _SessionClockState();
+}
+
+class _SessionClockState extends State<_SessionClock> {
+  late final Timer _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ticker.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    _clock(DateTime.now().difference(widget.startedAt).inSeconds),
+    style: FitText.number(22, color: FitColors.t1),
+  );
 }
 
 class WorkoutLogPage extends StatefulWidget {
@@ -54,11 +98,20 @@ class WorkoutLogPage extends StatefulWidget {
 class _WorkoutLogPageState extends State<WorkoutLogPage> {
   final DateTime _startedAt = DateTime.now();
   final Map<int, List<_SetRow>> _rows = {};
+
+  /// Rows just removed, shown until they have folded away.
+  final Map<int, _SetRow> _folding = {};
+
+  /// Exercise index of each pair of plates, in the order the sets were saved.
+  /// Entries past the number of saved sets are pairs sliding off the bar.
+  final List<int> _plates = [];
   SessionLog? _log;
   String? _error;
   bool _finishing = false;
-  Timer? _ticker, _restTimer;
-  int _restLeft = 0;
+  Timer? _restTimer;
+
+  /// Seconds of rest left. Only the rest bar listens, so a tick never rebuilds the sets.
+  final _restLeft = ValueNotifier(0);
   int _restTotal = 0;
 
   void _haptic() {
@@ -71,20 +124,14 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
   void initState() {
     super.initState();
     _load();
-    _ticker = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => mounted ? setState(() {}) : null,
-    );
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
     _restTimer?.cancel();
-    for (final rows in _rows.values) {
-      for (final row in rows) {
-        row.dispose();
-      }
+    _restLeft.dispose();
+    for (final row in [..._rows.values.expand((x) => x), ..._folding.values]) {
+      row.dispose();
     }
     super.dispose();
   }
@@ -96,8 +143,9 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       if (!mounted) return;
       setState(() {
         _log = log;
-        for (final x in log.exercises) {
+        for (final (i, x) in log.exercises.indexed) {
           _rows[x.exerciseId] = _buildRows(x);
+          _plates.addAll(List.filled(x.sets.length, i));
         }
       });
     } on ApiException catch (e) {
@@ -132,6 +180,23 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     );
   }
 
+  int get _saved => _rows.values.expand((x) => x).where((r) => r.done).length;
+
+  /// Marks the set and moves one pair of plates; call inside setState.
+  void _mark(ExerciseLog x, _SetRow row, bool done) {
+    final kind = _log!.exercises.indexOf(x);
+    if (done) {
+      _plates
+        ..length = _saved
+        ..add(kind);
+    } else {
+      // The pair that leaves goes last, the bar only takes off the outer one.
+      final at = _plates.lastIndexOf(kind, _saved - 1);
+      if (at >= 0) _plates.insert(_saved - 1, _plates.removeAt(at));
+    }
+    row.done = done;
+  }
+
   Future<void> _toggle(ExerciseLog x, int index) async {
     final row = _rows[x.exerciseId]![index];
     if (row.saving) return;
@@ -147,7 +212,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         // The numbers stay in the row, so leaving now must warn again.
         if (mounted) {
           setState(() {
-            row.done = false;
+            _mark(x, row, false);
             row.edited = true;
           });
         }
@@ -171,7 +236,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       );
       if (!mounted) return;
       setState(() {
-        row.done = true;
+        _mark(x, row, true);
         row.edited = false;
       });
       _startRest(x.restSeconds);
@@ -186,14 +251,11 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
 
   void _startRest(int seconds) {
     _restTimer?.cancel();
-    setState(() {
-      _restTotal = seconds;
-      _restLeft = seconds;
-    });
+    _restTotal = seconds;
+    _restLeft.value = seconds;
     _restTimer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      setState(() => _restLeft--);
-      if (_restLeft <= 0) {
+      _restLeft.value--;
+      if (_restLeft.value <= 0) {
         t.cancel();
         // The member is usually not looking at the screen between sets.
         HapticFeedback.vibrate();
@@ -204,16 +266,16 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
   void _skipRest() {
     _haptic();
     _restTimer?.cancel();
-    setState(() {
-      _restLeft = 0;
-      _restTotal = 0;
-    });
+    _restLeft.value = 0;
   }
 
   void _addSet(ExerciseLog x) {
     final rows = _rows[x.exerciseId]!;
     final last = rows.last;
-    setState(() => rows.add(_SetRow(kg: last.kg.text, value: last.value.text)));
+    setState(() {
+      _folding.remove(x.exerciseId)?.dispose();
+      rows.add(_SetRow(kg: last.kg.text, value: last.value.text, added: true));
+    });
   }
 
   Future<void> _removeSet(ExerciseLog x) async {
@@ -229,10 +291,16 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
         );
       }
       if (!mounted) return;
-      setState(() => rows.removeLast());
-      last.dispose();
+      setState(() {
+        if (last.done) _mark(x, last, false);
+        rows.remove(last);
+        _folding.remove(x.exerciseId)?.dispose();
+        _folding[x.exerciseId] = last;
+      });
     } on ApiException catch (e) {
       _snack(e.message);
+    } catch (_) {
+      _snack('Không xóa được hiệp tập, hãy thử lại');
     }
   }
 
@@ -254,7 +322,10 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => WorkoutSummaryPage(summary: summary),
+          builder: (_) => WorkoutSummaryPage(
+            summary: summary,
+            plates: _plates.take(_saved).toList(),
+          ),
         ),
       );
     } on ApiException catch (e) {
@@ -327,13 +398,9 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     if (leave == true && mounted) Navigator.of(context).pop();
   }
 
-  String _clock(int seconds) =>
-      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-
   @override
   Widget build(BuildContext context) {
     final log = _log;
-    final elapsed = DateTime.now().difference(_startedAt).inSeconds;
     final canEdit = log != null && sessionOpen(log.date, gymToday());
     final totalSets = log == null
         ? 0
@@ -341,13 +408,13 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
             0,
             (sum, x) => sum + (_rows[x.exerciseId]?.length ?? x.plannedSets),
           );
-    final doneSets = log == null
-        ? 0
-        : log.exercises.fold<int>(
-            0,
-            (sum, x) =>
-                sum + (_rows[x.exerciseId]?.where((r) => r.done).length ?? 0),
-          );
+    final doneSets = _saved;
+    // The bar stays in sight while the sets scroll, unless the keyboard needs the room.
+    final view = MediaQuery.of(context);
+    final showBar =
+        log != null &&
+        log.exercises.isNotEmpty &&
+        view.size.height - view.viewInsets.bottom > 560;
     return PopScope(
       canPop: !_unsaved,
       onPopInvokedWithResult: (didPop, _) {
@@ -368,12 +435,23 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
                     color: FitColors.raised,
                     borderRadius: BorderRadius.circular(FitRadius.pill),
                   ),
-                  child: Text(
-                    _clock(elapsed),
-                    style: FitText.number(22, color: FitColors.t1),
-                  ),
+                  child: _SessionClock(_startedAt),
                 ),
               ),
+              if (showBar)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: FitArt(
+                    loadBarScene(_plates, totalSets),
+                    seconds: 0.6,
+                    replay: doneSets,
+                    value: doneSets.toDouble(),
+                    valueSeconds: 0.34,
+                    valueCurve: ArtCurve.fall,
+                    stripe: false,
+                    board: const Size(358, 104),
+                  ),
+                ),
               Expanded(
                 child: FitStateSwitcher(
                   child: _error != null
@@ -438,7 +516,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
                                                 WrapCrossAlignment.end,
                                             spacing: 6,
                                             children: [
-                                              Text(
+                                              FitRollText(
                                                 '$doneSets/$totalSets',
                                                 style: FitText.number(
                                                   28,
@@ -504,10 +582,13 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
                         ),
                 ),
               ),
-              FitStateSwitcher(
-                child: _restLeft > 0
-                    ? _restBar()
-                    : const SizedBox.shrink(key: ValueKey('rest-idle')),
+              ValueListenableBuilder(
+                valueListenable: _restLeft,
+                builder: (context, left, _) => FitStateSwitcher(
+                  child: left > 0
+                      ? _restBar(left)
+                      : const SizedBox.shrink(key: ValueKey('rest-idle')),
+                ),
               ),
             ],
           ),
@@ -603,7 +684,23 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
               const SizedBox(width: 48),
             ],
           ),
-          for (final (i, row) in rows.indexed) _setRow(x, i, row, canEdit),
+          for (final (i, row) in rows.indexed)
+            FitHinge(
+              key: ObjectKey(row),
+              appear: row.added,
+              child: _setRow(x, i, row, canEdit),
+            ),
+          if (_folding[x.exerciseId] case final row?)
+            FitHinge(
+              key: ObjectKey(row),
+              open: false,
+              appear: false,
+              onClosed: () => setState(() {
+                _folding.remove(x.exerciseId);
+                row.dispose();
+              }),
+              child: IgnorePointer(child: _setRow(x, rows.length, row, false)),
+            ),
           if (canEdit)
             Wrap(
               spacing: 4,
@@ -651,141 +748,164 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
       duration: animDuration,
       curve: FitMotion.curve,
       margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: row.done ? FitColors.accent.withValues(alpha: 0.08) : null,
         borderRadius: BorderRadius.circular(FitRadius.control),
       ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$n',
-                      style: FitText.number(
-                        20,
-                        color: muted ? FitColors.t3 : FitColors.t2,
+      child: _warmBand(
+        muted,
+        Column(
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$n',
+                        style: FitText.number(20, color: FitColors.t2),
                       ),
-                    ),
-                    if (muted)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: FitColors.raised,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'KĐ',
-                          style: FitText.label12.copyWith(
-                            fontSize: 10,
-                            color: FitColors.t3,
+                      if (muted)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: FitColors.card,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            'KĐ',
+                            style: FitText.label12.copyWith(
+                              fontSize: 10,
+                              color: FitColors.warn,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  prevText,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: FitText.caption13.copyWith(
-                    color: muted ? FitColors.t3 : null,
+                    ],
                   ),
                 ),
-              ),
-              if (x.usesWeight)
+                Expanded(
+                  child: Text(
+                    prevText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: FitText.caption13,
+                  ),
+                ),
+                if (x.usesWeight)
+                  SizedBox(
+                    width: 60,
+                    child: _field(
+                      'kg-${x.exerciseId}-$n',
+                      row,
+                      row.kg,
+                      row.done || !canEdit,
+                      true,
+                    ),
+                  ),
                 SizedBox(
-                  width: 60,
+                  width: 56,
                   child: _field(
-                    'kg-${x.exerciseId}-$n',
+                    'reps-${x.exerciseId}-$n',
                     row,
-                    row.kg,
+                    row.value,
                     row.done || !canEdit,
-                    true,
+                    false,
                   ),
                 ),
-              SizedBox(
-                width: 56,
-                child: _field(
-                  'reps-${x.exerciseId}-$n',
-                  row,
-                  row.value,
-                  row.done || !canEdit,
-                  false,
-                ),
-              ),
-              SizedBox(
-                width: 48,
-                child: Semantics(
-                  button: true,
-                  label: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
-                  child: IconButton(
-                    key: ValueKey('done-${x.exerciseId}-$n'),
-                    tooltip: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    onPressed: canEdit ? () => _toggle(x, i) : null,
-                    icon: AnimatedContainer(
-                      duration: animDuration,
-                      curve: FitMotion.curve,
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: row.done ? FitColors.accent : FitColors.raised,
-                        borderRadius: BorderRadius.circular(FitRadius.chip),
+                SizedBox(
+                  width: 48,
+                  child: Semantics(
+                    button: true,
+                    label: row.done ? 'Bỏ đánh dấu hiệp $n' : 'Xong hiệp $n',
+                    child: IconButton(
+                      key: ValueKey('done-${x.exerciseId}-$n'),
+                      tooltip: row.done
+                          ? 'Bỏ đánh dấu hiệp $n'
+                          : 'Xong hiệp $n',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
                       ),
-                      child: Icon(
-                        LucideIcons300.check,
-                        size: 18,
-                        color: row.done ? FitColors.onAccent : FitColors.t3,
+                      onPressed: canEdit ? () => _toggle(x, i) : null,
+                      icon: AnimatedContainer(
+                        duration: animDuration,
+                        curve: FitMotion.curve,
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: row.done ? FitColors.accent : FitColors.raised,
+                          borderRadius: BorderRadius.circular(FitRadius.chip),
+                        ),
+                        alignment: Alignment.center,
+                        child: row.done
+                            ? const FitDrawnCheck(size: 18)
+                            : const Icon(
+                                LucideIcons300.check,
+                                size: 18,
+                                color: FitColors.t3,
+                              ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              const SizedBox(width: 28),
-              Text(
-                'Khởi động',
-                style: FitText.label12.copyWith(
-                  color: muted ? FitColors.t2 : FitColors.t3,
-                ),
-              ),
-              const SizedBox(width: 6),
-              SizedBox(
-                height: 28,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Switch(
-                    key: Key('warmup-${x.exerciseId}-$n'),
-                    value: row.warmup,
-                    onChanged: canEdit && !row.done
-                        ? (v) => setState(() => row.warmup = v)
-                        : null,
+              ],
+            ),
+            MergeSemantics(
+              child: Row(
+                children: [
+                  const SizedBox(width: 28),
+                  Text(
+                    'Khởi động',
+                    style: FitText.label12.copyWith(
+                      color: muted ? FitColors.t1 : FitColors.t3,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    height: 28,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Switch(
+                        key: Key('warmup-${x.exerciseId}-$n'),
+                        value: row.warmup,
+                        onChanged: canEdit && !row.done
+                            ? (v) => setState(() => row.warmup = v)
+                            : null,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  /// Warm-up rows heat up from left to right.
+  Widget _warmBand(bool warm, Widget child) => Stack(
+    children: [
+      Positioned.fill(
+        child: AnimatedFractionallySizedBox(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 450),
+          curve: FitMotion.curve,
+          alignment: Alignment.centerLeft,
+          widthFactor: warm ? 1 : 0,
+          child: const ColoredBox(color: FitColors.warnSoft),
+        ),
+      ),
+      Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: child),
+    ],
+  );
 
   Widget _field(
     String key,
@@ -821,19 +941,19 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
     ),
   );
 
-  Widget _restBar() => Container(
+  Widget _restBar(int left) => Container(
     key: const ValueKey('rest-active'),
     color: FitColors.t1,
     padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
     child: Row(
       children: [
         FitProgressRing(
-          progress: _restTotal > 0 ? _restLeft / _restTotal : 0,
+          progress: left / _restTotal,
           size: 36,
           strokeWidth: 4,
           color: FitColors.accent,
           trackColor: FitColors.fieldLine,
-          semanticsLabel: 'Còn $_restLeft giây nghỉ',
+          semanticsLabel: 'Còn $left giây nghỉ',
         ),
         const SizedBox(width: 12),
         Text(
@@ -847,7 +967,7 @@ class _WorkoutLogPageState extends State<WorkoutLogPage> {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                _clock(_restLeft),
+                _clock(left),
                 style: FitText.number(34, color: FitColors.onAccent),
               ),
             ),

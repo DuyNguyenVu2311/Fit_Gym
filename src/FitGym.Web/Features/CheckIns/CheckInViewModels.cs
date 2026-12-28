@@ -35,6 +35,7 @@ public sealed record CounterCandidate(
     bool Renewed)
 {
     public bool Eligible => BlockReason is null && RegistrationId is not null;
+    public bool NeedsRepeatReason => CheckedInToday >= DateTime.Now.AddMinutes(-FitGym.Application.Features.CheckIns.CheckInRules.RepeatMinutes);
 }
 
 public static class CounterReasons

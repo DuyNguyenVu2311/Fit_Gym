@@ -1,3 +1,4 @@
+import '../../core/ui/fit_widgets.dart';
 import 'renewal_models.dart';
 
 class MemberProfile {
@@ -152,6 +153,39 @@ class MemberDashboardData {
   final List<MemberRegistration> subscriptions;
   final List<MemberPayment> payments;
   final List<MemberCheckIn> checkIns;
+
+  MemberRegistration? get _paidNext =>
+      subscriptions.where((x) => x.validity == 'NotStarted').firstOrNull;
+
+  /// The renewal after the current package, so a member sees it before it starts.
+  String? get nextPackageText {
+    final paid = _paidNext;
+    if (paid != null) {
+      return 'Gói tiếp theo: ${paid.packageName}, từ ${fitShortDate(paid.startDate)}';
+    }
+    final waiting = subscriptions
+        .where((x) => x.validity == 'PaymentUnconfirmed')
+        .firstOrNull;
+    return waiting == null
+        ? null
+        : '${waiting.packageName} gia hạn đang chờ xác nhận thanh toán';
+  }
+
+  /// A paid renewal follows, so the current package ending soon is not a warning.
+  bool nearExpiry(int daysLeft) => daysLeft <= 7 && _paidNext == null;
+
+  FitStatusChip packageChip(int daysLeft) {
+    final frozen = subscription?.frozenUntil;
+    if (frozen != null) {
+      return FitStatusChip(
+        'Bảo lưu đến ${fitShortDate(frozen)}',
+        tone: FitTone.warn,
+      );
+    }
+    return nearExpiry(daysLeft)
+        ? const FitStatusChip('Sắp hết hạn', tone: FitTone.warn)
+        : const FitStatusChip('Đang hiệu lực');
+  }
 
   bool get canRenew =>
       subscriptions.any((item) => item.canRenew) &&

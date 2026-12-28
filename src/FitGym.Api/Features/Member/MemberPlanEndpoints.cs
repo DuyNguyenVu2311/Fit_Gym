@@ -70,9 +70,11 @@ public static class MemberPlanEndpoints
     {
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
         if (member is null) return MissingMember();
+        if (!DateLimits.IsUsable(from) || !DateLimits.IsUsable(to))
+            return Results.BadRequest(new { message = "Khoảng lịch tập không hợp lệ (tối đa 62 ngày)." });
         var start = from?.Date ?? DateTime.UtcNow.AddHours(7).Date;
         var end = to?.Date ?? start.AddDays(30);
-        if (start > end || start < DateTime.MinValue.AddDays(1) || end >= DateTime.MaxValue.Date || (end - start).TotalDays > 61)
+        if (start > end || (end - start).TotalDays > 61)
             return Results.BadRequest(new { message = "Khoảng lịch tập không hợp lệ (tối đa 62 ngày)." });
         var rows = await plans.SessionsAsync(member.MaHoiVien, start, end, ct);
         return Results.Ok(rows.Select(ToDto));
@@ -170,10 +172,13 @@ public static class MemberPlanEndpoints
         var payments = await db.ThanhToan.AsNoTracking().Where(x => x.MaDangKy != null && registrationIds.Contains(x.MaDangKy.Value) && x.NgayThanhToan >= DateTime.UtcNow.AddDays(-30)).ToListAsync(ct);
         foreach (var payment in payments.Where(x => x.TrangThai is PaymentStatuses.Pending or PaymentStatuses.Succeeded))
             rows.Add(new MemberNotificationDto("payment-" + payment.MaThanhToan, "Thanh toán", payment.TrangThai == PaymentStatuses.Succeeded ? "Thanh toán đã được xác nhận." : "Thanh toán đang chờ xác nhận.", "payment", payment.NgayThanhToan.AddHours(7)));
-        var registrations = await db.DangKyGoiTap.AsNoTracking().Where(x => x.MaHoiVien == member.MaHoiVien && x.NgayKetThuc <= today.AddDays(7)).ToListAsync(ct);
+        var registrations = await db.DangKyGoiTap.AsNoTracking().Where(x => x.MaHoiVien == member.MaHoiVien).ToListAsync(ct);
         var paidIds = (await db.ThanhToan.AsNoTracking().Where(x => x.MaDangKy != null && registrationIds.Contains(x.MaDangKy.Value) && x.TrangThai == PaymentStatuses.Succeeded)
             .Select(x => x.MaDangKy!.Value).Distinct().ToListAsync(ct)).ToHashSet();
-        foreach (var registration in registrations.Where(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, paidIds.Contains(x.MaDangKy), today) is RegistrationValidity.Usable or RegistrationValidity.Expired))
+        // Only the last paid package can run out on the member: after a renewal the earlier one ending is not news.
+        var last = registrations.Where(x => RegistrationValidity.Evaluate(x.TrangThai, x.NgayBatDau, x.NgayKetThuc, paidIds.Contains(x.MaDangKy), today)
+            is RegistrationValidity.Usable or RegistrationValidity.NotStarted or RegistrationValidity.Expired).MaxBy(x => x.NgayKetThuc);
+        if (last is { } registration && registration.NgayBatDau.Date <= today && registration.NgayKetThuc.Date <= today.AddDays(7))
             rows.Add(new MemberNotificationDto("registration-" + registration.MaDangKy, "Gói tập", registration.NgayKetThuc.Date < today ? "Gói tập đã hết hạn." : "Gói tập sắp hết hạn.", "subscription", registration.NgayKetThuc));
         var approvedPlans = await db.KeHoachTapLuyen.AsNoTracking().Where(x => x.MaHoiVien == member.MaHoiVien && x.NgayDuyet >= DateTime.UtcNow.AddDays(-30))
             .Select(x => new { x.MaKeHoach, x.NgayDuyet }).ToListAsync(ct);

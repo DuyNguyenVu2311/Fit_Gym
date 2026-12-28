@@ -224,27 +224,34 @@ BEGIN
     COMMIT;
 END;
 
--- Luật AI form-check luat-1.0 (18/12/2026): cấu hình, danh mục mã lỗi, bài sửa. Cùng khối với migration 20261217173553_AiRulesCatalog;
+-- Luật AI form-check: cấu hình, danh mục mã lỗi, bài sửa. Giá trị phải bằng kết quả của các migration AiRulesCatalog, AiRulesV11, SquatCountAngle, SquatRulesV13, SquatRulesV14;
 -- chạy ở đây cho CSDL mới vì Squat, Push-up và các bài sửa được nạp ở trên. Chạy lại không tạo trùng.
 INSERT INTO CAU_HINH_AI_BAI_TAP (MaBaiTap, PhienBanLuat, HuongDanDatMay, NhacThuLai, DoRoToiThieu, CuaSoLamMuot, GiayMatKhung, GocDung, GocXuong, SoRepLoiToiThieu)
 SELECT b.MaBaiTap, v.PB, v.HD, v.NT, v.DR, v.CS, v.GM, v.GD, v.GX, v.SR
 FROM (VALUES
-  (N'Squat', N'luat-1.0', N'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.',
-   N'Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân từ đầu đến bàn chân rồi thử lại.', 0.5, 3, 1.0, 160, 110, 2),
+  (N'Squat', N'luat-1.4', N'Đặt máy ngang hông, cách 2 đến 3 mét. Đứng nghiêng so với camera, thấy cả người từ đầu đến bàn chân, đủ sáng.',
+   N'Chưa đếm được lần nào. Đứng nghiêng, thấy toàn thân từ đầu đến bàn chân rồi thử lại.', 0.5, 3, 1.0, 150, 140, 2),
   (N'Push-up', N'luat-1.0', N'Đặt máy sát sàn (cao khoảng 20 đến 40 cm), cách khoảng 2 mét. Nằm nghiêng ngang so với camera, thấy rõ toàn thân từ vai, khuỷu tay, hông đến cổ chân, đủ sáng.',
    N'Chưa đếm được lần nào. Đặt máy sát sàn nhìn ngang người, thấy rõ từ vai đến cổ chân rồi thử lại.', 0.5, 3, 1.0, 155, 110, 2)
 ) v(Ten, PB, HD, NT, DR, CS, GM, GD, GX, SR)
 JOIN BAI_TAP b ON b.TenBaiTap = v.Ten
 WHERE NOT EXISTS (SELECT 1 FROM CAU_HINH_AI_BAI_TAP c WHERE c.MaBaiTap = b.MaBaiTap);
 
-INSERT INTO DANH_MUC_LOI_AI (MaLoi, MaBaiTap, ThuTu, TenLoi, ChiSo, DonVi, NguongMin, NguongMax, MucDo, LoiKhuyen, CauDat, ChiSoGoc, SoRepGop, SoRepToiThieu, NguonThamKhao)
-SELECT v.Ma, b.MaBaiTap, v.TT, v.TenLoi, v.ChiSo, v.DonVi, v.Mn, v.Mx, v.MD, v.LK, v.CD, v.Goc, v.Gop, v.TT2, v.Nguon
+-- LaGoiY = 1: nói cho hội viên biết nhưng không làm rớt lần tập. MaLoiKem: luật chỉ tính ở lần cũng vượt luật kia
+-- (gót chỉ nhấc thật khi ống chân ngả nhiều). Góc vượt ngưỡng chưa quá 5° thì app chưa tính.
+INSERT INTO DANH_MUC_LOI_AI (MaLoi, MaBaiTap, ThuTu, TenLoi, ChiSo, DonVi, NguongMin, NguongMax, MucDo, LaGoiY, MaLoiKem, LoiKhuyen, CauDat, ChiSoGoc, SoRepGop, SoRepToiThieu, NguonThamKhao)
+SELECT v.Ma, b.MaBaiTap, v.TT, v.TenLoi, v.ChiSo, v.DonVi, v.Mn, v.Mx, v.MD, CASE WHEN v.Ma IN ('SQ-TEMPO', 'SQ-KNEE-FORWARD', 'SQ-STANCE', 'SQ-VALGUS', 'SQ-DEPTH-MORE') THEN 1 ELSE 0 END,
+       CASE v.Ma WHEN 'SQ-HEEL' THEN 'SQ-KNEE-FORWARD' END, v.LK, v.CD, v.Goc, v.Gop, v.TT2, v.Nguon
 FROM (VALUES
-  (N'Squat', 'SQ-DEPTH', 1, N'Xuống chưa đủ sâu', 'minKneeDeg', N'°', NULL, 100, 2, N'Ngồi hông ra sau, xuống đến khi đùi gần song song với sàn.', N'Độ sâu đạt ở mọi lần.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+  (N'Squat', 'SQ-DEPTH', 1, N'Xuống chưa đủ sâu', 'minKneeDeg', N'°', NULL, 115, 2, N'Ngồi hông ra sau, xuống đến khi đùi gần song song với sàn.', N'Độ sâu đạt ở mọi lần.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
   (N'Squat', 'SQ-TORSO', 2, N'Thân người đổ về trước', 'torsoAtBottomDeg', N'°', NULL, 50, 2, N'Ưỡn ngực, nhìn thẳng phía trước, siết bụng trước khi xuống.', N'Thân người giữ thẳng tốt.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
-  (N'Squat', 'SQ-HEEL', 3, N'Gót chân nhấc lên', 'heelRiseRatio', N'', NULL, 0.015, 1, N'Dồn lực qua gót chân, giữ cả bàn chân chạm sàn.', N'Gót chân giữ chạm sàn.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+  (N'Squat', 'SQ-HEEL', 3, N'Gót chân nhấc lên', 'heelRiseRatio', N'', NULL, 0.12, 1, N'Dồn lực qua gót chân, giữ cả bàn chân chạm sàn.', N'Không thấy gót chân nhấc rõ.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
   (N'Squat', 'SQ-TEMPO', 4, N'Xuống quá nhanh', 'descentSeconds', N' giây', 0.8, NULL, 1, N'Xuống chậm hơn, kiểm soát nhịp trong khoảng 2 giây.', N'Nhịp xuống có kiểm soát.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
   (N'Squat', 'SQ-FATIGUE', 5, N'Độ sâu giảm dần', 'depthLossDeg', N'°', NULL, 15, 1, N'Nghỉ lâu hơn hoặc giảm số lần mỗi hiệp.', N'Độ sâu đều trong cả hiệp.', 'minKneeDeg', 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
+  (N'Squat', 'SQ-KNEE-FORWARD', 6, N'Đầu gối đẩy tới trước nhiều', 'shinLeanDeg', N'°', NULL, 30, 1, N'Đẩy hông ra sau trước khi gập gối, giữ trọng tâm ở giữa bàn chân.', N'Đầu gối không đẩy tới trước quá nhiều.', NULL, 1, 2, N'Góc ngả ống chân; ngưỡng chọn từ clip thử 12/2026, chưa được huấn luyện viên xác nhận'),
+  (N'Squat', 'SQ-STANCE', 7, N'Chân chưa rộng bằng vai', 'stanceWidthRatio', N'', 0.85, NULL, 1, N'Mở hai bàn chân rộng bằng hoặc nhỉnh hơn vai một chút, mũi chân hơi chếch ra ngoài.', N'Khoảng cách hai bàn chân ổn định.', NULL, 1, 2, N'NSCA Squat technique guidelines; quy ước đồ án'),
+  (N'Squat', 'SQ-VALGUS', 8, N'Đầu gối chụm vào trong', 'kneeValgusRatio', N'', 0.82, NULL, 2, N'Chủ động mở gối theo hướng mũi chân khi xuống và đẩy lên.', N'Đầu gối giữ thẳng trục, không chụm vào trong.', NULL, 1, 2, N'NASM Overhead Squat Assessment (knee valgus); quy ước đồ án'),
+  (N'Squat', 'SQ-DEPTH-MORE', 9, N'Có thể xuống sâu hơn', 'minKneeDeg', N'°', NULL, 100, 1, N'Nếu gót vẫn chạm sàn và không đau, xuống thêm đến khi đùi gần song song với sàn.', N'Độ sâu đạt ở mọi lần.', NULL, 1, 2, N'docs/AI_FORM_CHECK.md mục 6, chưa được huấn luyện viên xác nhận'),
   (N'Push-up', 'PU-DEPTH', 1, N'Xuống chưa đủ sâu', 'minElbowDeg', N'°', NULL, 100, 2, N'Hạ ngực đến gần sàn, khuỷu tay gập khoảng 90 độ.', N'Độ sâu đạt ở mọi lần.', NULL, 1, 2, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận'),
   (N'Push-up', 'PU-SAG', 2, N'Hông võng xuống', 'sagLineDeg', N'°', 160, NULL, 2, N'Siết bụng và mông, giữ vai, hông, cổ chân trên một đường thẳng.', N'Thân người giữ thẳng, hông không võng.', NULL, 1, 2, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận'),
   (N'Push-up', 'PU-PIKE', 3, N'Mông đẩy cao', 'pikeLineDeg', N'°', 160, NULL, 2, N'Hạ hông xuống ngang vai, giữ thân thẳng như tấm ván.', N'Hông không đẩy cao.', NULL, 1, 2, N'NSCA, ACE, Cogley et al. (2005); chưa được huấn luyện viên xác nhận'),

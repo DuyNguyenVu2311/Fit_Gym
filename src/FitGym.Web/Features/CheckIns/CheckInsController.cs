@@ -1,3 +1,4 @@
+using FitGym.Application.Models;
 using FitGym.Infrastructure.Features.Members;
 using FitGym.Application.Features.CheckIns;
 using FitGym.Application.Features.Members;
@@ -24,7 +25,7 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
     public async Task<IActionResult> Index(DateTime? date, string? search, string? q, CancellationToken cancellationToken)
     {
         await registrations.PurgeStaleDraftsAsync(cancellationToken);
-        var selectedDate = date?.Date ?? DateTime.Today;
+        var selectedDate = (DateLimits.IsUsable(date) ? date?.Date : null) ?? DateTime.Today;
         var history = await checkInService.GetHistoryAsync(selectedDate, search, cancellationToken);
         var candidates = string.IsNullOrWhiteSpace(q) ? [] : await FindCandidatesAsync(q.Trim(), cancellationToken);
         int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var accountId);
@@ -40,10 +41,10 @@ public sealed class CheckInsController(ICheckInService checkInService, ICheckInC
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Counter(int registrationId, string? q, CancellationToken cancellationToken)
+    public async Task<IActionResult> Counter(int registrationId, string? q, string? repeatReason, CancellationToken cancellationToken)
     {
-        // The service requires a reason but does not store it, so the desk does not ask for one.
-        var result = await checkInService.RecordManualAsync(registrationId, CounterReasons.Default, cancellationToken);
+        // The usual desk reason is not stored; the reason for letting someone back in within 5 minutes is.
+        var result = await checkInService.RecordManualAsync(registrationId, CounterReasons.Default, repeatReason, cancellationToken);
         await ReportAsync(result, registrationId, cancellationToken);
         return RedirectToAction(nameof(Index), new { q });
     }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fit_gym_mobile/core/network/api_client.dart';
@@ -88,6 +89,8 @@ void main() {
     // The template's session name follows the date.
     expect(find.textContaining('· Legs'), findsOneWidget);
     expect(find.text('Đánh dấu hoàn thành'), findsNothing);
+    await tester.ensureVisible(find.text('Bắt đầu buổi tập'));
+    await tester.pump();
     await tester.tap(find.text('Bắt đầu buổi tập'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -471,6 +474,64 @@ void main() {
     },
   );
 
+  testWidgets('the old month stays until the next one is loaded', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final gates = <Completer<http.Response>>[];
+    final api = ApiClient(
+      client: MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          return http.Response('{"accessToken":"t"}', 200);
+        }
+        if (request.url.path == '/api/member/training-plans/current') {
+          return jsonResponse({
+            'maKeHoach': 1,
+            'tenKeHoach': 'Kế hoạch Tăng cơ',
+            'ngayBatDau': '2026-11-30',
+            'ngayKetThuc': '2026-12-27',
+            'baiTap': [],
+          });
+        }
+        if (request.url.path == '/api/member/training-sessions') {
+          final gate = Completer<http.Response>();
+          gates.add(gate);
+          return gate.future;
+        }
+        return http.Response('[]', 200);
+      }),
+    );
+    await api.login('m', 'p');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: SchedulePage(apiClient: api)),
+      ),
+    );
+    await tester.pump();
+    gates[0].complete(http.Response('[]', 200));
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    String title(int plus) {
+      final d = DateTime(now.year, now.month + plus);
+      return 'Tháng ${d.month}, ${d.year}';
+    }
+
+    // Two quick taps go two months ahead; the late answer of the first is dropped.
+    await tester.tap(find.byTooltip('Tháng sau'));
+    await tester.tap(find.byTooltip('Tháng sau'));
+    await tester.pump();
+    expect(find.text(title(0)), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    gates[2].complete(http.Response('[]', 200));
+    await tester.pumpAndSettle();
+    expect(find.text(title(2)), findsOneWidget);
+    gates[1].complete(http.Response('[]', 200));
+    await tester.pumpAndSettle();
+    expect(find.text(title(2)), findsOneWidget);
+  });
+
   testWidgets('month chevrons move one month', (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
@@ -629,7 +690,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('three exercises show the plain suggest button, no warning', (tester) async {
+    testWidgets('three exercises show the plain suggest button, no warning', (
+      tester,
+    ) async {
       await pumpPlan(tester, 3);
       await tester.scrollUntilVisible(
         find.text('Đề xuất kế hoạch mới'),
@@ -697,9 +760,7 @@ void main() {
 
     final note = find.byKey(const ValueKey('bodyweight-note'));
 
-    testWidgets('no equipment shows the note naming Push-up', (
-      tester,
-    ) async {
+    testWidgets('no equipment shows the note naming Push-up', (tester) async {
       await pumpPreview(tester, <String>[]);
       expect(note, findsOneWidget);
       expect(

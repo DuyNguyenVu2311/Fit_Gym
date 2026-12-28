@@ -247,23 +247,51 @@ class BodyMetric {
 class AnalysisRecord {
   const AnalysisRecord({
     required this.id,
-    required this.sessionDate,
+    required this.exerciseId,
+    required this.analyzedAt,
+    this.sessionDate,
     required this.exerciseName,
     required this.reps,
     required this.confidence,
     this.note,
+    this.passedReps,
+    this.painArea,
+    this.tiredArea,
+    this.ruleVersion,
   });
   factory AnalysisRecord.fromJson(Map<String, dynamic> json) => AnalysisRecord(
     id: json['id'] as int,
-    sessionDate: DateTime.parse(json['sessionDate'] as String),
+    exerciseId: json['exerciseId'] as int,
+    // The API sends UTC without a zone mark.
+    analyzedAt: DateTime.parse(
+      '${(json['analyzedUtc'] as String).replaceFirst('Z', '')}Z',
+    ).toLocal(),
+    sessionDate: switch (json['sessionDate']) {
+      final String date => DateTime.parse(date),
+      _ => null,
+    },
+    passedReps: json['passedReps'] as int?,
+    painArea: json['painArea'] as String?,
+    tiredArea: json['tiredArea'] as String?,
+    // "mediapipe-pose-lite + luat-1.4"
+    ruleVersion: (json['modelVersion'] as String?)?.split(' + ').last,
     exerciseName: json['exerciseName'] as String,
     reps: json['reps'] as int,
     confidence: (json['confidence'] as num).toDouble(),
     note: json['note'] as String?,
   );
-  final int id, reps;
-  final DateTime sessionDate;
+  final int id, exerciseId, reps;
+  final DateTime analyzedAt;
+
+  /// Null for a practice run opened from the library.
+  final DateTime? sessionDate;
   final String exerciseName;
   final double confidence;
-  final String? note;
+  final String? note, painArea, tiredArea;
+
+  /// The rules the saved result was judged by.
+  final String? ruleVersion;
+
+  /// Null for checks saved before each rep was stored.
+  final int? passedReps;
 }

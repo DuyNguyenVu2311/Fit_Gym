@@ -1,12 +1,14 @@
 using FitGym.Application.Features.Organization;
 using FitGym.Application.Security;
+using FitGym.Infrastructure.Persistence;
+using FitGym.Web.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FitGym.Web.Features.Organization;
 
 [Authorize(Roles = FitGymRoles.QuanLy)]
-public sealed class OrganizationController(IOrganizationService service) : Controller
+public sealed class OrganizationController(IOrganizationService service, FitGymDbContext auditDb) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -27,6 +29,7 @@ public sealed class OrganizationController(IOrganizationService service) : Contr
         if (!ModelState.IsValid) return View("Index", model);
         var result = await service.SetupAsync(new(model.OrganizationName, model.Phone, model.Email, model.SiteName, model.SiteAddress), cancellationToken);
         if (!result.Succeeded) { ModelState.AddModelError(string.Empty, result.Error!); return View("Index", model); }
+        await AuditTrail.WriteAsync(auditDb, User, "Thiết lập đơn vị", "Đơn vị", null, model.OrganizationName, cancellationToken);
         TempData["Success"] = "Đã thiết lập đơn vị và cơ sở đầu tiên. Bạn có thể tiếp tục tạo gói tập và hồ sơ hội viên.";
         return RedirectToAction(nameof(Index));
     }
@@ -50,6 +53,7 @@ public sealed class OrganizationController(IOrganizationService service) : Contr
         }
         var result = await service.UpdateAsync(new(model.OrganizationName, model.Phone, model.Email, model.SiteName, model.SiteAddress, logo, model.RemoveLogo), cancellationToken);
         if (!result.Succeeded) { ModelState.AddModelError(string.Empty, result.Error!); return View("Index", model); }
+        await AuditTrail.WriteAsync(auditDb, User, "Sửa thông tin đơn vị", "Đơn vị", null, model.OrganizationName, cancellationToken);
         TempData["Success"] = "Đã cập nhật thông tin đơn vị.";
         return RedirectToAction(nameof(Index));
     }

@@ -18,6 +18,7 @@ public sealed class PromotionService(FitGymDbContext dbContext) : IPromotionServ
     public async Task<OperationResult<int>> CreateAsync(PromotionRequest request, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.TenKhuyenMai)) return OperationResult<int>.Failure("Vui lòng nhập tên khuyến mãi.");
+        if (request.TenKhuyenMai.Trim().Length > 200) return OperationResult<int>.Failure("Tên khuyến mãi tối đa 200 ký tự.");
         if (request.PhanTramGiam is < 1 or > 100) return OperationResult<int>.Failure("Mức giảm phải từ 1 đến 100%.");
         if (request.NgayBatDau == default || request.NgayKetThuc.Date < request.NgayBatDau.Date)
             return OperationResult<int>.Failure("Ngày kết thúc không được trước ngày bắt đầu.");

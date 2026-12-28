@@ -1,5 +1,5 @@
 """Sinh ERD mẫu (Mermaid + danh sách quan hệ) từ metadata thật của FitGymDev, làm bản nháp để vẽ lại bằng StarUML.
-Chạy: python database/sinh_erd.py  ->  BaoCao/MinhChung_Tuan9/08_ERD_mau.md
+Chạy: python database/sinh_erd.py  ->  BaoCao/MinhChung_CuoiKy/08_ERD_mau.md
 """
 import sys
 
@@ -25,7 +25,7 @@ def relations(meta):
             # UNIQUE lọc "cột IS NOT NULL" vẫn là 1-1; lọc theo điều kiện khác (vd. BAO_LUU còn hiệu lực) giữ 0..n
             one_one = any(i["uniq"] and i["cotIdx"] == col and i.get("loc") in (None, f"([{col}] IS NOT NULL)")
                           for i in t.get("idx") or [])
-            out.append((fk["bangCha"], t["bang"], col, cols[col]["nullable"], one_one, fk["xoa"]))
+            out.append((fk["bangCha"], t["bang"], col, any(cols[c.strip()]["nullable"] for c in col.split(",")), one_one, fk["xoa"]))
     return out
 
 
@@ -35,7 +35,7 @@ def main():
     kept = [t for t in meta if keep(t["bang"])]
     rels = relations(meta)
     fk_total = sum(1 for t in kept for fk in t.get("fks") or [] if keep(fk["bangCha"]))
-    assert len(rels) == fk_total and len(kept) == 28, (len(rels), fk_total, len(kept))
+    assert len(rels) == fk_total, (len(rels), fk_total)
 
     lines = ["```mermaid", "erDiagram"]
     for parent, child, col, nullable, one_one, _ in sorted(rels):
@@ -85,7 +85,7 @@ def main():
         "## 3. Ghi chú cho người vẽ",
         "",
         f"- Bảng không có khóa ngoại nào (đứng riêng trên sơ đồ): {', '.join(alone) or 'không có'}.",
-        "- `BAO_LUU` có hai khóa ngoại tới `NHAN_VIEN`: `MaNguoiTao` (bắt buộc) và `MaNguoiDuyet` (thêm ở migration "
+        "- `BAO_LUU` có hai khóa ngoại tới `NHAN_VIEN`: `MaNguoiTao` (NULL khi hội viên tự gửi, khi đó có `MaHoiVienYeuCau`) và `MaNguoiDuyet` (thêm ở migration "
         "`Week9Constraints` ngày 09/12/2026, NULL khi chưa duyệt).",
         "- `DANG_KY_GOI_TAP.MaDangKyGoc` là quan hệ tự tham chiếu (gia hạn trỏ về đăng ký gốc).",
         "- `THANH_TOAN` có hai khóa ngoại tùy chọn `MaDangKy`/`MaPhieuKho`; CHECK `CK_THANH_TOAN_Nguon` buộc đúng một trong hai khác NULL.",

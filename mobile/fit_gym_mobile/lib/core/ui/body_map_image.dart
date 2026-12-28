@@ -32,11 +32,15 @@ class BodyMapImage extends StatelessWidget {
     required this.fills,
     required this.side,
     this.height = 180,
+    this.light,
   });
 
   final Map<MuscleGroup, Color> fills;
   final BodySide side;
   final double height;
+
+  /// How strongly each group is lit, 0 to 1; without it every group is fully lit.
+  final Animation<double> Function(MuscleGroup group)? light;
 
   // Matches the 2:3 renders in `assets/body_map/{front|back}_base.png`.
   static const _aspectRatio = 2 / 3;
@@ -83,6 +87,7 @@ class BodyMapImage extends StatelessWidget {
                   fit: BoxFit.contain,
                   color: fill,
                   colorBlendMode: BlendMode.modulate,
+                  opacity: light?.call(group),
                   excludeFromSemantics: true,
                   errorBuilder: (_, _, _) =>
                       SizedBox(width: width, height: height),

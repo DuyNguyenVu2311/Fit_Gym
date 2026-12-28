@@ -21,6 +21,9 @@ var registration = await db.DangKyGoiTap
     .FirstAsync();
 var service = new CheckInService(db);
 
+// A run less than five minutes ago left an entry that the repeat rule would rightly refuse.
+await db.LichSuCheckIn.Where(x => x.MaDangKy == registration.MaDangKy && x.ThoiGianVao >= DateTime.Today)
+    .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ThoiGianVao, DateTime.Now.AddMinutes(-6)));
 var manual = await service.RecordManualAsync(registration.MaDangKy, "FunctionalTest");
 Ensure(manual.Succeeded, "Valid paid membership must allow manual check-in.");
 
@@ -65,7 +68,7 @@ Ensure(third.RequiresStaffAssistance && third.FailedAttempts == 3, "Third failed
 
 var success = await service.RecordFaceAttemptAsync(registration.MaDangKy, true);
 Ensure(!success.Succeeded && success.RequiresStaffAssistance, "A fourth face attempt in the same window must stop for staff assistance.");
-await db.LichSuCheckIn.Where(x => x.MaDangKy == registration.MaDangKy && x.PhuongThuc == CheckInMethods.Face && x.TrangThai == CheckInStatuses.FaceFailed)
+await db.LichSuCheckIn.Where(x => x.MaDangKy == registration.MaDangKy && x.ThoiGianVao >= DateTime.Today)
     .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ThoiGianVao, DateTime.Now.AddMinutes(-6)));
 var nextSession = await service.RecordFaceAttemptAsync(registration.MaDangKy, true);
 Ensure(nextSession.Succeeded && !nextSession.RequiresStaffAssistance, "A new attempt window can accept a valid face match.");

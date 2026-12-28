@@ -1,7 +1,7 @@
 // DỮ LIỆU MẪU, chỉ dùng cho database dev: một hội viên đã tập khoảng 1 tháng (2 kế hoạch 4 tuần) để demo app.
 // Kế hoạch tạo bằng đúng PlanSuggestionService (thuật toán thật); các hiệp tập được mô phỏng, không phải số liệu đo thật.
 // Chạy lại được: xoá hội viên mẫu cũ (theo tên đăng nhập) rồi tạo lại.
-// Usage: dotnet run --project tools/FitGym.SampleData [connection string]
+// Usage: dotnet run --project tools/FitGym.SampleData "<connection string>" (bắt buộc: lệnh này xoá và tạo lại dữ liệu mẫu)
 using FitGym.Application.Features.CheckIns;
 using FitGym.Application.Features.Registrations;
 using FitGym.Application.Features.Training;
@@ -15,6 +15,7 @@ using System.Text.Json;
 
 const string defaultConnection = "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
 
+Console.OutputEncoding = System.Text.Encoding.UTF8;
 if (args.Length > 0 && args[0] is "set-staff-pins" or "reset-pin")
 {
     var exitCode = await HandlePinCommandAsync(args);
@@ -32,7 +33,12 @@ if (string.IsNullOrWhiteSpace(password))
     Environment.Exit(1);
     return;
 }
-var connection = args.FirstOrDefault() ?? defaultConnection;
+if (args.FirstOrDefault() is not { Length: > 0 } connection)
+{
+    Console.Error.WriteLine("Hãy ghi rõ chuỗi kết nối của database cần tạo dữ liệu mẫu: lệnh này xoá và tạo lại hội viên mẫu.");
+    Environment.Exit(1);
+    return;
+}
 await using var db = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connection).Options);
 
 var today = DateTime.Today;
@@ -77,7 +83,8 @@ db.ThanhToan.Add(new ThanhToan
 db.HoSoTapLuyen.Add(new HoSoTapLuyen
 {
     MaHoiVien = member.MaHoiVien, MucTieu = "Tăng cơ", TrinhDo = "Trung bình", SoNgayTuan = 4, SoPhutBuoi = 60,
-    NoiTap = "PhongGym", DungCu = string.Join(',', EquipmentCodes.All)
+    NoiTap = "PhongGym", DaKhaiBaoDungCu = true,
+        DungCu = EquipmentCodes.All.Select(x => new HoSoDungCu { MaDungCu = x }).ToList()
 });
 await db.SaveChangesAsync();
 
@@ -193,6 +200,15 @@ static async Task<int> HandlePinCommandAsync(string[] args)
         await using var pinDb = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(conn).Options);
         // Mã thật không nằm trong mã nguồn: đọc StaffPin:Seed:<tài khoản> từ user-secrets hoặc biến môi trường.
         var targets = new[] { "admin", "Fit_Gym1", "Fit_Gym2" }.Select(u => (UserName: u, Pin: ResolveSecret($"StaffPin:Seed:{u}") ?? "")).ToArray();
+        // Máy mới chỉ có tài khoản quản lý; bỏ qua tài khoản quầy chưa tạo.
+        var existing = await pinDb.Users.Where(x => x.UserName != null).Select(x => x.UserName!).ToListAsync();
+        foreach (var absent in targets.Where(t => !existing.Contains(t.UserName))) Console.WriteLine($"Bỏ qua {absent.UserName}: chưa có tài khoản này.");
+        targets = targets.Where(t => existing.Contains(t.UserName)).ToArray();
+        if (targets.Length == 0)
+        {
+            Console.Error.WriteLine("Chưa có tài khoản nhân viên nào. Tạo tài khoản quản lý trước (README mục 7.4).");
+            return 1;
+        }
         if (targets.FirstOrDefault(t => !StaffPinRules.IsValidPin(t.Pin)) is { UserName: not null } missing)
         {
             Console.Error.WriteLine($"Thiếu hoặc sai StaffPin:Seed:{missing.UserName} (6 chữ số) trong user-secrets của FitGym.Web.");
@@ -201,12 +217,7 @@ static async Task<int> HandlePinCommandAsync(string[] args)
 
         foreach (var (uName, pin) in targets)
         {
-            var user = await pinDb.Users.SingleOrDefaultAsync(x => x.UserName == uName);
-            if (user is null)
-            {
-                Console.Error.WriteLine($"Không tìm thấy tài khoản {uName}.");
-                return 1;
-            }
+            var user = await pinDb.Users.SingleAsync(x => x.UserName == uName);
             var hash = StaffPinRules.HashPin(pin, pepper);
             if (await pinDb.Users.AsNoTracking().AnyAsync(x => x.Id != user.Id && x.MaPinHash == hash))
             {

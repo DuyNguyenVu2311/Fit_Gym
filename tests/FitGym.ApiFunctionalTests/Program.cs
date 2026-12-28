@@ -18,7 +18,7 @@ const string gateKey = "FITGYM-TEST-GATE-KEY-2026-SECURE-ONLY";
 const string apiUrl = "http://127.0.0.1:5212";
 
 var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
-    ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+    ?? throw new InvalidOperationException("FITGYM_TEST_CONNECTION is required: point it at a restored copy, never at FitGymDev.");
 var options = new DbContextOptionsBuilder<FitGymDbContext>()
     .UseSqlServer(connectionString)
     .Options;
@@ -70,7 +70,7 @@ try
     var exercise = new BaiTap
     {
         TenBaiTap = testMarker + " SQUAT",
-        NhomCoChinh = "Chân",
+        NhomCoChinh = "Đùi trước",
         MoTa = "Hạ người và đứng lên",
         HuongDan = """{"steps":[{"text":"Đẩy hông ra sau","src":[2]}],"refs":[{"n":2,"text":"ACE"}]}""",
         LinkVideo = "https://example.test/squat",
@@ -164,8 +164,10 @@ try
     await db.SaveChangesAsync();
     db.AddRange(
         new ThanhToan { MaDangKy = otherRegistration.MaDangKy, SoTien = package.GiaTien, NgayThanhToan = DateTime.UtcNow, PhuongThuc = "TienMat", TrangThai = "ThanhCong", MaYeuCau = "API-TEST-OTHER-" + Guid.NewGuid().ToString("N") },
-        new LichSuCheckIn { MaDangKy = otherRegistration.MaDangKy, ThoiGianVao = DateTime.UtcNow.AddDays(-3), PhuongThuc = "KhuonMat", TrangThai = "ThanhCong" },
-        new LichSuCheckIn { MaDangKy = otherRegistration.MaDangKy, ThoiGianVao = DateTime.UtcNow.AddDays(-2), PhuongThuc = "KhuonMat", TrangThai = "NhanDienThatBai" });
+        // ThoiGianVao is Vietnam local time: an evening entry belongs to that evening, not to the next day.
+        new LichSuCheckIn { MaDangKy = otherRegistration.MaDangKy, ThoiGianVao = todayVn.AddDays(-3).AddHours(10), PhuongThuc = "KhuonMat", TrangThai = "ThanhCong" },
+        new LichSuCheckIn { MaDangKy = otherRegistration.MaDangKy, ThoiGianVao = todayVn.AddDays(-1).AddHours(19.5), PhuongThuc = "MaQR", TrangThai = "ThanhCong" },
+        new LichSuCheckIn { MaDangKy = otherRegistration.MaDangKy, ThoiGianVao = todayVn.AddDays(-2).AddHours(10), PhuongThuc = "KhuonMat", TrangThai = "NhanDienThatBai" });
     var currentWeekStart = todayVn.AddDays(-(((int)todayVn.DayOfWeek + 6) % 7));
     var progressPlan = new KeHoachTapLuyen
     {
@@ -356,6 +358,35 @@ try
             "A saved personal price must replace null market price fields for that member.");
     }
 
+    // Absurd input is refused with a reason, never a crash.
+    async Task ExpectRefusedAsync(string what, Task<HttpResponseMessage> call)
+    {
+        var response = await call; var text = await response.Content.ReadAsStringAsync();
+        Ensure((int)response.StatusCode == 400 && JsonDocument.Parse(text).RootElement.TryGetProperty("message", out _), $"{what} must be refused with 400 and a message, got {(int)response.StatusCode}.");
+    }
+    foreach (var path in new[] { "check-ins?to=9999-12-31", "check-ins?from=0001-01-01&to=0001-01-02", "training-sessions?from=9999-12-31", "nutrition/week?start=9999-12-31", "nutrition/warnings?start=9999-12-31", "nutrition/week?start=0001-01-01" })
+        await ExpectRefusedAsync(path, otherHttp.GetAsync("/api/member/" + path));
+    await ExpectRefusedAsync("A menu for year 9999", otherHttp.PostAsJsonAsync("/api/member/nutrition/week", new { start = "9999-12-31" }));
+    await ExpectRefusedAsync("A budget of 1e20", otherHttp.PutAsJsonAsync("/api/member/nutrition/profile", new { goal = "Duy trì", activityFactor = 1.55m, dailyBudgetVnd = 1e20m }));
+    foreach (var (price, weight) in new[] { (1e20m, 100m), (0.0001m, 100m), (1000m, 0.001m), (1000m, 1e12m) })
+        await ExpectRefusedAsync($"A price of {price} for {weight} g", otherHttp.PutAsJsonAsync("/api/member/nutrition/prices", new { foodId = unpricedFood.MaThucPham, priceVnd = price, packageWeightGram = weight }));
+    await ExpectRefusedAsync("An empty sore-muscle entry", otherHttp.PostAsJsonAsync("/api/member/recovery-checkins", new { sleepHours = 7, energy = 3, soreness = 2, muscleSoreness = new object?[] { null } }));
+    await ExpectRefusedAsync("Unreadable JSON", otherHttp.PutAsync("/api/member/nutrition/prices", new StringContent("{oops", System.Text.Encoding.UTF8, "application/json")));
+
+    // Five renewals at once with different keys: one is created, the others are told to retry.
+    var raceQuote = JsonDocument.Parse(await otherHttp.GetStringAsync($"/api/member/renewals/quote?registrationId={otherRegistration.MaDangKy}&packageId={package.MaGoiTap}")).RootElement;
+    var renewals = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => otherHttp.PostAsJsonAsync("/api/member/renewals", new
+    {
+        sourceRegistrationId = otherRegistration.MaDangKy, packageId = package.MaGoiTap, expectedStartDate = raceQuote.GetProperty("startDate").GetDateTime(),
+        expectedEndDate = raceQuote.GetProperty("endDate").GetDateTime(), expectedTotalAmount = raceQuote.GetProperty("totalAmount").GetDecimal(), requestKey = Guid.NewGuid().ToString("N")
+    })));
+    foreach (var lost in renewals.Where(x => !x.IsSuccessStatusCode))
+        Ensure((int)lost.StatusCode is 400 or 409 && (await lost.Content.ReadAsStringAsync()).Contains("message"), $"A renewal that lost the race needs a readable answer, got {(int)lost.StatusCode}.");
+    var racePending = await db.DangKyGoiTap.AsNoTracking().Where(x => x.MaHoiVien == otherMember.MaHoiVien && x.TrangThai == "ChoThanhToan").Select(x => x.MaDangKy).ToListAsync();
+    Ensure(renewals.Count(x => x.IsSuccessStatusCode) == 1 && racePending.Count == 1, "Five parallel renewals create exactly one request.");
+    await db.ThanhToan.Where(x => x.MaDangKy != null && racePending.Contains(x.MaDangKy.Value)).ExecuteDeleteAsync();
+    await db.DangKyGoiTap.Where(x => racePending.Contains(x.MaDangKy)).ExecuteDeleteAsync();
+
     using (var currentSubscription = JsonDocument.Parse(await otherHttp.GetStringAsync("/api/member/subscriptions/current")))
     {
         var subscriptionJson = currentSubscription.RootElement;
@@ -416,8 +447,8 @@ try
                progress.GetProperty("endDate").GetDateTime().Date == progressPlan.NgayKetThuc.Date &&
                week.GetProperty("planned").GetInt32() == planned && week.GetProperty("completed").GetInt32() == completed &&
                week.GetProperty("missed").GetInt32() == missed && progress.GetProperty("sessionsLeft").GetInt32() == sessionsLeft &&
-               recent.GetProperty("checkInDays").GetInt32() == 1 && recent.GetProperty("trainedDays").GetInt32() == 1 &&
-               recent.GetProperty("checkInWithoutTraining").GetInt32() == 1,
+               recent.GetProperty("checkInDays").GetInt32() == 2 && recent.GetProperty("trainedDays").GetInt32() == 1 &&
+               recent.GetProperty("checkInWithoutTraining").GetInt32() == 2,
             "Plan progress must count scheduled, completed and missed sessions and distinct door/training days.");
     }
 
@@ -504,6 +535,33 @@ try
         Ensure(orderedWeek.RootElement.GetProperty("meals").EnumerateArray().Take(3).Select(x => x.GetProperty("meal").GetString())
                    .SequenceEqual(["Sang", "Trua", "Toi"]),
             "Meals of a day must be listed breakfast, lunch, dinner.");
+
+    // The weekly shopping list keeps its ticks in NGUYEN_LIEU_DA_MUA, per member and week.
+    var monday = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
+    async Task<int[]> BoughtAsync(HttpClient client)
+    {
+        using var week = JsonDocument.Parse(await client.GetStringAsync($"/api/member/nutrition/week?start={monday:yyyy-MM-dd}"));
+        return week.RootElement.GetProperty("boughtFoodIds").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+    }
+    async Task<int> TickAsync(int foodId, DateTime start, bool bought) => (int)(await http.PutAsJsonAsync(
+        $"/api/member/nutrition/shopping/{foodId}", new { start = start.ToString("yyyy-MM-dd"), bought })).StatusCode;
+    int shoppingFood;
+    using (var shoppingWeek = JsonDocument.Parse(await http.GetStringAsync($"/api/member/nutrition/week?start={monday:yyyy-MM-dd}")))
+        shoppingFood = shoppingWeek.RootElement.GetProperty("dailySummaries")[0].GetProperty("ingredients")[0].GetProperty("foodId").GetInt32();
+    Ensure((await BoughtAsync(http)).Length == 0, "A new week starts with nothing bought.");
+    Ensure(await TickAsync(shoppingFood, monday, true) == 204 && await TickAsync(shoppingFood, monday, true) == 204
+           && (await BoughtAsync(http)).SequenceEqual([shoppingFood]),
+        "Ticking a food twice must keep one row and be read back with the week.");
+    Ensure(await db.NguyenLieuDaMua.AsNoTracking().CountAsync(x => x.MaThucPham == shoppingFood && x.TuanBatDau == monday && x.NgayMua == DateTime.Today) >= 1
+           && !(await BoughtAsync(otherHttp)).Contains(shoppingFood),
+        "The tick must be stored in SQL for this member only.");
+    Ensure(await TickAsync(shoppingFood, monday.AddDays(1), true) == 400, "A shopping week must start on a Monday.");
+    Ensure(await TickAsync(shoppingFood, monday.AddDays(70), true) == 400 && await TickAsync(int.MaxValue, monday, true) == 400,
+        "A food outside the menu of the week must be rejected.");
+    var ticks = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => TickAsync(shoppingFood, monday, false)));
+    Ensure(ticks.All(x => x == 204) && (await BoughtAsync(http)).Length == 0, "Clearing a tick must remove it, also when sent several times.");
+    ticks = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => TickAsync(shoppingFood, monday, true)));
+    Ensure(ticks.All(x => x == 204) && (await BoughtAsync(http)).SequenceEqual([shoppingFood]), "The same tick sent several times at once must succeed.");
     Ensure((int)(await http.PutAsJsonAsync("/api/member/nutrition/prices", new
         { foodId = 0, priceVnd = -1m, packageWeightGram = 0m })).StatusCode == 400,
         "An invalid personal food price must be rejected.");
@@ -699,6 +757,24 @@ try
     using (var notices = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications")))
         Ensure(notices.RootElement.EnumerateArray().Any(x => x.GetProperty("id").GetString() == "plan-" + planId),
             "Recently applied plan must produce a member notification.");
+    // A package about to end is worth a notice, unless a paid renewal already follows it.
+    async Task<int> ExpiryNoticesAsync()
+    {
+        using var json = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications"));
+        return json.RootElement.EnumerateArray().Count(x => x.GetProperty("id").GetString()!.StartsWith("registration-"));
+    }
+    var realEnd = registration.NgayKetThuc;
+    await db.DangKyGoiTap.Where(x => x.MaDangKy == registration.MaDangKy).ExecuteUpdateAsync(s => s.SetProperty(x => x.NgayKetThuc, todayVn.AddDays(3)));
+    Ensure(await ExpiryNoticesAsync() == 1, "A package that ends in 3 days must produce a notice.");
+    var renewed = new DangKyGoiTap { MaHoiVien = member.MaHoiVien, MaGoiTap = package.MaGoiTap, MaNhanVien = employee.MaNhanVien, NgayBatDau = todayVn.AddDays(4), NgayKetThuc = todayVn.AddDays(34), TongTien = package.GiaTien, TrangThai = "HieuLuc" };
+    db.DangKyGoiTap.Add(renewed); await db.SaveChangesAsync();
+    var renewedPayment = new ThanhToan { MaDangKy = renewed.MaDangKy, MaNhanVien = employee.MaNhanVien, SoTien = package.GiaTien, NgayThanhToan = DateTime.UtcNow, PhuongThuc = "TienMat", TrangThai = "ThanhCong", MaYeuCau = "API-TEST-" + Guid.NewGuid().ToString("N") };
+    db.ThanhToan.Add(renewedPayment); await db.SaveChangesAsync();
+    Ensure(await ExpiryNoticesAsync() == 0, "After a paid renewal the old package ending is not news.");
+    await db.ThanhToan.Where(x => x.MaThanhToan == renewedPayment.MaThanhToan).ExecuteDeleteAsync();
+    await db.DangKyGoiTap.Where(x => x.MaDangKy == renewed.MaDangKy).ExecuteDeleteAsync();
+    db.Entry(renewedPayment).State = EntityState.Detached; db.Entry(renewed).State = EntityState.Detached;
+    await db.DangKyGoiTap.Where(x => x.MaDangKy == registration.MaDangKy).ExecuteUpdateAsync(s => s.SetProperty(x => x.NgayKetThuc, realEnd));
     // Read state lives in THONG_BAO_DA_DOC, so it follows the member to any phone.
     using (var readBefore = JsonDocument.Parse(await http.GetStringAsync("/api/member/notifications/read")))
         Ensure(readBefore.RootElement.GetArrayLength() == 0, "A new member must have no read notices.");
@@ -942,6 +1018,10 @@ try
     using var onlinePayments = JsonDocument.Parse(await http.GetStringAsync("/api/member/payments"));
     Ensure(onlinePayments.RootElement.EnumerateArray().Any(x => x.GetProperty("registrationId").GetInt32() == onlineId),
         "A member must be able to see the pending renewal payment.");
+    // NgayThanhToan is stored in UTC; the app shows the Vietnam day, so 00:00-06:59 must not fall back to yesterday.
+    Ensure(onlinePayments.RootElement.EnumerateArray().Single(x => x.GetProperty("paymentId").GetInt32() == onlinePayment.MaThanhToan)
+            .GetProperty("paymentDate").GetDateTime() == (await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaThanhToan == onlinePayment.MaThanhToan)).NgayThanhToan.AddHours(7),
+        "Payment times must be returned in Vietnam time.");
     var confirmation = await new MembershipPaymentConfirmation(db).ConfirmAsync(onlinePayment.MaThanhToan, employee.MaNhanVien);
     Ensure(confirmation.Succeeded &&
         await db.DangKyGoiTap.AsNoTracking().AnyAsync(x => x.MaDangKy == onlineId && x.TrangThai == "HieuLuc") &&
@@ -1027,6 +1107,29 @@ try
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "After logout, previous bearer token must be rejected.");
     await LoginMemberAsync(changedPassword + "Final1!");
 
+    // A member locked at the desk loses the app at once, open session included, and is told why (rule agreed on 27/12/2026).
+    async Task SetMemberStatusAsync(string status) =>
+        await db.HoiVien.Where(x => x.MaHoiVien == member.MaHoiVien).ExecuteUpdateAsync(set => set.SetProperty(x => x.TrangThai, status));
+    var lockLogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = memberUserName, password = changedPassword + "Final1!" });
+    using var lockLoginJson = JsonDocument.Parse(await lockLogin.Content.ReadAsStringAsync());
+    var lockRefresh = lockLoginJson.RootElement.GetProperty("refreshToken").GetString();
+    await SetMemberStatusAsync("NgungHoatDong");
+    foreach (var path in new[] { "/api/member/me", "/api/member/check-in-code", "/api/member/freezes", "/api/member/nutrition/profile" })
+    {
+        var blocked = await http.GetAsync(path);
+        var body = await blocked.Content.ReadAsStringAsync();
+        Ensure((int)blocked.StatusCode == 403 && body.Contains("ACCOUNT_LOCKED") && JsonDocument.Parse(body).RootElement.GetProperty("message").GetString()!.Contains("liên hệ quầy"),
+            $"A locked member must be refused at {path} with code ACCOUNT_LOCKED.");
+    }
+    var lockedRefresh = await http.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = lockRefresh });
+    Ensure((int)lockedRefresh.StatusCode == 403 && (await lockedRefresh.Content.ReadAsStringAsync()).Contains("ACCOUNT_LOCKED"), "A locked member cannot renew the session.");
+    var lockedLogin = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = memberUserName, password = changedPassword + "Final1!" });
+    Ensure((int)lockedLogin.StatusCode == 403 && (await lockedLogin.Content.ReadAsStringAsync()).Contains("ACCOUNT_LOCKED"), "A locked member cannot sign in and is told why.");
+    Ensure((int)(await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = memberUserName, password = "Sai@Mat2khau" })).StatusCode == 401,
+        "A wrong password never reveals that the account is locked.");
+    await SetMemberStatusAsync("HoatDong");
+    Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 200, "Unlocking gives the app back.");
+
     var staffRole = await db.Roles.SingleAsync(x => x.Name == "NhanVien");
     db.UserRoles.Add(new IdentityUserRole<int> { UserId = memberUser.Id, RoleId = staffRole.Id }); await db.SaveChangesAsync();
     Ensure((int)(await http.GetAsync("/api/member/me")).StatusCode == 401, "Role changes must invalidate previously issued claims.");
@@ -1042,6 +1145,14 @@ try
     var locked = await http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "fitgym_api_other_member_test", password = memberPassword });
     Ensure((int)locked.StatusCode == 423 && (await locked.Content.ReadAsStringAsync()).Contains("tạm khóa"),
         "A locked-out account must get 423 with a lockout message.");
+
+    // Per-address limit: lockout alone lets one device try the same password on every phone number.
+    var burst = await Task.WhenAll(Enumerable.Range(0, 60).Select(i =>
+        http.PostAsJsonAsync("/api/auth/login", new { userNameOrEmail = "09999" + i.ToString("D5"), password = "x" })));
+    var limited = burst.FirstOrDefault(x => (int)x.StatusCode == 429);
+    Ensure(limited is not null && (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString()!.Contains("đợi"),
+        "Too many sign-in attempts from one address must get 429 with a message.");
+    Ensure((await http.GetAsync("/api/organization")).IsSuccessStatusCode, "The sign-in limit must not touch other endpoints.");
 
     Console.WriteLine("member API functional scenarios: PASS");
 }
@@ -1164,6 +1275,7 @@ static async Task CleanupAsync(FitGymDbContext db)
     db.ChiSoCoThe.RemoveRange(db.ChiSoCoThe.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.YeuCauDatLaiMatKhau.RemoveRange(db.YeuCauDatLaiMatKhau.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.CheckInNghiNgoi.RemoveRange(db.CheckInNghiNgoi.Where(x => memberIds.Contains(x.MaHoiVien)));
+    db.NguyenLieuDaMua.RemoveRange(db.NguyenLieuDaMua.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.BuaAnGoiY.RemoveRange(db.BuaAnGoiY.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.GiaRiengHoiVien.RemoveRange(db.GiaRiengHoiVien.Where(x => memberIds.Contains(x.MaHoiVien)));
     db.HoSoDinhDuong.RemoveRange(db.HoSoDinhDuong.Where(x => memberIds.Contains(x.MaHoiVien)));

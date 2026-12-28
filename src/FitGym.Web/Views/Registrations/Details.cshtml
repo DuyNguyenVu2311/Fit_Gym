@@ -28,12 +28,19 @@
     var method = Model.PhuongThucThanhToan == PaymentMethods.Cash ? "Tiền mặt tại quầy" : Model.PhuongThucThanhToan == PaymentMethods.Qr ? "QR" : "Chưa ghi nhận";
 }
 <div class="work-page">
+<div class="print-only receipt-header">
+    <strong>@(organization?.OrganizationName ?? "Fit_Gym")</strong>
+    @if (!string.IsNullOrWhiteSpace(organization?.SiteAddress)) { <div>@organization.SiteAddress</div> }
+    @if (!string.IsNullOrWhiteSpace(organization?.Phone)) { <div>ĐT: @organization.Phone</div> }
+    <div class="receipt-title">BIÊN LAI ĐĂNG KÝ GÓI TẬP</div>
+</div>
 <div class="page-heading work-heading">
     <div>
         <p class="eyebrow mono">DK-@Model.MaDangKy.ToString("D6")@if (Model.MaDangKyGoc.HasValue) { <span> · gia hạn từ <a class="work-code" asp-action="Details" asp-route-id="@Model.MaDangKyGoc.Value">DK-@Model.MaDangKyGoc.Value.ToString("D6")</a></span> }</p>
         <h1>@Model.HoTenHoiVien</h1>
     </div>
-    <div class="d-flex">
+    <div class="d-flex gap-2 no-print">
+        @if (paid) { <button class="btn btn-outline-secondary" type="button" onclick="window.print()">In biên lai</button> }
         @if (!dayPass) { <a class="btn btn-outline-dark" asp-controller="Members" asp-action="Details" asp-route-id="@Model.MaHoiVien"><svg class="icon"><use href="#i-user" /></svg>Hồ sơ hội viên</a> }
         @if (Model.TrangThai == RegistrationStatuses.Active && paid && !dayPass) { <a class="btn btn-fitgym" asp-action="Renew" asp-route-id="@Model.MaDangKy">Gia hạn</a> }
     </div>

@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'support/cut_text.dart';
+
 const _saved = {
   'hasProfile': true,
   'gender': 'Nam',
@@ -58,8 +60,8 @@ class _Server {
   }
 }
 
-void _size(WidgetTester tester) {
-  tester.view.physicalSize = const Size(393, 852);
+void _size(WidgetTester tester, [Size size = const Size(393, 852)]) {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(() {
     tester.view.resetPhysicalSize();
@@ -105,6 +107,7 @@ void _expectOneLine(WidgetTester tester, String text) {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
   testWidgets('first run walks 12 steps, saves once and shows TDEE', (
     tester,
   ) async {
@@ -175,6 +178,38 @@ void main() {
     expect(result(), isTrue);
   });
 
+  for (final byBack in [false, true]) {
+    testWidgets(
+      'a saved goal shows its picture, ${byBack ? 'Back' : 'a tap'} closes it early',
+      (tester) async {
+        _size(tester);
+        final server = _Server();
+        final result = await _open(
+          tester,
+          OnboardingPage(
+            apiClient: await server.client(),
+            initial: OnboardingProfile.fromJson(_saved),
+            steps: const ['goal'],
+          ),
+        );
+        await tester.tap(find.text('Lưu'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Đã lưu mục tiêu tập'), findsOneWidget);
+        if (byBack) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(find.text('Đã lưu mục tiêu tập'));
+        }
+        await tester.pumpAndSettle();
+        expect(result(), isTrue);
+        // The timer that would have closed it must not close the page underneath.
+        await tester.pump(const Duration(seconds: 2));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('no equipment clears the other choices', (tester) async {
     _size(tester);
     final server = _Server();
@@ -198,6 +233,8 @@ void main() {
     expect(find.text('170 cm'), findsOneWidget);
     expect(find.text('Tạ đơn, Tạ đòn'), findsOneWidget);
     expect(find.text('Thêm'), findsNWidgets(2)); // conditions, target weight
+    await tester.ensureVisible(find.text('Mục tiêu'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mục tiêu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Giảm mỡ'));
@@ -207,6 +244,14 @@ void main() {
     await tester.tap(find.text('Để sau'));
     await tester.pumpAndSettle();
     expect(find.text('Đề xuất kế hoạch mới?'), findsNothing);
+  });
+
+  testWidgets('no profile label is cut on a 360 px phone', (tester) async {
+    _size(tester, const Size(360, 2000));
+    final server = _Server();
+    await _open(tester, TrainingProfilePage(apiClient: await server.client()));
+    expect(find.text('Cân mục tiêu'), findsWidgets);
+    expect(cutTexts(tester), isEmpty);
   });
 
   testWidgets('a member without a profile must answer after sign-in', (

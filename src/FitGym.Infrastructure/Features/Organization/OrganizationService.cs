@@ -52,7 +52,7 @@ public sealed class OrganizationService(FitGymDbContext db) : IOrganizationServi
             if (transaction is not null) await transaction.CommitAsync(cancellationToken);
             return OperationResult.Success();
         }
-        catch (Exception exception) when (IsSetupConflict(exception))
+        catch (Exception exception) when (SqlConflict.Is(exception))
         {
             if (transaction is not null) await transaction.RollbackAsync(cancellationToken);
             db.ChangeTracker.Clear();
@@ -101,5 +101,4 @@ public sealed class OrganizationService(FitGymDbContext db) : IOrganizationServi
         return null;
     }
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-    private static bool IsSetupConflict(Exception error) => error is SqlException { Number: 1205 or 2601 or 2627 } || error is DbUpdateException { InnerException: SqlException { Number: 1205 or 2601 or 2627 } };
 }

@@ -33,10 +33,23 @@ public sealed record SessionSummary(int SessionId, int Sets, decimal VolumeKg, i
 /// On-device form-check summary; no images or landmarks reach the server. ManualReps, Fps, Device and the
 /// per-rule Faults feed the accuracy table (KET_QUA_PHAN_TICH_AI, CHI_TIET_LOI_AI) that used to be a CSV on the phone.
 public sealed record AnalysisInput(int ExerciseId, int Reps, decimal Confidence, string? Note, string ModelVersion,
-    int? ManualReps = null, decimal? Fps = null, string? Device = null, IReadOnlyList<AiFaultCount>? Faults = null);
+    int? ManualReps = null, decimal? Fps = null, string? Device = null, IReadOnlyList<AiFaultCount>? Faults = null,
+    IReadOnlyList<AiRepMeasure>? RepDetails = null, string? PainArea = null, string? TiredArea = null);
+/// One counted rep (CHI_TIET_LAN_TAP_AI); Index starts at 1 and follows the set. Faults holds the codes of the faults and hints
+/// found in it (LOI_TUNG_LAN_AI), null from an app older than luat-1.4.
+public sealed record AiRepMeasure(int Index, decimal KneeDeg, decimal? TorsoDeg, decimal? HeelRise, decimal? DescentSeconds, bool Passed,
+    decimal? ShinDeg = null, IReadOnlyList<string>? Faults = null);
+/// Answers to the two questions after a form check.
+public static class FormFeedback
+{
+    public static readonly string[] PainAreas = ["Không đau", "Đầu gối", "Lưng dưới", "Hông", "Cổ chân", "Nơi khác"];
+    public static readonly string[] TiredAreas = ["Đùi trước", "Mông", "Lưng dưới", "Chưa thấy mỏi"];
+}
 /// Reps one form rule flagged, e.g. ("SQ-DEPTH", 2).
 public sealed record AiFaultCount(string Code, int Count);
-public sealed record AnalysisRecord(int Id, int SessionId, DateTime SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note);
+/// SessionId and SessionDate are null for a practice run; PassedReps is null for checks saved before reps were stored one by one.
+public sealed record AnalysisRecord(int Id, int? SessionId, DateTime? SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note,
+    int? PassedReps = null, string? PainArea = null, string? TiredArea = null, string ModelVersion = "");
 
 /// Reps totals the sets without weight (bodyweight reps), which VolumeKg cannot show.
 public sealed record WeekProgress(DateTime WeekStart, int Sessions, decimal VolumeKg, int Reps);
@@ -53,8 +66,9 @@ public sealed record MuscleActivity(string Group, int Sets, DateTime? LastTraine
 
 /// AI form rules read from SQL (CAU_HINH_AI_BAI_TAP, DANH_MUC_LOI_AI, BAI_SUA_LOI); the app scores reps on the phone with them.
 public sealed record AiFix(int ExerciseId, string Name, int Sets, int Reps, string Source);
+/// Hint: told to the member, never fails a rep. WithCode: the rule counts only in a rep that also breaks that one.
 public sealed record AiRule(string Code, string Name, string Metric, string Unit, decimal? Min, decimal? Max, int Severity,
-    string Advice, string Good, string? Of, int Window, int MinReps, string Source, IReadOnlyList<AiFix> Fixes);
+    string Advice, string Good, string? Of, int Window, int MinReps, string Source, IReadOnlyList<AiFix> Fixes, bool Hint, string? WithCode);
 public sealed record AiRuleSet(int ExerciseId, string Version, string SetupHint, string RetryHint, decimal MinVisibility, int SmoothWindow,
     decimal MissingSeconds, decimal StandAboveDeg, decimal DownBelowDeg, int MinFaultReps, IReadOnlyList<AiRule> Rules);
 

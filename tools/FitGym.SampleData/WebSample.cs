@@ -171,7 +171,8 @@ static class WebSample
             db.HoSoTapLuyen.Add(new HoSoTapLuyen
             {
                 MaHoiVien = registration.MaHoiVien, MucTieu = OnboardingOptions.Goals[k % OnboardingOptions.Goals.Length], TrinhDo = OnboardingOptions.Levels[k % 3],
-                SoNgayTuan = daysPerWeek[k], SoPhutBuoi = minutes[k], NoiTap = "PhongGym", DungCu = string.Join(',', EquipmentCodes.All)
+                SoNgayTuan = daysPerWeek[k], SoPhutBuoi = minutes[k], NoiTap = "PhongGym", DaKhaiBaoDungCu = true,
+        DungCu = EquipmentCodes.All.Select(x => new HoSoDungCu { MaDungCu = x }).ToList()
             });
             await db.SaveChangesAsync();
             var planId = (await plans.SuggestAsync(registration.MaHoiVien, planStart, planStart.AddDays(27))).Value;
@@ -299,10 +300,10 @@ static class WebSample
                 var toUtc = day.AddHours(to - 7);
                 var inShift = shiftPayments.Where(p => p.MaNhanVien == employee && p.NgayThanhToan >= fromUtc && p.NgayThanhToan < toUtc).ToList();
                 var cash = inShift.Where(p => p.PhuongThuc == PaymentMethods.Cash).Sum(p => p.SoTien);
-                var off = rng.NextDouble() switch { < .85 => 0m, < .95 => -10000m, _ => 5000m };
+                var off = rng.NextDouble() switch { < .85 => 0m, < .95 => -Math.Min(cash, 10000m), _ => 5000m };
                 db.CaLam.Add(new CaLam
                 {
-                    MaNhanVien = employee, TuLuc = fromUtc, DenLuc = toUtc, TienMatHeThong = cash, TienMatThucDem = cash + off, ChenhLech = off,
+                    MaNhanVien = employee, TuLuc = fromUtc, DenLuc = toUtc, TienMatHeThong = cash, TienMatThucDem = cash + off,
                     QrHeThong = inShift.Where(p => p.PhuongThuc == PaymentMethods.Qr).Sum(p => p.SoTien),
                     GhiChu = off == 0 ? Note : off < 0 ? $"{Note}. Thiếu tiền thối lẻ" : $"{Note}. Khách gửi dư chưa lấy"
                 });

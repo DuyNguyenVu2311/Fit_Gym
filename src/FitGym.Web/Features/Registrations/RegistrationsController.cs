@@ -248,7 +248,9 @@ public sealed class RegistrationsController(
             error = result.Succeeded ? null : result.Error;
             if (result.Succeeded) await AuditTrail.WriteAsync(auditDb, User, "Xác nhận thanh toán QR", "Thanh toán", registration.MaThanhToan, $"DK-{id:D6}", cancellationToken);
         }
-        TempData[error is null ? "Success" : "Error"] = error ?? "Đã xác nhận thanh toán, gói tập có hiệu lực.";
+        // Re-read: a late confirmation moves the period.
+        var saved = error is null ? await registrationService.GetAsync(id, cancellationToken) : null;
+        TempData[error is null ? "Success" : "Error"] = error ?? $"Đã xác nhận thanh toán, gói tập có hiệu lực từ {saved!.NgayBatDau:dd/MM/yyyy} đến {saved.NgayKetThuc:dd/MM/yyyy}.";
         return RedirectToAction(nameof(Details), new { id });
     }
 

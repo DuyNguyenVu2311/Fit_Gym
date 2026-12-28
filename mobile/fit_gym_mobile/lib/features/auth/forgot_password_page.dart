@@ -48,6 +48,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       focusedBorder: border(FitColors.volt, 1.5),
       errorBorder: border(FitColors.negative),
       focusedErrorBorder: border(FitColors.negative, 1.5),
+      errorMaxLines: 2,
       errorStyle: FitText.caption13.copyWith(color: const Color(0xFFFCA5A5)),
     );
   }

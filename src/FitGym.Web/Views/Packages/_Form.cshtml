@@ -9,11 +9,11 @@
     }
     else if (Model.DurationLocked)
     {
-        <div><span class="form-label d-block">Thời hạn</span><input type="hidden" asp-for="ThoiHanThang" /><input type="hidden" asp-for="DurationLocked" /><p class="form-control-plaintext mb-0">@Model.ThoiHanThang tháng (cố định: gói đã bán hoặc gói cũ)</p></div>
+        <div><span class="form-label d-block">Thời hạn</span><input type="hidden" asp-for="ThoiHanThang" /><input type="hidden" asp-for="DurationLocked" /><p class="form-control-plaintext mb-0">@Model.ThoiHanThang tháng (cố định: gói đã bán)</p></div>
     }
     else
     {
-        <div><label asp-for="ThoiHanThang" class="form-label"></label><select asp-for="ThoiHanThang" class="form-select"><option value="1">1 tháng</option><option value="3">3 tháng</option><option value="12">12 tháng (1 năm)</option></select><span asp-validation-for="ThoiHanThang" class="text-danger"></span></div>
+        <div><label asp-for="ThoiHanThang" class="form-label"></label><select asp-for="ThoiHanThang" class="form-select"><option value="1">1 tháng</option><option value="3">3 tháng</option></select><span asp-validation-for="ThoiHanThang" class="text-danger"></span></div>
     }
     <div><label asp-for="GiaTien" class="form-label"></label><input asp-for="GiaTien" class="form-control" /><span asp-validation-for="GiaTien" class="text-danger"></span></div>
     @if (Model.MaGoiTap > 0)

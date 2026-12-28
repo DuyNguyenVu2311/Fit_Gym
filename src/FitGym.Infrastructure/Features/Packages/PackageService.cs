@@ -79,8 +79,7 @@ public sealed class PackageService(FitGymDbContext dbContext) : IPackageService
         var dayPass = package.ThoiHanThang == 0 && package.ThoiHanNgay > 0;
         // A package someone already bought keeps its duration; changing it would rewrite what was sold.
         var sold = !dayPass && await dbContext.DangKyGoiTap.AnyAsync(x => x.MaGoiTap == package.MaGoiTap, cancellationToken);
-        // Older packages outside 1/3/12 months (e.g. 6) also keep theirs: no silent rewrite, price still editable.
-        var keepDuration = dayPass || sold || !AllowedMonths.Contains(package.ThoiHanThang);
+        var keepDuration = dayPass || sold;
         var validationError = Validate(request.TenGoi, keepDuration ? null : request.ThoiHanThang, request.GiaTien);
         if (validationError is not null) return OperationResult.Failure(validationError);
 
@@ -115,12 +114,12 @@ public sealed class PackageService(FitGymDbContext dbContext) : IPackageService
     }
 
     /// <summary>The fixed package kinds (plus the walk-in day pass, which is edited separately).</summary>
-    public static readonly int[] AllowedMonths = [1, 3, 12];
+    public static readonly int[] AllowedMonths = [1, 3];
 
     private static string? Validate(string name, int? ThoiHanThang, decimal GiaTien)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Vui lòng nhập tên gói tập.";
-        if (ThoiHanThang is int months && !AllowedMonths.Contains(months)) return "Gói tập chỉ có thời hạn 1, 3 hoặc 12 tháng.";
+        if (ThoiHanThang is int months && !AllowedMonths.Contains(months)) return "Gói tập chỉ có thời hạn 1 hoặc 3 tháng.";
         if (GiaTien < 0) return "Giá tiền không thể âm.";
         return null;
     }

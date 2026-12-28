@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'support/cut_text.dart';
+
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
   utf8.encode(jsonEncode(body)),
   status,
@@ -16,6 +18,7 @@ http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
 );
 
 void main() {
+  setUpAll(loadAppFonts);
   test('403 PASSWORD_CHANGE_REQUIRED triggers callback and exposes code', () async {
     var triggered = 0;
     final api = ApiClient(
@@ -42,9 +45,61 @@ void main() {
     expect(triggered, 1);
   });
 
+  test('403 ACCOUNT_LOCKED ends the session and passes the reason on', () async {
+    const reason = 'Tài khoản đã bị khóa, liên hệ quầy.';
+    String? shown;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          return _json({'accessToken': 'tok', 'refreshToken': 'ref'});
+        }
+        return _json({'code': 'ACCOUNT_LOCKED', 'message': reason}, 403);
+      }),
+    )..onAccountLocked = (message) => shown = message;
+
+    await api.login('0909000369', 'secret');
+    await expectLater(api.loadCheckInCode(), throwsA(isA<ApiException>()));
+    expect(shown, reason);
+    await expectLater(
+      api.loadCheckInCode(),
+      throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
+    );
+  });
+
+  test('a locked account is reported when the access token has expired', () async {
+    String? shown;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          return _json({'accessToken': 'tok', 'refreshToken': 'ref'});
+        }
+        if (request.url.path == '/api/auth/refresh') {
+          return _json({'code': 'ACCOUNT_LOCKED', 'message': 'Đã khóa'}, 403);
+        }
+        return http.Response('', 401);
+      }),
+    )..onAccountLocked = (message) => shown = message;
+    await api.login('0909000369', 'secret');
+    await expectLater(api.loadCheckInCode(), throwsA(isA<ApiException>()));
+    expect(shown, 'Đã khóa');
+  });
+
+  test('login shows the server message when it is rate limited', () async {
+    final api = ApiClient(
+      client: MockClient((_) async => _json({'message': 'Vui lòng đợi'}, 429)),
+    );
+    await expectLater(
+      api.login('0909000369', 'x'),
+      throwsA(isA<ApiException>().having((e) => e.message, 'message', 'Vui lòng đợi')),
+    );
+  });
+
   testWidgets('ForgotPasswordPage validates phone and shows neutral message', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     var called = 0;
     final api = ApiClient(
       client: MockClient((request) async {
@@ -73,6 +128,7 @@ void main() {
       find.text('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0'),
       findsOneWidget,
     );
+    expect(cutTexts(tester), isEmpty);
 
     await tester.enterText(
       find.byKey(const ValueKey('forgot-phone-field')),

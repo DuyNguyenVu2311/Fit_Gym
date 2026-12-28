@@ -13,6 +13,96 @@ Widget _wrap(Widget child, {bool disableAnimations = false}) => MaterialApp(
 );
 
 void main() {
+  for (final still in [false, true]) {
+    testWidgets('FitHinge folds away and reports it (still: $still)', (
+      tester,
+    ) async {
+      var closed = 0;
+      Widget row(bool open) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: still),
+          child: Column(
+            children: [
+              FitHinge(
+                open: open,
+                onClosed: () => closed++,
+                child: const SizedBox(height: 60, child: Text('Hiệp 4')),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(row(true));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(FitHinge)).height, 60);
+      expect(closed, 0);
+      await tester.pumpWidget(row(false));
+      await tester.pumpAndSettle();
+      expect(closed, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('FitSeen waits until its child is scrolled into view', (
+    tester,
+  ) async {
+    for (final still in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(still),
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 900),
+                  FitSeen(
+                    builder: (context, seen) => SizedBox(
+                      height: 90,
+                      child: Text(seen ? 'chạy' : 'chờ'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(still ? 'chạy' : 'chờ'), findsOneWidget);
+      if (still) continue;
+      await tester.drag(find.byType(Scrollable), const Offset(0, -390));
+      await tester.pumpAndSettle();
+      expect(find.text('chạy'), findsOneWidget);
+    }
+  });
+
+  testWidgets('FitCountUp passes only values as precise as the number', (
+    tester,
+  ) async {
+    Widget count(num value) =>
+        MaterialApp(home: FitCountUp(value, from: 60, format: (v) => '$v'));
+    String shown() => tester.widget<Text>(find.byType(Text)).data!;
+    await tester.pumpWidget(count(68.25));
+    await tester.pump(const Duration(milliseconds: 130));
+    expect(shown(), matches(RegExp(r'^6\d\.\d$')));
+    await tester.pumpAndSettle();
+    expect(shown(), '68.25');
+  });
+
+  testWidgets('FitFoldSwitcher ends on the new leaf only', (tester) async {
+    Widget leaf(int month) => MaterialApp(
+      home: FitFoldSwitcher(child: Text('Tháng $month', key: ValueKey(month))),
+    );
+    await tester.pumpWidget(leaf(12));
+    await tester.pumpWidget(leaf(11));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.text('Tháng 12'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Tháng 12'), findsNothing);
+    expect(find.text('Tháng 11'), findsOneWidget);
+  });
+
   testWidgets('FitPressEffect fires onTap and respects disableAnimations', (
     tester,
   ) async {
@@ -98,7 +188,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _wrap(const FitEntrance(child: Text('Nội dung')), disableAnimations: true),
+      _wrap(
+        const FitEntrance(child: Text('Nội dung')),
+        disableAnimations: true,
+      ),
     );
     await tester.pump();
     expect(find.text('Nội dung'), findsOneWidget);

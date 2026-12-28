@@ -17,6 +17,7 @@ public sealed class AccountListItemViewModel
 public sealed class AccountIndexViewModel
 {
     public string? Search { get; init; }
+    public int LockedStaffDeskCount { get; init; }
     public IReadOnlyList<AccountListItemViewModel> Accounts { get; init; } = [];
 }
 

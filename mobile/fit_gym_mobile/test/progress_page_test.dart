@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fit_gym_mobile/core/network/api_client.dart';
 import 'package:fit_gym_mobile/core/ui/body_figure.dart';
 import 'package:fit_gym_mobile/core/ui/body_map_image.dart';
+import 'package:fit_gym_mobile/core/ui/fit_art.dart';
 import 'package:fit_gym_mobile/core/ui/fit_theme.dart';
 import 'package:fit_gym_mobile/core/ui/fit_tokens.dart';
 import 'package:fit_gym_mobile/core/ui/fit_widgets.dart';
@@ -13,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'support/cut_text.dart';
 
 http.Response _json(Object body) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
@@ -238,6 +241,7 @@ Future<void> _expandEightWeeks(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
   testWidgets('progress has exactly 4 FitSectionTitle blocks in order', (
     tester,
   ) async {
@@ -325,14 +329,12 @@ void main() {
     final maps = tester.widgetList<BodyMapImage>(find.byType(BodyMapImage));
     expect(maps.map((x) => x.side), [BodySide.front, BodySide.back]);
     final fills = maps.first.fills;
-    expect(fills[MuscleGroup.quads], const Color(0xFFA82A09));
-    expect(fills[MuscleGroup.back], const Color(0xFFD9603A));
-    expect(fills[MuscleGroup.chest], const Color(0xFFE9997B));
+    expect(fills[MuscleGroup.quads], const Color(0xFFDC2626));
+    expect(fills[MuscleGroup.back], const Color(0xFFF59E0B));
+    expect(fills[MuscleGroup.chest], const Color(0xFF0284C7));
     expect(fills.containsKey(MuscleGroup.glutes), isFalse);
-    expect(
-      find.text('Chưa ghi nhận: Mông', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.text('Chưa ghi nhận'), findsOneWidget);
+    expect(find.text('Mông'), findsOneWidget);
 
     // Records sit below the recovery card.
     final list = find.byType(Scrollable).first;
@@ -502,6 +504,28 @@ void main() {
     ]);
   });
 
+  testWidgets('the dial follows the weight being typed, within its range', (
+    tester,
+  ) async {
+    await _pump(tester, ProgressPage(apiClient: await _api()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Ghi cân nặng hôm nay'), 200);
+    await tester.ensureVisible(find.text('Ghi cân nặng hôm nay'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ghi cân nặng hôm nay'));
+    await tester.pumpAndSettle();
+    double dial() => tester.widget<FitArt>(find.byType(FitArt)).value;
+    final field = find.byKey(const ValueKey('weight-field'));
+    expect(dial(), 68);
+    await tester.enterText(field, '70,5');
+    await tester.pumpAndSettle();
+    expect(dial(), 70.5);
+    // Half-typed or impossible numbers leave the needle on the last weight.
+    await tester.enterText(field, '7');
+    await tester.pumpAndSettle();
+    expect(dial(), 68);
+  });
+
   testWidgets('a failing recovery call only hides the recovery card', (
     tester,
   ) async {
@@ -662,6 +686,7 @@ void main() {
         reason: count,
       );
     }
+    expect(cutTexts(tester), isEmpty);
   });
 
   testWidgets('missing plan progress shows the invitation card', (

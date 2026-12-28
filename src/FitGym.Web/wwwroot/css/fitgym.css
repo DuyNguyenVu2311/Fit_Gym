@@ -4,53 +4,53 @@
 
 :root {
   --n-0: #ffffff;
-  --n-25: #f5f3ee;
-  --n-50: #ece9e2;
-  --n-100: #e0dacf;
-  --n-200: #d0cdc7;
-  --n-300: #b5b1aa;
-  --n-500: #78756f;
-  --n-600: #52525b;
-  --n-700: #3f3f46;
-  --n-800: #2a2a2a;
-  --n-900: #212121;
+  --n-25: #edf1f7;
+  --n-50: #f6f8fb;
+  --n-100: #e2e8f0;
+  --n-200: #dce3ed;
+  --n-300: #cbd5e1;
+  --n-500: #526075;
+  --n-600: #475569;
+  --n-700: #334155;
+  --n-800: #1e293b;
+  --n-900: #0f172a;
 
   --bg: var(--n-50);
   --surface: var(--n-0);
   --surface-sunk: var(--n-25);
-  --surface-hover: #e0dacf;
-  --line: #d0cdc7;
-  --line-strong: #b5b1aa;
+  --surface-hover: #e2e8f0;
+  --line: #dce3ed;
+  --line-strong: #cbd5e1;
   --field-line: var(--n-500); /* WCAG 1.4.11: field outlines need 3:1 on card and page */
 
-  --text: #212121;
-  --text-2: #52525b;
-  --text-3: #52525b;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
 
-  /* "accent" is the primary action colour: near-black here, near-white in dark. */
-  --accent: #212121;
-  --accent-hover: #000000;
-  --accent-ink: #212121;
-  --accent-soft: #e0dacf;
-  --accent-line: #212121;
+  /* Cobalt Athletic primary accent (WCAG AA 6.7:1 with white). */
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-ink: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --accent-line: #1d4ed8;
   --on-accent: #ffffff;
-  --focus: #212121;
+  --focus: #1d4ed8;
 
-  --ok: #166534;
-  --ok-soft: #e3f3e8;
-  --warn: #a14a08;
-  --warn-soft: #fdf0dc;
+  --ok: #059669;
+  --ok-soft: #d1fae5;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
   --bad: #dc2626;
-  --bad-soft: #fce8e8;
-  --info: #2563eb;
-  --info-soft: #e3ecfb;
+  --bad-soft: #fee2e2;
+  --info: #1d4ed8;
+  --info-soft: #dbeafe;
 
-  /* Side menu stays dark in both themes; its text colours are fixed to white. */
-  --rail: #1d1d1e;
-  --rail-2: #29292a;
-  --rail-line: rgba(255, 255, 255, .07);
-  --rail-text: #d9dbd7;
-  --rail-text-2: #9da19c;
+  /* Side menu stays dark in both themes; its text colours are fixed to light slate. */
+  --rail: #0f172a;
+  --rail-2: #1e293b;
+  --rail-line: rgba(255, 255, 255, .08);
+  --rail-text: #e2e8f0;
+  --rail-text-2: #94a3b8;
 
   --font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
   /* Numbers, money, dates and codes. */
@@ -610,6 +610,7 @@ a.work-code:hover { color: var(--accent-ink) !important; }
 .candidate .who strong { display: block; font-weight: 500; }
 .candidate .who span { color: var(--text-3); font-size: 13px; }
 .candidate form { display: flex; gap: 8px; align-items: center; margin: 0; }
+.candidate form:has([data-repeat-reason]) { grid-column: 1 / -1; }
 .candidate .form-select { min-height: 32px; padding: 4px 30px 4px 10px; font-size: 14px; width: 200px; }
 
 /* ---------- Registration (one page) ----------
@@ -833,48 +834,48 @@ body.login-page { min-height: 100vh; background: var(--bg); }
    and switches to a lighter ink where it is text. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --n-0: #1d1d1e;
-  --n-25: #161617;
-  --n-50: #0f0f10;
-  --n-100: #29292a;
-  --n-200: #353536;
-  --n-300: #4a4a4b;
-  --n-500: #8a8a8b;
-  --n-600: #9e9e9f;
-  --n-700: #c4c4c5;
-  --n-800: #e0e0e0;
-  --n-900: #f6f6f6;
+  --n-0: #111827;
+  --n-25: #0f172a;
+  --n-50: #0b1120;
+  --n-100: #1e293b;
+  --n-200: #263348;
+  --n-300: #334155;
+  --n-500: #64748b;
+  --n-600: #94a3b8;
+  --n-700: #cbd5e1;
+  --n-800: #e2e8f0;
+  --n-900: #f8fafc;
 
-  --surface-hover: #29292a;
-  --line: #353536;
-  --line-strong: #4a4a4b;
-  --field-line: #6e6e70;
+  --surface-hover: #1e293b;
+  --line: #1e293b;
+  --line-strong: #334155;
+  --field-line: #64748b;
 
-  --text: #f6f6f6;
-  --text-2: #9e9e9f;
-  --text-3: #9e9e9f;
+  --text: #f8fafc;
+  --text-2: #94a3b8;
+  --text-3: #94a3b8;
 
-  --accent: #f6f6f6;
-  --accent-hover: #ffffff;
-  --accent-ink: #f6f6f6;
-  --accent-soft: #29292a;
-  --accent-line: #f6f6f6;
-  --on-accent: #0f0f10;
-  --focus: #9e9e9f;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-ink: #60a5fa;
+  --accent-soft: #172554;
+  --accent-line: #3b82f6;
+  --on-accent: #ffffff;
+  --focus: #60a5fa;
 
-  --ok: #5bc97d;
-  --ok-soft: #17291d;
-  --warn: #e3a04f;
-  --warn-soft: #33250f;
-  --bad: #f07171;
-  --bad-soft: #3a1a1a;
-  --info: #7aa2f7;
-  --info-soft: #17223a;
+  --ok: #34d399;
+  --ok-soft: #064e3b;
+  --warn: #fbbf24;
+  --warn-soft: #451a03;
+  --bad: #f87171;
+  --bad-soft: #450a0a;
+  --info: #60a5fa;
+  --info-soft: #172554;
 
-  --rail: #1d1d1e;
-  --rail-2: #29292a;
+  --rail: #0b1120;
+  --rail-2: #162033;
 
-  --topbar-bg: #0f0f10;
+  --topbar-bg: #0b1120;
   --shadow-pop: 0 20px 25px -5px rgba(0, 0, 0, .5), 0 8px 10px -6px rgba(0, 0, 0, .5);
 }
 :root[data-theme="dark"] .btn-dark { background: var(--n-900); border-color: var(--n-900); color: var(--on-accent) !important; }
@@ -952,3 +953,42 @@ body.login-page { min-height: 100vh; background: var(--bg); }
 .summary-list .summary-promo dd { color: var(--ok); font-size: 13px; }
 .registration-qr { display: grid; grid-template-columns: 232px 1fr; gap: 20px; align-items: center; }
 @media (max-width: 640px) { .registration-qr { grid-template-columns: 1fr; } }
+
+/* Clean counter receipt printing (80mm / A5 / A4). */
+.print-only { display: none; }
+@media print {
+  :root, :root[data-theme="dark"] {
+    --bg: #ffffff !important;
+    --surface: #ffffff !important;
+    --surface-sunk: #f9fafb !important;
+    --line: #d1d5db !important;
+    --line-strong: #9ca3af !important;
+    --text: #111827 !important;
+    --text-2: #374151 !important;
+    --text-3: #4b5563 !important;
+  }
+  .print-only { display: block !important; }
+  .receipt-header { text-align: center; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px dashed #374151; }
+  .receipt-header strong { font-size: 18px; display: block; }
+  .receipt-title { margin-top: 8px; font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
+  .ops-sidebar, .ops-topbar, .no-print, .btn, .alert, details, .sale-qr { display: none !important; }
+  body.operations-app, .ops-shell, .ops-main, .work-page {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .fit-card, .card {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+  }
+  .sale-detail { display: block !important; }
+  /* The 720px screen minimum would cut the amount column off A5 and receipt paper. */
+  .table-responsive { overflow: visible !important; }
+  .table-responsive > .table { min-width: 0; }
+  .status-pill { background: none !important; color: #000000 !important; border: 1px solid #6b7280; }
+  a { color: #000000 !important; text-decoration: none !important; }
+}

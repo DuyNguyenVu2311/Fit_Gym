@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 // Counter sales and the simplified warehouse: receipts/issues count at once, sales deduct stock
 // when paid, QR sales wait for manual confirmation, and every write re-checks stock.
 var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
-    ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+    ?? throw new InvalidOperationException("FITGYM_TEST_CONNECTION is required: point it at a restored copy, never at FitGymDev.");
 const string marker = "__FITGYM_SALES_TEST__";
 
 FitGymDbContext CreateDb() => new(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connectionString).Options);
@@ -22,6 +22,10 @@ try
 
     var water = (await service.CreateGoodsAsync(new GoodsCreateRequest(marker + " nước", "chai", 10000))).Value;
     var towel = (await service.CreateGoodsAsync(new GoodsCreateRequest(marker + " khăn", "cái", 25000))).Value;
+
+    var numberedUnit = await service.CreateGoodsAsync(new GoodsCreateRequest(marker + " sai đơn vị", " 1 chai", 10000));
+    Ensure(!numberedUnit.Succeeded && numberedUnit.Error!.Contains("bằng số"), "A unit starting with a number must be rejected on create.");
+    Ensure(!(await service.UpdateGoodsAsync(new GoodsUpdateRequest(water, marker + " nước", "1 chai", 10000, GoodsStatuses.Active))).Succeeded, "A unit starting with a number must be rejected on update.");
 
     // Receipts count immediately; issues need a reason and cannot go below zero.
     Ensure((await service.RecordStockMoveAsync(new StockMoveRequest(employeeId, DocumentTypes.Inbound, marker, [new(water, 10), new(towel, 2)]))).Succeeded, "Receipt must be recorded.");
@@ -54,7 +58,11 @@ try
     // QR sale: nothing leaves stock until the money is confirmed.
     var qr = await service.CreateSaleAsync(new SaleRequest(employeeId, [new(water, 2)], PaymentMethods.Qr, Guid.NewGuid().ToString("N")));
     Ensure(qr.Succeeded && await Stock(water) == 6, "A pending QR sale must not deduct stock.");
-    Ensure((await service.ConfirmSalePaymentAsync(qr.Value, employeeId)).Succeeded && await Stock(water) == 4, "Confirming the QR sale deducts stock.");
+    var otherEmployeeId = await db.NhanVien.Where(x => x.MaNhanVien != employeeId && x.TrangThai == "HoatDong").Select(x => x.MaNhanVien).FirstAsync();
+    Ensure((await service.ConfirmSalePaymentAsync(qr.Value, otherEmployeeId)).Succeeded && await Stock(water) == 4, "Confirming the QR sale deducts stock.");
+    Ensure((await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaPhieuKho == qr.Value)).MaNhanVien == otherEmployeeId
+        && (await db.PhieuNhapXuatKho.AsNoTracking().SingleAsync(x => x.MaPhieu == qr.Value)).MaNhanVien == employeeId,
+        "The money belongs to the shift of whoever confirmed it; the slip keeps the seller.");
     Ensure((await db.ThanhToan.AsNoTracking().SingleAsync(x => x.MaPhieuKho == qr.Value)).TrangThai == PaymentStatuses.Succeeded, "Confirmed QR sale is paid.");
     Ensure(!(await service.ConfirmSalePaymentAsync(qr.Value, employeeId)).Succeeded && await Stock(water) == 4, "A sale cannot be confirmed twice.");
 

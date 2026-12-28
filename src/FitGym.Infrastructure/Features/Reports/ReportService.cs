@@ -96,6 +96,6 @@ public sealed class ReportService(FitGymDbContext db) : IReportService
                 new ReportBucket("Bán hàng", goodsPayments.Count, goodsPayments.Sum(x => x.SoTien))
             ],
             checkInHours, endedInWindow.Count, renewedCount,
-            endedInWindow.Count == 0 ? null : Math.Round((decimal)renewedCount / endedInWindow.Count, 4));
+            endedInWindow.Count == 0 ? null : (decimal)renewedCount / endedInWindow.Count);
     }
 }

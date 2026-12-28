@@ -7,7 +7,7 @@ Thay vì phải tập trực tiếp 34 hiệp trước webcam trong app, bạn c
 - Mỗi hiệp quay thành **1 file `.mp4`** đặt tên theo thứ tự (`hiep_01.mp4` ... `hiep_17.mp4`) trong `tools/ai_eval/videos_squat/`.
 - Bảng 17 hiệp theo đúng [KICH_BAN.md](KICH_BAN.md) (mỗi hiệp giữ đồng nhất 1 kiểu để script chấm được lỗi):
   - `hiep_01` – `hiep_03`: 5 lần Squat chuẩn (xuống ~2 giây, đùi gần song song sàn, lưng giữ thẳng, gót chạm sàn).
-  - `hiep_04` – `hiep_05`: 5 lần xuống nông (chỉ khoảng 1/3 biên độ) để kiểm `SQ-DEPTH`.
+  - `hiep_04` – `hiep_05`: 5 lần xuống nông (khoảng 2/3 biên độ của lần đủ sâu; nông hơn nữa thì không được đếm) để kiểm `SQ-DEPTH`.
   - `hiep_06` – `hiep_07`: 5 lần đủ sâu nhưng gập thân đổ về trước nhiều để kiểm `SQ-TORSO`.
   - `hiep_08` – `hiep_09`: 5 lần nhón gót khi xuống để kiểm `SQ-HEEL`.
   - `hiep_10` – `hiep_11`: 5 lần thả người xuống nhanh (< 0,8 giây) để kiểm `SQ-TEMPO`.
@@ -25,7 +25,7 @@ Mở PowerShell tại gốc dự án `d:\flutter_projects\Fit_Gym`:
 # 2. Sao nhan_tay_mau.csv thành nhan_tay.csv và điền số lần thật quan sát trong video, rồi tính chỉ số Vòng 1
 .\.venv-ai-eval\Scripts\python.exe tools/ai_eval/cham_diem.py tools/ai_eval/ai_eval_vong1.csv tools/ai_eval/nhan_tay.csv --vong 1 --bai squat
 
-# 3. Sau khi chỉnh ngưỡng trong bảng DANH_MUC_LOI_AI (SQL) và chép lại tools/ai_eval/luat/squat_rules.json (luat-1.1), chạy lại Vòng 2 xuất báo cáo
+# 3. Sau khi chỉnh ngưỡng trong bảng DANH_MUC_LOI_AI (SQL) và chép lại tools/ai_eval/luat/squat_rules.json (luat-1.3), chạy lại Vòng 2 xuất báo cáo
 .\.venv-ai-eval\Scripts\python.exe tools/ai_eval/eval_video.py --bai squat --videos-dir tools/ai_eval/videos_squat --out tools/ai_eval/ai_eval_vong2.csv --summary
 .\.venv-ai-eval\Scripts\python.exe tools/ai_eval/cham_diem.py tools/ai_eval/ai_eval_vong2.csv tools/ai_eval/nhan_tay.csv --vong 2 --bai squat --out BaoCao/MinhChung_Tuan9/09_ket_qua_AI.md
 ```

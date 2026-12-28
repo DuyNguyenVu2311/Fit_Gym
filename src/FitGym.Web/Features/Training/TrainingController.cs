@@ -1,5 +1,7 @@
 using FitGym.Application.Features.Training;
 using FitGym.Application.Security;
+using FitGym.Infrastructure.Persistence;
+using FitGym.Web.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,7 +11,7 @@ namespace FitGym.Web.Features.Training;
 // Training profiles, plan suggestion/approval and AI analysis live in the member app via FitGym.Api.
 // Catalog, stock and exercise library are manager work; desk staff only sell and check members in.
 [Authorize(Roles = FitGymRoles.QuanLy)]
-public sealed class TrainingController(ITrainingFoundationService service) : Controller
+public sealed class TrainingController(ITrainingFoundationService service, FitGymDbContext auditDb) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Exercises(string? search, CancellationToken cancellationToken)
@@ -34,6 +36,7 @@ public sealed class TrainingController(ITrainingFoundationService service) : Con
             ModelState.AddModelError(string.Empty, result.Error!);
             return View("ExerciseForm", model);
         }
+        await AuditTrail.WriteAsync(auditDb, User, "Thêm bài tập", "Bài tập", result.Value, model.TenBaiTap, cancellationToken);
         TempData["Success"] = "Đã thêm bài tập.";
         return RedirectToAction(nameof(Exercises));
     }
@@ -70,6 +73,7 @@ public sealed class TrainingController(ITrainingFoundationService service) : Con
             ModelState.AddModelError(string.Empty, result.Error!);
             return View("ExerciseForm", model);
         }
+        await AuditTrail.WriteAsync(auditDb, User, "Sửa bài tập", "Bài tập", model.MaBaiTap, model.TenBaiTap, cancellationToken);
         TempData["Success"] = "Đã cập nhật bài tập.";
         return RedirectToAction(nameof(Exercises));
     }

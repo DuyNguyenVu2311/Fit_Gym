@@ -53,8 +53,9 @@ public sealed class OpenCvFaceEmbedder(FaceSettings settings) : IFaceEmbedder, I
                 .Select(i => new Point2f(faces.At<float>(0, 4 + 2 * i), faces.At<float>(0, 5 + 2 * i))).ToArray();
             using var from = Mat.FromArray(landmarks);
             using var to = Mat.FromArray(Template);
-            using var transform = Cv2.EstimateAffinePartial2D(from, to)
-                ?? throw new InvalidOperationException("Không căn chỉnh được khuôn mặt.");
+            using var transform = Cv2.EstimateAffinePartial2D(from, to);
+            if (transform is null || transform.Empty())
+                return new FaceScan(FaceScanStatus.NoFace, []);
             using var aligned = new Mat();
             Cv2.WarpAffine(img, aligned, transform, new Size(112, 112));
 
@@ -65,6 +66,8 @@ public sealed class OpenCvFaceEmbedder(FaceSettings settings) : IFaceEmbedder, I
             using var output = _recognizer.Forward();
             output.GetArray(out float[] vector);
             var norm = MathF.Sqrt(vector.Sum(x => x * x));
+            if (norm <= 1e-6f || float.IsNaN(norm))
+                return new FaceScan(FaceScanStatus.NoFace, []);
             return new FaceScan(FaceScanStatus.Ok, vector.Select(x => x / norm).ToArray());
         }
     }

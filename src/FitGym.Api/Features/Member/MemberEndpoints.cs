@@ -38,14 +38,16 @@ public sealed record ForgotPasswordRequest(string? PhoneNumber, string? Note = n
 public static class MemberEndpoints
 {
     public const string PasswordChangeRequiredCode = "PASSWORD_CHANGE_REQUIRED";
+    public const string AccountLockedCode = "ACCOUNT_LOCKED";
+    public const string SignInLimitPolicy = "sign-in";
     private const string ForgotPasswordNeutralMessage =
         "Nếu số điện thoại đã đăng ký tài khoản hội viên, yêu cầu đặt lại mật khẩu đã được gửi tới nhân viên phòng tập.";
 
     public static IEndpointRouteBuilder MapMemberEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/auth/login", LoginAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/login", LoginAsync).AllowAnonymous().RequireRateLimiting(SignInLimitPolicy);
         endpoints.MapPost("/api/auth/refresh", RefreshAsync).AllowAnonymous();
-        endpoints.MapPost("/api/auth/forgot-password", ForgotPasswordAsync).AllowAnonymous();
+        endpoints.MapPost("/api/auth/forgot-password", ForgotPasswordAsync).AllowAnonymous().RequireRateLimiting(SignInLimitPolicy);
 
         var memberApi = endpoints.MapGroup(string.Empty).RequireAuthorization();
         AddSessionAndPasswordGate(memberApi);
@@ -77,6 +79,10 @@ public static class MemberEndpoints
                 return Results.Unauthorized();
 
             var path = context.HttpContext.Request.Path.Value ?? string.Empty;
+            // Locking a member at the desk ends app access at once; only signing out still works.
+            if (!path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase)
+                && await IsLockedMemberAsync(users.GetUserId(context.HttpContext.User), context.HttpContext.RequestServices.GetRequiredService<FitGymDbContext>()))
+                return AccountLocked();
             var allowedWhenMustChange = path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase)
                 || path.Equals("/api/auth/logout", StringComparison.OrdinalIgnoreCase);
             if (!allowedWhenMustChange)
@@ -184,6 +190,7 @@ public static class MemberEndpoints
                 statusCode: StatusCodes.Status423Locked);
         }
         if (!passwordResult.Succeeded) return Results.Unauthorized();
+        if (await IsLockedMemberAsync(user.Id.ToString(), db)) return AccountLocked(); // only after the right password
 
         var principal = await principalFactory.CreateAsync(user);
         return Results.SignIn(principal, authenticationScheme: IdentityConstants.BearerScheme);
@@ -205,8 +212,16 @@ public static class MemberEndpoints
             return Results.Unauthorized();
         var user = (await userManager.GetUserAsync(ticket.Principal))!;
         if (!await IsMemberOnlyAsync(user, userManager, db)) return Results.Unauthorized();
+        if (await IsLockedMemberAsync(user.Id.ToString(), db)) return AccountLocked();
         return Results.SignIn(await principalFactory.CreateAsync(user), authenticationScheme: IdentityConstants.BearerScheme);
     }
+
+    private static async Task<bool> IsLockedMemberAsync(string? userId, FitGymDbContext db) =>
+        int.TryParse(userId, out var id) && await db.HoiVien.AsNoTracking()
+            .AnyAsync(x => x.MaTaiKhoan == id && x.TrangThai != FitGym.Application.Features.Members.MemberStatuses.Active);
+
+    private static IResult AccountLocked() => Results.Json(
+        new { code = AccountLockedCode, message = "Tài khoản đã bị khóa, liên hệ quầy." }, statusCode: StatusCodes.Status403Forbidden);
 
     /// The app is for members only: staff and managers sign in on the web, and every app account needs a HOI_VIEN record.
     private static async Task<bool> IsMemberOnlyAsync(AppUser user, UserManager<AppUser> userManager, FitGymDbContext db)
@@ -366,7 +381,7 @@ public static class MemberEndpoints
                 payment.MaThanhToan,
                 registration.MaDangKy,
                 payment.SoTien,
-                payment.NgayThanhToan,
+                payment.NgayThanhToan.AddHours(7),
                 payment.PhuongThuc,
                 payment.TrangThai,
                 payment.MaYeuCau))
@@ -461,6 +476,8 @@ public static class MemberEndpoints
     {
         var member = await ResolveMemberAsync(principal, db, cancellationToken);
         if (member is null) return Results.NotFound(new { message = "Tài khoản chưa liên kết hồ sơ hội viên." });
+        if (!DateLimits.IsUsable(from) || !DateLimits.IsUsable(to))
+            return Results.BadRequest(new { message = "Khoảng thời gian tra cứu không hợp lệ." });
         var end = (to ?? DateTime.Today).Date.AddDays(1);
         var start = (from ?? end.AddDays(-30)).Date;
         if (end <= start || (end - start).TotalDays > 366)

@@ -4,11 +4,15 @@ public sealed class ThucPham
 {
     public int MaThucPham { get; set; }
     public string TenThucPham { get; set; } = string.Empty;
+    public string NhomThucPham { get; set; } = "ThitCa";
     public int NhomNOVA { get; set; }
     public decimal KcalMoi100G { get; set; }
     public decimal ProteinGMoi100G { get; set; }
+    public decimal CarbGMoi100G { get; set; }
     public decimal ChatBeoGMoi100G { get; set; }
     public decimal ChatBeoBaoHoaGMoi100G { get; set; }
+    public decimal ChatXoGMoi100G { get; set; }
+    public decimal KaliMgMoi100G { get; set; }
     public decimal DuongTuDoGMoi100G { get; set; }
     public decimal MuoiGMoi100G { get; set; }
     public bool LaThitDo { get; set; }
@@ -85,6 +89,15 @@ public sealed class BuaAnGoiY
     public int MaMonAn { get; set; }
     public decimal SoPhan { get; set; } = 1m;
     public string TrangThai { get; set; } = string.Empty;
+}
+
+/// <summary>A food the member has ticked as bought in the shopping list of the week that starts on <see cref="TuanBatDau"/> (a Monday).</summary>
+public sealed class NguyenLieuDaMua
+{
+    public int MaHoiVien { get; set; }
+    public DateTime TuanBatDau { get; set; }
+    public int MaThucPham { get; set; }
+    public DateTime NgayMua { get; set; }
 }
 
 public sealed class NguongAnToan

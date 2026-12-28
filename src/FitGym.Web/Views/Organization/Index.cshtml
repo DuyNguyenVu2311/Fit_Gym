@@ -2,7 +2,7 @@
 @{ ViewData["Title"] = Model.IsConfigured ? "Thông tin đơn vị" : "Thiết lập ban đầu"; }
 <div class="page-heading"><div><h1>@ViewData["Title"]</h1></div></div>
 @if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
-<form asp-action="@(Model.IsConfigured ? "Update" : "Setup")" method="post" enctype="multipart/form-data" class="fit-card form-card">
+<form asp-action="@(Model.IsConfigured ? "Update" : "Setup")" method="post" enctype="multipart/form-data" class="fit-card form-card" data-submit-once>
     <div asp-validation-summary="All" class="text-danger mb-3"></div>
     <h2 class="section-title">Thông tin đơn vị</h2>
     <div class="form-grid">

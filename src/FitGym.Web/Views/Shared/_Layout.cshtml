@@ -36,7 +36,8 @@
             ("Packages", "Index", "tag", "Gói tập & khuyến mãi", current is "Packages" or "Promotions"),
             ("Goods", "Index", "box", "Hàng hóa & kho", current is "Goods" or "WarehouseDocuments"),
             ("Equipment", "Index", "equipment", "Thiết bị & bảo trì", current == "Equipment"),
-            ("Training", "Exercises", "list", "Danh mục bài tập", exercisePage)
+            ("Training", "Exercises", "list", "Danh mục bài tập", exercisePage),
+            ("NutritionFoods", "Index", "tag", "Thực phẩm & Giá", current == "NutritionFoods")
         }));
         groups.Add(("Hệ thống", new[] {
             ("Accounts", "Index", "settings", "Tài khoản & nhân viên", current == "Accounts"),
@@ -107,7 +108,9 @@
                 <span class="topbar-date"><svg class="icon"><use href="#i-calendar" /></svg>@weekdays[(int)vnToday.DayOfWeek], @vnToday.ToString("dd/MM/yyyy")</span>
             </div>
         </header>
-        <main class="ops-main" id="main-content">@RenderBody()</main>
+        <main class="ops-main" id="main-content">
+            @if (TempData["Conflict"] is string conflict) { <div class="alert alert-danger" role="alert">@conflict</div> }
+            @RenderBody()</main>
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

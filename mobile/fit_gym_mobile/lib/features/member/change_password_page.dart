@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -26,6 +29,27 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   final _confirm = TextEditingController();
   bool _saving = false;
   String? _error;
+
+  // Pins of the drawn lock: one per rule, before and after the last change.
+  List<bool> _was = List.filled(_rules.length, false);
+  List<bool> _now = List.filled(_rules.length, false);
+  int _step = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _next.addListener(_movePins);
+  }
+
+  void _movePins() {
+    final met = [for (final (_, test) in _rules) test(_next.text)];
+    if (listEquals(met, _now)) return;
+    setState(() {
+      _was = _now;
+      _now = met;
+      _step++;
+    });
+  }
 
   @override
   void dispose() {
@@ -107,6 +131,13 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                           'Sau khi đổi, bạn đăng nhập lại bằng mật khẩu mới',
                           style: FitText.body14,
                         ),
+                      ),
+                      const SizedBox(height: 16),
+                      FitArt(
+                        lockScene(_was, _now, _step),
+                        value: _step.toDouble(),
+                        valueSeconds: 0.6,
+                        valueCurve: Curves.linear,
                       ),
                       const SizedBox(height: 16),
                       FitStaggerEntrance(

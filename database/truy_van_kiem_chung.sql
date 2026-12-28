@@ -54,3 +54,23 @@ SELECT PhuongThuc, COUNT(*) AS SoLuot FROM LICH_SU_CHECKIN
 WHERE TrangThai = N'ThanhCong' AND CAST(ThoiGianVao AS date) BETWEEN @Tu AND @Den GROUP BY PhuongThuc ORDER BY PhuongThuc;
 SELECT RIGHT('0' + CAST(DATEPART(hour, ThoiGianVao) AS varchar(2)), 2) AS Gio, COUNT(*) AS SoLuot FROM LICH_SU_CHECKIN
 WHERE TrangThai = N'ThanhCong' AND CAST(ThoiGianVao AS date) BETWEEN @Tu AND @Den GROUP BY DATEPART(hour, ThoiGianVao) ORDER BY Gio;
+
+-- AI kiểm tra tư thế, từ luat-1.4: SoLanLoi của mỗi mã phải bằng số lần có mã đó trong LOI_TUNG_LAN_AI, và một lần đạt khi
+-- không có mã nào là lỗi (LaGoiY = 0). SQ-FATIGUE tính cho cả hiệp nên không so. Hai truy vấn không trả dòng nào là khớp.
+WITH AiMoi AS (
+    SELECT a.MaPhanTich FROM KET_QUA_PHAN_TICH_AI a
+    WHERE RIGHT(a.PhienBanMoHinh, 8) NOT IN (N'luat-1.0', N'luat-1.1', N'luat-1.2', N'luat-1.3')
+      AND EXISTS (SELECT 1 FROM CHI_TIET_LAN_TAP_AI r WHERE r.MaPhanTich = a.MaPhanTich)
+), TongTheoLan AS (
+    SELECT MaPhanTich, MaLoi, COUNT(*) AS SoLan FROM LOI_TUNG_LAN_AI GROUP BY MaPhanTich, MaLoi
+)
+SELECT N'Lệch tổng' AS KiemTra, COALESCE(l.MaPhanTich, t.MaPhanTich) AS MaPhanTich, COALESCE(l.MaLoi, t.MaLoi) AS MaLoi, l.SoLanLoi, t.SoLan
+FROM (SELECT c.* FROM CHI_TIET_LOI_AI c JOIN AiMoi m ON m.MaPhanTich = c.MaPhanTich JOIN DANH_MUC_LOI_AI d ON d.MaLoi = c.MaLoi AND d.ChiSo <> 'depthLossDeg') l
+FULL JOIN TongTheoLan t ON t.MaPhanTich = l.MaPhanTich AND t.MaLoi = l.MaLoi
+WHERE ISNULL(l.SoLanLoi, 0) <> ISNULL(t.SoLan, 0);
+
+SELECT N'Lệch đạt' AS KiemTra, r.MaPhanTich, r.LanThu, r.Dat
+FROM CHI_TIET_LAN_TAP_AI r
+JOIN KET_QUA_PHAN_TICH_AI a ON a.MaPhanTich = r.MaPhanTich AND RIGHT(a.PhienBanMoHinh, 8) NOT IN (N'luat-1.0', N'luat-1.1', N'luat-1.2', N'luat-1.3')
+WHERE r.Dat = CASE WHEN EXISTS (SELECT 1 FROM LOI_TUNG_LAN_AI l JOIN DANH_MUC_LOI_AI d ON d.MaLoi = l.MaLoi AND d.LaGoiY = 0
+                                WHERE l.MaPhanTich = r.MaPhanTich AND l.LanThu = r.LanThu) THEN 1 ELSE 0 END;

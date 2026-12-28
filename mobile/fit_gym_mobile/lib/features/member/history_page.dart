@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -10,8 +12,15 @@ import 'renewal_models.dart';
 import 'renewal_page.dart';
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, required this.apiClient});
+  const HistoryPage({
+    super.key,
+    required this.apiClient,
+    this.forPayments = false,
+  });
   final ApiClient apiClient;
+
+  /// Opened from "Thanh toán": a receipt on top instead of the clock.
+  final bool forPayments;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -103,10 +112,21 @@ class _HistoryPageState extends State<HistoryPage> {
     final paid = _payments
         .where((p) => p.status == 'ThanhCong')
         .fold<double>(0, (sum, p) => sum + p.amount);
+    final lastPaid = switch (_payments
+        .where((p) => p.status == 'ThanhCong')
+        .firstOrNull) {
+      final p? => fitMoney(p.amount),
+      null => '',
+    };
     final stackStats = MediaQuery.textScalerOf(context).scale(1) > 1.25;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
+        if (widget.forPayments)
+          FitArt(receiptScene(lastPaid), seconds: 1.3)
+        else
+          const FitArt(clockScene, seconds: 1.3, stripe: false),
+        const SizedBox(height: 16),
         FitStaggerEntrance(
           index: 0,
           child: stackStats
@@ -119,10 +139,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       valueColor: FitColors.accent,
                     ),
                     const SizedBox(height: 10),
-                    FitStatTile(
-                      value: fitMoney(paid),
-                      label: 'Đã thanh toán',
-                    ),
+                    FitStatTile(value: fitMoney(paid), label: 'Đã thanh toán'),
                   ],
                 )
               : Row(

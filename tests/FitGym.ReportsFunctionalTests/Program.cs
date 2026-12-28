@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 const string marker = "__FITGYM_REPORT_TEST__";
 var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
-    ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+    ?? throw new InvalidOperationException("FITGYM_TEST_CONNECTION is required: point it at a restored copy, never at FitGymDev.");
 var options = new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connectionString).Options;
 await using var db = new FitGymDbContext(options);
 await CleanupAsync();
@@ -60,6 +60,10 @@ try
     var window = await service.GetAsync(day.AddDays(-1), day.AddDays(-1), "day", 5);
     Ensure(window.RenewalBase >= 1 && window.Renewed >= 1 && window.RenewalRate is > 0m and <= 1m,
         $"A period ending in the window and followed by a paid registration counts as renewed (base {window.RenewalBase}, renewed {window.Renewed}).");
+    // The page rounds once. Rounding in the service as well once turned 6/34 into 17.7%.
+    var longWindow = await service.GetAsync(day.AddDays(-60), day.AddDays(-1), "day", 5);
+    Ensure(longWindow.RenewalRate == (decimal)longWindow.Renewed / longWindow.RenewalBase,
+        $"The renewal rate must not be rounded before display ({longWindow.Renewed}/{longWindow.RenewalBase} -> {longWindow.RenewalRate}).");
     // A period still inside its 7-day grace (or ending in the future) and not yet renewed is left out of the base.
     var graceEnd = day.AddDays(20);
     var beforeGrace = await service.GetAsync(graceEnd, graceEnd, "day", 5);

@@ -19,4 +19,6 @@ public interface IStaffPinService
     Task<OperationResult> SetPinAsync(int userId, string pin, CancellationToken cancellationToken = default);
     Task RecordLogoutAsync(int userId, string role, string ipAddress, CancellationToken cancellationToken = default);
     Task<bool> HasUnclosedShiftAsync(int userId, CancellationToken cancellationToken = default);
+    Task<int> CountLockedDesksAsync(string role, CancellationToken cancellationToken = default);
+    Task<int> UnlockRoleAsync(string role, int managerUserId, CancellationToken cancellationToken = default);
 }

@@ -23,7 +23,7 @@
 
 <section class="fit-card mb-3">
     <h2 class="h6 mb-3">Thêm nhân sự</h2>
-    <form asp-action="SaveStaff" method="post" class="registration-fields">
+    <form asp-action="SaveStaff" method="post" class="registration-fields" data-submit-once>
         <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
         <div>
             <label class="form-label" for="hoTen">Họ và tên</label>
@@ -49,7 +49,7 @@
                     <td>@person.SoDienThoai</td>
                     <td>@(person.DangLam ? "Đang làm" : "Nghỉ việc")</td>
                     <td class="text-end">
-                        <form asp-action="SaveStaff" method="post" class="d-inline">
+                        <form asp-action="SaveStaff" method="post" class="d-inline" data-submit-once>
                             <input type="hidden" name="maNhanSu" value="@person.MaNhanSu" />
                             <input type="hidden" name="hoTen" value="@person.HoTen" />
                             <input type="hidden" name="soDienThoai" value="@person.SoDienThoai" />
@@ -90,7 +90,7 @@
                         @if (morning is not null)
                         {
                             <span>@morning.HoTen</span>
-                            <form asp-action="DeleteShift" method="post" class="d-inline ms-2">
+                            <form asp-action="DeleteShift" method="post" class="d-inline ms-2" data-submit-once>
                                 <input type="hidden" name="maLich" value="@morning.MaLich" />
                                 <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
                                 <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
@@ -98,7 +98,7 @@
                         }
                         else if (activeStaff.Count > 0)
                         {
-                            <form asp-action="AssignShift" method="post" class="d-flex gap-2">
+                            <form asp-action="AssignShift" method="post" class="d-flex gap-2" data-submit-once>
                                 <input type="hidden" name="ngay" value="@day.ToString("yyyy-MM-dd")" />
                                 <input type="hidden" name="ca" value="@StaffPinRules.ShiftMorning" />
                                 <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
@@ -113,7 +113,7 @@
                         @if (afternoon is not null)
                         {
                             <span>@afternoon.HoTen</span>
-                            <form asp-action="DeleteShift" method="post" class="d-inline ms-2">
+                            <form asp-action="DeleteShift" method="post" class="d-inline ms-2" data-submit-once>
                                 <input type="hidden" name="maLich" value="@afternoon.MaLich" />
                                 <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />
                                 <button class="btn btn-sm btn-outline-danger" type="submit">Xóa</button>
@@ -121,7 +121,7 @@
                         }
                         else if (activeStaff.Count > 0)
                         {
-                            <form asp-action="AssignShift" method="post" class="d-flex gap-2">
+                            <form asp-action="AssignShift" method="post" class="d-flex gap-2" data-submit-once>
                                 <input type="hidden" name="ngay" value="@day.ToString("yyyy-MM-dd")" />
                                 <input type="hidden" name="ca" value="@StaffPinRules.ShiftAfternoon" />
                                 <input type="hidden" name="weekStart" value="@Model.WeekStart.ToString("yyyy-MM-dd")" />

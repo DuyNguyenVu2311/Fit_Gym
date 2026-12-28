@@ -29,15 +29,17 @@ public sealed record MemberPlanWeekProgressDto(int Planned, int Completed, int M
 public sealed record MemberPlanRecentProgressDto(int CheckInDays, int TrainedDays, int CheckInWithoutTraining);
 public sealed record MemberPlanProgressDto(string PlanName, int WeekIndex, int TotalWeeks, DateTime EndDate,
     MemberPlanWeekProgressDto ThisWeek, int SessionsLeft, MemberPlanRecentProgressDto Last4Weeks);
-public sealed record MemberAnalysisRecordDto(int Id, int SessionId, DateTime SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note);
+public sealed record MemberAnalysisRecordDto(int Id, int? SessionId, DateTime? SessionDate, DateTime AnalyzedUtc, int ExerciseId, string ExerciseName, int Reps, decimal Confidence, string? Note,
+    int? PassedReps, string? PainArea, string? TiredArea, string ModelVersion);
 public sealed record MemberExerciseHistoryDto(int SessionId, DateTime Date, int Sets, decimal? BestWeightKg, int BestReps, decimal VolumeKg);
 public sealed record MemberMuscleActivityDto(string Group, int Sets, DateTime? LastTrainedUtc, string State, bool SecondaryOnly);
 public sealed record MemberAiFaultDto(string Code, int Count);
 public sealed record MemberAnalysisRequest(int ExerciseId, int Reps, decimal Confidence, string? Note, string? ModelVersion,
-    int? ManualReps = null, decimal? Fps = null, string? Device = null, IReadOnlyList<MemberAiFaultDto>? Faults = null)
+    int? ManualReps = null, decimal? Fps = null, string? Device = null, IReadOnlyList<MemberAiFaultDto>? Faults = null,
+    IReadOnlyList<AiRepMeasure>? RepDetails = null, string? PainArea = null, string? TiredArea = null)
 {
     public AnalysisInput ToInput() => new(ExerciseId, Reps, Confidence, Note, ModelVersion ?? string.Empty, ManualReps, Fps, Device,
-        Faults?.Select(x => new AiFaultCount(x.Code ?? string.Empty, x.Count)).ToList());
+        Faults?.Select(x => new AiFaultCount(x.Code ?? string.Empty, x.Count)).ToList(), RepDetails, PainArea, TiredArea);
 }
 
 public static class MemberWorkoutEndpoints
@@ -78,7 +80,7 @@ public static class MemberWorkoutEndpoints
             r.Version, r.SetupHint, r.RetryHint, r.MinVisibility, r.SmoothWindow, r.MissingSeconds, r.StandAboveDeg, r.DownBelowDeg, r.MinFaultReps,
             Rules = r.Rules.Select(x => new
             {
-                x.Code, x.Name, x.Metric, x.Unit, Pass = new { x.Max, x.Min }, x.Severity, x.Advice, x.Good, x.Of, x.Window, x.MinReps, x.Source,
+                x.Code, x.Name, x.Metric, x.Unit, Pass = new { x.Max, x.Min }, x.Severity, x.Advice, x.Good, x.Of, x.Window, x.MinReps, x.Source, x.Hint, x.WithCode,
                 Fixes = x.Fixes.Select(f => new { f.ExerciseId, f.Name, f.Sets, f.Reps, f.Source })
             })
         });
@@ -156,7 +158,8 @@ public static class MemberWorkoutEndpoints
         var member = await MemberEndpoints.ResolveMemberAsync(principal, db, ct);
         if (member is null) return MissingMember();
         var rows = await log.AnalysesAsync(member.MaHoiVien, 50, ct);
-        return Results.Ok(rows.Select(x => new MemberAnalysisRecordDto(x.Id, x.SessionId, x.SessionDate, x.AnalyzedUtc, x.ExerciseId, x.ExerciseName, x.Reps, x.Confidence, x.Note)));
+        return Results.Ok(rows.Select(x => new MemberAnalysisRecordDto(x.Id, x.SessionId, x.SessionDate, x.AnalyzedUtc, x.ExerciseId, x.ExerciseName, x.Reps, x.Confidence, x.Note,
+            x.PassedReps, x.PainArea, x.TiredArea, x.ModelVersion)));
     }
 
     private static async Task<IResult> PlanProgressAsync(ClaimsPrincipal principal, FitGymDbContext db, CancellationToken ct)
@@ -183,15 +186,14 @@ public static class MemberWorkoutEndpoints
         var weekIndex = Math.Clamp((today - plan.NgayBatDau.Date).Days / 7 + 1, 1, totalWeeks);
 
         var rangeStart = today.AddDays(-27);
-        var rangeStartUtc = rangeStart.AddHours(-7);
-        var rangeEndUtc = today.AddDays(1).AddHours(-7);
+        // ThoiGianVao is stored in Vietnam local time, so no UTC shift here.
         var checkInTimes = await (from checkIn in db.LichSuCheckIn.AsNoTracking()
                                   join registration in db.DangKyGoiTap.AsNoTracking() on checkIn.MaDangKy equals registration.MaDangKy
                                   where registration.MaHoiVien == member.MaHoiVien && checkIn.TrangThai == CheckInStatuses.Succeeded
                                       && checkIn.PhuongThuc != CheckInMethods.Manual
-                                      && checkIn.ThoiGianVao >= rangeStartUtc && checkIn.ThoiGianVao < rangeEndUtc
+                                      && checkIn.ThoiGianVao >= rangeStart && checkIn.ThoiGianVao < today.AddDays(1)
                                   select checkIn.ThoiGianVao).ToListAsync(ct);
-        var checkInDays = checkInTimes.Select(x => x.AddHours(7).Date).ToHashSet();
+        var checkInDays = checkInTimes.Select(x => x.Date).ToHashSet();
         var trainingDates = await (from detail in db.ChiTietBuoiTap.AsNoTracking()
                                    join session in db.BuoiTap.AsNoTracking() on detail.MaBuoiTap equals session.MaBuoiTap
                                    join trainingPlan in db.KeHoachTapLuyen.AsNoTracking() on session.MaKeHoach equals trainingPlan.MaKeHoach

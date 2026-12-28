@@ -59,6 +59,7 @@ class FitButton extends StatelessWidget {
       enabled: enabled,
       label: label,
       excludeSemantics: true,
+      onTap: enabled ? onPressed : null,
       child: FitPressEffect(
         enabled: enabled,
         onTap: onPressed,
@@ -81,10 +82,7 @@ class FitButton extends StatelessWidget {
                 ? SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: fg,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: fg),
                   )
                 : Row(
                     mainAxisSize: MainAxisSize.min,
@@ -273,33 +271,36 @@ class FitValueRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(FitRadius.control),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: FitText.body14)),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: FitText.body15.copyWith(
-                fontWeight: FontWeight.w500,
-                color: valueColor ?? FitColors.t1,
+  Widget build(BuildContext context) => Semantics(
+    button: onTap != null,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(FitRadius.control),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: FitText.body14)),
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                style: FitText.body15.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: valueColor ?? FitColors.t1,
+                ),
               ),
             ),
-          ),
-          if (onTap != null) ...[
-            const SizedBox(width: 8),
-            const Icon(
-              LucideIcons300.chevronRight,
-              size: 18,
-              color: FitColors.t3,
-            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 8),
+              const Icon(
+                LucideIcons300.chevronRight,
+                size: 18,
+                color: FitColors.t3,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     ),
   );
@@ -317,7 +318,11 @@ class FitBackHeader extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
     child: Row(
       children: [
-        const BackButton(color: FitColors.t1),
+        // Tab gốc (Dinh dưỡng) không có màn trước: mũi tên sẽ là nút chết.
+        if (Navigator.canPop(context))
+          const BackButton(color: FitColors.t1)
+        else
+          const SizedBox(width: 12),
         Expanded(
           child: Text(title, style: FitText.section15.copyWith(fontSize: 17)),
         ),
@@ -514,6 +519,7 @@ class FitUtilityTile extends StatelessWidget {
     button: true,
     label: label,
     excludeSemantics: true,
+    onTap: onTap,
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(FitRadius.card),
@@ -617,20 +623,65 @@ class FitMonthCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cells = fitMonthCells(month);
-    return GridView.count(
+    final chosen = selected == null ? -1 : cells.indexOf(_day(selected!));
+    final grid = GridView.count(
       crossAxisCount: 7,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 6,
-      crossAxisSpacing: 6,
-      childAspectRatio: 1.1,
+      mainAxisSpacing: _gap,
+      crossAxisSpacing: _gap,
+      childAspectRatio: _aspect,
       children: [
         for (var w = 1; w <= 7; w++)
           Center(child: Text(fitWeekdayShort(w), style: FitText.label12)),
         for (final d in cells) d == null ? const SizedBox.shrink() : _cell(d),
       ],
     );
+    if (chosen < 0) return grid;
+    // One frame for the whole month, so it slides to the day that was tapped.
+    // It sits just outside the cell, where it also shows on a filled day.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        grid,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final width = (box.maxWidth - 6 * _gap) / 7;
+                final height = width / _aspect;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedPositioned(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : FitMotion.enter,
+                      curve: FitMotion.curve,
+                      left: chosen % 7 * (width + _gap) - 3,
+                      top: (chosen ~/ 7 + 1) * (height + _gap) - 3,
+                      width: width + 6,
+                      height: height + 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: FitColors.accent, width: 2),
+                          borderRadius: BorderRadius.circular(
+                            FitRadius.control + 3,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
   }
+
+  static const _gap = 6.0, _aspect = 1.1;
 
   Widget _cell(DateTime d) {
     final mark = marks[d];
@@ -657,6 +708,7 @@ class FitMonthCalendar extends StatelessWidget {
       selected: isSelected,
       label: '${fitDate(d)}$spoken',
       excludeSemantics: true,
+      onTap: onSelect == null ? null : () => onSelect!(d),
       child: GestureDetector(
         onTap: onSelect == null ? null : () => onSelect!(d),
         child: Container(
@@ -666,7 +718,7 @@ class FitMonthCalendar extends StatelessWidget {
             color: bg,
             borderRadius: BorderRadius.circular(FitRadius.control),
             border: isSelected
-                ? Border.all(color: FitColors.accent, width: 2)
+                ? null
                 : isToday
                 ? Border.all(color: FitColors.t1, width: 2)
                 : mark == FitDayMark.started

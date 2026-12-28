@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
 import 'core/network/api_client.dart';
 import 'core/network/token_store.dart';
 import 'core/ui/fit_theme.dart';
+import 'features/ai/ai_store.dart';
 import 'features/auth/first_password_page.dart';
 import 'features/auth/forgot_password_page.dart';
 import 'features/auth/login_page.dart';
@@ -11,9 +14,14 @@ import 'features/home/member_home_page.dart';
 import 'features/organization/organization_brand.dart';
 
 class FitGymApp extends StatefulWidget {
-  const FitGymApp({super.key, this.apiClient});
+  const FitGymApp({
+    super.key,
+    this.apiClient,
+    this.aiStore = const DeviceAiStore(),
+  });
 
   final ApiClient? apiClient;
+  final AiLocalStore aiStore;
 
   @override
   State<FitGymApp> createState() => _FitGymAppState();
@@ -27,6 +35,7 @@ class _FitGymAppState extends State<FitGymApp> {
   bool _authenticated = false;
   bool _requirePasswordChange = false;
   bool _checkingSession = true;
+  String? _signOutReason;
   OrganizationBrand _brand = OrganizationBrand.fallback;
 
   @override
@@ -34,6 +43,7 @@ class _FitGymAppState extends State<FitGymApp> {
     super.initState();
     _apiClient.onSessionExpired = _signOut;
     _apiClient.onPasswordChangeRequired = _handlePasswordChangeRequired;
+    _apiClient.onAccountLocked = (reason) => _signOut(reason: reason);
     _restoreSession();
     _loadBrand();
   }
@@ -54,13 +64,16 @@ class _FitGymAppState extends State<FitGymApp> {
     }
   }
 
-  void _signOut() {
+  void _signOut({String? reason}) {
     _apiClient.logout();
+    // The next member on this device must give camera consent again. No storage on web: nothing to clear.
+    unawaited(widget.aiStore.clear().catchError((_) {}));
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
     if (mounted) {
       setState(() {
         _authenticated = false;
         _requirePasswordChange = false;
+        _signOutReason = reason;
       });
     }
   }
@@ -93,17 +106,16 @@ class _FitGymAppState extends State<FitGymApp> {
               onLogout: _signOut,
             )
           : _authenticated
-          ? MemberHomePage(
-              apiClient: _apiClient,
-              onLogout: _signOut,
-            )
+          ? MemberHomePage(apiClient: _apiClient, onLogout: _signOut)
           : LoginPage(
               organizationName: _brand.displayName,
               logoUrl: _brand.hasLogo
                   ? '${ApiClient.baseUrl}/api/organization/logo'
                   : null,
               apiClient: _apiClient,
+              notice: _signOutReason,
               onLoggedIn: () => setState(() {
+                _signOutReason = null;
                 _authenticated = true;
                 _requirePasswordChange = false;
               }),

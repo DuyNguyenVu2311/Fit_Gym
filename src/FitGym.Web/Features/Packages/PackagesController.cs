@@ -62,8 +62,7 @@ public sealed class PackagesController(IPackageService packageService, FitGym.In
             // The day pass (0 months) posts a placeholder 1 that PackageService ignores for it.
             ThoiHanThang = package.ThoiHanThang == 0 ? 1 : package.ThoiHanThang,
             IsDayPass = package.ThoiHanThang == 0,
-            DurationLocked = package.ThoiHanThang == 0 || package.DaDuocSuDung
-                || !FitGym.Infrastructure.Features.Packages.PackageService.AllowedMonths.Contains(package.ThoiHanThang),
+            DurationLocked = package.ThoiHanThang == 0 || package.DaDuocSuDung,
             GiaTien = package.GiaTien,
             MoTa = package.MoTa,
             TrangThai = package.TrangThai

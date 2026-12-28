@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
 import 'face_source.dart';
@@ -34,7 +36,7 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
   StreamSubscription<FaceSignal>? _sub;
   Timer? _clear;
   FaceSignal? _last;
-  bool _busy = false, _cameraOn = false;
+  bool _busy = false, _cameraOn = false, _cameraReady = false;
   ({bool ok, String title, String? detail})? _result;
   String? _error;
 
@@ -50,6 +52,7 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
   void dispose() {
     _clear?.cancel();
     _sub?.cancel();
+    _cameraReady = false;
     if (_cameraOn) unawaited(_source.stop());
     super.dispose();
   }
@@ -63,7 +66,12 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
     });
     try {
       await _source.start();
+      if (!mounted) {
+        await _source.stop();
+        return;
+      }
       _cameraOn = true;
+      setState(() => _cameraReady = true);
     } catch (e) {
       if (mounted) setState(() => _error = e is StateError ? e.message : '$e');
     }
@@ -144,7 +152,7 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          _source.preview() ??
+                          (_cameraReady ? _source.preview() : null) ??
                               const ColoredBox(color: FitColors.t1),
                           FaceGuideOverlay(
                             key: const ValueKey('face-guide'),
@@ -186,11 +194,21 @@ class _DoorScannerPageState extends State<DoorScannerPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              r.ok ? LucideIcons300.doorOpen : LucideIcons300.circleX,
-              color: Colors.white,
-              size: 40,
-            ),
+            r.ok
+                ? const SizedBox.square(
+                    dimension: 112,
+                    child: FitArt(
+                      gateScene,
+                      seconds: 1.4,
+                      board: Size.square(216),
+                      bare: true,
+                    ),
+                  )
+                : const Icon(
+                    LucideIcons300.circleX,
+                    color: Colors.white,
+                    size: 40,
+                  ),
             const SizedBox(height: 8),
             Text(
               r.title,

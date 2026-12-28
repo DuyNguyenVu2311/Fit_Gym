@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/ui/fit_art.dart';
+import '../../core/ui/fit_art_scenes.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -28,6 +30,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
       widget.store ?? ApiNoticeStore(widget.apiClient);
   List<MemberNotice>? notices;
   Set<String> read = {};
+
+  /// Null until the read ids arrive; keeps its last count while the number drops.
+  int? _unread;
   bool? membershipTab;
   String? error;
 
@@ -42,7 +47,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
       final rows = await widget.apiClient.loadNotices();
       // Read state loads after the list, so a slow store never blocks it.
       _store.readIds().then((ids) {
-        if (mounted) setState(() => read = ids);
+        if (mounted) {
+          setState(() {
+            read = ids;
+            _unread = rows.where((n) => !ids.contains(n.id)).length;
+          });
+        }
       });
       if (mounted) {
         setState(() {
@@ -122,6 +132,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
+          _bell(),
+          const SizedBox(height: 16),
           FitEntrance(child: _topics()),
           FitStateSwitcher(
             child: KeyedSubtree(
@@ -188,6 +200,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
+  Widget _bell() {
+    final left = notices!.where((n) => !read.contains(n.id)).length;
+    if (_unread != null && left > 0) _unread = left;
+    return FitArt(
+      bellScene(_unread ?? 0),
+      seconds: 1.75,
+      value: left == 0 ? 1 : 0,
+      valueCurve: Curves.easeIn,
+    );
+  }
+
   Widget _topics() => Container(
     padding: const EdgeInsets.all(4),
     decoration: BoxDecoration(
@@ -226,13 +249,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(FitRadius.pill),
             ),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: FitText.caption13.copyWith(
-                color: on ? FitColors.t1 : FitColors.t2,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: FitText.caption13.copyWith(
+                  color: on ? FitColors.t1 : FitColors.t2,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
             ),
           ),

@@ -15,6 +15,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 class _FakeFaceSource implements FaceSource {
+  _FakeFaceSource({this.startGate});
+  final Completer<void>? startGate;
   final _out = StreamController<FaceSignal>.broadcast();
   bool started = false, stopped = false;
   int captures = 0;
@@ -31,11 +33,15 @@ class _FakeFaceSource implements FaceSource {
   @override
   Stream<FaceSignal> get signals => _out.stream;
   @override
-  Future<void> start() async => started = true;
+  Future<void> start() async {
+    if (startGate != null) await startGate!.future;
+    started = true;
+  }
+
   @override
   Future<void> stop() async => stopped = true;
   @override
-  Widget? preview() => null;
+  Widget? preview() => const SizedBox(key: ValueKey('fake-camera-preview'));
   @override
   Future<Uint8List> capture() async => Uint8List.fromList([1, 2, ++captures]);
 }
@@ -398,4 +404,55 @@ void main() {
     expect(find.textContaining('FITGYM_GATE_KEY'), findsOneWidget);
     expect(source.started, isFalse);
   });
+
+  testWidgets(
+    'leaving FaceEnrollPage while camera is starting still stops the camera',
+    (tester) async {
+      _size(tester);
+      final gate = Completer<void>();
+      final source = _FakeFaceSource(startGate: gate);
+      await _open(
+        tester,
+        FaceEnrollPage(apiClient: await _Server().client(), source: source),
+      );
+      await tester.tap(find.text('Đồng ý và đăng ký khuôn mặt'));
+      await tester.pump();
+      // Leave the page before start() completes.
+      await tester.pumpWidget(const SizedBox());
+      expect(source.stopped, isFalse);
+      gate.complete();
+      await tester.pump();
+      expect(source.stopped, isTrue);
+    },
+  );
+
+  testWidgets(
+    'FaceEnrollPage hides preview when saving fails and restores it on retry',
+    (tester) async {
+      _size(tester);
+      final source = _FakeFaceSource();
+      final server = _Server(
+        enrollError: 'Khuôn mặt này đã được đăng ký cho một tài khoản hội viên khác.',
+      );
+      await _open(
+        tester,
+        FaceEnrollPage(apiClient: await server.client(), source: source),
+      );
+      await tester.tap(find.text('Đồng ý và đăng ký khuôn mặt'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('fake-camera-preview')), findsOneWidget);
+
+      source.blink();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.textContaining('đã được đăng ký'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fake-camera-preview')), findsNothing);
+      expect(source.stopped, isTrue);
+
+      await tester.tap(find.text('Chụp lại'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('fake-camera-preview')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

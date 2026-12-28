@@ -11,7 +11,7 @@ Ensure(CustomerInstallation.Resolve("gym-a", false).ApplicationName != CustomerI
 try { CustomerInstallation.Resolve(null, false); throw new Exception("Production without installation identity must fail."); }
 catch (InvalidOperationException) { }
 
-var connection = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION") ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+var connection = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION") ?? throw new InvalidOperationException("FITGYM_TEST_CONNECTION is required: point it at a restored copy, never at FitGymDev.");
 await using var db = new FitGymDbContext(new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connection).Options);
 // Roll back the entire scenario. Never remove or replace the user's real profile.
 await using var transaction = await db.Database.BeginTransactionAsync();

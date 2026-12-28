@@ -114,6 +114,8 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         // Current references and prices apply only when writing a new registration.
         if (request.NgayBatDau.Date < DateTime.Today)
             return OperationResult<int>.Failure("Ngày bắt đầu không thể ở quá khứ.");
+        if (request.NgayBatDau.Date > DateTime.Today.AddYears(1))
+            return OperationResult<int>.Failure("Ngày bắt đầu không quá một năm kể từ hôm nay.");
         var validation = await ValidateReferencesAsync(
             request.MaHoiVien, request.MaGoiTap, request.MaNhanVien,
             request.PhuongThucThanhToan, cancellationToken);
@@ -125,6 +127,16 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         catch (ArgumentException error) { return OperationResult<int>.Failure(error.Message); }
         if (request.ConfirmedTerms is not null && request.ConfirmedTerms != terms)
             return OperationResult<int>.Failure("Giá hoặc thời hạn đã thay đổi. Vui lòng xem lại và xác nhận thanh toán lại.");
+        // One member never holds two packages for the same day. The member row lock makes two desks take turns.
+        await dbContext.Database.SqlQuery<int>($"SELECT MaHoiVien AS Value FROM HOI_VIEN WITH (UPDLOCK, ROWLOCK) WHERE MaHoiVien = {request.MaHoiVien}").ToListAsync(cancellationToken);
+        var clash = await dbContext.DangKyGoiTap.AsNoTracking()
+            .Where(x => x.MaHoiVien == request.MaHoiVien && x.TrangThai != RegistrationStatuses.Cancelled
+                && x.NgayBatDau <= terms.EndDate && x.NgayKetThuc >= terms.StartDate)
+            .OrderByDescending(x => x.NgayKetThuc).FirstOrDefaultAsync(cancellationToken);
+        if (clash is not null)
+            return OperationResult<int>.Failure(clash.TrangThai == RegistrationStatuses.PendingPayment
+                ? $"Hội viên đang có đăng ký chờ thanh toán từ {clash.NgayBatDau:dd/MM/yyyy} đến {clash.NgayKetThuc:dd/MM/yyyy}. Hãy xác nhận hoặc hủy đăng ký đó trước."
+                : $"Hội viên đã có gói từ {clash.NgayBatDau:dd/MM/yyyy} đến {clash.NgayKetThuc:dd/MM/yyyy}. Hãy dùng Gia hạn, hoặc chọn ngày bắt đầu sau ngày kết thúc.");
         var registration = new DangKyGoiTap
         {
             MaHoiVien = request.MaHoiVien,
@@ -380,6 +392,7 @@ public sealed class RegistrationService(FitGymDbContext dbContext) : IRegistrati
         catch (ArgumentException error) { return OperationResult<RegistrationTerms>.Failure(error.Message); }
     }
 
+    /// Today, or the day after the member's last paid package when one is still running.
     private async Task<DateTime> RenewalStartAsync(int memberId, CancellationToken cancellationToken)
     {
         var latestEnd = await dbContext.DangKyGoiTap.AsNoTracking()

@@ -24,7 +24,7 @@ public sealed class PackageFormViewModel
     /// <summary>Sold packages (and the day pass) keep their duration; the form shows it read-only.</summary>
     public bool DurationLocked { get; set; }
 
-    [Range(1, 120, ErrorMessage = "Thời hạn phải từ 1 đến 120 tháng.")]
+    [Range(1, 3, ErrorMessage = "Gói tập chỉ có thời hạn 1 hoặc 3 tháng.")]
     [Display(Name = "Thời hạn (tháng)")]
     public int ThoiHanThang { get; set; } = 1;
 

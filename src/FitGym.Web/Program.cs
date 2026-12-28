@@ -18,7 +18,11 @@ if (string.IsNullOrWhiteSpace(staffPinPepper))
     throw new InvalidOperationException("Thiếu cấu hình StaffPin:Pepper. Đặt giá trị bằng dotnet user-secrets hoặc biến môi trường StaffPin__Pepper.");
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    VietnameseValidationMessages.Configure(options);
+    options.Filters.Add<ConflictFilter>();
+});
 builder.Services.AddFitGymInfrastructure(
     builder.Configuration.GetConnectionString("FitGym")
     ?? throw new InvalidOperationException("Missing ConnectionStrings:FitGym."));
@@ -62,6 +66,16 @@ await FitGymIdentityInitializer.InitializeAsync(
     app.Services,
     app.Environment.IsDevelopment(),
     app.Logger);
+
+// No other site may frame the staff pages (clickjacking) or have a file read as another type.
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XFrameOptions = "DENY";
+    headers.ContentSecurityPolicy = "frame-ancestors 'none'";
+    headers.XContentTypeOptions = "nosniff";
+    return next(context);
+});
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

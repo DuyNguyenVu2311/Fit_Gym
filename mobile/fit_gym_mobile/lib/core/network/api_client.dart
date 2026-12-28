@@ -49,6 +49,9 @@ class ApiClient {
   void Function()? onSessionExpired;
   void Function()? onPasswordChangeRequired;
 
+  /// The desk locked this member: the session is over and the reason must be shown.
+  void Function(String message)? onAccountLocked;
+
   Future<OrganizationBrand> loadBrand() async {
     final response = await _client
         .get(
@@ -83,6 +86,12 @@ class ApiClient {
         _message(response) ??
             'Tài khoản nhân viên hoặc quản lý đăng nhập trên trang web.',
         statusCode: 403,
+      );
+    }
+    if (response.statusCode == 429) {
+      throw ApiException(
+        _message(response) ?? 'Bạn thử quá nhiều lần. Vui lòng đợi một phút.',
+        statusCode: 429,
       );
     }
     if (response.statusCode == 423) {
@@ -158,6 +167,7 @@ class ApiClient {
           body: jsonEncode({'refreshToken': refresh}),
         )
         .timeout(const Duration(seconds: 12));
+    if (_code(response) == 'ACCOUNT_LOCKED') _ensureSuccess(response);
     if (response.statusCode != 200) return false;
     final json =
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -304,7 +314,8 @@ class ApiClient {
 
   /// Stores one form check in KET_QUA_PHAN_TICH_AI with its fault counts (CHI_TIET_LOI_AI).
   /// [sessionId] null is a practice run from the library, owned by the member.
-  Future<void> saveAnalysis(
+  /// Returns the new row's id, the name its clip is kept under on this device.
+  Future<int?> saveAnalysis(
     int? sessionId, {
     required int exerciseId,
     required int reps,
@@ -315,7 +326,10 @@ class ApiClient {
     double? fps,
     String? device,
     List<({String code, int count})> faults = const [],
-  }) => _post(
+    List<Map<String, Object?>> repDetails = const [],
+    String? painArea,
+    String? tiredArea,
+  }) async => switch (await _post(
     sessionId == null
         ? '/api/member/analyses'
         : '/api/member/training-sessions/$sessionId/analyses',
@@ -331,8 +345,14 @@ class ApiClient {
       'faults': [
         for (final f in faults) {'code': f.code, 'count': f.count},
       ],
+      'repDetails': repDetails,
+      'painArea': painArea,
+      'tiredArea': tiredArea,
     },
-  );
+  )) {
+    {'maPhanTich': final int id} => id,
+    _ => null,
+  };
 
   /// Form rules of an AI-checked exercise from SQL, in the shape SquatConfig.fromJson reads.
   Future<Map<String, dynamic>> aiRules(int exerciseId) async =>
@@ -386,6 +406,27 @@ class ApiClient {
     update.toJson(),
     allowNoContent: true,
   );
+
+  Future<List<NutritionDishOptionModel>> nutritionAlternativeDishes(
+    String meal,
+  ) async => [
+    for (final dish in await _get(
+      '/api/member/nutrition/dishes?meal=${Uri.encodeQueryComponent(meal)}',
+    ) as List)
+      NutritionDishOptionModel.fromJson(dish as Map<String, dynamic>),
+  ];
+
+  Future<void> swapNutritionMealDish(int mealId, int dishId) => _put(
+    '/api/member/nutrition/meals/$mealId/dish',
+    {'dishId': dishId},
+    allowNoContent: true,
+  );
+
+  Future<void> setFoodBought(DateTime weekStart, int foodId, bool bought) =>
+      _put('/api/member/nutrition/shopping/$foodId', {
+        'start': weekStart.toIso8601String().substring(0, 10),
+        'bought': bought,
+      }, allowNoContent: true);
 
   Future<List<NutritionPriceModel>> nutritionPrices() async => [
     for (final price in await _get('/api/member/nutrition/prices') as List)
@@ -802,6 +843,12 @@ class ApiClient {
       final code = _code(response);
       if (code == 'PASSWORD_CHANGE_REQUIRED') {
         onPasswordChangeRequired?.call();
+      }
+      if (code == 'ACCOUNT_LOCKED' && _accessToken != null) {
+        logout();
+        onAccountLocked?.call(
+          _message(response) ?? 'Tài khoản đã bị khóa, liên hệ quầy.',
+        );
       }
       throw ApiException(
         _message(response) ?? 'Không có quyền thực hiện thao tác này.',

@@ -1,0 +1,222 @@
+@model FitGym.Web.Features.NutritionFoods.NutritionFoodsIndexVm
+@{
+    ViewData["Title"] = "Thực phẩm & Giá";
+    var categoryLabels = Model.Categories.ToDictionary(c => c.Code, c => c.Label);
+    var defaultStoreId = Model.Stores.FirstOrDefault()?.MaNoiBan ?? 0;
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Thực phẩm &amp; Giá</h1>
+        <p class="text-secondary small mb-0">Quản lý danh mục @Model.Foods.Count thực phẩm theo 6 nhóm chuẩn và cập nhật giá bán lẻ tham khảo.</p>
+    </div>
+    <button class="btn btn-fitgym btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#addFoodCollapse">
+        + Thêm thực phẩm mới
+    </button>
+</div>
+
+@if (TempData["Success"] is string okMsg)
+{
+    <div class="alert alert-success py-2 small">@okMsg</div>
+}
+@if (TempData["Error"] is string errMsg)
+{
+    <div class="alert alert-danger py-2 small">@errMsg</div>
+}
+
+<div class="collapse mb-4" id="addFoodCollapse">
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h2 class="h6 mb-3">Thêm thực phẩm mới (chỉ số trên 100g sống)</h2>
+            <form asp-action="Create" method="post" class="row g-2" data-submit-once>
+                @Html.AntiForgeryToken()
+                <div class="col-md-4">
+                    <label class="form-label small" for="new-tenThucPham">Tên thực phẩm</label>
+                    <input class="form-control form-control-sm" id="new-tenThucPham" name="tenThucPham" required maxlength="200" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small" for="new-nhomThucPham">Nhóm thực phẩm</label>
+                    <select class="form-select form-select-sm" id="new-nhomThucPham" name="nhomThucPham" required>
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.Code">@c.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small" for="new-nhomNOVA">Nhóm NOVA (1–4)</label>
+                    <select class="form-select form-select-sm" id="new-nhomNOVA" name="nhomNOVA">
+                        <option value="1" selected>1 - Tươi / nguyên bản</option>
+                        <option value="2">2 - Nguyên liệu chế biến</option>
+                        <option value="3">3 - Thực phẩm chế biến</option>
+                        <option value="4">4 - Siêu chế biến</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small" for="new-nguon">Nguồn số liệu</label>
+                    <input class="form-control form-control-sm" id="new-nguon" name="nguon" maxlength="300" placeholder="USDA SR Legacy / NIN 2007" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small" for="new-kcalMoi100G">Kcal / 100g</label>
+                    <input class="form-control form-control-sm" type="number" step="0.1" min="0" max="1000" id="new-kcalMoi100G" name="kcalMoi100G" value="0" required />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small" for="new-proteinGMoi100G">Đạm (g)</label>
+                    <input class="form-control form-control-sm" type="number" step="0.1" min="0" max="100" id="new-proteinGMoi100G" name="proteinGMoi100G" value="0" required />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small" for="new-carbGMoi100G">Tinh bột (g)</label>
+                    <input class="form-control form-control-sm" type="number" step="0.1" min="0" max="100" id="new-carbGMoi100G" name="carbGMoi100G" value="0" required />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small" for="new-chatBeoGMoi100G">Chất béo (g)</label>
+                    <input class="form-control form-control-sm" type="number" step="0.1" min="0" max="100" id="new-chatBeoGMoi100G" name="chatBeoGMoi100G" value="0" required />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small" for="new-chatXoGMoi100G">Chất xơ (g)</label>
+                    <input class="form-control form-control-sm" type="number" step="0.1" min="0" max="100" id="new-chatXoGMoi100G" name="chatXoGMoi100G" value="0" required />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small" for="new-kaliMgMoi100G">Kali (mg)</label>
+                    <input class="form-control form-control-sm" type="number" step="1" min="0" id="new-kaliMgMoi100G" name="kaliMgMoi100G" value="0" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small" for="new-maNoiBan">Nơi bán (tùy chọn)</label>
+                    <select class="form-select form-select-sm" id="new-maNoiBan" name="maNoiBan">
+                        @foreach (var s in Model.Stores)
+                        {
+                            <option value="@s.MaNoiBan">@s.TenNoiBan</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small" for="new-giaVnd">Giá khởi tạo (VND)</label>
+                    <input class="form-control form-control-sm" type="number" step="500" min="0" id="new-giaVnd" name="giaVnd" placeholder="VD: 42000" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small" for="new-khoiLuongGram">Khối lượng gói (g)</label>
+                    <input class="form-control form-control-sm" type="number" step="10" min="0" id="new-khoiLuongGram" name="khoiLuongGram" placeholder="VD: 500" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button class="btn btn-fitgym btn-sm w-100" type="submit">Lưu mới</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input class="form-control form-control-sm" type="search" name="search" aria-label="Tìm thực phẩm" value="@Model.Search" placeholder="Tìm theo tên thực phẩm..." />
+    </div>
+    <div class="col-md-3">
+        <select class="form-select form-select-sm" name="category" aria-label="Nhóm thực phẩm">
+            <option value="">Tất cả 6 nhóm</option>
+            @foreach (var c in Model.Categories)
+            {
+                <option value="@c.Code" selected="@(Model.Category == c.Code)">@c.Label</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary btn-sm" type="submit">Lọc</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.Category))
+        {
+            <a class="btn btn-link btn-sm" asp-action="Index">Xóa lọc</a>
+        }
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Thực phẩm</th>
+                    <th>Nhóm</th>
+                    <th class="text-end">Kcal</th>
+                    <th class="text-end">Đạm</th>
+                    <th class="text-end">TB</th>
+                    <th class="text-end">Béo</th>
+                    <th class="text-end">Xơ</th>
+                    <th class="text-end">Kali</th>
+                    <th>Cập nhật giá bán lẻ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var f in Model.Foods)
+                {
+                    var catName = categoryLabels.TryGetValue(f.NhomThucPham, out var lbl) ? lbl : f.NhomThucPham;
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@f.TenThucPham</div>
+                            <div class="small text-secondary" data-price-meta>@(f.TenNoiBan is null ? "Chưa có giá" : $"{f.TenNoiBan} · {f.NgayGhiNhan:dd/MM/yyyy}")</div>
+                        </td>
+                        <td><span class="badge text-bg-secondary">@catName</span></td>
+                        <td class="text-end">@f.KcalMoi100G.ToString("0.#")</td>
+                        <td class="text-end fw-semibold">@f.ProteinGMoi100G.ToString("0.#")g</td>
+                        <td class="text-end">@f.CarbGMoi100G.ToString("0.#")g</td>
+                        <td class="text-end">@f.ChatBeoGMoi100G.ToString("0.#")g</td>
+                        <td class="text-end">@f.ChatXoGMoi100G.ToString("0.#")g</td>
+                        <td class="text-end">@f.KaliMgMoi100G.ToString("0")mg</td>
+                        <td>
+                            <form asp-action="UpdatePrice" method="post" class="d-flex flex-nowrap gap-1 align-items-center" data-price-form>
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="maThucPham" value="@f.MaThucPham" />
+                                <input type="hidden" name="search" value="@Model.Search" />
+                                <input type="hidden" name="category" value="@Model.Category" />
+                                <select class="form-select form-select-sm" style="min-width:155px;width:155px" name="maNoiBan" aria-label="Nơi bán @f.TenThucPham">
+                                    @foreach (var s in Model.Stores)
+                                    {
+                                        <option value="@s.MaNoiBan" selected="@((f.MaNoiBan ?? defaultStoreId) == s.MaNoiBan)">@s.TenNoiBan</option>
+                                    }
+                                </select>
+                                <input class="form-control form-control-sm" style="width:88px" type="number" step="1" min="1" name="giaVnd" aria-label="Giá @f.TenThucPham (đồng)" value="@(f.GiaVnd?.ToString("0") ?? "")" placeholder="Giá đ" required />
+                                <input class="form-control form-control-sm" style="width:88px" type="number" step="1" min="1" name="khoiLuongGram" aria-label="Khối lượng gói @f.TenThucPham (gram)" value="@(f.KhoiLuongGram?.ToString("0") ?? "")" placeholder="Gram" required />
+                                <button class="btn btn-outline-secondary btn-sm text-nowrap" type="submit">Lưu</button>
+                                <span class="small text-nowrap" data-save-status aria-live="polite"></span>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    document.querySelectorAll('[data-price-form]').forEach(function (form) {
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var btn = form.querySelector('button[type="submit"]');
+            var statusEl = form.querySelector('[data-save-status]');
+            var row = form.closest('tr');
+            var metaEl = row ? row.querySelector('[data-price-meta]') : null;
+            if (btn) btn.disabled = true;
+            if (statusEl) { statusEl.textContent = '...'; statusEl.className = 'small text-nowrap text-secondary'; }
+            try {
+                var resp = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                var data = await resp.json().catch(function () { return null; });
+                if (resp.ok && data && data.ok) {
+                    if (metaEl && data.meta) metaEl.textContent = data.meta;
+                    if (statusEl) { statusEl.textContent = '✓ Đã lưu'; statusEl.className = 'small text-nowrap text-success fw-semibold'; }
+                } else {
+                    var msg = (data && data.message) ? data.message : 'Lỗi lưu giá';
+                    if (statusEl) { statusEl.textContent = msg; statusEl.className = 'small text-danger'; }
+                }
+            } catch (err) {
+                if (statusEl) { statusEl.textContent = 'Lỗi kết nối'; statusEl.className = 'small text-danger'; }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        });
+    });
+})();
+</script>
+}

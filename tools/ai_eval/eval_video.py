@@ -1,6 +1,10 @@
 """Chạy MediaPipe Pose offline trên các video bài tập (Squat / Push-up) và xuất ai_eval.csv
 cùng định dạng với app Flutter để chấm bằng tools/ai_eval/cham_diem.py.
 
+Đây là bộ chấm rút gọn để thử nhanh ngưỡng. Từ luat-1.3 nó không còn chấm giống app (app bỏ qua góc lệch
+dưới 5°, đòi đứng đủ 150 ms, bỏ khung xương nằm ngang, không chấm nhịp khi mất dấu, đo gót suốt lúc ngồi thấp).
+Số liệu chính thức lấy từ app: BaoCao/MinhChung_CuoiKy/danh_gia_squat_2712/.
+
 Yêu cầu môi trường riêng:
     pip install opencv-python mediapipe
 
@@ -17,6 +21,7 @@ import json
 import math
 import platform
 from pathlib import Path
+from statistics import median
 
 ROOT = Path(__file__).resolve().parents[2]
 # Copies of the SQL rules (GET /api/member/exercises/{id}/ai-rules); TrainingFunctionalTests fails when they drift.
@@ -43,6 +48,18 @@ def torso_lean_deg(shoulder: tuple[float, float], hip: tuple[float, float]) -> f
     return math.degrees(math.atan2(dx, dy))
 
 
+def heel_over_toe(f: dict) -> float:
+    """Gót cao hơn mũi chân bao nhiêu, tính theo chiều dài chân (như app, luat-1.3)."""
+    leg = math.dist(f["hip"], f["knee"]) + math.dist(f["knee"], f["ankle"])
+    return (f["toe"][1] - f["heel"][1]) / max(leg, 1e-6)
+
+
+def shin_lean_deg(f: dict) -> float:
+    """Ống chân ngả về phía mũi chân bao nhiêu độ. Từ luat-1.4 gót chỉ tính là nhấc khi ống chân cũng ngả nhiều."""
+    forward = 1 if f["toe"][0] >= f["heel"][0] else -1
+    return math.degrees(math.atan2((f["knee"][0] - f["ankle"][0]) * forward, f["ankle"][1] - f["knee"][1]))
+
+
 def _rule_map(rules: dict) -> dict[str, dict]:
     return {r["code"]: r for r in rules.get("rules", []) if isinstance(r, dict) and "code" in r}
 
@@ -56,11 +73,12 @@ def _rule_limit(rmap: dict[str, dict], code: str, key: str, default: float) -> f
 
 def analyze_squat_frames(frames: list[dict], rules: dict) -> dict:
     rmap = _rule_map(rules)
-    stand = float(rules.get("standAboveDeg", rules.get("standKneeDeg", 160)))
-    bottom_enter = float(rules.get("downBelowDeg", rules.get("bottomKneeDeg", 110)))
-    depth_max = _rule_limit(rmap, "SQ-DEPTH", "max", float(rules.get("depthMaxKneeDeg", 100)))
+    stand = float(rules.get("standAboveDeg", rules.get("standKneeDeg", 150)))
+    bottom_enter = float(rules.get("downBelowDeg", rules.get("bottomKneeDeg", 140)))
+    depth_max = _rule_limit(rmap, "SQ-DEPTH", "max", float(rules.get("depthMaxKneeDeg", 115)))
     torso_max = _rule_limit(rmap, "SQ-TORSO", "max", float(rules.get("torsoMaxLeanDeg", 50)))
-    heel_max = _rule_limit(rmap, "SQ-HEEL", "max", float(rules.get("heelMaxRise", 0.015)))
+    heel_max = _rule_limit(rmap, "SQ-HEEL", "max", float(rules.get("heelMaxRise", 0.12)))
+    shin_max = _rule_limit(rmap, "SQ-KNEE-FORWARD", "max", 30.0)
     tempo_min_ms = _rule_limit(rmap, "SQ-TEMPO", "min", float(rules.get("tempoMinDescentMs", 800)) / 1000.0) * 1000.0
     fatigue_rule = rmap.get("SQ-FATIGUE", {})
     fatigue_delta = _rule_limit(rmap, "SQ-FATIGUE", "max", float(rules.get("fatigueDepthDeltaDeg", 15)))
@@ -72,32 +90,41 @@ def analyze_squat_frames(frames: list[dict], rules: dict) -> dict:
     bottom_ms = 0
     min_knee = 180.0
     max_torso = 0.0
-    base_heel_y: float | None = None
-    max_heel_rise = 0.0
+    max_shin = 0.0
+    feet: list[float] = []
+    feet_standing: list[float] = []
+    heel_rise = 0.0
     reps = []
     counts = {"SQ-DEPTH": 0, "SQ-TORSO": 0, "SQ-HEEL": 0, "SQ-TEMPO": 0, "SQ-FATIGUE": 0}
 
+    standing: list[tuple[int, float]] = []
     for f in frames:
         knee = angle_deg(f["hip"], f["knee"], f["ankle"])
         torso = torso_lean_deg(f["shoulder"], f["hip"])
-        if base_heel_y is None:
-            base_heel_y = f["heel"][1]
-        heel_rise = max(0.0, base_heel_y - f["heel"][1])
+        feet = feet[-4:] + [heel_over_toe(f)]
+        if knee >= stand:
+            feet_standing = feet_standing[-14:] + [feet[-1]]
 
         if state == "up":
+            standing = [s for s in standing if f["ms"] - s[0] <= 1500] + [(f["ms"], knee)]
             if knee < stand - 10:
                 state = "down"
-                descent_start = f["ms"]
+                # Như app: bấm giờ từ lúc gối rời góc đứng, không phải từ lúc đã gập tới ngưỡng.
+                level = max(k for _, k in standing) - 5
+                descent_start = next(ms for ms, k in reversed(standing) if k >= level)
+                standing = []
                 bottom_ms = f["ms"]
                 min_knee = knee
                 max_torso = torso
-                max_heel_rise = heel_rise
+                max_shin = 0.0
+                heel_rise = median(feet) - median(feet_standing or feet)
         else:
             if knee < min_knee:
                 min_knee = knee
                 bottom_ms = f["ms"]
+                heel_rise = median(feet) - median(feet_standing or feet)
             max_torso = max(max_torso, torso)
-            max_heel_rise = max(max_heel_rise, heel_rise)
+            max_shin = max(max_shin, shin_lean_deg(f))
             if knee >= stand:
                 if min_knee < bottom_enter:
                     descent_ms = max(0, bottom_ms - descent_start)
@@ -105,7 +132,7 @@ def analyze_squat_frames(frames: list[dict], rules: dict) -> dict:
                         counts["SQ-DEPTH"] += 1
                     if max_torso > torso_max:
                         counts["SQ-TORSO"] += 1
-                    if max_heel_rise > heel_max:
+                    if heel_rise > heel_max and max_shin > shin_max:
                         counts["SQ-HEEL"] += 1
                     if descent_ms < tempo_min_ms:
                         counts["SQ-TEMPO"] += 1
@@ -200,9 +227,9 @@ MODEL_URL = (
 )
 DEFAULT_MODEL_PATH = ROOT / ".venv-ai-eval" / "pose_landmarker_lite.task"
 
-# BlazePose 33-landmark indices: shoulder, elbow, wrist, hip, knee, ankle, heel
-LEFT_IDS = (11, 13, 15, 23, 25, 27, 29)
-RIGHT_IDS = (12, 14, 16, 24, 26, 28, 30)
+# BlazePose 33-landmark indices: shoulder, elbow, wrist, hip, knee, ankle, heel, toe
+LEFT_IDS = (11, 13, 15, 23, 25, 27, 29, 31)
+RIGHT_IDS = (12, 14, 16, 24, 26, 28, 30, 32)
 
 
 def ensure_model(model_path: Path) -> Path:
@@ -214,6 +241,11 @@ def ensure_model(model_path: Path) -> Path:
     print(f"Đang tải mô hình MediaPipe Pose Landmarker về {model_path} ...")
     urllib.request.urlretrieve(MODEL_URL, model_path)
     return model_path
+
+
+def _xy(p, aspect: float) -> tuple[float, float]:
+    # MediaPipe scales x by width and y by height; without the aspect ratio every angle is wrong (same as pose_source.dart).
+    return (p.x * aspect, p.y)
 
 
 def extract_pose_frames(video_path: Path, model_path: Path = DEFAULT_MODEL_PATH) -> tuple[list[dict], float, float]:
@@ -253,19 +285,21 @@ def extract_pose_frames(video_path: Path, model_path: Path = DEFAULT_MODEL_PATH)
                 res = landmarker.detect_for_video(mp_img, ts_ms)
                 if res.pose_landmarks:
                     lm = res.pose_landmarks[0]
+                    aspect = bgr.shape[1] / bgr.shape[0]
                     l_vis = sum((lm[i].visibility or 0.0) for i in LEFT_IDS) / len(LEFT_IDS)
                     r_vis = sum((lm[i].visibility or 0.0) for i in RIGHT_IDS) / len(RIGHT_IDS)
                     ids = LEFT_IDS if l_vis >= r_vis else RIGHT_IDS
                     confs.append(max(l_vis, r_vis))
                     frames.append({
                         "ms": ts_ms,
-                        "shoulder": (lm[ids[0]].x, lm[ids[0]].y),
-                        "elbow": (lm[ids[1]].x, lm[ids[1]].y),
-                        "wrist": (lm[ids[2]].x, lm[ids[2]].y),
-                        "hip": (lm[ids[3]].x, lm[ids[3]].y),
-                        "knee": (lm[ids[4]].x, lm[ids[4]].y),
-                        "ankle": (lm[ids[5]].x, lm[ids[5]].y),
-                        "heel": (lm[ids[6]].x, lm[ids[6]].y),
+                        "shoulder": _xy(lm[ids[0]], aspect),
+                        "elbow": _xy(lm[ids[1]], aspect),
+                        "wrist": _xy(lm[ids[2]], aspect),
+                        "hip": _xy(lm[ids[3]], aspect),
+                        "knee": _xy(lm[ids[4]], aspect),
+                        "ankle": _xy(lm[ids[5]], aspect),
+                        "heel": _xy(lm[ids[6]], aspect),
+                        "toe": _xy(lm[ids[7]], aspect),
                     })
                 idx += 1
         finally:

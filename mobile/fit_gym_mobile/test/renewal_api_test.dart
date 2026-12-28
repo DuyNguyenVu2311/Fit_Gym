@@ -144,8 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('300.000 ₫'), findsWidgets);
     expect(find.text('Khuyến mãi'), findsNothing);
-    expect(find.text('Gia hạn bằng mã QR'), findsOneWidget);
-    await tester.ensureVisible(find.text('Gia hạn bằng mã QR'));
+    await tester.scrollUntilVisible(find.text('Gia hạn bằng mã QR'), 200);
     await tester.tap(find.text('Gia hạn bằng mã QR'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

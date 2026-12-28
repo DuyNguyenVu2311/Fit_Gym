@@ -17,6 +17,7 @@ public sealed class StaffRosterController(FitGymDbContext db) : Controller
     [HttpGet]
     public async Task<IActionResult> Index(DateTime? weekStart, CancellationToken cancellationToken = default)
     {
+        if (!DateLimits.IsUsable(weekStart)) weekStart = null;
         var vnToday = StaffPinRules.ToVietnamTime(DateTime.UtcNow).Date;
         var start = (weekStart?.Date ?? vnToday.AddDays(-(((int)vnToday.DayOfWeek + 6) % 7)));
         var end = start.AddDays(13);
@@ -63,11 +64,15 @@ public sealed class StaffRosterController(FitGymDbContext db) : Controller
             return RedirectToAction(nameof(Index), new { weekStart = weekStart?.ToString("yyyy-MM-dd") });
         }
 
-        NhanSu entity;
+        NhanSu? entity;
         if (maNhanSu.HasValue)
         {
-            entity = await db.NhanSu.SingleOrDefaultAsync(x => x.MaNhanSu == maNhanSu.Value, cancellationToken)
-                ?? throw new InvalidOperationException("Không tìm thấy nhân sự.");
+            entity = await db.NhanSu.SingleOrDefaultAsync(x => x.MaNhanSu == maNhanSu.Value, cancellationToken);
+            if (entity is null)
+            {
+                TempData["Error"] = "Không tìm thấy nhân sự.";
+                return RedirectToAction(nameof(Index), new { weekStart = weekStart?.ToString("yyyy-MM-dd") });
+            }
             entity.HoTen = name;
             entity.SoDienThoai = phone;
             entity.DangLam = dangLam;
@@ -102,6 +107,11 @@ public sealed class StaffRosterController(FitGymDbContext db) : Controller
         {
             TempData["Error"] = "Ca trực không hợp lệ.";
             return RedirectToAction(nameof(Index), new { weekStart = (weekStart ?? day).ToString("yyyy-MM-dd") });
+        }
+        if (!DateLimits.IsUsable(day))
+        {
+            TempData["Error"] = "Ngày trực không hợp lệ.";
+            return RedirectToAction(nameof(Index));
         }
         if (!await db.NhanSu.AsNoTracking().AnyAsync(x => x.MaNhanSu == maNhanSu && x.DangLam, cancellationToken))
         {

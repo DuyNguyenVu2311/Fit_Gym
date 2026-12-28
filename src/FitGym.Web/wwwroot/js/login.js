@@ -6,7 +6,7 @@
     var form = document.getElementById('login-form');
     var pinHidden = document.getElementById('Pin');
     var pinGroup = document.querySelector('[data-pin-group]');
-    var digits = Array.prototype.slice.call(document.querySelectorAll('[data-pin-digit]'));
+    var pinInput = document.querySelector('[data-pin-input]');
     var slots = Array.prototype.slice.call(document.querySelectorAll('[data-pin-slot]'));
     var roleRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="Role"]'));
     var roleCards = Array.prototype.slice.call(document.querySelectorAll('[data-role-card]'));
@@ -17,7 +17,7 @@
     var clockEl = document.querySelector('[data-vn-clock]');
     var shiftEl = document.querySelector('[data-vn-shift]');
 
-    if (!form || !pinHidden || digits.length !== 6) {
+    if (!form || !pinHidden || !pinInput || slots.length !== 6) {
         return;
     }
 
@@ -28,6 +28,9 @@
 
     var lockedRole = form.getAttribute('data-locked-role') || '';
     var lockedUntilRaw = lockBanner ? (lockBanner.getAttribute('data-locked-until') || '') : '';
+    if (lockedUntilRaw && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(lockedUntilRaw)) {
+        lockedUntilRaw += 'Z';
+    }
     var lockedUntilMs = lockedUntilRaw ? Date.parse(lockedUntilRaw) : NaN;
     var lockTimer = null;
 
@@ -90,9 +93,7 @@
     }
 
     function setInputsDisabled(disabled) {
-        digits.forEach(function (input) {
-            input.disabled = disabled;
-        });
+        pinInput.disabled = disabled;
         if (submitBtn) {
             submitBtn.disabled = disabled;
         }
@@ -104,66 +105,32 @@
         return mins + ':' + String(secs).padStart(2, '0');
     }
 
-    function syncLockUi() {
-        var activeLock = isCurrentRoleLocked();
-        if (card) {
-            card.classList.toggle('is-locked', activeLock);
-        }
-        setInputsDisabled(activeLock);
-        if (!lockBanner || !lockText) {
-            return;
-        }
-        if (!activeLock) {
-            lockBanner.hidden = true;
-            return;
-        }
-        var remainSec = Math.max(0, Math.ceil((lockedUntilMs - serverNowMs()) / 1000));
-        if (remainSec <= 0) {
-            lockedRole = '';
-            setInputsDisabled(false);
-            if (card) {
-                card.classList.remove('is-locked');
-            }
-            lockBanner.hidden = false;
-            lockText.textContent = 'Đã hết thời gian khóa. Bạn có thể nhập lại mã.';
-            if (lockTimer) {
-                clearInterval(lockTimer);
-                lockTimer = null;
-            }
-            digits[0].focus();
-            return;
-        }
-        lockBanner.hidden = false;
-        var countdownEl = lockText.querySelector('[data-lock-countdown]');
-        if (countdownEl) {
-            countdownEl.textContent = formatCountdown(remainSec);
-        } else {
-            lockText.innerHTML = 'Tạm khóa. Đăng nhập lại sau <strong data-lock-countdown>' + formatCountdown(remainSec) + '</strong>';
-        }
+    function renderSlots(pin) {
+        var focused = document.activeElement === pinInput && !isCurrentRoleLocked();
+        var activeIdx = Math.min(pin.length, slots.length - 1);
+        slots.forEach(function (slot, idx) {
+            slot.classList.toggle('is-filled', idx < pin.length);
+            slot.classList.toggle('is-active', focused && idx === activeIdx);
+        });
     }
 
     function syncPinValue() {
-        var pin = '';
-        digits.forEach(function (input, idx) {
-            var val = input.value.replace(/\D/g, '').slice(0, 1);
-            if (input.value !== val) {
-                input.value = val;
-            }
-            slots[idx].classList.toggle('is-filled', val.length === 1);
-            pin += val;
-        });
-        pinHidden.value = pin;
-        return pin;
+        var clean = (pinInput.value || '').replace(/\D/g, '').slice(0, 6);
+        if (pinInput.value !== clean) {
+            pinInput.value = clean;
+        }
+        pinHidden.value = clean;
+        renderSlots(clean);
+        return clean;
     }
 
-    function clearPin(focusFirst) {
-        digits.forEach(function (input, idx) {
-            input.value = '';
-            slots[idx].classList.remove('is-filled');
-        });
+    function clearPin(focusInput) {
+        pinInput.value = '';
         pinHidden.value = '';
-        if (focusFirst && !isCurrentRoleLocked()) {
-            digits[0].focus();
+        renderSlots('');
+        if (focusInput && !isCurrentRoleLocked()) {
+            pinInput.focus();
+            renderSlots('');
         }
     }
 
@@ -182,23 +149,38 @@
         }
     }
 
-    function fillFrom(startIndex, rawText) {
-        var nums = (rawText || '').replace(/\D/g, '');
-        if (!nums) {
-            syncPinValue();
+    function syncLockUi() {
+        var activeLock = isCurrentRoleLocked();
+        if (card) {
+            card.classList.toggle('is-locked', activeLock);
+        }
+        setInputsDisabled(activeLock);
+        renderSlots(pinHidden.value);
+        if (!lockBanner || !lockText) {
             return;
         }
-        var idx = startIndex;
-        for (var i = 0; i < nums.length && idx < digits.length; i++, idx++) {
-            digits[idx].value = nums[i];
+        if (!activeLock) {
+            var justExpired = lockTimer && lockedUntilMs <= serverNowMs();
+            if (justExpired) {
+                clearInterval(lockTimer);
+                lockTimer = null;
+            }
+            lockBanner.hidden = !(justExpired && selectedRole() === lockedRole);
+            if (!lockBanner.hidden) {
+                lockText.textContent = 'Đã hết thời gian khóa. Bạn có thể nhập lại mã.';
+                pinInput.focus();
+                renderSlots(pinHidden.value);
+            }
+            return;
         }
-        syncPinValue();
-        if (idx < digits.length) {
-            digits[idx].focus();
+        var remainSec = Math.ceil((lockedUntilMs - serverNowMs()) / 1000);
+        lockBanner.hidden = false;
+        var countdownEl = lockText.querySelector('[data-lock-countdown]');
+        if (countdownEl) {
+            countdownEl.textContent = formatCountdown(remainSec);
         } else {
-            digits[digits.length - 1].focus();
+            lockText.innerHTML = 'Tạm khóa. Đăng nhập lại sau <strong data-lock-countdown>' + formatCountdown(remainSec) + '</strong>';
         }
-        submitIfComplete();
     }
 
     function applyRole(roleValue, options) {
@@ -223,7 +205,8 @@
         }
         syncLockUi();
         if (opts.focusPin && !isCurrentRoleLocked()) {
-            digits[0].focus();
+            pinInput.focus();
+            renderSlots(pinHidden.value);
         }
     }
 
@@ -247,78 +230,46 @@
         });
     });
 
-    digits.forEach(function (input, index) {
-        input.addEventListener('focus', function () {
-            if (pinGroup) {
-                pinGroup.classList.remove('has-error', 'is-shake');
-            }
-            input.select();
-        });
+    pinInput.addEventListener('focus', function () {
+        if (pinGroup) {
+            pinGroup.classList.remove('has-error', 'is-shake');
+        }
+        renderSlots(pinHidden.value);
+    });
 
-        input.addEventListener('input', function () {
-            if (isCurrentRoleLocked()) {
-                input.value = '';
-                return;
-            }
-            var clean = input.value.replace(/\D/g, '');
-            if (clean.length > 1) {
-                fillFrom(clean.length === 6 ? 0 : index, clean);
-                return;
-            }
-            input.value = clean;
-            syncPinValue();
-            if (clean.length === 1 && index < digits.length - 1) {
-                digits[index + 1].focus();
-            }
-            submitIfComplete();
-        });
+    pinInput.addEventListener('blur', function () {
+        renderSlots(pinHidden.value);
+    });
 
-        input.addEventListener('paste', function (e) {
+    pinInput.addEventListener('input', function () {
+        if (isCurrentRoleLocked()) {
+            clearPin(false);
+            return;
+        }
+        syncPinValue();
+        submitIfComplete();
+    });
+
+    pinInput.addEventListener('keydown', function (e) {
+        if (e.repeat) {
             e.preventDefault();
-            if (isCurrentRoleLocked()) {
-                return;
-            }
-            var pasted = (e.clipboardData || window.clipboardData).getData('text') || '';
-            var clean = pasted.replace(/\D/g, '').slice(0, 6);
-            fillFrom(clean.length === 6 ? 0 : index, clean);
-        });
-
-        input.addEventListener('keydown', function (e) {
-            if (e.key === 'Backspace') {
-                e.preventDefault();
-                if (input.value) {
-                    input.value = '';
-                    syncPinValue();
-                } else if (index > 0) {
-                    digits[index - 1].value = '';
-                    syncPinValue();
-                    digits[index - 1].focus();
-                }
-                return;
-            }
-            if (e.key === 'ArrowLeft' && index > 0) {
-                e.preventDefault();
-                digits[index - 1].focus();
-                return;
-            }
-            if (e.key === 'ArrowRight' && index < digits.length - 1) {
-                e.preventDefault();
-                digits[index + 1].focus();
-            }
-        });
+            return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) {
+            return;
+        }
+        if (e.key.length === 1 && !/^[0-9]$/.test(e.key)) {
+            e.preventDefault();
+        }
     });
 
     document.addEventListener('keydown', function (e) {
         if (e.ctrlKey || e.metaKey) {
             return;
         }
-        var target = e.target;
-        var inPinDigit = target && target.hasAttribute && target.hasAttribute('data-pin-digit');
-
         if (e.key === 'Escape') {
             e.preventDefault();
-            var currentPin = syncPinValue();
-            if (currentPin.length > 0) {
+            if (syncPinValue().length > 0) {
                 clearPin(true);
             } else {
                 var activeRadio = roleRadios.find(function (r) { return r.checked; });
@@ -328,8 +279,7 @@
             }
             return;
         }
-
-        if ((e.key === '1' || e.key === '2') && (!inPinDigit || e.altKey)) {
+        if (e.altKey && (e.key === '1' || e.key === '2')) {
             e.preventDefault();
             applyRole(e.key === '1' ? 'NhanVien' : 'QuanLy', { persist: true, clear: true, focusPin: true });
         }
@@ -344,10 +294,7 @@
         if (!/^[0-9]{6}$/.test(pin)) {
             e.preventDefault();
             submitting = false;
-            var firstEmpty = digits.find(function (d) { return !d.value; });
-            if (firstEmpty) {
-                firstEmpty.focus();
-            }
+            pinInput.focus();
         }
     });
 
@@ -358,12 +305,8 @@
         lockTimer = setInterval(syncLockUi, 250);
     }
 
-    if (hasPostState && !isCurrentRoleLocked()) {
-        digits[0].focus();
-    } else if (!isCurrentRoleLocked()) {
-        var checkedRadio = roleRadios.find(function (r) { return r.checked; });
-        if (checkedRadio) {
-            checkedRadio.focus();
-        }
+    if (!isCurrentRoleLocked()) {
+        pinInput.focus();
+        renderSlots('');
     }
 })();

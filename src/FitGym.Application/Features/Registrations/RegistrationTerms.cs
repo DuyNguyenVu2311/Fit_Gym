@@ -5,18 +5,18 @@ public sealed record RegistrationTerms(DateTime StartDate, DateTime EndDate, dec
     /// <summary>Day-based package (walk-in day pass): usable from the start day through day N.</summary>
     public static RegistrationTerms CalculateDays(DateTime startDate, int durationDays, decimal price)
     {
-        if (startDate == default) throw new ArgumentException("Vui lòng chọn ngày bắt đầu.", nameof(startDate));
-        if (durationDays is < 1 or > 31) throw new ArgumentOutOfRangeException(nameof(durationDays), "Vé ngày phải từ 1 đến 31 ngày.");
-        if (price < 0) throw new ArgumentOutOfRangeException(nameof(price), "Giá gói tập không thể âm.");
+        if (startDate == default) throw new ArgumentException("Vui lòng chọn ngày bắt đầu.");
+        if (durationDays is < 1 or > 31) throw new ArgumentException("Vé ngày phải từ 1 đến 31 ngày.");
+        if (price < 0) throw new ArgumentException("Giá gói tập không thể âm.");
         return new(startDate.Date, startDate.Date.AddDays(durationDays - 1), price);
     }
 
     public static RegistrationTerms Calculate(DateTime startDate, int durationMonths, decimal price)
     {
-        if (startDate == default) throw new ArgumentException("Vui lòng chọn ngày bắt đầu.", nameof(startDate));
+        if (startDate == default) throw new ArgumentException("Vui lòng chọn ngày bắt đầu.");
         if (durationMonths is < 1 or > 120)
-            throw new ArgumentOutOfRangeException(nameof(durationMonths), "Thời hạn gói tập phải từ 1 đến 120 tháng.");
-        if (price < 0) throw new ArgumentOutOfRangeException(nameof(price), "Giá gói tập không thể âm.");
+            throw new ArgumentException("Thời hạn gói tập phải từ 1 đến 120 tháng.");
+        if (price < 0) throw new ArgumentException("Giá gói tập không thể âm.");
         try
         {
             // The end date is a usable day (RegistrationValidity), so the period ends the day before the same date
@@ -28,7 +28,7 @@ public sealed record RegistrationTerms(DateTime StartDate, DateTime EndDate, dec
         }
         catch (ArgumentOutOfRangeException)
         {
-            throw new ArgumentException("Ngày kết thúc vượt quá phạm vi hỗ trợ. Vui lòng chọn ngày bắt đầu khác.", nameof(startDate));
+            throw new ArgumentException("Ngày kết thúc vượt quá phạm vi hỗ trợ. Vui lòng chọn ngày bắt đầu khác.");
         }
     }
 }

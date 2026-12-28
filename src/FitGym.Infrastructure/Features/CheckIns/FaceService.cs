@@ -51,6 +51,22 @@ public sealed class FaceService(FitGymDbContext db, IFaceEmbedder embedder, Face
                     return OperationResult.Failure("Các ảnh không cùng một người, hãy chụp lại.");
         var mean = Normalize(Enumerable.Range(0, vectors[0].Length).Select(d => vectors.Average(v => v[d])).ToArray());
 
+        // Prevent two active accounts from sharing the same biometric identity (same active filter as IdentifyAsync).
+        // shortcut: concurrent enrollments of the same face within the same millisecond can pass together; fine for single-gym traffic.
+        var version = embedder.ModelVersion;
+        var otherVectors = await (from f in db.DuLieuKhuonMat.AsNoTracking()
+                                  join m in db.HoiVien.AsNoTracking() on f.MaHoiVien equals m.MaHoiVien
+                                  where f.MaHoiVien != memberId && f.DangHoatDong && f.PhienBanMoHinh == version &&
+                                        m.TrangThai == MemberStatuses.Active &&
+                                        db.DongYSinhTracHoc.Any(c => c.MaHoiVien == m.MaHoiVien && c.NgayRutLai == null)
+                                  select f.VectorKhuonMat).ToListAsync(cancellationToken);
+        var expectedBytes = mean.Length * sizeof(float);
+        foreach (var raw in otherVectors)
+        {
+            if (raw.Length == expectedBytes && Cosine(mean, MemoryMarshal.Cast<byte, float>(raw).ToArray()) >= settings.MatchThreshold)
+                return OperationResult.Failure("Khuôn mặt này đã được đăng ký cho một tài khoản hội viên khác. Vui lòng liên hệ quầy nếu cần hỗ trợ.");
+        }
+
         var row = await db.DuLieuKhuonMat.FirstOrDefaultAsync(x => x.MaHoiVien == memberId, cancellationToken);
         if (row is null)
         {

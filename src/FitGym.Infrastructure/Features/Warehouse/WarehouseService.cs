@@ -150,6 +150,7 @@ public sealed class WarehouseService(FitGymDbContext dbContext) : IWarehouseServ
         var note = NormalizeOptional(request.GhiChu);
         if (request.LoaiPhieu == DocumentTypes.Outbound && note is null)
             return OperationResult<int>.Failure("Phiếu xuất cần ghi lý do (hàng hỏng, hết hạn, dùng nội bộ…).");
+        if (note?.Length > 500) return OperationResult<int>.Failure("Ghi chú tối đa 500 ký tự.");
         var lines = Merge(request.Lines, out var lineError);
         if (lineError is not null) return OperationResult<int>.Failure(lineError);
         if (!await IsActiveEmployeeAsync(request.MaNhanVien, cancellationToken))
@@ -259,6 +260,7 @@ public sealed class WarehouseService(FitGymDbContext dbContext) : IWarehouseServ
         document.MaNguoiXacNhan = employeeId;
         payment.TrangThai = PaymentStatuses.Succeeded;
         payment.NgayThanhToan = DateTime.UtcNow;
+        payment.MaNhanVien = employeeId; // the money is in the till of whoever confirmed it; the slip keeps the seller
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return OperationResult.Success();
@@ -385,6 +387,7 @@ public sealed class WarehouseService(FitGymDbContext dbContext) : IWarehouseServ
     {
         if (string.IsNullOrWhiteSpace(name)) return "Vui lòng nhập tên hàng hóa.";
         if (string.IsNullOrWhiteSpace(unit)) return "Vui lòng nhập đơn vị tính.";
+        if (char.IsAsciiDigit(unit.Trim()[0])) return "Đơn vị tính không bắt đầu bằng số. Ví dụ: ghi \"chai\", không ghi \"1 chai\".";
         if (price < 0) return "Giá bán không thể âm.";
         return null;
     }

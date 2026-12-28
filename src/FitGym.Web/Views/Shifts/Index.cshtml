@@ -12,6 +12,10 @@
     }
     else if (Model.Open is { } open)
     {
+        @if (open.CarriedFromUtc is { } carried)
+        {
+            <div class="alert alert-warning" data-carried-over><svg class="icon"><use href="#i-alert" /></svg><span>Ca này gồm tiền từ ngày @carried.AddHours(7).ToString("dd/MM/yyyy") chưa được chốt.</span></div>
+        }
         <div class="metrics-grid metrics-grid-three">
             <div class="metric-card is-key" data-cash-total="@open.Cash.ToString("F2", inv)"><div class="metric-label">Tiền mặt phải có</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(open.Cash)</strong><span class="metric-context">Từ @open.FromUtc.AddHours(7).ToString("HH:mm dd/MM")</span></div></div>
             <div class="metric-card"><div class="metric-label">Đã nhận qua QR</div><div class="metric-main"><strong class="metric-value is-money">@VndMoney.Format(open.Qr)</strong><span class="metric-context">Không nằm trong két</span></div></div>
@@ -46,7 +50,7 @@
                 <input type="hidden" name="PeriodStart" value="@open.FromUtc.Ticks" />
                 <input type="hidden" name="logoutAfterClose" value="@(Model.LogoutAfterClose ? "true" : "false")" />
                 <div><label class="form-label" for="counted">Tiền mặt đếm được (VND)</label><input id="counted" name="TienMatThucDem" type="number" min="0" step="1" class="form-control" required /></div>
-                <div class="grow"><label class="form-label" for="shift-note">Ghi chú</label><input id="shift-note" name="GhiChu" class="form-control" maxlength="500" placeholder="Lý do chênh lệch, bàn giao cho ai…" /></div>
+                <div class="grow"><label class="form-label" for="shift-note">Ghi chú</label><input id="shift-note" name="GhiChu" class="form-control" maxlength="500" placeholder="Bắt buộc khi tiền đếm được lệch với hệ thống" /></div>
                 <button class="btn btn-fitgym" type="submit">Chốt ca</button>
             </form>
         </section>
@@ -60,7 +64,7 @@
             @foreach (var s in Model.History)
             {
                 <tr>@if (Model.IsManager) { <td><strong>@s.Employee</strong></td> }
-                    <td class="num text-nowrap">@s.From.ToString("dd/MM HH:mm") – @s.To.ToString("HH:mm")</td>
+                    <td class="num text-nowrap">@s.From.ToString("dd/MM HH:mm") – @s.To.ToString(s.To.Date == s.From.Date ? "HH:mm" : "dd/MM HH:mm")</td>
                     <td class="text-end work-money">@VndMoney.Format(s.SystemCash)</td>
                     <td class="text-end work-money">@VndMoney.Format(s.CountedCash)</td>
                     <td class="text-end work-money @(s.Difference < 0 ? "tone-danger" : s.Difference > 0 ? "tone-warning" : "")">@VndMoney.Format(s.Difference)</td>

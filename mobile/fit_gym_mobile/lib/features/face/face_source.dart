@@ -145,6 +145,8 @@ class WebcamFaceSource implements FaceSource {
   FaceLandmarker? _landmarker;
   StreamSubscription<FaceLandmarkerResult>? _results;
   Completer<Uint8List>? _capture;
+  Future<void>? _stoppingFuture;
+  bool _stopping = false;
   int _lastTimestamp = -1;
 
   @override
@@ -152,6 +154,9 @@ class WebcamFaceSource implements FaceSource {
 
   @override
   Future<void> start() async {
+    if (_stoppingFuture != null) {
+      await _stoppingFuture;
+    }
     if (defaultTargetPlatform != TargetPlatform.windows) {
       throw StateError('Quét khuôn mặt hiện chỉ chạy với webcam trên Windows');
     }
@@ -177,6 +182,8 @@ class WebcamFaceSource implements FaceSource {
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.bgra8888,
     );
+    _stopping = false;
+    _lastTimestamp = -1;
     try {
       _results = landmarker.results.listen(_onResult, onError: _out.addError);
       await camera.initialize();
@@ -187,14 +194,17 @@ class WebcamFaceSource implements FaceSource {
         ..start();
       await camera.startImageStream(_onFrame);
     } catch (_) {
+      final ownsCamera = _camera == null;
+      final ownsLandmarker = _landmarker == null;
       await stop();
-      await camera.dispose();
-      await landmarker.dispose();
+      if (ownsCamera) await camera.dispose();
+      if (ownsLandmarker) await landmarker.dispose();
       rethrow;
     }
   }
 
   void _onFrame(CameraImage frame) {
+    if (_stopping) return;
     final plane = frame.planes.single;
     final pending = _capture;
     if (pending != null && !pending.isCompleted) {
@@ -293,22 +303,44 @@ class WebcamFaceSource implements FaceSource {
   }
 
   @override
-  Future<void> stop() async {
+  Future<void> stop() {
+    if (_stoppingFuture != null) return _stoppingFuture!;
+    _stopping = true;
+    final pending = _capture;
+    _capture = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(StateError('Camera đã tắt'));
+    }
     final camera = _camera, task = _landmarker, results = _results;
     _camera = null;
     _landmarker = null;
     _results = null;
     _clock.stop();
-    if (camera?.value.isStreamingImages ?? false) {
-      await camera!.stopImageStream();
-    }
-    await camera?.dispose();
-    await task?.dispose();
-    await results?.cancel();
+
+    final future = () async {
+      try {
+        if (camera != null) {
+          if (camera.value.isStreamingImages) {
+            await camera.stopImageStream();
+          }
+          // Let CameraPreview unmount on the current frame before disposing the controller.
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await camera.dispose();
+        }
+        await task?.dispose();
+        await results?.cancel();
+      } finally {
+        _stopping = false;
+        _stoppingFuture = null;
+      }
+    }();
+    _stoppingFuture = future;
+    return future;
   }
 
   @override
   Widget? preview() {
+    if (_stopping) return null;
     final camera = _camera;
     return camera != null && camera.value.isInitialized
         ? CameraPreview(camera)

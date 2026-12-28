@@ -250,18 +250,12 @@ void main() {
     await tester.tap(find.text('Xem hồi phục nhóm cơ'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('recovery')), findsOneWidget);
-    expect(
-      find.text('Cần nghỉ ngơi (vừa chịu tải): Ngực', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Đang hồi phục: Lưng', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Chưa ghi nhận: Mông', findRichText: true),
-      findsOneWidget,
-    );
+    expect(find.text('Cần nghỉ ngơi (< 48h)'), findsAtLeastNWidgets(1));
+    expect(find.text('Ngực'), findsAtLeastNWidgets(1));
+    expect(find.text('Đang hồi phục (48–96h)'), findsAtLeastNWidgets(1));
+    expect(find.text('Lưng'), findsAtLeastNWidgets(1));
+    expect(find.text('Chưa ghi nhận'), findsAtLeastNWidgets(1));
+    expect(find.text('Mông'), findsAtLeastNWidgets(1));
     expect(find.textContaining('Không đo độ mỏi thật'), findsOneWidget);
   });
 
@@ -315,7 +309,7 @@ void main() {
 
   testWidgets('package card labels stay whole at 360 px', (tester) async {
     await _pumpHome(tester, _Fixture(), size: const Size(360, 732));
-    for (final label in ['Lượt vào', 'Ngày còn lại', 'Ngày hết hạn']) {
+    for (final label in ['Lượt vào 30 ngày', 'Ngày còn lại', 'Ngày hết hạn']) {
       final p = tester.renderObject<RenderParagraph>(find.text(label));
       expect(
         p.size.width,
@@ -427,7 +421,7 @@ void main() {
     final desc = tester.widget<Text>(
       find.descendant(
         of: card,
-        matching: find.textContaining('Cập nhật cân nặng'),
+        matching: find.text('Cân nặng, giấc ngủ, mỏi cơ'),
       ),
     );
     expect(desc.maxLines, 2);

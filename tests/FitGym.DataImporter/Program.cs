@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-var connectionString = "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
+    ?? throw new InvalidOperationException("FITGYM_TEST_CONNECTION is required: point it at a restored copy, never at FitGymDev.");
 var options = new DbContextOptionsBuilder<FitGymDbContext>()
     .UseSqlServer(connectionString)
     .Options;

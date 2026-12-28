@@ -10,7 +10,7 @@ using FitGym.Infrastructure.Features.Nutrition;
 
 const string marker = "__FITGYM_TRAINING_TEST__";
 var connectionString = Environment.GetEnvironmentVariable("FITGYM_TEST_CONNECTION")
-    ?? "Server=.\\SQLEXPRESS;Database=FitGymDev;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+    ?? throw new InvalidOperationException("FITGYM_TEST_CONNECTION is required: point it at a restored copy, never at FitGymDev.");
 var options = new DbContextOptionsBuilder<FitGymDbContext>().UseSqlServer(connectionString).Options;
 await using var db = new FitGymDbContext(options);
 await CleanupAsync();
@@ -64,8 +64,10 @@ try
         templates[n] = await (from r in db.MauBaiTap.AsNoTracking() join m in db.MauLichTap.AsNoTracking() on r.MaMau equals m.MaMau
                               where m.SoBuoiTuan == days select r).ToListAsync();
     }
+    static string[] Codes(string? list) => (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
     PlanDraft Plan(string goal, int days, int minutes, int block = 0, string? gear = null, string? focus = null) => PlanSuggestionRules.Build(
-        new HoSoTapLuyen { MucTieu = goal, TrinhDo = "Trung bình", SoNgayTuan = days, SoPhutBuoi = minutes, DungCu = gear, NhomCoUuTien = focus },
+        new HoSoTapLuyen { MucTieu = goal, TrinhDo = "Trung bình", SoNgayTuan = days, SoPhutBuoi = minutes, DaKhaiBaoDungCu = gear is not null,
+            DungCu = Codes(gear).Select(x => new HoSoDungCu { MaDungCu = x }).ToList(), NhomCoUuTien = Codes(focus).Select(x => new HoSoNhomCoUuTien { NhomCo = x }).ToList() },
         goalRules[goal], templates[Math.Min(days, PlanRuleSettings.MaxDays)], catalogRows, block);
     bool Main(PlanExerciseEdit x) => byId[x.ExerciseId].LaBaiChinh;
     bool Fits(PlanDraft p, int minutes) => p.Exercises.GroupBy(x => x.Weekday).All(d => PlanRuleSettings.SessionMinutes(p.CardioMinutes, d) <= minutes);
@@ -296,6 +298,61 @@ try
         "A practice run must be stored for the member with its fault counts.");
     Ensure((await log.SavePracticeAnalysisAsync(member.MaHoiVien + 999999, detailed)).Error == "Không tìm thấy hội viên.",
         "A practice run for an unknown member must be rejected.");
+
+    // Reps one by one (CHI_TIET_LAN_TAP_AI), the two answers, and the history of practice runs.
+    var twoReps = detailed with
+    {
+        Reps = 2, PainArea = "Đầu gối", TiredArea = "Mông",
+        RepDetails = new[] { new AiRepMeasure(1, 92.44m, 38.2m, 0.004m, 1.234m, true), new AiRepMeasure(2, 118m, null, null, null, false) }
+    };
+    var byRep = await log.SavePracticeAnalysisAsync(member.MaHoiVien, twoReps);
+    var repRows = await db.ChiTietLanTapAI.AsNoTracking().Where(x => x.MaPhanTich == byRep.Value).OrderBy(x => x.LanThu).ToListAsync();
+    Ensure(byRep.Succeeded && repRows.Count == 2 && repRows[0] is { GocGoi: 92.4m, GocThan: 38.2m, GiayXuong: 1.23m, Dat: true }
+        && repRows[1] is { GocGoi: 118m, GocThan: null, GiayXuong: null, Dat: false }, "Each rep must be stored as one row, an unmeasured lean or pace as NULL.");
+    var checks = await log.AnalysesAsync(member.MaHoiVien, 50);
+    Ensure(checks.Any(x => x.Id == byRep.Value && x.SessionId == null && x.SessionDate == null && x.PassedReps == 1 && x.PainArea == "Đầu gối" && x.TiredArea == "Mông")
+        && checks.Any(x => x.Id == stored.Value && x.SessionId == sessionC && x.PassedReps == null),
+        "The history must list practice runs with their passed reps, and older checks without rep rows.");
+    Ensure((await log.AnalysesAsync(member.MaHoiVien + 999999, 50)).Count == 0, "Another member must not see these checks.");
+    Ensure(!(await log.SavePracticeAnalysisAsync(member.MaHoiVien, twoReps with { Reps = 3 })).Succeeded &&
+           !(await log.SavePracticeAnalysisAsync(member.MaHoiVien, twoReps with { RepDetails = new[] { twoReps.RepDetails![0], twoReps.RepDetails[0] } })).Succeeded &&
+           !(await log.SavePracticeAnalysisAsync(member.MaHoiVien, twoReps with { RepDetails = new[] { twoReps.RepDetails[0] with { KneeDeg = 181m }, twoReps.RepDetails[1] } })).Succeeded &&
+           !(await log.SavePracticeAnalysisAsync(member.MaHoiVien, twoReps with { PainArea = "Tim" })).Succeeded &&
+           !(await log.SavePracticeAnalysisAsync(member.MaHoiVien, twoReps with { TiredArea = "Không đau" })).Succeeded,
+        "Rep rows that do not match the count, repeated rep numbers, an angle over 180 and unknown answers must be rejected.");
+
+    // luat-1.4 (28/12/2026): every rep names its faults and hints (LOI_TUNG_LAN_AI); a hint alone does not fail the rep.
+    var named = twoReps with
+    {
+        Faults = new[] { new AiFaultCount("SQ-DEPTH", 1), new AiFaultCount("SQ-TEMPO", 1), new AiFaultCount("SQ-FATIGUE", 1), new AiFaultCount("SQ-HEEL", 0) },
+        RepDetails = new[]
+        {
+            new AiRepMeasure(1, 92.4m, 38.2m, 0.004m, 0.5m, true, 31.26m, ["SQ-TEMPO"]),
+            new AiRepMeasure(2, 124m, null, null, null, false, null, ["SQ-DEPTH"])
+        }
+    };
+    var namedId = await log.SavePracticeAnalysisAsync(member.MaHoiVien, named);
+    Ensure(namedId.Succeeded && (await db.LoiTungLanAI.AsNoTracking().Where(x => x.MaPhanTich == namedId.Value).OrderBy(x => x.LanThu)
+            .Select(x => x.LanThu + ":" + x.MaLoi).ToListAsync()).SequenceEqual(new[] { "1:SQ-TEMPO", "2:SQ-DEPTH" })
+        && await db.ChiTietLanTapAI.AnyAsync(x => x.MaPhanTich == namedId.Value && x.LanThu == 1 && x.GocOngChan == 31.3m && x.Dat),
+        "Each fault and hint must be stored with its rep, and the shin lean with the measures.");
+    async Task<string?> RepError(params AiRepMeasure[] reps) => (await log.SavePracticeAnalysisAsync(member.MaHoiVien, named with { RepDetails = reps })).Error;
+    var (first, second) = (named.RepDetails![0], named.RepDetails[1]);
+    Ensure(await RepError(first with { Passed = false }, second) == "Lần đạt hay không đạt không khớp lỗi của lần đó."
+        && await RepError(first, second with { Passed = true }) == "Lần đạt hay không đạt không khớp lỗi của lần đó.",
+        "A rep fails exactly when it has a fault that is not a hint.");
+    Ensure(await RepError(first, second with { Faults = ["SQ-DEPTH", "SQ-HEEL"] }) == "Số lần lỗi không khớp chi tiết từng lần."
+        && await RepError(first with { Faults = [] }, second) == "Số lần lỗi không khớp chi tiết từng lần.",
+        "The totals per rule must equal the reps that name it.");
+    Ensure(await RepError(first, second with { Faults = ["SQ-DEPTH", "SQ-DEPTH"] }) == "Mã lỗi của một lần tập không hợp lệ hoặc bị lặp."
+        && await RepError(first, second with { Faults = ["SQ-KNEE"] }) == "Mã lỗi của một lần tập không hợp lệ hoặc bị lặp."
+        && await RepError(first with { ShinDeg = 91m }, second) == "Số đo của một lần tập không hợp lệ.",
+        "A repeated or unknown code and a shin past 90 degrees must be rejected.");
+    Ensure((await log.SavePracticeAnalysisAsync(member.MaHoiVien, named with { Faults = new[] { new AiFaultCount("sq-depth", 1), new AiFaultCount("SQ-TEMPO", 1) } })).Error
+            == "Số lần lỗi không khớp chi tiết từng lần.",
+        "SQL finds a code whatever its case; the comparison with the reps must refuse it, not crash.");
+    Ensure((await log.AnalysesAsync(member.MaHoiVien, 50)).Single(x => x.Id == namedId.Value).ModelVersion == named.ModelVersion,
+        "The history must say which rules judged the check.");
     var noAi = await db.BaiTap.Where(x => !x.HoTroAI).Select(x => x.MaBaiTap).FirstAsync();
     Ensure((await log.SavePracticeAnalysisAsync(member.MaHoiVien, detailed with { ExerciseId = noAi })).Error == "Bài này chưa hỗ trợ phân tích AI.",
         "A practice run on an exercise without AI support must be rejected.");
@@ -314,21 +371,21 @@ try
     var squatId = await db.BaiTap.Where(x => x.TenBaiTap == "Squat").Select(x => x.MaBaiTap).FirstAsync();
     var pushupId = await db.BaiTap.Where(x => x.TenBaiTap == "Push-up").Select(x => x.MaBaiTap).FirstAsync();
     var squatRules = await log.AiRulesAsync(squatId);
-    Ensure(squatRules is { Version: "luat-1.0", StandAboveDeg: 160, DownBelowDeg: 110, SmoothWindow: 3, MinVisibility: 0.5m, MinFaultReps: 2 }
-           && squatRules.Rules.Select(r => r.Code).SequenceEqual(["SQ-DEPTH", "SQ-TORSO", "SQ-HEEL", "SQ-TEMPO", "SQ-FATIGUE"])
-           && squatRules.Rules[0] is { Metric: "minKneeDeg", Max: 100, Min: null, Severity: 2 }
-           && squatRules.Rules[2].Max == 0.015m && squatRules.Rules[3] is { Min: 0.8m, Max: null },
-        "Squat rules must come from SQL in order with the thresholds of luat-1.0.");
+    Ensure(squatRules is { Version: "luat-1.4", StandAboveDeg: 150, DownBelowDeg: 140, SmoothWindow: 3, MinVisibility: 0.5m, MinFaultReps: 2 }
+           && squatRules.Rules.Select(r => r.Code).SequenceEqual(["SQ-DEPTH", "SQ-TORSO", "SQ-HEEL", "SQ-TEMPO", "SQ-FATIGUE", "SQ-KNEE-FORWARD", "SQ-STANCE", "SQ-VALGUS", "SQ-DEPTH-MORE"])
+           && squatRules.Rules[0] is { Metric: "minKneeDeg", Max: 115, Min: null, Severity: 2, Hint: false }
+           && squatRules.Rules[2] is { Max: 0.12m, WithCode: "SQ-KNEE-FORWARD", Hint: false } && squatRules.Rules[3] is { Min: 0.8m, Max: null, Hint: true }
+           && squatRules.Rules[5] is { Metric: "shinLeanDeg", Max: 30, Hint: true, WithCode: null }
+           && squatRules.Rules[8] is { Metric: "minKneeDeg", Max: 100, Hint: true },
+        "Squat rules must come from SQL in order with the thresholds of luat-1.4.");
     Ensure(squatRules!.Rules.Single(r => r.Code == "SQ-HEEL").Fixes.Any(f => f.Name == "Standing Calf Raise" && f.Sets > 0 && f.Reps > 0),
         "A fault must list its corrective exercises from BAI_SUA_LOI.");
-    var pushupRules = await log.AiRulesAsync(pushupId);
-    Ensure(pushupRules is { StandAboveDeg: 155 } && pushupRules.Rules.Single(r => r.Code == "PU-FATIGUE") is { Of: "minElbowDeg", Window: 2, MinReps: 6 },
-        "Push-up rules must keep the fatigue window settings.");
+    Ensure(await log.AiRulesAsync(pushupId) is null, "Push-up is out of scope (23/12/2026): its rules stay in SQL but the app gets none.");
     Ensure(await log.AiRulesAsync(noAi) is null, "An exercise without AI support must have no rules.");
     // tools/ai_eval/luat/*.json are copies of the API answer for the offline evaluator and Flutter tests; they must not drift from SQL.
     var luat = new DirectoryInfo(AppContext.BaseDirectory);
     while (luat is not null && !Directory.Exists(Path.Combine(luat.FullName, "tools", "ai_eval", "luat"))) luat = luat.Parent;
-    foreach (var (file, set) in new[] { ("squat_rules.json", squatRules), ("pushup_rules.json", pushupRules!) })
+    foreach (var (file, set) in new[] { ("squat_rules.json", squatRules) })
     {
         using var copy = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(luat!.FullName, "tools", "ai_eval", "luat", file)));
         var root = copy.RootElement;
@@ -345,6 +402,8 @@ try
                 && Num(p.First.GetProperty("pass"), "max") == p.Second.Max && Num(p.First.GetProperty("pass"), "min") == p.Second.Min
                 && Num(p.First, "severity") == p.Second.Severity && p.First.GetProperty("advice").GetString() == p.Second.Advice
                 && p.First.GetProperty("good").GetString() == p.Second.Good
+                && p.First.GetProperty("hint").GetBoolean() == p.Second.Hint
+                && (p.First.TryGetProperty("withCode", out var with) ? with.GetString() : null) == p.Second.WithCode
                 && (Num(p.First, "window") ?? 1) == p.Second.Window && (Num(p.First, "minReps") ?? 2) == p.Second.MinReps
                 && p.First.GetProperty("fixes").EnumerateArray().Select(f => $"{f.GetProperty("name").GetString()}:{f.GetProperty("sets")}x{f.GetProperty("reps")}")
                     .SequenceEqual(p.Second.Fixes.Select(f => $"{f.Name}:{f.Sets}x{f.Reps}")));
@@ -435,8 +494,9 @@ try
     var faultTotal = await db.ChiTietLoiAI.Where(x => db.KetQuaPhanTichAI.Any(a => a.MaPhanTich == x.MaPhanTich
             && ((a.MaHoiVien == member.MaHoiVien) || (a.MaBuoiTap != null && db.BuoiTap.Any(b => b.MaBuoiTap == a.MaBuoiTap
                 && db.KeHoachTapLuyen.Any(k => k.MaKeHoach == b.MaKeHoach && k.MaHoiVien == member.MaHoiVien))))))
-        .SumAsync(x => x.SoLanLoi);
-    Ensure(faultWeeks.Sum(x => x.Reps) == faultTotal && faultWeeks.All(x => x.Reps > 0), "AI faults per week must add up to the member's stored fault reps and skip zero rows.");
+        .Where(x => !db.DanhMucLoiAI.Any(c => c.MaLoi == x.MaLoi && c.LaGoiY)).SumAsync(x => x.SoLanLoi);
+    Ensure(faultWeeks.Sum(x => x.Reps) == faultTotal && faultWeeks.All(x => x.Reps > 0) && faultWeeks.All(x => x.Code != "SQ-TEMPO"),
+        "AI faults per week must add up to the member's stored fault reps, without zero rows and without hints.");
 
     var tired = await progressService.SaveRecoveryAsync(member.MaHoiVien, localToday, 5m, 3, 2);
     Ensure(tired.Succeeded && tired.Value!.ReduceLoad, "Under 6 hours of sleep must suggest a lighter session.");
@@ -482,7 +542,7 @@ try
     var edited = await onboarding.GetAsync(newbie.MaHoiVien, today);
     Ensure(edited is { WeightKg: 70, HeightCm: 170, Goal: "Tăng cơ", Conditions: null } && edited.Equipment!.Count == 0 &&
            await db.ChiSoCoThe.CountAsync(x => x.MaHoiVien == newbie.MaHoiVien) == 1 &&
-           await db.HoSoTapLuyen.AnyAsync(x => x.MaHoiVien == newbie.MaHoiVien && x.DungCu == ""),
+           await db.HoSoTapLuyen.AnyAsync(x => x.MaHoiVien == newbie.MaHoiVien && x.DaKhaiBaoDungCu && !x.DungCu.Any()),
         "A partial edit must keep other answers, update today's body metric and store bodyweight-only as an empty list.");
     foreach (var bad in new[]
     {

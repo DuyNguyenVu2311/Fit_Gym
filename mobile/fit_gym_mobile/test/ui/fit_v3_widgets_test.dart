@@ -80,6 +80,33 @@ void main() {
     expect(picked, DateTime(2026, 12, 2));
   });
 
+  testWidgets('the calendar frame slides onto the tapped day', (tester) async {
+    Widget calendar(DateTime selected) => _wrap(
+      SizedBox(
+        width: 360,
+        child: FitMonthCalendar(
+          month: DateTime(2026, 12),
+          today: DateTime(2026, 12, 3),
+          selected: selected,
+          onSelect: (_) {},
+        ),
+      ),
+    );
+    Rect frame() => tester.getRect(find.byType(AnimatedPositioned));
+    Rect day(int d) => tester.getRect(find.byKey(ValueKey('day-2026-12-$d')));
+    await tester.pumpWidget(calendar(DateTime(2026, 12, 3)));
+    expect(frame().center, day(3).center);
+    await tester.pumpWidget(calendar(DateTime(2026, 12, 28)));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(frame().center.dy, greaterThan(day(3).center.dy));
+    await tester.pumpAndSettle();
+    expect((frame().center - day(28).center).distance, lessThan(0.5));
+    expect(frame().isEmpty, isFalse);
+    // A day outside the month draws no frame.
+    await tester.pumpWidget(calendar(DateTime(2027, 1, 2)));
+    expect(find.byType(AnimatedPositioned), findsNothing);
+  });
+
   testWidgets('status chip, stat tile and utility tile show their text', (
     tester,
   ) async {

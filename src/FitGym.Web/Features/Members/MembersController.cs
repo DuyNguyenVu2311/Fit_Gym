@@ -3,6 +3,7 @@ using FitGym.Application.Features.Members;
 using FitGym.Application.Features.Registrations;
 using FitGym.Application.Security;
 using FitGym.Infrastructure.Persistence;
+using FitGym.Web.Features.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -170,6 +171,7 @@ public sealed class MembersController(IMemberService memberService, MemberAccoun
             return View(model);
         }
 
+        await AuditTrail.WriteAsync(db, User, "Sửa hồ sơ hội viên", "Hội viên", model.MaHoiVien, $"{model.HoTen.Trim()}, {model.SoDienThoai.Trim()}, {MemberStatusText(model.TrangThai)}", cancellationToken);
         TempData["Success"] = "Đã cập nhật hội viên.";
         return RedirectToAction(nameof(Details), new { id = model.MaHoiVien });
     }
@@ -179,10 +181,13 @@ public sealed class MembersController(IMemberService memberService, MemberAccoun
     public async Task<IActionResult> SetStatus(int id, string status, CancellationToken cancellationToken)
     {
         var result = await memberService.SetStatusAsync(id, status, cancellationToken);
+        if (result.Succeeded) await AuditTrail.WriteAsync(db, User, status == MemberStatuses.Active ? "Mở khóa hội viên" : "Khóa hội viên", "Hội viên", id, null, cancellationToken);
         TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
             ? "Đã cập nhật trạng thái hội viên."
             : result.Error;
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    private static string MemberStatusText(string status) => status == MemberStatuses.Active ? "đang hoạt động" : "ngừng hoạt động";
 }
 

@@ -11,8 +11,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _config = SquatConfig.fromJson(
-  jsonDecode(File('../../tools/ai_eval/luat/pushup_rules.json').readAsStringSync())
-      as Map<String, dynamic>,
+  jsonDecode(
+    File('../../tools/ai_eval/luat/pushup_rules.json').readAsStringSync(),
+  ) as Map<String, dynamic>,
 );
 
 /// One synthetic side-view push-up: top, lower to [bottom] elbow angle, push up.
@@ -145,10 +146,9 @@ void main() {
 
   test('sagging hips and piked hips are told apart', () {
     expect(_codes(List.filled(2, const Rep(line: 150))), ['PU-SAG']);
-    expect(
-      _codes(List.filled(2, const Rep(line: 150, sag: false))),
-      ['PU-PIKE'],
-    );
+    expect(_codes(List.filled(2, const Rep(line: 150, sag: false))), [
+      'PU-PIKE',
+    ]);
     // A slight bend inside 160 degrees is not a fault.
     expect(
       _codes([const Rep(line: 168), const Rep(line: 168, sag: false)]),
@@ -162,7 +162,8 @@ void main() {
 
   test('depth lost over a set of six is fatigue, not below six reps', () {
     // Smoothing reads each bottom about 2 degrees shallow, so 97 stays inside depth.
-    const drift = [80.0, 80.0, 88.0, 93.0, 97.0, 97.0];
+    // The 12° limit has a 5° camera margin, so the loss here is 20°.
+    const drift = [77.0, 77.0, 88.0, 93.0, 97.0, 97.0];
     expect(_codes([for (final b in drift) Rep(bottom: b)]), ['PU-FATIGUE']);
     expect(_codes([for (final b in drift.skip(1)) Rep(bottom: b)]), isEmpty);
   });
@@ -185,7 +186,9 @@ void main() {
     test(
       'each rules file carries its own hints, missing keys fall back to squat',
       () {
-        final squat = SquatConfig.fromJson(json('../../tools/ai_eval/luat/squat_rules.json'));
+        final squat = SquatConfig.fromJson(
+          json('../../tools/ai_eval/luat/squat_rules.json'),
+        );
         expect(_config.setupHint, contains('sát sàn'));
         expect(_config.retryHint, contains('sát sàn'));
         expect(squat.setupHint, contains('Đứng nghiêng'));
@@ -202,7 +205,10 @@ void main() {
         tester.pumpWidget(MaterialApp(theme: buildFitTheme(), home: page));
 
     testWidgets('the consent page shows the push-up placement', (tester) async {
-      await pump(tester, AiConsentPage(setupHint: _config.setupHint));
+      await pump(
+        tester,
+        AiConsentPage(setupHint: _config.setupHint, showSquat: false),
+      );
       expect(find.text(_config.setupHint), findsOneWidget);
       expect(find.textContaining('Đứng nghiêng'), findsNothing);
     });
@@ -216,7 +222,7 @@ void main() {
           run: LiveRun(PushupAnalyzer(_config).finish(), 20),
           exerciseName: 'Push-up',
           retryHint: _config.retryHint,
-          onSave: (_) async {},
+          onSave: (_) async => true,
           onClear: () async {},
         ),
       );

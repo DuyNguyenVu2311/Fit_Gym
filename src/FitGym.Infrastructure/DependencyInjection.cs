@@ -44,6 +44,7 @@ public static class DependencyInjection
             })
             .AddRoles<IdentityRole<int>>()
             .AddSignInManager()
+            .AddErrorDescriber<FitGym.Infrastructure.Identity.VietnameseIdentityErrorDescriber>()
             .AddDefaultTokenProviders()
             .AddEntityFrameworkStores<FitGymDbContext>();
         services.AddScoped<IMemberService, MemberService>();

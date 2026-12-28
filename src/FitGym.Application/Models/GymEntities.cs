@@ -89,6 +89,8 @@ public sealed class LichSuCheckIn
     public DateTime ThoiGianVao { get; set; }
     public string PhuongThuc { get; set; } = string.Empty;
     public string TrangThai { get; set; } = string.Empty;
+    /// Why staff let the member in again within CheckInRules.RepeatMinutes; null for every normal entry.
+    public string? LyDoVaoLai { get; set; }
 }
 
 public sealed class DuLieuKhuonMat
@@ -249,9 +251,27 @@ public sealed class HoSoTapLuyen
     public int SoPhutBuoi { get; set; }
     public string? DieuKienTap { get; set; }
     public string? NoiTap { get; set; }
-    public string? DungCu { get; set; }
-    public string? NhomCoUuTien { get; set; }
+    /// False = the member has not answered the equipment question; true with no rows = bodyweight only.
+    public bool DaKhaiBaoDungCu { get; set; }
     public decimal? CanNangMucTieuKg { get; set; }
+    /// The date the member wants to reach the target weight by; a date, not a number of weeks, so the time left counts down.
+    public DateTime? HanMucTieu { get; set; }
+    public List<HoSoDungCu> DungCu { get; set; } = [];
+    public List<HoSoNhomCoUuTien> NhomCoUuTien { get; set; } = [];
+}
+
+/// One row per equipment code the member owns (was a comma-separated column, not 1NF).
+public sealed class HoSoDungCu
+{
+    public int MaHoSo { get; set; }
+    public string MaDungCu { get; set; } = string.Empty;
+}
+
+/// One row per preferred muscle group, at most 3 per profile (checked by OnboardingService).
+public sealed class HoSoNhomCoUuTien
+{
+    public int MaHoSo { get; set; }
+    public string NhomCo { get; set; } = string.Empty;
 }
 
 public sealed class BaiTap
@@ -364,7 +384,37 @@ public sealed class KetQuaPhanTichAI
     public string? ThietBi { get; set; }
     public DateTime NgayPhanTich { get; set; }
     public string PhienBanMoHinh { get; set; } = string.Empty;
+    /// <summary>Where the member felt pain or fatigue after the set (FormFeedback); null = not answered.</summary>
+    public string? NoiDau { get; set; }
+    public string? NoiMoi { get; set; }
     public List<ChiTietLoiAI> ChiTietLoi { get; set; } = [];
+    public List<ChiTietLanTapAI> ChiTietLanTap { get; set; } = [];
+}
+
+/// <summary>What was measured in one counted rep. Dat is kept, not recomputed: the thresholds in DANH_MUC_LOI_AI may change later.</summary>
+public sealed class ChiTietLanTapAI
+{
+    public int MaPhanTich { get; set; }
+    public int LanThu { get; set; }
+    public decimal GocGoi { get; set; }
+    /// <summary>Null when the member faced the camera and the lean could not be measured.</summary>
+    public decimal? GocThan { get; set; }
+    /// <summary>Heel above the toes at the bottom, less the same while standing, ÷ leg length (÷ body height before luat-1.3).</summary>
+    public decimal? TiLeNhacGot { get; set; }
+    /// <summary>Degrees the shin leans over the toes in the rep; null before luat-1.4 and when the member faced the camera.</summary>
+    public decimal? GocOngChan { get; set; }
+    /// <summary>Null when the body was out of sight as the descent began.</summary>
+    public decimal? GiayXuong { get; set; }
+    public bool Dat { get; set; }
+    public List<LoiTungLanAI> Loi { get; set; } = [];
+}
+
+/// <summary>One fault or hint found in one counted rep (from luat-1.4 on; older checks only have ChiTietLoiAI).</summary>
+public sealed class LoiTungLanAI
+{
+    public int MaPhanTich { get; set; }
+    public int LanThu { get; set; }
+    public string MaLoi { get; set; } = string.Empty;
 }
 
 /// <summary>How many reps one form rule (MaLoi, e.g. SQ-DEPTH) flagged in one analysis.</summary>
@@ -387,6 +437,10 @@ public sealed class DanhMucLoiAI
     public decimal? NguongMin { get; set; }
     public decimal? NguongMax { get; set; }
     public int MucDo { get; set; }
+    /// <summary>A hint is told to the member but does not fail the rep.</summary>
+    public bool LaGoiY { get; set; }
+    /// <summary>This rule counts only in a rep that also breaks MaLoiKem (a heel only lifts when the shin tips over the toes).</summary>
+    public string? MaLoiKem { get; set; }
     public string LoiKhuyen { get; set; } = string.Empty;
     public string CauDat { get; set; } = string.Empty;
     /// <summary>depthLossDeg only: the per-rep metric compared, reps averaged at each end, fewest reps needed.</summary>
@@ -452,7 +506,8 @@ public sealed class CaLam
     public DateTime DenLuc { get; set; }
     public decimal TienMatHeThong { get; set; }
     public decimal TienMatThucDem { get; set; }
-    public decimal ChenhLech { get; set; }
+    /// Computed by SQL Server: TienMatThucDem - TienMatHeThong.
+    public decimal ChenhLech { get; private set; }
     public decimal QrHeThong { get; set; }
     public string? GhiChu { get; set; }
 }

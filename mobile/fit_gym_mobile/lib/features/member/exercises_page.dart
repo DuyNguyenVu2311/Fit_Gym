@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import '../../core/network/api_client.dart';
 import '../../core/ui/body_figure.dart' hide BodyFigure;
 import '../../core/ui/body_map_image.dart';
 import '../../core/ui/exercise_infographic.dart';
+import '../../core/ui/fit_art.dart';
 import '../../core/ui/fit_effects.dart';
 import '../../core/ui/fit_tokens.dart';
 import '../../core/ui/fit_widgets.dart';
@@ -42,6 +44,8 @@ class _ExercisesPageState extends State<ExercisesPage> {
   // Exercise ids of the applied plan; null hides the "Trong kế hoạch" chip.
   Set<int>? _planIds;
   bool _inPlan = false;
+  Set<String> _pictures = const {};
+  Set<int> _wasOnScreen = const {};
 
   @override
   void initState() {
@@ -57,11 +61,25 @@ class _ExercisesPageState extends State<ExercisesPage> {
     }
     _load();
     _loadPlan();
+    exerciseVisualAssets().then((all) => _pictures = all);
   }
 
   static const _storageId = 'library-filters';
 
+  List<ExerciseSummary> get _matching => [
+    for (final r in _rows)
+      if ((_group == null || muscleGroupsFor(r.muscleGroup).contains(_group)) &&
+          (_equipment == null || (r.equipment ?? '') == _equipment) &&
+          (!_inPlan || (_planIds?.contains(r.id) ?? false)))
+        r,
+  ];
+
+  /// Ids of the rows a phone shows. Only these fold in and out: folding all 27
+  /// would squeeze every full-size picture into view at once.
+  Set<int> _onScreen() => {for (final r in _matching.take(8)) r.id};
+
   void _update(VoidCallback change) {
+    _wasOnScreen = _onScreen();
     setState(change);
     PageStorage.maybeOf(context)?.writeState(context, (
       _search.text,
@@ -150,206 +168,332 @@ class _ExercisesPageState extends State<ExercisesPage> {
         if (_rows.any((r) => r.equipment == code)) code,
       if (_rows.any((r) => r.equipment == null)) '',
     ];
-    final rows = _rows
-        .where(
-          (r) =>
-              (_group == null ||
-                  muscleGroupsFor(r.muscleGroup).contains(_group)) &&
-              (_equipment == null || (r.equipment ?? '') == _equipment) &&
-              (!_inPlan || (_planIds?.contains(r.id) ?? false)),
-        )
-        .toList();
+    final rows = _matching;
     final listKey = _loading && _rows.isEmpty
         ? 'loading'
         : _error != null
         ? 'error'
         : rows.isEmpty
         ? 'empty'
-        : 'list-${rows.length}';
+        : 'list';
+    final shown = {for (final r in rows) r.id};
+    final folding = {..._wasOnScreen, ..._onScreen()};
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          FitStaggerEntrance(
-            index: 0,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(child: Text('Thư viện', style: FitText.title28)),
-                if (_error == null && !(_loading && _rows.isEmpty))
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: FitColors.accentSoft,
-                      borderRadius: BorderRadius.circular(FitRadius.pill),
-                    ),
+          FitHero(
+            title: 'Thư viện',
+            subtitle: 'Cách tập, nhóm cơ',
+            scene: (_, _, _) {},
+            child: (_, t) => _fan(t),
+            trailing: _error == null && !(_loading && _rows.isEmpty)
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 8),
                     child: Semantics(
                       liveRegion: true,
                       child: Text(
                         '${rows.length} bài',
-                        style: FitText.number(16, color: FitColors.accent),
+                        style: FitText.number(20, color: FitColors.volt),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                  )
+                : null,
           ),
-          const SizedBox(height: 16),
-          FitStaggerEntrance(
-            index: 1,
-            child: TextField(
-              controller: _search,
-              decoration: InputDecoration(
-                hintText: 'Tìm bài tập',
-                prefixIcon: const Icon(
-                  LucideIcons300.search,
-                  size: 18,
-                  color: FitColors.t3,
-                ),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Xóa tìm kiếm',
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        icon: const Icon(LucideIcons300.x, size: 18),
-                        onPressed: () {
-                          _debounce?.cancel();
-                          _update(_search.clear);
-                          _load();
-                        },
-                      ),
-              ),
-              onChanged: (_) {
-                _update(
-                  () {},
-                ); // show or hide the clear button, remember the text
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 300), _load);
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          FitStaggerEntrance(
-            index: 2,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SingleChildScrollView(
-                  key: const ValueKey('group-chips'),
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      if (_planIds?.isNotEmpty ?? false)
-                        _chip(
-                          'Trong kế hoạch',
-                          _inPlan,
-                          () => _update(() => _inPlan = !_inPlan),
-                        ),
-                      _chip(
-                        'Mọi nhóm cơ',
-                        _group == null,
-                        () => _update(() => _group = null),
+                FitStaggerEntrance(
+                  index: 1,
+                  child: TextField(
+                    controller: _search,
+                    decoration: InputDecoration(
+                      hintText: 'Tìm bài tập',
+                      prefixIcon: const Icon(
+                        LucideIcons300.search,
+                        size: 18,
+                        color: FitColors.t3,
                       ),
-                      for (final g in groups)
-                        _chip(
-                          g.label,
-                          _group == g,
-                          () => _update(() => _group = g),
-                        ),
-                    ],
-                  ),
-                ),
-                if (tools.length > 1) ...[
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    key: const ValueKey('tool-chips'),
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        _chip(
-                          'Mọi dụng cụ',
-                          _equipment == null,
-                          () => _update(() => _equipment = null),
-                        ),
-                        for (final t in tools)
-                          _chip(
-                            t.isEmpty ? 'Tay không' : equipmentLabels[t]!,
-                            _equipment == t,
-                            () => _update(() => _equipment = t),
-                          ),
-                      ],
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Xóa tìm kiếm',
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: const Icon(LucideIcons300.x, size: 18),
+                              onPressed: () {
+                                _debounce?.cancel();
+                                _update(_search.clear);
+                                _load();
+                              },
+                            ),
                     ),
+                    onChanged: (_) {
+                      _update(
+                        () {},
+                      ); // show or hide the clear button, remember the text
+                      _debounce?.cancel();
+                      _debounce = Timer(
+                        const Duration(milliseconds: 300),
+                        _load,
+                      );
+                    },
                   ),
-                ],
-              ],
-            ),
-          ),
-          if (_filtered && _error == null && !(_loading && _rows.isEmpty)) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: FitColors.accent,
                 ),
-                onPressed: _clearFilters,
-                child: const Text('Bỏ lọc'),
-              ),
-            ),
-          ] else
-            const SizedBox(height: 12),
-          FitStateSwitcher(
-            child: KeyedSubtree(
-              key: ValueKey(listKey),
-              child: _loading && _rows.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  : _error != null
-                  ? FitEmptyState(
-                      icon: LucideIcons300.cloudOff,
-                      message: _error!,
-                      actionLabel: 'Thử lại',
-                      onAction: _load,
-                    )
-                  : rows.isEmpty
-                  ? FitEmptyState(
-                      icon: LucideIcons300.dumbbell,
-                      message: _filtered
-                          ? 'Không có bài nào khớp. Thử bỏ bớt bộ lọc hoặc tìm tên khác.'
-                          : 'Thư viện chưa có bài tập',
-                      actionLabel: _filtered ? 'Bỏ lọc' : null,
-                      onAction: _filtered ? _clearFilters : null,
-                    )
-                  : FitStaggerEntrance(
-                      index: 3,
-                      child: FitCard(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
+                const SizedBox(height: 12),
+                FitStaggerEntrance(
+                  index: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SingleChildScrollView(
+                        key: const ValueKey('group-chips'),
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          spacing: 8,
                           children: [
-                            for (final (i, row) in rows.indexed) ...[
-                              if (i > 0) const Divider(height: 1),
-                              _row(row),
-                            ],
+                            if (_planIds?.isNotEmpty ?? false)
+                              _chip(
+                                'Trong kế hoạch',
+                                _inPlan,
+                                () => _update(() => _inPlan = !_inPlan),
+                              ),
+                            _chip(
+                              'Mọi nhóm cơ',
+                              _group == null,
+                              () => _update(() => _group = null),
+                            ),
+                            for (final g in groups)
+                              _chip(
+                                g.label,
+                                _group == g,
+                                () => _update(() => _group = g),
+                              ),
                           ],
                         ),
                       ),
+                      if (tools.length > 1) ...[
+                        const SizedBox(height: 8),
+                        SingleChildScrollView(
+                          key: const ValueKey('tool-chips'),
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              _chip(
+                                'Mọi dụng cụ',
+                                _equipment == null,
+                                () => _update(() => _equipment = null),
+                              ),
+                              for (final t in tools)
+                                _chip(
+                                  t.isEmpty ? 'Tay không' : equipmentLabels[t]!,
+                                  _equipment == t,
+                                  () => _update(() => _equipment = t),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (_filtered &&
+                    _error == null &&
+                    !(_loading && _rows.isEmpty)) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        foregroundColor: FitColors.accent,
+                      ),
+                      onPressed: _clearFilters,
+                      child: const Text('Bỏ lọc'),
                     ),
+                  ),
+                ] else
+                  const SizedBox(height: 12),
+                FitStateSwitcher(
+                  child: KeyedSubtree(
+                    key: ValueKey(listKey),
+                    child: _loading && _rows.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        : _error != null
+                        ? FitEmptyState(
+                            icon: LucideIcons300.cloudOff,
+                            message: _error!,
+                            actionLabel: 'Thử lại',
+                            onAction: _load,
+                          )
+                        : rows.isEmpty
+                        ? FitEmptyState(
+                            icon: LucideIcons300.dumbbell,
+                            message: _filtered
+                                ? 'Không có bài nào khớp. Thử bỏ bớt bộ lọc hoặc tìm tên khác.'
+                                : 'Thư viện chưa có bài tập',
+                            actionLabel: _filtered ? 'Bỏ lọc' : null,
+                            onAction: _filtered ? _clearFilters : null,
+                          )
+                        : FitStaggerEntrance(
+                            index: 3,
+                            child: FitCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Column(
+                                children: [
+                                  for (final row in _rows)
+                                    _folding(
+                                      row,
+                                      shown: shown.contains(row.id),
+                                      first: row.id == rows.first.id,
+                                      moves: folding.contains(row.id),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Three exercise pictures fanning out over the band, on its 374×176 board.
+  Widget _fan(double t) => Stack(
+    children: [
+      for (final (i, (motion, right, top, turn)) in const [
+        ('squat', 106.0, 32.0, -11.0),
+        ('barbellRow', 60.0, 24.0, -1.0),
+        ('barbellBenchPress', 14.0, 32.0, 9.0),
+      ].indexed)
+        Positioned(
+          right: right,
+          top: top,
+          child: Builder(
+            builder: (context) {
+              final p = artStep(t, 0.2 + i * 0.11, 0.54);
+              return Opacity(
+                opacity: (p / 0.3).clamp(0, 1),
+                child: Transform.translate(
+                  offset: Offset((260 - i * 20) * (1 - p), 0),
+                  child: Transform.rotate(
+                    angle: (28 + (turn - 28) * p) * math.pi / 180,
+                    child: Container(
+                      width: 90,
+                      height: 96,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Image.asset(
+                          'assets/exercise_visuals/${motion}_stretch.png',
+                          fit: BoxFit.cover,
+                          cacheHeight: 300,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+    ],
+  );
+
+  /// A row that no longer matches folds away and the ones below glide up.
+  Widget _folding(
+    ExerciseSummary row, {
+    required bool shown,
+    required bool first,
+    required bool moves,
+  }) {
+    final to = shown ? 1.0 : 0.0;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(row.id),
+      tween: Tween(begin: to, end: to),
+      duration: !moves || MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 440),
+      curve: ArtCurve.move,
+      builder: (context, p, child) => p == 0
+          ? const SizedBox(width: double.infinity)
+          : ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: p,
+                child: Opacity(opacity: p, child: child),
+              ),
+            ),
+      child: Column(
+        children: [if (!first) const Divider(height: 1), _row(row)],
+      ),
+    );
+  }
+
+  Widget? _opening(ExerciseSummary row, String motion) {
+    final path = primaryVisualAsset(motion, _pictures);
+    if (path == null) return null;
+    // Fills the page, so it starts at the top like the loaded one.
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(row.name, style: FitText.title28),
+            const SizedBox(height: 10),
+            exerciseMetaPills(
+              row.muscleGroup,
+              motion,
+              equipmentLabelOf(row.equipment),
+            ),
+            const SizedBox(height: 16),
+            FitCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Cơ bắp khi tập', style: FitText.section15),
+                  const SizedBox(height: 12),
+                  Hero(
+                    tag: 'exercise-picture-${row.id}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(FitRadius.control),
+                      child: AspectRatio(
+                        aspectRatio: 4 / 3,
+                        child: Image.asset(
+                          path,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -378,12 +522,16 @@ class _ExercisesPageState extends State<ExercisesPage> {
 
   Widget _row(ExerciseSummary row) {
     final groups = muscleGroupsFor(row.muscleGroup);
+    final motion = exerciseMotionByName[row.name];
     return FitHapticPress(
       enabled: true,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              ExerciseDetailPage(apiClient: widget.apiClient, id: row.id),
+          builder: (_) => ExerciseDetailPage(
+            apiClient: widget.apiClient,
+            id: row.id,
+            opening: motion == null ? null : _opening(row, motion),
+          ),
         ),
       ),
       builder: (context, pressed) => AnimatedContainer(
@@ -399,21 +547,27 @@ class _ExercisesPageState extends State<ExercisesPage> {
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(
             children: [
-              ExerciseVisualThumb(
-                exerciseName: row.name,
-                radius: FitRadius.control,
-                fallback: Container(
-                  width: 48,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: FitColors.raised,
-                    borderRadius: BorderRadius.circular(FitRadius.control),
-                  ),
-                  alignment: Alignment.center,
-                  child: BodyMapImage(
-                    fills: highlight(groups, musclePrimary),
-                    side: preferredSide(groups),
-                    height: 54,
+              HeroMode(
+                enabled: !MediaQuery.disableAnimationsOf(context),
+                child: Hero(
+                  tag: 'exercise-picture-${row.id}',
+                  child: ExerciseVisualThumb(
+                    exerciseName: row.name,
+                    radius: FitRadius.control,
+                    fallback: Container(
+                      width: 48,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: FitColors.raised,
+                        borderRadius: BorderRadius.circular(FitRadius.control),
+                      ),
+                      alignment: Alignment.center,
+                      child: BodyMapImage(
+                        fills: highlight(groups, musclePrimary),
+                        side: preferredSide(groups),
+                        height: 54,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -481,10 +635,15 @@ class ExerciseDetailPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.id,
+    this.opening,
     this.squatCheck,
   });
   final ApiClient apiClient;
   final int id;
+
+  /// What the list already knows, laid out like the loaded page, so the row's
+  /// picture has somewhere to fly to. Null shows a spinner.
+  final Widget? opening;
 
   /// Test seam for the camera flow; returns counted reps or null.
   final Future<int?> Function(BuildContext context)? squatCheck;
@@ -497,6 +656,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   ExerciseDetail? _exercise;
   String? _error;
   bool _loading = true;
+  Map<String, int> _exerciseIdsByName = const {};
 
   @override
   void initState() {
@@ -511,7 +671,20 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     });
     try {
       final exercise = await widget.apiClient.loadExercise(widget.id);
-      if (mounted) setState(() => _exercise = exercise);
+      await _landed();
+      Map<String, int> nameMap = _exerciseIdsByName;
+      if (nameMap.isEmpty) {
+        try {
+          final all = await widget.apiClient.loadExercises();
+          nameMap = {for (final item in all) item.name: item.id};
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _exercise = exercise;
+          _exerciseIdsByName = nameMap;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -521,6 +694,24 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Done once the page has slid in and the picture sits in its place.
+  Future<void> _landed() async {
+    final slide = mounted && widget.opening != null
+        ? ModalRoute.of(context)?.animation
+        : null;
+    if (slide == null || slide.status != AnimationStatus.forward) return;
+    final landed = Completer<void>();
+    void listen(AnimationStatus status) {
+      if (status != AnimationStatus.forward && !landed.isCompleted) {
+        landed.complete();
+      }
+    }
+
+    slide.addStatusListener(listen);
+    await landed.future;
+    slide.removeStatusListener(listen);
   }
 
   @override
@@ -549,7 +740,9 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
   );
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) {
+      return widget.opening ?? const Center(child: CircularProgressIndicator());
+    }
     if (_error != null || _exercise == null) {
       return FitEmptyState(
         icon: LucideIcons300.cloudOff,
@@ -587,20 +780,10 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FitButton(
-                  label: 'Kiểm tra tư thế (tập thử)',
-                  icon: LucideIcons300.scanLine,
-                  kind: FitButtonKind.primary,
-                  onPressed: () {
-                    if (!MediaQuery.disableAnimationsOf(context)) {
-                      HapticFeedback.lightImpact();
-                    }
-                    _practiceCheck(exercise);
-                  },
-                ),
+                _checkButtons(exercise),
                 const SizedBox(height: 8),
                 Text(
-                  'Dùng camera đếm số lần và bắt lỗi. Kết quả chỉ lưu trên máy này.',
+                  'Đếm số lần và bắt lỗi qua camera hoặc video. Clip chỉ nằm trên máy này; số liệu lưu vào tài khoản.',
                   style: FitText.caption13.copyWith(color: FitColors.t1),
                 ),
               ],
@@ -616,11 +799,10 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ...header,
+            Text(exercise.name, style: FitText.title28),
+            const SizedBox(height: 10),
             ..._guideSections(exercise, guide),
             ..._video(exercise),
-            // Sources go last, like a reference list.
-            ..._references(guide),
           ],
         ),
       );
@@ -631,17 +813,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
         ...header,
-        FitStaggerEntrance(
-          index: 2,
-          child: FitCard(
-            child: Row(
-              children: [
-                Expanded(child: _figure(fills, BodySide.front, 'Mặt trước')),
-                Expanded(child: _figure(fills, BodySide.back, 'Mặt sau')),
-              ],
-            ),
-          ),
-        ),
+        FitStaggerEntrance(index: 2, child: FitCard(child: _figures(fills))),
         const SizedBox(height: 20),
         FitStaggerEntrance(
           index: 3,
@@ -663,18 +835,19 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  List<Widget> _video(ExerciseDetail exercise) => [
-    const SizedBox(height: 20),
-    if (exerciseVideoUrl(exercise) case final url?)
+  List<Widget> _video(ExerciseDetail exercise) {
+    final url = exerciseVideoUrl(exercise);
+    if (url == null) return const [];
+    return [
+      const SizedBox(height: 16),
       FitButton(
         label: 'Xem video hướng dẫn',
         icon: LucideIcons300.play,
         kind: FitButtonKind.dark,
         onPressed: () => _openVideo(url),
-      )
-    else
-      Text('Chưa có video hướng dẫn', style: FitText.body14),
-  ];
+      ),
+    ];
+  }
 
   // Only web links open; anything else, or a device without a browser, falls back to copying.
   Future<void> _openVideo(String url) async {
@@ -696,7 +869,33 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     }
   }
 
-  Future<void> _practiceCheck(ExerciseDetail exercise) async {
+  Widget _checkButtons(ExerciseDetail exercise) => Column(
+    children: [
+      FitButton(
+        label: 'Kiểm tra tư thế (tập thử)',
+        icon: LucideIcons300.scanLine,
+        kind: FitButtonKind.primary,
+        onPressed: () {
+          if (!MediaQuery.disableAnimationsOf(context)) {
+            HapticFeedback.lightImpact();
+          }
+          _practiceCheck(exercise);
+        },
+      ),
+      const SizedBox(height: 8),
+      FitButton(
+        label: 'Tải video có sẵn lên',
+        icon: LucideIcons300.upload,
+        kind: FitButtonKind.ghost,
+        onPressed: () => _practiceCheck(exercise, upload: true),
+      ),
+    ],
+  );
+
+  Future<void> _practiceCheck(
+    ExerciseDetail exercise, {
+    bool upload = false,
+  }) async {
     final reps =
         await (widget.squatCheck ??
             (context) => openSquatCheck(
@@ -704,12 +903,13 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
               api: widget.apiClient,
               exerciseId: exercise.id,
               exerciseName: exercise.name,
+              upload: upload,
             ))(context);
     if (reps == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Đếm được $reps lần, đã lưu trên máy. Muốn ghi vào lịch tập, hãy kiểm tra trong buổi tập.',
+          'Đếm được $reps lần, đã lưu vào Lịch sử kiểm tra tư thế. Muốn ghi vào lịch tập, hãy kiểm tra trong buổi tập.',
         ),
       ),
     );
@@ -747,6 +947,28 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
 
   List<Widget> _guideSections(ExerciseDetail exercise, ExerciseGuide guide) {
     final primary = guide.primary.toSet();
+    final aiAction = exercise.supportsAi ? _checkButtons(exercise) : null;
+    final anatomySection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (guide.muscles.isNotEmpty) ...[
+          const FitSectionTitle('Cơ tham gia'),
+          FitCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (idx, m) in guide.muscles.indexed) ...[
+                  if (idx > 0) const Divider(height: 20),
+                  _muscleBlock(m, primary.contains(m.key)),
+                ],
+              ],
+            ),
+          ),
+        ],
+        ..._references(guide),
+      ],
+    );
     return [
       // The AI render card below already shows the worked muscles; the 2D map is only a fallback.
       FutureBuilder<Set<String>>(
@@ -760,24 +982,28 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
                 child: _worked(guide),
               ),
       ),
-      FitStaggerEntrance(
-        index: 2,
-        child: ExerciseInfographicSection(
-          guide: guide,
-          muscleGroup: exercise.muscleGroup,
-          equipmentLabel: equipmentLabelOf(exercise.equipment),
-          goalRules: exercise.goalRules,
-        ),
+      ExerciseInfographicSection(
+        guide: guide,
+        muscleGroup: exercise.muscleGroup,
+        equipmentLabel: equipmentLabelOf(exercise.equipment),
+        goalRules: exercise.goalRules,
+        aiAction: aiAction,
+        anatomySection: anatomySection,
+        knownExerciseNames: _exerciseIdsByName.keys.toSet(),
+        onOpenAlternative: (name) {
+          final targetId = _exerciseIdsByName[name];
+          if (targetId == null) return;
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ExerciseDetailPage(
+                apiClient: widget.apiClient,
+                id: targetId,
+                squatCheck: widget.squatCheck,
+              ),
+            ),
+          );
+        },
       ),
-      if (guide.muscles.isNotEmpty) ...[
-        const SizedBox(height: 24),
-        const FitSectionTitle('Cơ tham gia'),
-        for (final (idx, m) in guide.muscles.indexed)
-          FitStaggerEntrance(
-            index: 3 + idx,
-            child: _muscleCard(m, primary.contains(m.key)),
-          ),
-      ],
     ];
   }
 
@@ -828,12 +1054,7 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
         children: [
           Text('Nhóm cơ chịu tác động', style: FitText.section15),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _figure(fills, BodySide.front, 'Mặt trước')),
-              Expanded(child: _figure(fills, BodySide.back, 'Mặt sau')),
-            ],
-          ),
+          _figures(fills),
           const SizedBox(height: 4),
           if (main.isNotEmpty) legend(musclePrimary, 'Cơ chính', main),
           if (helper.isNotEmpty) legend(muscleSecondary, 'Cơ phụ', helper),
@@ -842,57 +1063,98 @@ class _ExerciseDetailPageState extends State<ExerciseDetailPage> {
     );
   }
 
-  Widget _muscleCard(GuideMuscle m, bool isPrimary) {
+  Widget _muscleBlock(GuideMuscle m, bool isPrimary) {
     Widget row(String label, String value) => Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 4),
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: '$label: ', style: FitText.label12),
-            TextSpan(text: value, style: FitText.body14),
+            TextSpan(
+              text: '$label: ',
+              style: FitText.label12.copyWith(fontWeight: FontWeight.w600),
+            ),
+            TextSpan(
+              text: value,
+              style: FitText.caption13.copyWith(color: FitColors.t1),
+            ),
           ],
         ),
       ),
     );
-    return Padding(
+    return Column(
       key: ValueKey('muscle-${m.key}'),
-      padding: const EdgeInsets.only(bottom: 10),
-      child: FitCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(child: Text(m.name, style: FitText.section15)),
-                const SizedBox(width: 8),
-                FitStatusChip(
-                  isPrimary ? 'Cơ chính' : 'Cơ phụ',
-                  tone: isPrimary ? FitTone.ok : FitTone.off,
+            Expanded(
+              child: Text(
+                m.name,
+                style: FitText.body14.copyWith(
+                  color: FitColors.t1,
+                  fontWeight: FontWeight.w600,
                 ),
-              ],
-            ),
-            if (m.latin.isNotEmpty)
-              Text(
-                m.latin,
-                style: FitText.caption13.copyWith(fontStyle: FontStyle.italic),
               ),
-            row('Nguyên ủy', m.origin),
-            row('Bám tận', m.insertion),
-            row('Chức năng', m.action),
+            ),
+            const SizedBox(width: 8),
+            FitStatusChip(
+              isPrimary ? 'Cơ chính' : 'Cơ phụ',
+              tone: isPrimary ? FitTone.ok : FitTone.off,
+            ),
           ],
         ),
-      ),
+        if (m.latin.isNotEmpty)
+          Text(
+            m.latin,
+            style: FitText.label12.copyWith(fontStyle: FontStyle.italic),
+          ),
+        row('Nguyên ủy', m.origin),
+        row('Bám tận', m.insertion),
+        row('Chức năng', m.action),
+      ],
     );
   }
 
-  Widget _figure(Map<MuscleGroup, Color> fills, BodySide side, String label) =>
-      Column(
+  /// Both sides of the body; the muscles light up one after another.
+  Widget _figures(Map<MuscleGroup, Color> fills) {
+    final order = fills.keys.toList(), last = 0.7 + 0.12 * order.length;
+    return FitRun(
+      to: 1,
+      delay: 0.6,
+      seconds: last,
+      curve: Curves.linear,
+      builder: (context, p, _) => Row(
         children: [
-          BodyMapImage(fills: fills, side: side, height: 200),
-          const SizedBox(height: 6),
-          Text(label, style: FitText.label12),
+          for (final (side, label) in const [
+            (BodySide.front, 'Mặt trước'),
+            (BodySide.back, 'Mặt sau'),
+          ])
+            Expanded(
+              child: Column(
+                children: [
+                  BodyMapImage(
+                    fills: fills,
+                    side: side,
+                    height: 200,
+                    light: (group) => AlwaysStoppedAnimation(
+                      artKeys(
+                        ((p * last - 0.12 * order.indexOf(group)) / 0.7).clamp(
+                          0,
+                          1,
+                        ),
+                        const [(0, 0), (0.4, 1), (0.7, 0.35), (1, 1)],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(label, style: FitText.label12),
+                ],
+              ),
+            ),
         ],
-      );
+      ),
+    );
+  }
 }
 
 /// The exercise's own video, else the first YouTube tutorial the guide cites.
